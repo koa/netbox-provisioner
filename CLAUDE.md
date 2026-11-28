@@ -500,8 +500,8 @@ NetBox, undoes and checks again, with the plan as before (`try_helper`; `try_tak
 it, then the helper taking it out, like „Abräumen“ after „Verbindung“). Cases so far: „Loopback“
 of `lab-keller-switch` (made by `seed-residents.py`, so the lab needs both seeds); „Verbindung“ lab-hex ether5 ↔ lab-crs226 ether24 (free ports, no
 cable) with „Abräumen“; „Kunden-Netz“ with DHCP on lab-crs226 ether24 (192.168.102.0/23,
-2a02:16a:fe00:9000::/56) with „Kunden-Port abräumen“. Not lab-np2: the management proxy rolls out by hand and holds the
-rollout back. No case on the lab's one radio link (lab-sxt-a/b): taking it out leaves
+2a02:16a:fe00:9000::/56) with „Kunden-Port abräumen“; „Verbindung“ at the management proxy,
+lab-np2 ether9 ↔ lab-wap ether2 (lab-np2 rolls out automatically since 2026-11-28). No case on the lab's one radio link (lab-sxt-a/b): taking it out leaves
 the SXTs without OSPF, unreachable for the way back; „Richtfunk“ and „Neues Gerät“ wait for free
 hardware (E42).
 

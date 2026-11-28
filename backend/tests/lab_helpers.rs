@@ -591,8 +591,7 @@ async fn loopback() {
 
 /// „Verbindung“ between two free ports of lab-hex and lab-crs226 (no cable at either: OSPF on
 /// them meets nobody), undone; then written again and taken out with „Abräumen“ (the
-/// helper `disconnect`), which leaves the lab as before. Not lab-np2's: as the management
-/// proxy it rolls out by hand, a change to it holds the rollout back.
+/// helper `disconnect`), which leaves the lab as before.
 #[tokio::test]
 #[ignore]
 async fn connection_and_disconnect() {
@@ -629,4 +628,22 @@ async fn customer_net_and_disconnect() {
     lab.try_helper(&net).await.unwrap();
     let disconnect = format!("{{ customerDisconnect: {{ device: {crs226}, interface: {port} }} }}");
     lab.try_taking_out(&net, &disconnect).await.unwrap();
+}
+
+/// „Verbindung“ at the management proxy: lab-np2 ether9 to lab-wap ether2 (free, no cable),
+/// undone. lab-np2's OSPF template is the one of its uplink e15 too: the new port joins it,
+/// nothing outward.
+#[tokio::test]
+#[ignore]
+async fn connection_at_the_management_proxy() {
+    let lab = Lab::from_env();
+    let np2 = lab.device_id("lab-np2").await.expect("lab-np2");
+    let wap = lab.device_id("lab-wap").await.expect("lab-wap");
+    let port = lab.interface_id(np2, "ether9").await.expect("ether9");
+    let peer = lab.interface_id(wap, "ether2").await.expect("ether2");
+    lab.try_helper(&format!(
+        "{{ connection: {{ interface: {port}, peer: {peer} }} }}"
+    ))
+    .await
+    .unwrap();
 }

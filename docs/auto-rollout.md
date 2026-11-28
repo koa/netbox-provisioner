@@ -231,3 +231,13 @@ nächste Runde weiter, ohne lab-np2 anzuwenden.
   echtes Scheitern lässt sich nicht gezielt auslösen), dazu ein Label an lab-hex: Der Dialog las
   die Site frisch, „Fehler aufheben und ausrollen“ ging erst danach; aufgehoben, rollte die
   Runde lab-hex aus. Label zurück, ebenfalls automatisch.
+
+## Im Lab geprüft (2026-11-28)
+
+lab-np2 rollt jetzt auch automatisch aus (`auto_rollout` am Gerät leer statt „nein“): Seine
+Ausnahme seit dem 2026-11-17 war Vorsicht, weil es der Management-Proxy mit dem Uplink in die
+Produktion ist; eine Ankündigung nach aussen hält das Rollout ohnehin an (`announcesOutward`), und
+der Rückfall nimmt ein Apply zurück, nach dem es nicht erreichbar ist. Der Lab-Test der Helfer
+(`connection_at_the_management_proxy`): „Verbindung“ lab-np2 ether9 ↔ lab-wap ether2, beide
+Geräte nach 20 s ausgerollt wie in der Vorschau (der neue Port im OSPF-Template des Uplinks e15,
+nichts nach aussen), Rückgängig ebenso.
