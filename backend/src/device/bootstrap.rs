@@ -484,12 +484,8 @@ pub async fn bootstrap(
                 Terminal::connect_with_stream(stream, neighbor.user(), password).await?
             }
             None => {
-                Terminal::connect(
-                    direct(plan.neighbor_address, 22),
-                    neighbor.user(),
-                    password,
-                )
-                .await?
+                Terminal::connect(direct(plan.neighbor_address, 22), neighbor.user(), password)
+                    .await?
             }
         })
     })
