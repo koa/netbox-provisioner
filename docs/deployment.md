@@ -173,7 +173,10 @@ hängt bei Bedarf einen ephemeren Debug-Container an.
 - **Netz nach aussen:** Der Pod muss die Geräte erreichen, direkt oder über den Management-Proxy
   (`management_proxy`, SOCKS5 auf einem Router, der nur Quellen aus `api_networks` annimmt,
   [Firewall](firewall.md)). Mit Proxy reicht ausgehend TCP zum Proxy, zu
-  NetBox und zum OIDC-Provider; eine `NetworkPolicy` kann genau das erlauben.
+  NetBox und zum OIDC-Provider; eine `NetworkPolicy` kann genau das erlauben. Das Gerät des
+  Proxys selbst erreicht der Provisioner unter derselben Adresse, mit API (8728) und SSH (22);
+  andere Ports dort (ein SSH-Tunnel zum Gerät, das Lab aus einer Sandbox, die nur `ssh` hinaus
+  lässt) gibt `management_proxy.ports` an (`api`, `ssh`).
 - Nur lesbares Dateisystem, ohne Rechte.
 
 ## GitHub Actions

@@ -58,6 +58,9 @@ settings:
     password:
       value: ""
       secretKeyRef: {}
+    # the ports its own device answers at that address where they aren't RouterOS' (a tunnel
+    # to it): api (else 8728), ssh (else 22)
+    ports: {}
   # writing to devices; the diff removes everything NetBox doesn't know of
   allow_apply: false
   # long-term (empty), stable, testing or development

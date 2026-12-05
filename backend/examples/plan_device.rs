@@ -5,10 +5,11 @@
 //!     cargo run -p backend --example plan_device -- <device name> [<address>]
 //!
 //! `<address>` overrides the device's primary IP, e.g. for a router reached over its uplink.
-//! Goes through the `management_proxy` of the config, if there is one.
+//! Goes through the `management_proxy` of the config, if there is one; its own device is
+//! reached at the proxy's address (with the config's `ports`).
 use backend::{
     config::CONFIG,
-    device::{access::Session, proxied_stream, ros::cfg::DeviceCfg},
+    device::{access::Session, direct, proxied_stream, ros::cfg::DeviceCfg},
     topology::fetch::build_topology,
 };
 use mikrotik_api::prelude::{Connection, Generation};
@@ -41,7 +42,7 @@ async fn main() -> anyhow::Result<()> {
     let generation = Generation::default();
     let connection = match proxied_stream(address, 8728).await? {
         Some(stream) => Connection::connect_with_stream(stream, user, password, generation).await?,
-        None => Connection::connect((address, 8728), user, password, generation).await?,
+        None => Connection::connect(direct(address, 8728), user, password, generation).await?,
     };
     let client = Session::new(connection);
     let mut cfg = DeviceCfg::fetch(&client, &device).await?;

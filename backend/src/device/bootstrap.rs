@@ -18,7 +18,7 @@ use crate::{
     Error,
     config::{CONFIG, MikrotikCredentials},
     device::{
-        Credentials, Path, connect, connect_reader, other_device_named, proxied_stream,
+        Credentials, Path, connect, connect_reader, direct, other_device_named, proxied_stream,
         terminal::{LOGIN_FLAGS, Terminal, TerminalError, Tunnel},
         update,
     },
@@ -485,7 +485,7 @@ pub async fn bootstrap(
             }
             None => {
                 Terminal::connect(
-                    (plan.neighbor_address, 22).into(),
+                    direct(plan.neighbor_address, 22),
                     neighbor.user(),
                     password,
                 )
@@ -537,7 +537,7 @@ pub async fn tunnel(plan: &BootstrapPlan) -> Result<Tunnel, Error> {
                 // apply's checks of a device behind a radio link that was down came that rarely
                 let stream = timeout(
                     super::OPEN_TIMEOUT,
-                    tokio::net::TcpStream::connect((plan.neighbor_address, 22)),
+                    tokio::net::TcpStream::connect(direct(plan.neighbor_address, 22)),
                 )
                 .await
                 .map_err(|_| Error::Timeout(plan.neighbor_address))?

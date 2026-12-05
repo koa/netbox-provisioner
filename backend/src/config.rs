@@ -141,6 +141,31 @@ pub struct ManagementProxy {
     pub address: SocketAddr,
     pub user: Box<str>,
     pub password: Box<str>,
+    /// The ports the device itself is reached at at `address`, where they aren't RouterOS'
+    /// (an SSH tunnel to it, the lab from a sandbox that lets only `ssh` out).
+    #[serde(default)]
+    pub ports: ProxyDevicePorts,
+}
+
+/// [`ManagementProxy::ports`]: each one unset is RouterOS' own.
+#[derive(Deserialize, Default)]
+pub struct ProxyDevicePorts {
+    /// the plain API, else 8728
+    pub api: Option<u16>,
+    /// SSH, else 22
+    pub ssh: Option<u16>,
+}
+
+impl ManagementProxy {
+    /// The port `port` (RouterOS' API or SSH) of the proxy's device is reached at.
+    pub fn device_port(&self, port: u16) -> u16 {
+        match port {
+            8728 => self.ports.api,
+            22 => self.ports.ssh,
+            _ => None,
+        }
+        .unwrap_or(port)
+    }
 }
 
 /// The CA issuing the devices' certificates for WebFig over HTTPS (A7), all PEM: `certificate`

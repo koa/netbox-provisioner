@@ -789,7 +789,9 @@ with password, and with `api_networks` only from those: `/ip/socks/access` allow
 denies the rest after hand-made rules, as RouterOS lets an unnamed source in and judges the
 rules at CONNECT; `device::proxied_stream` retries the sporadic "General SOCKS server failure" of a
 first connection); the proxy's own device is reached at the proxy's address
-(`bootstrap::reachable_address`), its primary IP may only exist once its config is applied.
+(`bootstrap::reachable_address`), its primary IP may only exist once its config is applied, at
+API and SSH ports of its own where `management_proxy.ports` gives them (`device::direct`: an SSH
+tunnel to it, the lab from a sandbox).
 Nothing is written without `allow_apply`, checked by the `WritesAllowed` guard of every
 mutation that writes (the UI asks `allowApply` and disables apply, setup, update and reboot
 with a hint instead of failing on the click); `apply` runs the diff as a script on

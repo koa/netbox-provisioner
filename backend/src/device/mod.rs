@@ -12,7 +12,11 @@ use access::{Reader, Session};
 use async_graphql::{ComplexObject, SimpleObject};
 use mikrotik_api::prelude::{Connection, Generation};
 use mikrotik_model::{model::SystemIdentityCfg, resource::SingleResource};
-use std::{net::IpAddr, sync::Arc, time::Duration};
+use std::{
+    net::{IpAddr, SocketAddr},
+    sync::Arc,
+    time::Duration,
+};
 use surge_ping::{IcmpPacket, SurgeError, ping};
 use tokio::{
     io::{AsyncRead, AsyncWrite},
@@ -690,7 +694,7 @@ async fn open_stream(address: IpAddr, path: &Path, port: u16) -> Result<DeviceSt
             Some(stream) => DeviceStream::Proxied(stream),
             None => {
                 let stream =
-                    tokio::time::timeout(OPEN_TIMEOUT, TcpStream::connect((address, port)))
+                    tokio::time::timeout(OPEN_TIMEOUT, TcpStream::connect(direct(address, port)))
                         .await
                         .map_err(|_| Error::Timeout(address))?
                         .map_err(|e| terminal::TerminalError::Ssh(e.into()))?;
@@ -704,6 +708,18 @@ async fn open_stream(address: IpAddr, path: &Path, port: u16) -> Result<DeviceSt
 /// How long opening a connection may take, directly or through the management proxy (each
 /// try of it).
 pub(crate) const OPEN_TIMEOUT: Duration = Duration::from_secs(20);
+
+/// Where a direct connection to `port` at `address` goes, when [`proxied_stream`] gives none:
+/// the management proxy's own device at the ports configured for it
+/// (`management_proxy.ports`), everything else as it is.
+pub fn direct(address: IpAddr, port: u16) -> SocketAddr {
+    let port = match &CONFIG.management_proxy {
+        Some(proxy) if proxy.address.ip() == address => proxy.device_port(port),
+        _ => port,
+    };
+    SocketAddr::new(address, port)
+}
+
 /// A connection to `port` at `address` through the management proxy; `None` if it is to be
 /// reached directly (no proxy configured, or it is the proxy itself).
 ///

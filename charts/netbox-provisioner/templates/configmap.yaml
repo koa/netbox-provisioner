@@ -32,6 +32,15 @@ data:
         device: {{ .device | quote }}
         address: {{ required "settings.management_proxy.address" .address | quote }}
         user: {{ required "settings.management_proxy.user" .user | quote }}
+        {{- with .ports }}
+        ports:
+          {{- with .api }}
+          api: {{ . | int }}
+          {{- end }}
+          {{- with .ssh }}
+          ssh: {{ . | int }}
+          {{- end }}
+        {{- end }}
       {{- end }}
       {{- end }}
       allow_apply: {{ $s.allow_apply }}

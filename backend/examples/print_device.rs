@@ -14,7 +14,7 @@ use backend::{
     device::{
         DeviceStream,
         access::{Session, observe},
-        proxied_stream,
+        direct, proxied_stream,
         terminal::Tunnel,
     },
 };
@@ -62,7 +62,7 @@ async fn main() -> anyhow::Result<()> {
             Some(stream) => {
                 Connection::connect_with_stream(stream, user, password, generation).await?
             }
-            None => Connection::connect((address, 8728), user, password, generation).await?,
+            None => Connection::connect(direct(address, 8728), user, password, generation).await?,
         }
     };
     let device = Session::new(connection);
