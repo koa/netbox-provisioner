@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
-"""Models the lab (CCR2004 + 2 netPower + 2 SXT + wAP + 2 old APs) in the local NetBox.
+"""Models the lab in the local NetBox: lab-np2 (CRS318, the entry with the uplink and the
+management proxy), lab-wap (wAP ac), lab-hex, lab-crs125, lab-crs226 and the radio link
+lab-sxt-a/b (at lab-hex ether3 and lab-np2 ether13), as the devices were on 2026-12-05.
 
 Idempotent: every object is looked up by its natural key and created or updated to the values
 below, so the script can be rerun after a change. Needs a running local NetBox
-(local/netbox/run-netbox.sh) and the custom fields from docs/netbox-import/.
+(local/netbox/run-netbox.sh); it imports the custom fields and tags of docs/netbox-import/
+itself. The keys of the WLAN and the radio link come from `.lab-netbox/psk-<ssid>` where that
+exists (the devices' own, kept out of the repository), else a lab default; an existing key in
+NetBox is never changed.
 
     local/netbox/seed-lab.py [--url http://127.0.0.1:8001] [--token-file .lab-netbox/api-token]
 """
@@ -17,6 +22,8 @@ import urllib.request
 
 V4_LOOPBACK = "192.168.100.{}/32"
 V6 = "2a02:16a:fe00:{}"
+HERE = pathlib.Path(__file__).resolve().parent
+LAB = HERE.parent.parent / ".lab-netbox"
 
 
 class NetBox:
@@ -80,105 +87,156 @@ def same(current, wanted):
     return current == wanted
 
 
-# Devices: name -> (device type, loopback index, interfaces). Interface: name -> fields, where
-# "ip" are addresses, "tags" tag slugs, "bridge" the name of a bridge interface on the same
-# device, "mtu" the L3 MTU. The links between the devices are modeled as in production: no MTU
-# (RouterOS's 1500), IPv4 only, IPv6 link-local. MAC addresses are not kept in NetBox: at the
-# first setup the device is picked from what its neighbor discovers.
+def yaml_documents(path):
+    """The documents of one of docs/netbox-import/*.yaml: flat `key: value` lines only, which is
+    all those files have (no PyYAML in a plain Python)."""
+    documents = []
+    for part in path.read_text().split("\n---"):
+        document = {}
+        for line in part.splitlines():
+            if not line.strip() or line.lstrip().startswith("#") or line.strip() == "---":
+                continue
+            key, _, value = line.partition(":")
+            value = value.strip()
+            if value[:1] in "'\"" and value[-1:] == value[:1]:
+                value = value[1:-1]
+            elif value in ("true", "false"):
+                value = value == "true"
+            elif value.lstrip("-").isdigit():
+                value = int(value)
+            document[key.strip()] = value
+        if document:
+            documents.append(document)
+    return documents
+
+
+def import_customizations(nb):
+    """The custom fields, their choice set and the tags of docs/netbox-import/."""
+    folder = HERE.parent.parent / "docs" / "netbox-import"
+    for choice_set in yaml_documents(folder / "1-custom-field-choice-sets.yaml"):
+        choices = [pair.split(":", 1) for pair in choice_set.pop("extra_choices").split(",")]
+        nb.ensure("extras/custom-field-choice-sets", {"name": choice_set.pop("name")},
+                  {**choice_set, "extra_choices": choices})
+    for field in yaml_documents(folder / "2-custom-fields.yaml"):
+        field["object_types"] = field["object_types"].split(",")
+        if "choice_set" in field:
+            field["choice_set"] = nb.call("GET", "extras/custom-field-choice-sets",
+                                          query={"name": field["choice_set"]})["results"][0]["id"]
+        nb.ensure("extras/custom-fields", {"name": field.pop("name")}, field)
+    for tag in yaml_documents(folder / "3-tags.yaml"):
+        if "object_types" in tag:
+            tag["object_types"] = tag["object_types"].split(",")
+        nb.ensure("extras/tags", {"slug": tag.pop("slug")}, tag)
+
+
+def psk(ssid, default):
+    """The key of `ssid` the lab devices have (`.lab-netbox/psk-<ssid>`), else `default`."""
+    path = LAB / f"psk-{ssid}"
+    return path.read_text().strip() if path.is_file() else default
+
+
+# Devices: name -> (device type, loopback index, custom fields, interfaces). Interface: name ->
+# fields, where "ip" are addresses, "tags" tag slugs, "bridge" the name of a bridge interface on
+# the same device, "vlan" the untagged VLAN, "tagged" tagged VLANs. The links between the
+# devices are modeled as in production: no MTU (RouterOS's 1500), IPv4 only, IPv6 link-local.
+# MAC addresses are not kept in NetBox: at the first setup the device is picked from what its
+# neighbor discovers.
 DEVICES = {
-    "lab-core": ("CCR2004-1G-12S+2XS", 1, {
-        "ether1": {"label": "Uplink", "tags": ["dhcp-client", "ospf"]},
-        "sfp-sfpplus1": {"label": "NP1", "ip": ["192.168.101.1/30"],
-                         "tags": ["ospf"]},
-        "sfp-sfpplus2": {"label": "NP2", "ip": ["192.168.101.5/30"],
-                         "tags": ["ospf"]},
-        # the networks of the WLANs, which the CAPs tunnel here (VXLAN of the VLAN group)
-        "wlan": {"type": "virtual", "vlan": "lab-wlan",
-                 "ip": ["192.168.104.1/24", V6.format("9001::1/64")], "tags": ["dhcp"]},
-        "gast": {"type": "virtual", "vlan": "lab-gast",
-                 "ip": ["192.168.105.1/24", V6.format("9002::1/64")], "tags": ["dhcp"]},
+    # the entry: the uplink e15 into the production network, the management proxy, the
+    # controller of the WLAN group; it rolls out by hand. No OSPF with production: its routers
+    # route the lab's networks statically to e15, and lab-np2 has static defaults to them
+    # (`comment=uplink`, by hand: the provisioner leaves `/ip/route` alone), which it gives the
+    # lab over OSPF. So nothing the lab announces reaches production. Never `nat` on e15.
+    "lab-np2": ("CRS318-16P-2S+", 3, {"auto_rollout": False, "propagate_default_route": True}, {
+        # free, but in NetBox: their PoE is off (the ports not in NetBox keep RouterOS' auto-on)
+        **{f"ether{n}": {} for n in [1, 2, 4, 6, 9, 10]},
+        "ether3": {"ip": ["192.168.101.14/31"], "tags": ["ospf"], "poe_mode": "pse"},
+        "ether5": {"label": "hex", "ip": ["192.168.101.29/30"], "tags": ["ospf"],
+                   "poe_mode": "pse"},
+        "ether7": {"ip": ["192.168.101.8/31"], "tags": ["ospf"], "poe_mode": "pse"},
+        "ether8": {"ip": ["192.168.101.33/30"], "tags": ["ospf"]},
+        "ether13": {"ip": ["192.168.101.2/29"], "tags": ["ospf"], "poe_mode": "pse"},
+        "ether15": {"ip": ["172.17.1.82/30"]},
+        # the WLAN's network, which the CAPs tunnel here (VXLAN of the VLAN group)
+        "wlan": {"type": "virtual", "vlan": "lab-wlan", "ip": ["192.168.112.1/24"],
+                 "tags": ["dhcp"]},
     }),
-    "lab-np1": ("CRS318-16P-2S+", 2, {
-        "sfp-sfpplus1": {"label": "Core", "ip": ["192.168.101.2/30"],
-                         "tags": ["ospf"]},
-        "ether1": {"label": "SXT A", "ip": ["192.168.101.9/29"],
-                   "tags": ["ospf"], "poe_mode": "pse"},
-        "ether2": {"label": "AP1", "ip": ["192.168.101.21/30"],
-                   "tags": ["ospf"], "poe_mode": "pse"},
-    }),
-    "lab-np2": ("CRS318-16P-2S+", 3, {
-        "sfp-sfpplus1": {"label": "Core", "ip": ["192.168.101.6/30"],
-                         "tags": ["ospf"]},
-        "ether1": {"label": "SXT B", "ip": ["192.168.101.10/29"],
-                   "tags": ["ospf"], "poe_mode": "pse"},
-        "lan": {"type": "bridge", "ip": ["192.168.103.1/24", V6.format("9000::1/64")],
-                "tags": ["dhcp"]},
-        "ether2": {"label": "wAP", "ip": ["192.168.101.17/30"],
-                   "tags": ["ospf"], "poe_mode": "pse"},
-        "ether3": {"label": "AP2", "ip": ["192.168.101.25/30"],
-                   "tags": ["ospf"], "poe_mode": "pse"},
-        "ether4": {"label": "Kunde", "bridge": "lan", "poe_mode": "pse"},
-    }),
-    "lab-sxt-a": ("RBSXTG-5HPacD", 4, {
-        "link": {"type": "bridge", "ip": ["192.168.101.11/29"],
-                 "tags": ["ospf"]},
-        "ether1": {"label": "NP1", "bridge": "link"},
-        "wlan1": {"type": "ieee802.11ac", "bridge": "link", "rf_role": "ap"},
-    }),
-    "lab-sxt-b": ("RBSXTG-5HPacD", 5, {
-        "link": {"type": "bridge", "ip": ["192.168.101.12/29"],
-                 "tags": ["ospf"]},
-        "ether1": {"label": "NP2", "bridge": "link"},
-        "wlan1": {"type": "ieee802.11ac", "bridge": "link", "rf_role": "station"},
-    }),
-    # a CAP of lab-core's CAPsMAN (WLAN_GROUP), routed like every other device; the customer
-    # port is in the first WLAN's VLAN, which goes to lab-core over VXLAN like the WLANs. Its
-    # 802.11ac radios can't tag the WLANs' VLANs with wifi-qcom-ac, so they run `wireless`
-    # (`wlan<N>`), as a CAP of the legacy CAPsMAN
-    "lab-wap": ("RBwAPG-5HacD2HnD", 6, {
-        "ether1": {"label": "NP2", "ip": ["192.168.101.18/30"],
-                   "tags": ["ospf"]},
-        "ether2": {"label": "Kunde", "vlan": "lab-wlan"},
+    # a CAP of lab-np2's legacy CAPsMAN: its 802.11ac radios can't tag the WLAN's VLAN with
+    # wifi-qcom-ac, so they run `wireless` (`wlan<N>`)
+    "lab-wap": ("RBwAPG-5HacD2HnD", 6, {}, {
+        "ether1": {"ip": ["192.168.101.15/31"], "tags": ["ospf"], "poe_mode": "pd"},
+        "ether2": {"label": "Kunde"},
         "wlan1": {"type": "ieee802.11n"},
         "wlan2": {"type": "ieee802.11ac"},
     }),
-    # older APs of the WLAN (RouterOS `wireless` package): CAPs of the legacy CAPsMAN on
-    # lab-core; they forward their clients themselves, into the VXLAN to lab-core
-    "lab-ap1": ("RBSXTG-5HPacD", 7, {
-        "ether1": {"label": "NP1", "ip": ["192.168.101.22/30"],
-                   "tags": ["ospf"]},
-        "wlan1": {"type": "ieee802.11ac"},
+    "lab-hex": ("RB750Gr3", 9, {}, {
+        "ether1": {"label": "np2", "ip": ["192.168.101.30/30"], "tags": ["ospf"],
+                   "poe_mode": "pd"},
+        "ether3": {"ip": ["192.168.101.1/29"], "tags": ["ospf"]},
     }),
-    "lab-ap2": ("RB912UAG-2HPnD", 8, {
-        "ether1": {"label": "NP2", "ip": ["192.168.101.26/30"],
-                   "tags": ["ospf"]},
-        "wlan1": {"type": "ieee802.11n"},
-        # 5 GHz card in the miniPCIe slot
-        "wlan2": {"type": "ieee802.11a"},
+    # a CRS1xx: the customer VLANs go into its switch tables, ether4 carries both tagged
+    "lab-crs125": ("CRS125-24G-1S", 4, {}, {
+        "ether1": {"ip": ["192.168.101.9/31"], "tags": ["ospf"], "poe_mode": "pd"},
+        "ether2": {"vlan": "lab-kunde-301"},
+        "ether3": {"vlan": "lab-kunde-302"},
+        "ether4": {"tagged": ["lab-kunde-301", "lab-kunde-302"]},
+    }),
+    "lab-crs226": ("CRS226-24G-2S+", 10, {}, {
+        "ether1": {"ip": ["192.168.101.34/30"], "tags": ["ospf"]},
+    }),
+    # the radio link, bridge devices in lab-hex' and lab-np2's segment
+    "lab-sxt-a": ("SXT G-5HPacD r2", 1, {}, {
+        "bridge": {"type": "bridge", "ip": ["192.168.101.3/29"], "tags": ["ospf"]},
+        "ether1": {"bridge": "bridge"},
+        "wlan1": {"type": "ieee802.11ac", "bridge": "bridge", "rf_role": "ap", "tx_power": 5},
+    }),
+    "lab-sxt-b": ("SXT G-5HPacD r2", 2, {}, {
+        "bridge": {"type": "bridge", "ip": ["192.168.101.4/29"], "tags": ["ospf"]},
+        "ether1": {"bridge": "bridge", "poe_mode": "pd"},
+        "wlan1": {"type": "ieee802.11ac", "bridge": "bridge", "rf_role": "station",
+                  "tx_power": 5},
     }),
 }
-# interfaces of an earlier lab layout, deleted
-REMOVED_INTERFACES = [("lab-wap", "lan"), ("lab-wap", "wifi1"), ("lab-wap", "wifi2")]
-# VLAN groups (with their VXLAN VNI) and their VLANs: name -> vid
-VLAN_GROUPS = {"lab-wlan": {"vni": 1, "vlans": {"lab-wlan": 104, "lab-gast": 105}}}
+# VLAN groups (with their VXLAN VNI, if any) and their VLANs: name -> vid; the provisioner
+# knows a VLAN only through its group
+VLAN_GROUPS = {
+    "lab-wlan": {"vni": 1, "vlans": {"lab-wlan": 104}},
+    "lab-kunden": {"vni": None, "vlans": {"lab-kunde-301": 301, "lab-kunde-302": 302}},
+}
 # Wireless LAN Group: controller, its APs (device custom field wlan_group) and WLANs
-WLAN_GROUP = {"name": "lab-wlan", "controller": "lab-core", "aps": ["lab-wap", "lab-ap1", "lab-ap2"],
-              "wlans": [{"ssid": "lab-wlan", "psk": "lab-wlan-preshared-key", "vlan": "lab-wlan"},
-                        {"ssid": "lab-gast", "psk": "lab-gast-preshared-key", "vlan": "lab-gast"}]}
+WLAN_GROUP = {"name": "lab-wlan", "controller": "lab-np2", "aps": ["lab-wap"],
+              "wlans": [{"ssid": "lab-wlan", "vlan": "lab-wlan"}]}
+RADIO_LINK = {"a": ("lab-sxt-a", "wlan1"), "b": ("lab-sxt-b", "wlan1"), "ssid": "lab-link-2"}
 CABLES = [
-    (("lab-core", "sfp-sfpplus1"), ("lab-np1", "sfp-sfpplus1")),
-    (("lab-core", "sfp-sfpplus2"), ("lab-np2", "sfp-sfpplus1")),
-    (("lab-np1", "ether1"), ("lab-sxt-a", "ether1")),
-    (("lab-np2", "ether1"), ("lab-sxt-b", "ether1")),
-    (("lab-np2", "ether2"), ("lab-wap", "ether1")),
-    (("lab-np1", "ether2"), ("lab-ap1", "ether1")),
-    (("lab-np2", "ether3"), ("lab-ap2", "ether1")),
+    (("lab-np2", "ether3"), ("lab-wap", "ether1")),
+    (("lab-np2", "ether5"), ("lab-hex", "ether1")),
+    (("lab-np2", "ether7"), ("lab-crs125", "ether1")),
+    (("lab-np2", "ether8"), ("lab-crs226", "ether1")),
+    (("lab-np2", "ether13"), ("lab-sxt-b", "ether1")),
+    (("lab-hex", "ether3"), ("lab-sxt-a", "ether1")),
 ]
-PREFIXES = [
-    "192.168.100.0/26", "192.168.101.0/30", "192.168.101.4/30", "192.168.101.8/29",
-    "192.168.103.0/24", "192.168.101.16/30", "192.168.101.20/30", "192.168.101.24/30",
-    "192.168.104.0/24", "192.168.105.0/24", V6.format("8000::/64"), V6.format("9000::/64"),
-    V6.format("9001::/64"), V6.format("9002::/64"),
+# prefixes: network -> extra fields; the pools carry the tags the helpers take them by
+PREFIXES = {
+    "192.168.100.0/26": {"tags": ["loopback"], "is_pool": True},
+    V6.format("8000::/64"): {"tags": ["loopback"], "is_pool": True},
+    "192.168.101.0/24": {"tags": ["transfer"], "is_pool": True},
+    "192.168.101.0/29": {}, "192.168.101.8/31": {}, "192.168.101.14/31": {},
+    "192.168.101.28/30": {}, "192.168.101.32/30": {},
+    "172.17.1.80/30": {},
+    "192.168.112.0/24": {},
+    # the site's customer networks, which „Kunden-Netz“ takes from (backend/tests/lab_helpers.rs)
+    "192.168.102.0/23": {"site": True}, V6.format("9000::/56"): {"site": True},
+}
+# what the lab's addresses come from; a new address outside them holds the automatic rollout
+AGGREGATES = ["192.168.0.0/16", V6.format("8000::/50")]
+# what the provisioner reads, whose changes start a round of the automatic rollout
+# (docs/deployment.md, „Webhook aus NetBox“)
+WEBHOOK_OBJECTS = [
+    "dcim.site", "dcim.device", "dcim.interface", "dcim.cable", "dcim.frontport",
+    "dcim.rearport", "dcim.macaddress", "ipam.ipaddress", "ipam.prefix", "ipam.aggregate",
+    "ipam.iprange", "ipam.vlan", "ipam.vlangroup", "ipam.service", "wireless.wirelesslan",
+    "wireless.wirelesslangroup", "wireless.wirelesslink", "extras.configcontext",
+    "tenancy.tenant", "circuits.circuittermination",
 ]
 
 
@@ -187,8 +245,6 @@ def interface_type(name, fields):
         return fields["type"]
     if name == "lo":
         return "virtual"
-    if name.startswith("sfp28-"):
-        return "25gbase-x-sfp28"
     if name.startswith("sfp-sfpplus"):
         return "10gbase-x-sfpp"
     return "1000base-t"
@@ -197,13 +253,13 @@ def interface_type(name, fields):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://127.0.0.1:8001")
-    here = pathlib.Path(__file__).resolve().parent
-    parser.add_argument("--token-file", default=here.parent.parent / ".lab-netbox" / "api-token")
+    parser.add_argument("--token-file", default=LAB / "api-token")
     args = parser.parse_args()
     nb = NetBox(args.url, pathlib.Path(args.token_file).read_text().strip())
 
-    tags = {slug: nb.ensure("extras/tags", {"slug": slug}, {"name": slug})["id"]
-            for slug in ["ospf", "dhcp", "dhcp-client", "nat"]}
+    import_customizations(nb)
+    tags = {tag["slug"]: tag["id"] for tag in nb.call("GET", "extras/tags",
+                                                      query={"limit": 1000})["results"]}
     nb.ensure("ipam/roles", {"slug": "dhcp"}, {"name": "dhcp"})
     platform = nb.ensure("dcim/platforms", {"slug": "routeros"}, {"name": "routeros"})["id"]
     region = nb.ensure("dcim/regions", {"slug": "ch"}, {"name": "Schweiz"})["id"]
@@ -214,53 +270,66 @@ def main():
     nb.ensure("extras/config-contexts", {"name": "lab-dns"},
               {"weight": 1000, "tenants": [tenant],
                "data": {"dns_servers": ["172.16.1.4", "fd7e:907d:34ab::4"]}})
+    # NetBox changes reach the lab by themselves (lab-np2 aside), which lab_helpers.rs waits for
     site = nb.ensure("dcim/sites", {"slug": "lab"},
-                     {"name": "Lab", "region": region, "tenant": tenant, "status": "active"})["id"]
+                     {"name": "Lab", "region": region, "tenant": tenant, "status": "active",
+                      "custom_fields": {"auto_rollout": True}})["id"]
     manufacturer = nb.ensure("dcim/manufacturers", {"slug": "mikrotik"}, {"name": "MikroTik"})["id"]
     role = nb.ensure("dcim/device-roles", {"slug": "router"}, {"name": "Router", "color": "2196f3"})["id"]
-    for prefix in PREFIXES:
-        nb.ensure("ipam/prefixes", {"prefix": prefix}, {"tenant": tenant, "status": "active"})
+    # what seed-residents.py's devices without RouterOS are
+    nb.ensure("dcim/device-roles", {"slug": "client"}, {"name": "Client", "color": "9e9e9e"})
+    generic = nb.ensure("dcim/manufacturers", {"slug": "generic"}, {"name": "Generic"})["id"]
+    nb.ensure("dcim/device-types", {"slug": "generic"}, {"model": "Generic",
+                                                         "manufacturer": generic})
+    rir = nb.ensure("ipam/rirs", {"slug": "lab"}, {"name": "Lab", "is_private": True})["id"]
+    for aggregate in AGGREGATES:
+        nb.ensure("ipam/aggregates", {"prefix": aggregate}, {"rir": rir})
+    for prefix, extra in PREFIXES.items():
+        values = {"tenant": tenant, "status": "active", "is_pool": extra.get("is_pool", False),
+                  "tags": [tags[t] for t in extra.get("tags", [])]}
+        if extra.get("site"):
+            values |= {"scope_type": "dcim.site", "scope_id": site}
+        nb.ensure("ipam/prefixes", {"prefix": prefix}, values)
 
     vlans = {}
     for group_name, group in VLAN_GROUPS.items():
         vlan_group = nb.ensure("ipam/vlan-groups", {"slug": group_name},
-                               {"name": group_name, "custom_fields": {"vxlan_vni": group["vni"]}})
+                               {"name": group_name,
+                                "custom_fields": {"vxlan_vni": group["vni"]}})["id"]
         for vlan_name, vid in group["vlans"].items():
-            vlans[vlan_name] = nb.ensure("ipam/vlans", {"group_id": vlan_group["id"], "vid": vid},
+            vlans[vlan_name] = nb.ensure("ipam/vlans", {"group_id": vlan_group, "vid": vid},
                                          {"name": vlan_name, "tenant": tenant,
                                           "status": "active"})["id"]
 
-    for device_name, name in REMOVED_INTERFACES:
-        found = nb.call("GET", "dcim/interfaces", query={"device": device_name, "name": name})
-        for interface in found["results"]:
-            nb.call("DELETE", f"dcim/interfaces/{interface['id']}")
-
     interfaces = {}
-    for device_name, (model, loopback, ports) in DEVICES.items():
-        device_type = nb.ensure("dcim/device-types", {"slug": model.lower().replace("+", "-plus")},
+    for device_name, (model, loopback, fields, ports) in DEVICES.items():
+        device_type = nb.ensure("dcim/device-types",
+                                {"slug": model.lower().replace("+", "-plus").replace(" ", "-")},
                                 {"model": model, "manufacturer": manufacturer})["id"]
         device = nb.ensure("dcim/devices", {"name": device_name},
                            {"device_type": device_type, "role": role, "site": site,
-                            "tenant": tenant, "platform": platform, "status": "active"})["id"]
+                            "tenant": tenant, "platform": platform, "status": "active",
+                            "custom_fields": fields})["id"]
         ports = {"lo": {"ip": [V4_LOOPBACK.format(loopback), V6.format(f"8000::{loopback}/128")]},
                  **ports}
         # bridges first, so that their members can refer to them
-        for name, fields in sorted(ports.items(), key=lambda p: p[1].get("type") != "bridge"):
-            values = {"type": interface_type(name, fields), "label": fields.get("label", ""),
-                      "tags": [tags[t] for t in fields.get("tags", [])]}
+        for name, port in sorted(ports.items(), key=lambda p: p[1].get("type") != "bridge"):
+            values = {"type": interface_type(name, port), "label": port.get("label", ""),
+                      "tags": [tags[t] for t in port.get("tags", [])]}
             # also clears a bridge the interface is no longer in
-            values["bridge"] = (interfaces[(device_name, fields["bridge"])]
-                                if "bridge" in fields else None)
-            # also clears a VLAN the interface is no longer in
-            values["mode"] = "access" if "vlan" in fields else None
-            values["mtu"] = fields.get("mtu")
-            values["untagged_vlan"] = vlans[fields["vlan"]] if "vlan" in fields else None
-            for key in ["poe_mode", "rf_role"]:
-                if key in fields:
-                    values[key] = fields[key]
+            values["bridge"] = (interfaces[(device_name, port["bridge"])]
+                                if "bridge" in port else None)
+            # also clears VLANs the interface is no longer in
+            values["mode"] = ("tagged" if "tagged" in port else
+                              "access" if "vlan" in port else None)
+            values["untagged_vlan"] = vlans[port["vlan"]] if "vlan" in port else None
+            values["tagged_vlans"] = [vlans[v] for v in port.get("tagged", [])]
+            for key in ["poe_mode", "rf_role", "tx_power"]:
+                if key in port:
+                    values[key] = port[key]
             interface = nb.ensure("dcim/interfaces", {"device_id": device, "name": name}, values)
             interfaces[(device_name, name)] = interface["id"]
-            for address in fields.get("ip", []):
+            for address in port.get("ip", []):
                 ip = nb.ensure("ipam/ip-addresses", {"address": address},
                                {"tenant": tenant, "status": "active",
                                 "assigned_object_type": "dcim.interface",
@@ -280,17 +349,15 @@ def main():
                 "status": "connected",
             })
 
-    psk = "lab-link-preshared-key"
-    link = nb.call("GET", "wireless/wireless-links",
-                   query={"interface_a_id": interfaces[("lab-sxt-a", "wlan1")]})["results"]
-    values = {"interface_a": interfaces[("lab-sxt-a", "wlan1")],
-              "interface_b": interfaces[("lab-sxt-b", "wlan1")], "ssid": "lab-link",
-              "status": "connected", "auth_type": "wpa-personal", "auth_psk": psk,
-              "tenant": tenant}
+    a, b = interfaces[RADIO_LINK["a"]], interfaces[RADIO_LINK["b"]]
+    link = nb.call("GET", "wireless/wireless-links", query={"interface_a_id": a})["results"]
+    values = {"interface_a": a, "interface_b": b, "ssid": RADIO_LINK["ssid"],
+              "status": "connected", "auth_type": "wpa-personal", "tenant": tenant}
     if link:
         nb.call("PATCH", f"wireless/wireless-links/{link[0]['id']}", values)
     else:
-        nb.call("POST", "wireless/wireless-links", values)
+        nb.call("POST", "wireless/wireless-links",
+                {**values, "auth_psk": psk(RADIO_LINK["ssid"], "lab-link-preshared-key")})
     devices = {d["name"]: d["id"] for d in nb.call("GET", "dcim/devices",
                                                    query={"limit": 1000})["results"]}
     group = nb.ensure("wireless/wireless-lan-groups", {"slug": WLAN_GROUP["name"]},
@@ -299,10 +366,24 @@ def main():
     for ap in WLAN_GROUP["aps"]:
         nb.ensure("dcim/devices", {"name": ap}, {"custom_fields": {"wlan_group": group["id"]}})
     for wlan in WLAN_GROUP["wlans"]:
-        nb.ensure("wireless/wireless-lans", {"ssid": wlan["ssid"]},
-                  {"group": group["id"], "status": "active", "tenant": tenant,
-                   "auth_type": "wpa-personal", "auth_psk": wlan["psk"],
-                   "vlan": vlans[wlan["vlan"]] if "vlan" in wlan else None})
+        values = {"group": group["id"], "status": "active", "tenant": tenant,
+                  "auth_type": "wpa-personal", "vlan": vlans[wlan["vlan"]]}
+        found = nb.call("GET", "wireless/wireless-lans", query={"ssid": wlan["ssid"]})["results"]
+        if not found:
+            values["auth_psk"] = psk(wlan["ssid"], f"{wlan['ssid']}-preshared-key")
+        nb.ensure("wireless/wireless-lans", {"ssid": wlan["ssid"]}, values)
+    # the lab provisioner (local/lab/run-provisioner.sh), signed with make-config.sh's secret
+    secret = LAB / "webhook-secret"
+    if secret.is_file():
+        webhook = nb.ensure("extras/webhooks", {"name": "provisioner"},
+                            {"payload_url": "http://127.0.0.1:8082/netbox-webhook",
+                             "http_method": "POST", "http_content_type": "application/json",
+                             "secret": secret.read_text().strip()})["id"]
+        nb.ensure("extras/event-rules", {"name": "provisioner"},
+                  {"object_types": WEBHOOK_OBJECTS,
+                   "event_types": ["object_created", "object_updated", "object_deleted"],
+                   "action_type": "webhook", "action_object_type": "extras.webhook",
+                   "action_object_id": webhook, "enabled": True})
     print("lab modeled:", ", ".join(DEVICES))
 
 

@@ -5,7 +5,7 @@ The owner group „Anwohner“ with the owners „Familie Meier“ (NetBox user 
 „Huber AG“ (`huber`), named like the Keycloak users of local/keycloak/realm.json. Meier has
 lab-wap, the port ether3 of lab-crs125, the port ether3 of lab-np2 lab-wap hangs at (to take
 it off its link and link it again) and the VLAN lab-wlan with its WLAN, Huber the port
-ether4 of lab-crs125 and the VLAN lab-gast. Ownership changes no device's configuration.
+ether4 of lab-crs125 and the VLAN lab-kunde-302. Ownership changes no device's configuration.
 
 Each has a socket in its flat: a wall device (`wohnung-<user>`) with a front port, whose rear
 port is cabled to a port of `lab-keller-switch` with the resident's VLAN untagged; Meier's
@@ -49,7 +49,7 @@ RESIDENTS = {
         "socket": {"label": "Büro", "switch_port": "ether2", "plugged": None},
         "devices": [],
         "ports": [("lab-crs125", "ether4")],
-        "vlans": ["lab-gast"],
+        "vlans": ["lab-kunde-302"],
     },
 }
 

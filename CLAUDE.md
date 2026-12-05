@@ -1602,7 +1602,13 @@ configuration and without the scheduler. The scheduler switching back by itself 
 lab-ap1 (provisioner stopped during the update's reboot: back on the old partition with its
 configuration, the watchers' watchdogs restored by their safety net).
 
-`local/` runs the lab: `netbox/` (NetBox + `seed-lab.py`), `keycloak/` (realm `lab` on
+`local/` runs the lab: `netbox/` (NetBox + `seed-lab.py`, which models the lab as its devices
+were on 2026-12-05, imports `docs/netbox-import/` and sets the webhook of the automatic rollout,
+which the site has, lab-np2 aside; the WLAN keys from the ignored `.lab-netbox/psk-<ssid>`),
+`lab/tunnel.sh` (one SSH session to lab-np2 forwarding its SOCKS, API and SSH to local ports, to
+its loopback, which the SOCKS access takes; `make-config.sh` with `LAB_TUNNEL=1` then points the
+config at them: a sandbox lets only `/usr/bin/ssh` reach the lab, by name, never a freshly built
+binary), `keycloak/` (realm `lab` on
 `localhost:8180`, admin/admin), `lab/make-config.sh` (the lab devices' password comes from the
 ignored `.lab-netbox/device-password`, never put it in the repo) + `lab/run-provisioner.sh`
 (builds frontend and binary, serves on :8082; the lab config lets the helpers write to the lab
@@ -1616,6 +1622,12 @@ through a tunnel to the entry like the provisioner: `ensure_factory_image` gives
 an untouched image of a `ChrRelease` (`CHR`, or `CHR_OLDER` to update from), `start_node` boots
 it without waiting for the API, and `mac_of(node, slot)` is the MAC of a cabled NIC (slot 0 keeps
 QEMU's, the golden image's dhcp-client is bound to it).
+
+The lab speaks no OSPF with production: production routes the lab's networks (192.168.0.0/16,
+2a02:16a:fe00:8000::/50) statically to lab-np2's e15, and lab-np2 has static
+defaults back (`comment=uplink`, by hand; the provisioner leaves `/ip/route` alone), which it
+gives the lab (`propagate_default_route`). Nothing the lab announces reaches production, so
+applies in the lab need no asking; never `ospf` or `nat` on e15.
 
 ## Code conventions
 

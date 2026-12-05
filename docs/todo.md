@@ -10,7 +10,7 @@ Aufwand grob: **S** Stunden, **M** ein bis zwei Tage, **L** mehr.
 Status: **offen**, **in Arbeit**.
 Spalte **Lab**: was im Lab zusätzlich nötig ist, bevor die Aufgabe live geprüft werden kann
 (Stand 2026-11-28); „–“: nichts. Das Lab heute: lab-np2 (CRS318, Management-Proxy mit dem Uplink,
-rollt von Hand aus), lab-wap (wAP ac), lab-hex, lab-crs125, lab-crs226, die Funkstrecke
+rollt von Hand aus; seit 2026-12-05 ohne OSPF zur Produktion, die das Lab statisch routet), lab-wap (wAP ac), lab-hex, lab-crs125, lab-crs226, die Funkstrecke
 lab-sxt-a/b (an lab-hex ether3 und lab-np2 ether13). Ein Netzteil reicht nicht für alle
 PoE-Geräte zugleich: neue PoE-Geräte brauchen eigene Speisung. In done.md hat die Spalte keinen Platz.
 

@@ -2,6 +2,8 @@
 # Writes the provisioner config for the lab to .lab-netbox/provisioner/config.yaml: the local
 # NetBox (local/netbox/run-netbox.sh) with its API token, the local Keycloak (with
 # LAB_OIDC=pocket-id the local Pocket-ID) and the lab credentials. Run the provisioner (or a backend example) with that directory as CWD.
+# With LAB_TUNNEL=1 the lab is reached through local/lab/tunnel.sh (its ports in the same
+# variables), lab-np2 at 127.0.0.1, which sees the provisioner at its own loopback.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 out="$root/.lab-netbox/provisioner"
@@ -29,8 +31,21 @@ for version in 1 2; do
   fi
 done
 ospf_auth_current="$(cat "$root/.lab-netbox/ospf-auth-current" 2>/dev/null || echo 1)"
-# the address lab-np2 sees this machine at; the devices behind it see lab-np2's
-own_address="$(python3 -c 'import socket; s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect(("172.17.1.82", 9)); print(s.getsockname()[0])')"
+if [ -n "${LAB_TUNNEL:-}" ]; then
+  # lab-np2 sees the tunnel's connections come from its loopback, in 192.168.0.0/16
+  own_network=""
+  proxy_address="127.0.0.1:${LAB_TUNNEL_SOCKS:-11080}"
+  proxy_ports="
+    ports:
+      api: ${LAB_TUNNEL_API:-18728}
+      ssh: ${LAB_TUNNEL_SSH:-10022}"
+else
+  # the address lab-np2 sees this machine at; the devices behind it see lab-np2's
+  own_address="$(python3 -c 'import socket; s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.connect(("172.17.1.82", 9)); print(s.getsockname()[0])')"
+  own_network=", \"$own_address/32\""
+  proxy_address="172.17.1.82:1080"
+  proxy_ports=""
+fi
 # the CAs of WebFig over HTTPS, made once: a root (www-root.pem, the browser's, from
 # /www-ca.crt) and the intermediate CA under it issuing the devices' certificates (www-ca.pem),
 # which the devices send along
@@ -71,16 +86,16 @@ $auth
   # the lab's entry point: everything behind lab-np2 is reached through its /ip socks
   management_proxy:
     device: lab-np2
-    address: 172.17.1.82:1080
+    address: $proxy_address
     user: provisioner
-    password: "$socks_password"
+    password: "$socks_password"$proxy_ports
   # the lab devices only carry what NetBox says, so the full reconciliation is wanted
   allow_apply: true
   # the channel the update preselects, as in production
   routeros_channel: long-term
   # the plain API answers only the provisioner: directly at lab-np2, through its SOCKS behind it
   # (over IPv6 if the device has an address there)
-  api_networks: [192.168.0.0/16, "2a02:16a:fe00:8000::/50", "$own_address/32"]
+  api_networks: [192.168.0.0/16, "2a02:16a:fe00:8000::/50"$own_network]
   www_ca:
     certificate: |
 $(pem "$root/.lab-netbox/www-ca.pem")
