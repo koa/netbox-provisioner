@@ -67,8 +67,10 @@ pub struct RunningNode {
 }
 
 impl RunningNode {
+    /// Waits up to 2 min for the boot: a CHR alone answered after 18 s, but with three tests'
+    /// VMs booting at once without KVM (a sandbox, 2026-12-05) 30 s were too few.
     pub async fn connect_api(&self, password: &str) -> anyhow::Result<Session> {
-        connect_api_with_retry(self.api_port, password, Duration::from_secs(30))
+        connect_api_with_retry(self.api_port, password, Duration::from_secs(120))
             .await
             .map_err(|e| e.context(format!("connecting to node {:?}", self.name)))
     }
