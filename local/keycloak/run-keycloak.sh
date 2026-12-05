@@ -28,5 +28,8 @@ mkdir -p "$home/data/import"
 cp "$here/realm.json" "$home/data/import/realm.json"
 export JAVA_HOME="$java" PATH="$java/bin:$PATH" KC_HOME_DIR="$home"
 export KC_BOOTSTRAP_ADMIN_USERNAME=admin KC_BOOTSTRAP_ADMIN_PASSWORD=admin
+# a plain IPv4 socket: Java binds 127.0.0.1 as ::ffff:127.0.0.1 otherwise, which a sandbox
+# refused ("Port already bound: 8180: Permission denied")
+export JAVA_OPTS_APPEND="${JAVA_OPTS_APPEND:-} -Djava.net.preferIPv4Stack=true"
 exec "$home/bin/.kc.sh-wrapped" start-dev --http-port 8180 --http-host 127.0.0.1 \
   --hostname http://localhost:8180 --import-realm --db dev-mem

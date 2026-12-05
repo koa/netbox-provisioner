@@ -7,6 +7,9 @@
 #   local/netbox/run-netbox.sh manage … run a NetBox management command
 set -euo pipefail
 export USER="${USER:-$(id -un)}"
+# the role initdb creates and every client logs in as, also where USER isn't the login name
+# (a sandbox with USER=10001)
+export PGUSER="$USER"
 here="$(cd "$(dirname "$0")" && pwd)"
 export LAB_NETBOX_DATA="${LAB_NETBOX_DATA:-$here/../../.lab-netbox}"
 export LAB_REDIS_PORT="${LAB_REDIS_PORT:-6380}"
@@ -30,17 +33,16 @@ pg="$LAB_NETBOX_DATA/pg"
 socket="$LAB_NETBOX_DATA/pg-socket"
 mkdir -p "$socket"
 if [ ! -d "$pg" ]; then
-  initdb -D "$pg" -A trust -U "$USER" >/dev/null
+  # UTF-8 whatever the locale (a C locale gives SQL_ASCII, which NetBox refuses)
+  initdb -D "$pg" -A trust -U "$USER" -E UTF8 --locale=C >/dev/null
 fi
-pg_ctl -D "$pg" -o "-k $socket -c listen_addresses=''" -l "$LAB_NETBOX_DATA/pg.log" -w start
+# mmap: a sandbox may deny POSIX shared memory ("could not open shared memory segment")
+pg_ctl -D "$pg" -o "-k $socket -c listen_addresses='' -c dynamic_shared_memory_type=mmap" -l "$LAB_NETBOX_DATA/pg.log" -w start
 redis-server --port "$LAB_REDIS_PORT" --bind 127.0.0.1 --save '' --daemonize yes \
   --logfile "$LAB_NETBOX_DATA/redis.log"
-# sends the webhooks (the provisioner's automatic rollout); in a process group of its own, which
-# the cleanup stops as a whole (`netbox` is a wrapper, the worker its child)
-setsid netbox rqworker high default low >"$LAB_NETBOX_DATA/rqworker.log" 2>&1 &
-rqworker=$!
+rqworker=""
 cleanup() {
-  kill -- "-$rqworker" 2>/dev/null || true
+  [ -n "$rqworker" ] && kill -- "-$rqworker" 2>/dev/null || true
   redis-cli -p "$LAB_REDIS_PORT" shutdown nosave >/dev/null 2>&1 || true
   pg_ctl -D "$pg" -m fast stop >/dev/null 2>&1 || true
 }
@@ -51,6 +53,12 @@ if ! psql -h "$socket" -d postgres -tAc "select 1 from pg_database where datname
 fi
 netbox migrate --no-input >"$LAB_NETBOX_DATA/migrate.log"
 netbox collectstatic --no-input >/dev/null
+# sends the webhooks (the provisioner's automatic rollout), only once the database is migrated:
+# started before, on a new database, it died at once ("relation core_job does not exist"); in a
+# process group of its own, which the cleanup stops as a whole (`netbox` is a wrapper, the
+# worker its child)
+setsid netbox rqworker high default low >"$LAB_NETBOX_DATA/rqworker.log" 2>&1 &
+rqworker=$!
 if [ ! -s "$LAB_NETBOX_DATA/api-token" ]; then
   netbox shell -c "
 from users.models import User, Token

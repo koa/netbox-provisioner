@@ -22,4 +22,5 @@ flock 9
 # the binary keeps running; the lock is for the build only
 exec 9>&-
 cd "$root/.lab-netbox/provisioner"
-LOG_LEVEL="${LOG_LEVEL:-info}" exec "$root/target/debug/binary"
+# where cargo built it (CARGO_TARGET_DIR, else the workspace's target)
+LOG_LEVEL="${LOG_LEVEL:-info}" exec "${CARGO_TARGET_DIR:-$root/target}/debug/binary"
