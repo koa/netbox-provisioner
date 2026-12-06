@@ -756,6 +756,16 @@ div.diff-view > .pf-v6-c-tabs {
     --pf-v6-c-tabs__item--PaddingInlineStart: 0;
     --pf-v6-c-tabs__item--PaddingInlineEnd: 0;
 }
+/* the changes in words, those needing a closer look first (components/diff_view.rs) */
+div.diff-summary h4.diff-in-words-title {
+    margin-block: var(--pf-t--global--spacer--md) var(--pf-t--global--spacer--xs);
+    font-size: var(--pf-t--global--font--size--body--default);
+}
+div.diff-summary ul.diff-in-words {
+    margin: 0;
+    padding-inline-start: var(--pf-t--global--spacer--lg);
+    overflow-wrap: anywhere;
+}
 p.diff-hint {
     font-size: smaller;
     color: var(--pf-t--global--text--color--subtle);

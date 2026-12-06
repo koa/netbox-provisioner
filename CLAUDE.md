@@ -370,7 +370,11 @@ a comment). Nothing runs the script back, the fallback loads the backup; CHR tes
 `the_script_back_undoes_an_apply`. The frontend shows it wherever a diff is in PatternFly
 tabs: summary by table, fields (one table, each entry a `tbody` under its head, so the columns
 line up), script, way back (`components::diff_view`, the fragment `types::CfgDiff`); the site
-check shows the summary inline and the rest in a modal („Details“, `summary=false`).
+check shows the summary inline and the rest in a modal („Details“, `summary=false`). The
+summary words every entry too (E13: the table's German noun, `i18n::diff_view::noun`, else its
+path), those needing a closer look first: which do is the backend's, `EntryChange.concern`
+(`DiffConcern::of`: an address or static lease removed, OSPF, a bridge port), the frontend only
+counts and marks them.
 
 `device/site_diff.rs` is the site page's „Abweichung von NetBox“ (`Mutation.diffSite`,
 `components::site::site_diff`): a job of the site (`job::start_site`, `JobSubject::Site`; a site's

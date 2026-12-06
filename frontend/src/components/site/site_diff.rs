@@ -387,7 +387,7 @@ fn read_view(read: &Read, ondetails: Callback<yew::MouseEvent>) -> Html {
         Read::Failed(problem) => line(t::unreadable(&problem.text())),
         Read::Done(diff) if total(&diff.tables) == 0 => line(t::IN_LINE.into()),
         Read::Done(diff) => html! {<>
-            {summary_line(&diff.tables)}
+            {summary_line(diff)}
             <Button variant={ButtonVariant::InlineLink} onclick={ondetails}>
                 {t::DETAILS}
             </Button>

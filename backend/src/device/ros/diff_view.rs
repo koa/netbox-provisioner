@@ -57,6 +57,37 @@ pub struct EntryChange {
     /// of one entry or an entry the add makes
     pub entry: Option<Box<str>>,
     pub fields: Box<[DiffField]>,
+    /// why it needs a closer look, if it does
+    pub concern: Option<DiffConcern>,
+}
+
+/// Why a change needs a closer look before applying (E13): it may cut the way to the device or
+/// to what is behind it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Enum)]
+pub enum DiffConcern {
+    /// an IPv4 or IPv6 address removed: the device or a network may no longer be reached
+    RemovesAddress,
+    /// a static DHCP lease removed: its client gets another address
+    RemovesLease,
+    /// anything of OSPF: a neighbor may be lost, and the routes over it
+    Ospf,
+    /// a bridge port: what is behind the port changes its network
+    BridgePort,
+}
+
+impl DiffConcern {
+    /// The concern of a change of `kind` to an entry of `table`.
+    pub fn of(table: &str, kind: EntryChangeKind) -> Option<DiffConcern> {
+        match (table, kind) {
+            ("ip/address" | "ipv6/address", EntryChangeKind::Remove) => {
+                Some(DiffConcern::RemovesAddress)
+            }
+            ("ip/dhcp-server/lease", EntryChangeKind::Remove) => Some(DiffConcern::RemovesLease),
+            (table, _) if table.starts_with("routing/ospf") => Some(DiffConcern::Ospf),
+            ("interface/bridge/port", _) => Some(DiffConcern::BridgePort),
+            _ => None,
+        }
+    }
 }
 
 /// RouterOS' bytes as text (Latin-1, as the script writes them).
@@ -155,8 +186,10 @@ pub fn entry_changes(mutations: &[ResourceMutation]) -> Box<[EntryChange]> {
                     Box::default(),
                 ),
             };
+            let table = text(mutation.resource);
             EntryChange {
-                table: text(mutation.resource),
+                concern: DiffConcern::of(&table, kind),
+                table,
                 kind,
                 entry,
                 fields,

@@ -84,6 +84,31 @@ fn entries_name_the_values_before_and_after() {
     assert_eq!(entries[3].fields[0].before.as_deref(), Some("old"));
 }
 
+/// The removed address and the bridge port need a closer look; the renamed port and the
+/// identity don't (E13).
+#[test]
+fn removed_addresses_and_bridge_ports_are_concerns() {
+    let concerns = entry_changes(&mutations())
+        .iter()
+        .map(|entry| entry.concern)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        concerns,
+        [
+            None,
+            Some(DiffConcern::RemovesAddress),
+            Some(DiffConcern::BridgePort),
+            None
+        ]
+    );
+    assert_eq!(
+        DiffConcern::of("routing/ospf/interface-template", EntryChangeKind::Set),
+        Some(DiffConcern::Ospf)
+    );
+    // an address added cuts nothing
+    assert_eq!(DiffConcern::of("ip/address", EntryChangeKind::Add), None);
+}
+
 /// The way back runs the other way: the add removed, the removal added again, the renamed
 /// port found by its new name and given its old name and comment back.
 #[test]

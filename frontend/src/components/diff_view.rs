@@ -2,11 +2,15 @@
 //! site check): its summary by table, the changed fields, the script and the script back; not
 //! what is shown around it.
 use crate::{
-    graphql::authenticated::types::{CfgDiff, EntryChange, TableChanges},
+    graphql::authenticated::types::{
+        CfgDiff, DiffConcern, EntryChange, EntryChangeKind, TableChanges,
+    },
     i18n::diff,
 };
 use i18n::diff_view as t;
-use patternfly_yew::prelude::{CodeBlock, CodeBlockCode, Tab, Tabs};
+use patternfly_yew::prelude::{
+    CodeBlock, CodeBlockCode, Color, ExpandableSection, Label, Tab, Tabs,
+};
 use yew::{Html, Properties, function_component, html, html_nested, use_state};
 
 #[derive(Debug, Clone, PartialEq, Properties)]
@@ -43,7 +47,7 @@ pub fn DiffView(props: &DiffViewProps) -> Html {
     let mut tabs = Vec::new();
     if props.summary {
         tabs.push(html_nested! {
-            <Tab<View> index={View::Summary} title={t::SUMMARY}>{summary(&diff.tables)}</Tab<View>>
+            <Tab<View> index={View::Summary} title={t::SUMMARY}>{summary(diff)}</Tab<View>>
         });
     }
     tabs.push(html_nested! {
@@ -75,49 +79,110 @@ pub fn total(tables: &[TableChanges]) -> u32 {
         .sum()
 }
 
-/// What needs a closer look: addresses and static leases removed, OSPF, bridge ports.
-fn closer_look(tables: &[TableChanges]) -> Vec<String> {
-    let removed = |names: &[&str]| {
-        tables
+/// What needs a closer look, by the entries' concerns (the backend's, `DiffConcern`): addresses
+/// and static leases removed, OSPF, bridge ports.
+fn closer_look(entries: &[EntryChange]) -> Vec<String> {
+    let count = |concern: DiffConcern| {
+        entries
             .iter()
-            .filter(|table| names.contains(&table.table.as_str()))
-            .map(|table| i64::from(table.removed))
-            .sum::<i64>()
+            .filter(|entry| entry.concern == Some(concern))
+            .count() as i64
     };
     let mut closer_look = Vec::new();
-    let addresses = removed(&["ip/address", "ipv6/address"]);
+    let addresses = count(DiffConcern::RemovesAddress);
     if addresses > 0 {
         closer_look.push(t::removes_addresses(addresses));
     }
-    let leases = removed(&["ip/dhcp-server/lease"]);
+    let leases = count(DiffConcern::RemovesLease);
     if leases > 0 {
         closer_look.push(t::removes_leases(leases));
     }
-    if tables.iter().any(|m| m.table.starts_with("routing/ospf")) {
+    if count(DiffConcern::Ospf) > 0 {
         closer_look.push(t::TOUCHES_OSPF.to_string());
     }
-    if tables.iter().any(|m| m.table == "interface/bridge/port") {
+    if count(DiffConcern::BridgePort) > 0 {
         closer_look.push(t::TOUCHES_BRIDGE_PORTS.to_string());
     }
     closer_look
 }
 
-/// The changes counted, what needs a closer look and each table's count.
-fn summary(tables: &[TableChanges]) -> Html {
-    let closer_look = closer_look(tables);
+/// How many lines of the changes in words show before the rest opens.
+const SHOWN_IN_WORDS: usize = 12;
+
+/// The changes counted, what needs a closer look, each table's count, and every change in
+/// words, those needing a closer look first and marked.
+fn summary(diff: &CfgDiff) -> Html {
+    let closer_look = closer_look(&diff.entries);
+    let mut entries = diff.entries.iter().collect::<Vec<_>>();
+    // stable: the script's order within each
+    entries.sort_by_key(|entry| entry.concern.is_none());
+    let rest = entries.split_off(entries.len().min(SHOWN_IN_WORDS));
+    let more = t::show_all(diff.entries.len());
     html! {
         <div class="diff-summary">
-            <strong>{t::changes(total(tables))}</strong>
+            <strong>{t::changes(total(&diff.tables))}</strong>
             { for closer_look.into_iter().map(|text| html!(<>{", "}<strong>{text}</strong></>)) }
-            <div>{diff::table_list(tables)}</div>
+            <div>{diff::table_list(&diff.tables)}</div>
+            if !entries.is_empty() {
+                <h4 class="diff-in-words-title">{t::IN_WORDS}</h4>
+                <ul class="diff-in-words">{ for entries.into_iter().map(in_words) }</ul>
+                if !rest.is_empty() {
+                    <ExpandableSection toggle_text_hidden={more.clone()} toggle_text_expanded={more}>
+                        <ul class="diff-in-words">{ for rest.into_iter().map(in_words) }</ul>
+                    </ExpandableSection>
+                }
+            }
         </div>
+    }
+}
+
+/// The fields naming an entry the script adds, which has no key yet: the first of them it has.
+const NAMING_FIELDS: [&str; 6] = ["name", "address", "interface", "comment", "ssid", "list"];
+
+/// One change in words, marked where it needs a closer look.
+fn in_words(entry: &EntryChange) -> Html {
+    let what = t::noun(&entry.table)
+        .map(str::to_string)
+        .unwrap_or_else(|| format!("/{}", entry.table));
+    let named = entry.entry.clone().or_else(|| {
+        NAMING_FIELDS.iter().find_map(|name| {
+            entry
+                .fields
+                .iter()
+                .find(|field| field.field == *name)
+                .and_then(|field| field.after.as_ref())
+                .map(|value| format!("{name}={value}"))
+        })
+    });
+    let fields = match entry.kind {
+        EntryChangeKind::Set => entry
+            .fields
+            .iter()
+            .map(|field| field.field.as_str())
+            .collect::<Vec<_>>(),
+        _ => Vec::new(),
+    };
+    let line = t::entry_line(
+        diff::word_kind(&entry.kind),
+        &what,
+        named.as_deref(),
+        &fields,
+    );
+    html! {
+        <li>
+            if entry.concern.is_some() {
+                <Label compact=true color={Color::Orange} label={t::CLOSER_LOOK}/>{" "}
+            }
+            {line}
+        </li>
     }
 }
 
 /// The summary in one line, as high as a line of text (the site check's rows): what doesn't
 /// fit ends in „…“ and is in the tooltip.
-pub fn summary_line(tables: &[TableChanges]) -> Html {
-    let closer_look = closer_look(tables);
+pub fn summary_line(diff: &CfgDiff) -> Html {
+    let tables = &diff.tables;
+    let closer_look = closer_look(&diff.entries);
     let list = diff::table_list(tables);
     let mut whole = t::changes(total(tables));
     for text in &closer_look {

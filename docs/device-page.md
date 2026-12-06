@@ -63,7 +63,13 @@ Von oben nach unten:
      Vorschau der Helfer und im Popup „Details“ von „Abweichung von NetBox“ der Site, dort ohne
      die Übersicht, die daneben steht): **Übersicht** zuerst, die
      Änderungen gezählt, je Tabelle hinzugefügt, geändert, entfernt, und was genauer anzusehen
-     ist (entfernte Adressen und statische Leases, OSPF, Bridge-Ports); **Felder**; **Skript**;
+     ist (entfernte Adressen und statische Leases, OSPF, Bridge-Ports); darunter **In Worten**
+     jede Änderung als Zeile („neu: Adresse address=192.168.102.1/24“, „geändert: Bridge
+     name=bridge (multicast-querier)“), die Tabelle mit ihrem deutschen Namen, ein Eintrag mit
+     dem Schlüssel des Skripts (ein neuer mit seinem ersten Namensfeld), eine Änderung mit den
+     Feldern, die sie setzt; die genauer anzusehenden zuerst und mit „genau ansehen“ markiert,
+     nach zwölf Zeilen der Rest aufklappbar. Was genauer anzusehen ist, sagt das Backend pro
+     Eintrag (`EntryChange.concern`, `DiffConcern`); **Felder**; **Skript**;
      **Zurück**, das Skript, das das Anwenden von
      Hand rückgängig machte (jede Änderung umgekehrt, die letzte zuerst: ein Neues entfernt
      über alle seine Felder, ein Entferntes mit seinen Feldern wieder angelegt, ein Geändertes

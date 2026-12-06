@@ -630,6 +630,18 @@ pub struct EntryChange {
     pub kind: EntryChangeKind,
     pub entry: Option<String>,
     pub fields: Vec<DiffField>,
+    pub concern: Option<DiffConcern>,
+}
+
+/// Why a change needs a closer look (`DiffConcern`).
+#[derive(cynic::Enum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DiffConcern {
+    RemovesAddress,
+    RemovesLease,
+    Ospf,
+    BridgePort,
+    #[cynic(fallback)]
+    Other,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
