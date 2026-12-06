@@ -13,7 +13,11 @@ fi
 # wasm-bindgen with "error writing JS loader file to stage dir: No such file or directory" and
 # went through the second time. The cause isn't known (not reproduced on purpose); a stale or
 # shared dist would fit. The second try stays, said in the log.
-exec 9>"$root/target/run-provisioner.lock"
+# in cargo's target dir (CARGO_TARGET_DIR, else the workspace's target), which a new checkout
+# doesn't have yet
+target="${CARGO_TARGET_DIR:-$root/target}"
+mkdir -p "$target"
+exec 9>"$target/run-provisioner.lock"
 flock 9
 "${nix[@]}" shell nixpkgs#trunk nixpkgs#dart-sass -c sh -c "
   cd '$root/frontend' && trunk clean &&
@@ -22,5 +26,4 @@ flock 9
 # the binary keeps running; the lock is for the build only
 exec 9>&-
 cd "$root/.lab-netbox/provisioner"
-# where cargo built it (CARGO_TARGET_DIR, else the workspace's target)
-LOG_LEVEL="${LOG_LEVEL:-info}" exec "${CARGO_TARGET_DIR:-$root/target}/debug/binary"
+LOG_LEVEL="${LOG_LEVEL:-info}" exec "$target/debug/binary"
