@@ -19,7 +19,8 @@
 //   top                     scroll everything back to the top
 //   shot:name               store a full-page PNG
 // The login page and the first page after it are always captured. The viewport is
-// VIEWPORT_WIDTH x VIEWPORT_HEIGHT (default 1440 x 1800); 390 is a phone.
+// VIEWPORT_WIDTH x VIEWPORT_HEIGHT (default 1440 x 1800); 390 is a phone. CHROMIUM names a
+// Chrome to take instead of playwright's (run.sh then builds none).
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 
@@ -29,7 +30,11 @@ const out = outIndex >= 0 ? args.splice(outIndex, 2)[1] : 'screenshots';
 const origin = process.env.PROVISIONER_URL ?? 'http://localhost:8082';
 fs.mkdirSync(out, { recursive: true });
 
-const browser = await chromium.launch();
+// without its zygote: in a sandbox denying namespaces it can't set up its own one and no tab
+// starts ("credentials.cc: Operation not permitted", "Zygote could not fork")
+const browser = await chromium.launch(process.env.CHROMIUM
+  ? { executablePath: process.env.CHROMIUM, args: ['--no-zygote'] }
+  : {});
 const page = await browser.newPage({ viewport: { width: Number(process.env.VIEWPORT_WIDTH ?? 1440), height: Number(process.env.VIEWPORT_HEIGHT ?? 1800) } });
 page.on('console', (m) => m.type() === 'error' && console.log('  console error:', m.text()));
 page.on('pageerror', (e) => console.log('  page error:', e.message));
