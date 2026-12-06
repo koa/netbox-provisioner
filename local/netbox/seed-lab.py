@@ -173,6 +173,8 @@ DEVICES = {
         "ether1": {"label": "np2", "ip": ["192.168.101.30/30"], "tags": ["ospf"],
                    "poe_mode": "pd"},
         "ether3": {"ip": ["192.168.101.1/29"], "tags": ["ospf"]},
+        # free, for the lab test of „Verbindung“ (backend/tests/lab_helpers.rs)
+        "ether5": {},
     }),
     # a CRS1xx: the customer VLANs go into its switch tables, ether4 carries both tagged
     "lab-crs125": ("CRS125-24G-1S", 4, {}, {
@@ -183,6 +185,9 @@ DEVICES = {
     }),
     "lab-crs226": ("CRS226-24G-2S+", 10, {}, {
         "ether1": {"ip": ["192.168.101.34/30"], "tags": ["ospf"]},
+        # free, for the lab tests of „Verbindung“ and „Kunden-Netz“
+        # (backend/tests/lab_helpers.rs)
+        "ether24": {},
     }),
     # the radio link, bridge devices in lab-hex' and lab-np2's segment
     "lab-sxt-a": ("SXT G-5HPacD r2", 1, {}, {
