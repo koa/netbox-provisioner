@@ -15,7 +15,7 @@ use crate::{
         device::interfaces::{
             live::{self, Live},
             rows::{self, Action, Task},
-            table::{action_buttons, state},
+            table::state,
         },
         findings::finding_list,
         helper_flow::HelperFlow,
@@ -122,7 +122,7 @@ impl Component for OpenSteps {
             OpenStepsMsg::Steps(steps) => self.steps = Some(steps.map(Rc::new)),
             OpenStepsMsg::Live(live) => self.live = live,
             OpenStepsMsg::Open(action, interface) => {
-                let title = ti::flow_title(action.label(), interface.as_deref());
+                let title = ti::flow_title(action.named_label(), interface.as_deref());
                 self.flow = Some((action, title));
             }
             OpenStepsMsg::Close => self.flow = None,
@@ -332,7 +332,7 @@ impl OpenSteps {
                                         if suggestions.is_empty() {
                                             <p>{t::SEE_INTERFACES}</p>
                                         } else {
-                                            {action_buttons(&suggestions, &on_action)}
+                                            {suggestion_buttons(&suggestions, &on_action)}
                                         }
                                     </li>
                                 }
@@ -430,8 +430,27 @@ fn step_view(steps: &Steps, step: &Step, on_open: &Callback<(Action, Option<Rc<s
             <span class="open-steps-where">{place}</span>
             {finding_list(&steps.netbox, &step.findings)}
             if let Some(action) = &step.action {
-                {action_buttons(std::slice::from_ref(action), &on_action)}
+                {suggestion_buttons(std::slice::from_ref(action), &on_action)}
             }
         </li>
+    }
+}
+
+/// The suggestions as buttons, the first primary, each naming its helper: without the row next
+/// to it „Lösungsvorschlag“ would say nothing.
+fn suggestion_buttons(actions: &[Action], on_action: &Callback<Action>) -> Html {
+    html! {
+        <div class="row-buttons">
+            { for actions.iter().enumerate().map(|(index, action)| {
+                let variant = if index == 0 {
+                    ButtonVariant::Primary
+                } else {
+                    ButtonVariant::Secondary
+                };
+                let (on_action, chosen) = (on_action.clone(), action.clone());
+                html!(<Button {variant} label={action.named_label()}
+                    onclick={Callback::from(move |_| on_action.emit(chosen.clone()))}/>)
+            }) }
+        </div>
     }
 }

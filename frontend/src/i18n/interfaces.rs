@@ -143,6 +143,14 @@ pub fn action(kind: Kind, helper: HelperKind) -> String {
     }
 }
 
+/// a suggestion shown without its row: the helper it opens
+pub fn suggestion_named(helper: HelperKind) -> String {
+    match helper {
+        HelperKind::NewDevice => "Neues Gerät anschliessen".to_string(),
+        other => other.to_string(),
+    }
+}
+
 /// the title of a helper's modal: the action's label, at its row's interface (`None`: the
 /// loopback's, without row)
 pub fn flow_title(what: String, interface: Option<&str>) -> String {

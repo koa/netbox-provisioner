@@ -124,6 +124,23 @@ impl Action {
             _ => t::action(self.kind, self.helper),
         }
     }
+    /// [`Action::label`] where it stands without its row (the card „Was fehlt noch“): a
+    /// suggestion names its helper instead of „Lösungsvorschlag“
+    pub fn named_label(&self) -> String {
+        // those of `label` naming what they do already
+        let named = matches!(
+            self.preset,
+            HelperPreset::AddressTakeover { .. }
+                | HelperPreset::LeaseTakeover { .. }
+                | HelperPreset::PoeRemove(_)
+                | HelperPreset::Poe(_)
+        );
+        if self.kind == Kind::Suggestion && !named {
+            t::suggestion_named(self.helper)
+        } else {
+            self.label()
+        }
+    }
 }
 
 /// The view of a device: its rows, the findings about the device (shown with the loopback) and
