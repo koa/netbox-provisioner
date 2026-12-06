@@ -574,7 +574,8 @@ fn masked(script: &str) -> String {
 }
 
 /// „Loopback“ for the lab's switch without RouterOS: `lo`, its addresses as primary IPs, no
-/// device's configuration changing.
+/// device's configuration changing. `local/netbox/seed-residents.py` makes the switch, not
+/// `seed-lab.py`: it is no device of the lab's.
 #[tokio::test]
 #[ignore]
 async fn loopback() {
@@ -582,7 +583,7 @@ async fn loopback() {
     let switch = lab
         .device_id("lab-keller-switch")
         .await
-        .expect("the switch");
+        .expect("the switch of local/netbox/seed-residents.py");
     lab.try_helper(&format!("{{ loopback: {switch} }}"))
         .await
         .unwrap();

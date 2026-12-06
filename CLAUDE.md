@@ -498,7 +498,7 @@ devices with a preview script, or nothing to do), compares the rollout's `ApplyP
 with the preview (keys masked: a plan makes a new PSK each time), checks every device like
 NetBox, undoes and checks again, with the plan as before (`try_helper`; `try_taking_out` writes
 it, then the helper taking it out, like „Abräumen“ after „Verbindung“). Cases so far: „Loopback“
-of `lab-keller-switch`; „Verbindung“ lab-hex ether5 ↔ lab-crs226 ether24 (free ports, no
+of `lab-keller-switch` (made by `seed-residents.py`, so the lab needs both seeds); „Verbindung“ lab-hex ether5 ↔ lab-crs226 ether24 (free ports, no
 cable) with „Abräumen“; „Kunden-Netz“ with DHCP on lab-crs226 ether24 (192.168.102.0/23,
 2a02:16a:fe00:9000::/56) with „Kunden-Port abräumen“. Not lab-np2: the management proxy rolls out by hand and holds the
 rollout back. No case on the lab's one radio link (lab-sxt-a/b): taking it out leaves
