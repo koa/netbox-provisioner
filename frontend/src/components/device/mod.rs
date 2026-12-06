@@ -11,6 +11,7 @@ pub mod history;
 pub mod interfaces;
 pub mod leftovers;
 pub mod log;
+pub mod open_steps;
 pub mod partitions;
 pub mod power_cycle;
 pub mod routeros;

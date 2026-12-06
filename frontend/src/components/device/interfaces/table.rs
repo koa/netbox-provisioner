@@ -187,7 +187,7 @@ impl Entry {
             Column::FarEnd | Column::NetboxHas => far_ends(&port.far_ends),
             Column::State => match &self.live {
                 RowLive::Pending => html!(<Spinner size={SpinnerSize::Sm}/>),
-                RowLive::Checked(live) => state(live.severities().iter()),
+                RowLive::Checked(live) => state(live.severities.iter()),
                 RowLive::Unchecked => Html::default(),
             },
             Column::Actions => self.menu(),
@@ -288,7 +288,7 @@ impl TableEntryRenderer<Column> for Entry {
             Column::State if self.changed.is_some() => changed_label(),
             Column::State => {
                 let live_severities = match &self.live {
-                    RowLive::Checked(live) => live.severities(),
+                    RowLive::Checked(live) => live.severities.to_vec(),
                     _ => Vec::new(),
                 };
                 html! {<>
@@ -323,7 +323,7 @@ impl TableEntryRenderer<Column> for Entry {
         }
         // the live checks' findings follow in their own list
         let live_clean =
-            !matches!(&self.live, RowLive::Checked(live) if !live.severities().is_empty());
+            !matches!(&self.live, RowLive::Checked(live) if !live.severities.is_empty());
         let findings = if row.findings.is_empty() && live_clean {
             html!(<p>{t::NO_FINDINGS}</p>)
         } else if row.findings.is_empty() {

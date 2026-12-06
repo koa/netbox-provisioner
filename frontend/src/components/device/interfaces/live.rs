@@ -5,10 +5,7 @@
 //! after the view, in a subscription of their own (a job on the device or a change in NetBox
 //! brings them anew), with the time they were read; the neighbor findings are those of
 //! `neighborFindings`, so `components::neighbors` words them.
-use super::{
-    Interfaces, InterfacesMsg,
-    rows::{self, Action},
-};
+use super::rows::{self, Action};
 use crate::target::SelectedTarget;
 use crate::{
     components::neighbors::{neighbor_finding_list, seen_list},
@@ -32,7 +29,7 @@ use crate::{
 use cynic::{MutationBuilder, SubscriptionBuilder};
 use patternfly_yew::prelude::{Icon, Spinner, SpinnerSize};
 use std::{collections::HashMap, rc::Rc};
-use yew::{Html, html, html::Scope, platform::spawn_local};
+use yew::{Component, Html, html, html::Scope, platform::spawn_local};
 
 /// The live checks of the device.
 #[derive(Debug, Clone, PartialEq)]
@@ -81,6 +78,9 @@ pub struct LiveRow {
     pub poe: Box<[PoeMismatch]>,
     /// what the findings suggest, as the row's actions
     pub actions: Box<[Action]>,
+    /// what fails at the row, one severity per failure (`LiveRow.severities`); empty: in
+    /// order
+    pub severities: Box<[Severity]>,
 }
 
 impl Live {
@@ -95,29 +95,6 @@ impl Live {
                 .cloned()
                 .map_or(RowLive::Unchecked, RowLive::Checked),
         }
-    }
-}
-
-impl LiveRow {
-    /// Its failures as severities: the neighbor findings, a missing OSPF neighbor and a bridge
-    /// device not answering are errors, an address or lease only the device has, a PoE mode
-    /// it contradicts and an adjacency without `ospf` in NetBox a warning.
-    pub fn severities(&self) -> Vec<Severity> {
-        self.findings
-            .iter()
-            .map(|finding| finding.severity)
-            .chain(self.ospf_missing.iter().map(|_| Severity::Error))
-            .chain(
-                self.bridges
-                    .iter()
-                    .filter(|bridge| bridge.address.is_some() && !bridge.answers)
-                    .map(|_| Severity::Error),
-            )
-            .chain(self.device_only.iter().map(|_| Severity::Warning))
-            .chain(self.device_only_leases.iter().map(|_| Severity::Warning))
-            .chain(self.poe.iter().map(|_| Severity::Warning))
-            .chain(self.ospf_untagged.then_some(Severity::Warning))
-            .collect()
     }
 }
 
@@ -273,13 +250,17 @@ pub fn device_only_lease_list(
     }
 }
 
-/// Subscribes to the live checks for the card.
-pub fn subscribe_live(scope: &Scope<Interfaces>, id: u32, target: SelectedTarget) -> Subscription {
+/// Subscribes to the live checks for a card of `scope`, which gets each answer by `deliver`.
+pub fn subscribe_live<C: Component>(
+    scope: &Scope<C>,
+    id: u32,
+    target: SelectedTarget,
+    deliver: impl Fn(Live) + 'static,
+) -> Subscription {
     let variables = InterfaceLiveVariables {
         id: id as i32,
         target: target.input(),
     };
-    let to = scope.clone();
     watch(
         scope,
         InterfaceLiveSubscription::build(variables),
@@ -294,17 +275,18 @@ pub fn subscribe_live(scope: &Scope<Interfaces>, id: u32, target: SelectedTarget
                 },
                 Err(error) => Live::Unchecked(error.message()),
             };
-            to.send_message(InterfacesMsg::Live(live));
+            deliver(live);
         },
     )
 }
 
-/// Drops the device's live checks: the subscription reads them anew.
-pub fn check_again(scope: Scope<Interfaces>, id: u32) {
+/// Drops the device's live checks: the subscriptions read them anew. A failure comes to
+/// `deliver`.
+pub fn check_again<C: Component>(scope: Scope<C>, id: u32, deliver: impl Fn(Live) + 'static) {
     spawn_local(async move {
         let refresh = RefreshInterfaceLive::build(RefreshInterfaceLiveVariables { id: id as i32 });
-        if let Err(error) = request(scope.clone(), refresh).await {
-            scope.send_message(InterfacesMsg::Live(Live::Unchecked(error.message())));
+        if let Err(error) = request(scope, refresh).await {
+            deliver(Live::Unchecked(error.message()));
         }
     });
 }
@@ -333,6 +315,7 @@ impl Checked {
                         .into_iter()
                         .filter_map(|action| rows::action(action, device_id))
                         .collect(),
+                    severities: row.severities.into(),
                 };
                 (row.interface, Rc::new(live))
             })

@@ -12,6 +12,7 @@ use crate::{
             interfaces::Interfaces,
             leftovers::{Leftover, Leftovers},
             log::DeviceLog,
+            open_steps::{Applied, OpenSteps},
             partitions::Partitions,
             routeros::{Routeros, UpdateRequest},
             setup::Setup,
@@ -509,6 +510,15 @@ impl ShowDevice {
                     on_clear={ctx.link().callback(ShowDeviceMessage::ClearLeftover)}
                 />
             }
+            <OpenSteps
+                id={self.id}
+                refresh={self.jobs_finished}
+                target={self.alternate_target.clone()}
+                reachable={data.access.is_some()}
+                applied={applied(data)}
+                on_written={ctx.link().callback(|()| ShowDeviceMessage::JobFinished)}
+                on_changes={ctx.link().callback(|()| ShowDeviceMessage::ShowChanges)}
+            />
             {job}
             <Interfaces
                 id={self.id}
@@ -579,6 +589,16 @@ fn no_way_back(data: &ShowDeviceData) -> bool {
         .unwrap_or_default();
     let two = matches!(partitions, [a, b] if (a.running && a.active) || (b.running && b.active));
     !two && data.update_neighbors.is_empty()
+}
+
+/// How far the device's configuration is, for „Was fehlt noch“.
+fn applied(data: &ShowDeviceData) -> Applied {
+    match &data.access {
+        None => Applied::Unknown,
+        Some(Reached { cfg: None, .. }) => Applied::Failed,
+        Some(Reached { cfg: Some(cfg), .. }) if cfg.nothing_to_do() => Applied::InLine,
+        Some(_) => Applied::Pending,
+    }
 }
 
 /// The variables of an operation on device `id` reached through `target`.

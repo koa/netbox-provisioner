@@ -47,7 +47,7 @@ impl Task {
             Task::Unknown => "unknown",
         }
     }
-    fn of(task: &InterfaceTask) -> Task {
+    pub(crate) fn of(task: &InterfaceTask) -> Task {
         match task {
             InterfaceTask::Loopback => Task::Loopback,
             InterfaceTask::Uplink => Task::Uplink,
@@ -203,7 +203,7 @@ impl Row {
 
 /// The helper and its start for an action of the backend on a row of `device`; none for one it
 /// doesn't know.
-pub(super) fn action(action: RowAction, device: u32) -> Option<Action> {
+pub(crate) fn action(action: RowAction, device: u32) -> Option<Action> {
     let kind = match action.kind {
         ActionKind::Suggestion => Kind::Suggestion,
         ActionKind::Remove => Kind::Remove,

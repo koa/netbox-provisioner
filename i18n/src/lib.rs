@@ -54,6 +54,10 @@ pub mod device;
 /// Applying together with other devices (`components::device::batch_apply`).
 pub mod batch;
 
+/// What the device still lacks, from NetBox to the live checks
+/// (`components::device::open_steps`).
+pub mod open_steps;
+
 /// A job and its events (`components::job`), as the backend reports them.
 pub mod job;
 

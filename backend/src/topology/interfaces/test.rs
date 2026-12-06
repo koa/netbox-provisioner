@@ -735,3 +735,65 @@ fn a_vlan_on_no_port_offers_vlan_am_port() {
     assert!(guests.findings.is_empty(), "{:?}", guests.findings);
     assert!(!helpers(guests).contains(&(ActionKind::Suggestion, ActionHelper::PortVlan)));
 }
+
+/// „Was fehlt noch“ (E12): the device's own findings first, with the loopback's suggestion,
+/// then the rows by task with their suggestion; hints are left out, a row without errors or
+/// warnings is done.
+#[test]
+fn open_steps_go_from_the_loopback_to_the_rows() {
+    let mut net = Net::new();
+    let link = net.link;
+    net.builder.interfaces.get_mut(&link).unwrap().mtu = Some(2000);
+    let (r1, r2) = (net.r1, net.r2);
+    net.builder.devices.get_mut(&r2).unwrap().primary_ip_v4 = None;
+    let topology = Arc::new(net.builder.build());
+
+    let steps = topology
+        .get_device_by_id(&r2)
+        .unwrap()
+        .interface_view()
+        .open_steps();
+    let tasks = steps.iter().map(|step| step.task).collect::<Vec<_>>();
+    assert_eq!(
+        tasks,
+        [Some(InterfaceTask::Loopback), Some(InterfaceTask::Direct)],
+        "{steps:#?}"
+    );
+    assert!(matches!(
+        &steps[0].findings[..],
+        [Finding {
+            kind: FindingKind::NoPrimaryIpv4(_),
+            ..
+        }]
+    ));
+    assert_eq!(
+        steps[0].action.as_ref().map(|a| a.helper),
+        Some(ActionHelper::Loopback)
+    );
+    assert_eq!(
+        steps[1].interface.as_ref().map(|i| &*i.name),
+        Some("ether1")
+    );
+    assert_eq!(
+        steps[1].action.as_ref().map(|a| (a.kind, a.helper)),
+        Some((ActionKind::Suggestion, ActionHelper::Connection))
+    );
+    assert!(
+        steps
+            .iter()
+            .flat_map(|step| &step.findings)
+            .all(|finding| finding.severity != Severity::Hint)
+    );
+
+    // r1's only error is the MTU of the link: its loopback is in order
+    let steps = topology
+        .get_device_by_id(&r1)
+        .unwrap()
+        .interface_view()
+        .open_steps();
+    assert_eq!(
+        steps.iter().map(|step| step.task).collect::<Vec<_>>(),
+        [Some(InterfaceTask::Direct)],
+        "{steps:#?}"
+    );
+}

@@ -158,3 +158,49 @@ pub enum ActionHelper {
     #[cynic(fallback)]
     Other,
 }
+
+/// What the device still lacks in NetBox (`DeviceAccess.openSteps`, the card „Was fehlt noch“),
+/// with the names of the view's rows for the live checks, which name only the interface.
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "Subscription", variables = "DeviceInterfacesVariables")]
+pub struct DeviceOpenSteps {
+    pub topology: OpenStepsTopology,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(
+    graphql_type = "TopologyHolder",
+    variables = "DeviceInterfacesVariables"
+)]
+pub struct OpenStepsTopology {
+    pub netbox_url: String,
+    #[arguments(id: $device)]
+    pub device_by_id: Option<OpenStepsDevice>,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "DeviceAccess")]
+pub struct OpenStepsDevice {
+    pub open_steps: Vec<OpenStep>,
+    pub interface_view: RowNames,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct OpenStep {
+    pub task: Option<InterfaceTask>,
+    pub interface: Option<InterfaceRef>,
+    pub findings: Vec<Finding>,
+    pub action: Option<RowAction>,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "InterfaceView")]
+pub struct RowNames {
+    pub rows: Vec<RowName>,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "InterfaceRow")]
+pub struct RowName {
+    pub interface: InterfaceRef,
+}

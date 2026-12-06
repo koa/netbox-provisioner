@@ -23,13 +23,13 @@ use crate::{
     topology::{
         DeviceId, InterfaceId,
         access::device::DeviceAccess,
-        findings::{DeviceRef, device_ref},
+        findings::{DeviceRef, Severity, device_ref},
         interfaces::{
             ActionHelper, ActionKind, InterfaceRow, InterfaceTask, LeaseSeen, RowAction, SeenDevice,
         },
     },
 };
-use async_graphql::SimpleObject;
+use async_graphql::{ComplexObject, SimpleObject};
 use ipnet::IpNet;
 use mikrotik_model::{
     command::Reads,
@@ -55,6 +55,7 @@ pub struct InterfaceLive {
 
 /// What the device shows at a row.
 #[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+#[graphql(complex)]
 pub struct LiveRow {
     /// the row's interface (`InterfaceRow.interface`)
     pub interface: u32,
@@ -82,6 +83,31 @@ pub struct LiveRow {
     /// what the findings suggest: the link to the router the device sees at a port, an
     /// address to take over
     pub actions: Vec<RowAction>,
+}
+
+#[ComplexObject]
+impl LiveRow {
+    /// What fails at the row, one severity per failure: the neighbor findings as they are, a
+    /// missing OSPF neighbor and a bridge device not answering are errors; an address or lease
+    /// only the device has (the next apply removes it), a PoE mode the device contradicts and
+    /// an adjacency without `ospf` in NetBox (the next apply cuts it) warnings. Empty: in order.
+    async fn severities(&self) -> Vec<Severity> {
+        self.findings
+            .iter()
+            .map(|finding| finding.severity)
+            .chain(self.ospf_missing.iter().map(|_| Severity::Error))
+            .chain(
+                self.bridges
+                    .iter()
+                    .filter(|bridge| bridge.address.is_some() && !bridge.answers)
+                    .map(|_| Severity::Error),
+            )
+            .chain(self.device_only_addresses.iter().map(|_| Severity::Warning))
+            .chain(self.device_only_leases.iter().map(|_| Severity::Warning))
+            .chain(self.poe.iter().map(|_| Severity::Warning))
+            .chain(self.ospf_untagged.then_some(Severity::Warning))
+            .collect()
+    }
 }
 
 /// A static lease of `/ip/dhcp-server/lease` NetBox has no client for (`device::ros::dhcp`:

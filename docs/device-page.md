@@ -25,11 +25,28 @@ Von oben nach unten:
    weggeräumt. Während ein Job auf dem Gerät läuft, sind die Knöpfe gesperrt; Watchdogs, die ein
    laufender Auftrag ausgesetzt hält, gelten nicht als liegengeblieben
    ([Jobs](jobs.md#was-auf-dem-gerät-liegen-bleibt)).
-4. **Job:** der laufende oder letzte Job des Geräts mit seinem Zustand und seinen Events.
-5. **Interfaces:** die [Interfaces nach Aufgabe](interface-view.md) mit Prüfungen, Befunden und
+4. **Was fehlt noch:** der Weg des Geräts in vier Stufen, alle zugleich sichtbar, erledigt
+   oder nicht (kein Wizard, `components::device::open_steps`):
+   - **In NetBox:** die Fehler und Warnungen der Interface-Ansicht (`DeviceAccess.openSteps`,
+     Hinweise nicht), zuerst die Loopback mit den Befunden über das ganze Gerät, dann die
+     Zeilen nach Aufgabe (Direkt, Richtfunk, Kunden, Unbekannt; innerhalb einer in der
+     Reihenfolge von NetBox), zuletzt die Befunde an keinem Interface. Jede Stelle mit ihren
+     Befunden und dem Lösungsvorschlag ihrer Zeile als Knopf, der den Helfer öffnet wie in
+     den Interfaces.
+   - **Erreichbar:** sonst „Zur Ersteinrichtung“ (zur Karte „Änderungen“, die sie hat).
+   - **Angewendet:** das Gerät entspricht NetBox, sonst „Zu den Änderungen“; offen, solange
+     es nicht antwortet.
+   - **Live geprüft:** die Zeilen, deren Live-Prüfung einen Fehler oder eine Warnung hat
+     (`LiveRow.severities`, dieselbe Bewertung wie in den Interfaces), mit ihren
+     Lösungsvorschlägen (Kabel übernehmen, Adresse übernehmen …), und die Zahl der Befunde
+     an keinem Interface.
+
+   Sind alle vier erledigt, ist die Karte eine Zeile „Gerät vollständig“.
+5. **Job:** der laufende oder letzte Job des Geräts mit seinem Zustand und seinen Events.
+6. **Interfaces:** die [Interfaces nach Aufgabe](interface-view.md) mit Prüfungen, Befunden und
    den Helfern pro Port. Die Befunde des Geräts stehen dort an den Zeilen, die sie betreffen (die
    über das ganze Gerät beim Loopback), nicht in einer eigenen Liste.
-6. **Gerät** und **Änderungen**, nebeneinander:
+7. **Gerät** und **Änderungen**, nebeneinander:
    - **Gerät:** RouterOS (Version, Pakete, Kanal, „Aktualisieren“, „Downgrade“, vor einem Update
      die Warnung zu den Watchdogs, die währenddessen auslösen könnten, siehe
      [Watchdog](watchdog.md#updates)), Device-Mode, Partitionen, „Neu starten“ und „Strom aus und
@@ -69,7 +86,7 @@ Von oben nach unten:
      über HTTPS braucht ein Zertifikat“, und „Anwenden“ geht auch ohne Skript: Es stellt eines
      aus und legt es vor dem Plan an, der dann `www-ssl` ein- und `www` ausschaltet.
      „Abweichung von NetBox“ zählt es als Änderung in `certificate`.
-7. **Log des Geräts:** die Einträge aus `/log`, eingeklappt.
+8. **Log des Geräts:** die Einträge aus `/log`, eingeklappt.
 
 ## Nicht erreichbar
 

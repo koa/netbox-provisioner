@@ -232,7 +232,12 @@ die Seite neu lädt.
   weiterschickt.
 - `AccessibleDevice.interfaceLive`: die Live-Prüfungen, im Backend auf die Zeilen der Ansicht
   gruppiert (`DeviceAccess::interface_rows`); das Frontend fügt über das Interface der Zeile
-  zusammen.
+  zusammen. Was an einer Zeile fehlschlägt, bewertet das Backend (`LiveRow.severities`, eine
+  Schwere pro Fehlschlag): ein Befund der Nachbarn wie er ist, ein fehlender OSPF-Nachbar und
+  ein stummes Brückengerät als Fehler, eine Adresse oder ein Lease nur auf dem Gerät, ein
+  widersprochener PoE-Modus und OSPF ohne `ospf` in NetBox als Warnung.
+- `DeviceAccess.openSteps`: die Fehler und Warnungen der Ansicht in der Reihenfolge des
+  Aufbaus, für „Was fehlt noch“ auf der [Geräteseite](device-page.md).
 - Frontend: `components/device/interfaces/` (`rows.rs` das Modell, `table.rs` die Tabelle mit den
   Spalten pro Aufgabe, `loopback.rs`, `live.rs`), `components/helper_flow.rs` (Modal und Ablauf),
   `components/netbox_helper/` (ein Modul pro Helfer mit Formular).

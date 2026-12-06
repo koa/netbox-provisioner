@@ -6,7 +6,7 @@
 use super::{
     interfaces::RowAction,
     neighbor_findings::{NeighborFinding, SeenNeighbor},
-    types::{DeviceRef, DeviceTarget, InterfaceRef, PoeOutStatus, PoeProblem},
+    types::{DeviceRef, DeviceTarget, InterfaceRef, PoeOutStatus, PoeProblem, Severity},
 };
 use crate::graphql::schema::schema;
 
@@ -79,6 +79,7 @@ pub struct LiveRow {
     pub device_only_leases: Vec<DeviceOnlyLease>,
     pub poe: Vec<PoeMismatch>,
     pub actions: Vec<RowAction>,
+    pub severities: Vec<Severity>,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]

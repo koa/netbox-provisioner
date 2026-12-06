@@ -142,15 +142,20 @@ impl Component for Interfaces {
             InterfacesMsg::SubscribeLive => {
                 self.live = Live::Pending;
                 let props = ctx.props();
+                let to = ctx.link().clone();
                 self.live_subscription = Some(live::subscribe_live(
                     ctx.link(),
                     props.id,
                     props.target.clone(),
+                    move |live| to.send_message(InterfacesMsg::Live(live)),
                 ));
             }
             InterfacesMsg::CheckLive => {
                 self.live = Live::Pending;
-                live::check_again(ctx.link().clone(), ctx.props().id);
+                let to = ctx.link().clone();
+                live::check_again(ctx.link().clone(), ctx.props().id, move |live| {
+                    to.send_message(InterfacesMsg::Live(live))
+                });
             }
             InterfacesMsg::Filter(filter) => {
                 self.filter = filter;

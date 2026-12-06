@@ -30,6 +30,16 @@ pub struct GeneratedCfg {
     pub as_of: f64,
 }
 
+impl GeneratedCfg {
+    /// Applying would change nothing: no script, and neither the password nor WebFig's
+    /// certificate to set.
+    pub fn nothing_to_do(&self) -> bool {
+        self.diff.script.trim().is_empty()
+            && !self.previous_password
+            && !self.www_certificate_needed
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Properties)]
 pub struct ChangesProps {
     pub id: u32,
@@ -58,8 +68,7 @@ pub struct ChangesProps {
 pub fn Changes(props: &ChangesProps) -> Html {
     let cfg = props.cfg.as_ref();
     let script = cfg.map(|cfg| cfg.diff.script.as_str()).unwrap_or_default();
-    let outside_script = cfg.is_some_and(|cfg| cfg.previous_password || cfg.www_certificate_needed);
-    let nothing_to_do = script.trim().is_empty() && !outside_script;
+    let nothing_to_do = cfg.is_none_or(GeneratedCfg::nothing_to_do);
     let changes = match cfg {
         _ if !props.reachable => {
             html!(<Alert inline=true title={t::UNREACHABLE} r#type={AlertType::Warning}>

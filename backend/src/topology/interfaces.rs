@@ -13,7 +13,7 @@ use crate::topology::{
         ip_addresses::IpAddressAccess, vlan::VlanAccess,
     },
     findings::{
-        AddressRef, DeviceRef, Finding, FindingKind, InterfaceRef, VlanRef, address_ref,
+        AddressRef, DeviceRef, Finding, FindingKind, InterfaceRef, Severity, VlanRef, address_ref,
         device_ref, interface_ref, vlan_ref,
     },
     natural::naturalize_interface,
@@ -99,6 +99,22 @@ pub enum ActionHelper {
     /// „Lease übernehmen“: the static DHCP lease of `address` (`lease`), which only the
     /// device has, as a client device in NetBox
     LeaseTakeover,
+}
+
+/// Something the device still lacks in NetBox (E12, the device page's „Was fehlt noch“): the
+/// errors and warnings of one row, or of the device as a whole, with the helper suggested for
+/// them. Hints don't count: the stored export has many, and they may be intended.
+#[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+pub struct OpenStep {
+    /// the row's task; `Loopback` also for the findings about the device as a whole, none for
+    /// those on none of its interfaces (a WLAN of its group)
+    pub task: Option<InterfaceTask>,
+    /// the row's interface; none for the device as a whole or no interface
+    pub interface: Option<InterfaceRef>,
+    /// the worst first
+    pub findings: Box<[Finding]>,
+    /// the row's suggestion, where it has one
+    pub action: Option<RowAction>,
 }
 
 /// A static DHCP lease the device has, for its client device in NetBox.
@@ -311,6 +327,72 @@ impl DeviceAccess {
             other_findings: other_findings.into(),
             loopback_actions,
         }
+    }
+}
+
+impl InterfaceView {
+    /// What is still to do in NetBox, in the order a device is built up: the loopback with
+    /// the findings about the device, then the rows by task (direct, radio link, customer,
+    /// unknown; in NetBox' order within one), then the findings on no interface. A row's
+    /// step carries its errors and warnings and its suggestion; a row without either is done.
+    pub fn open_steps(&self) -> Vec<OpenStep> {
+        fn open<'f>(findings: impl IntoIterator<Item = &'f Finding>) -> Box<[Finding]> {
+            findings
+                .into_iter()
+                .filter(|finding| finding.severity != Severity::Hint)
+                .cloned()
+                .collect()
+        }
+        let suggestion = |actions: &[RowAction]| {
+            actions
+                .iter()
+                .find(|action| action.kind == ActionKind::Suggestion)
+                .cloned()
+        };
+        let mut steps = Vec::new();
+        let loopback = self
+            .rows
+            .iter()
+            .find(|row| row.task == InterfaceTask::Loopback);
+        let findings = open(
+            self.device_findings
+                .iter()
+                .chain(loopback.iter().flat_map(|row| &row.findings)),
+        );
+        if !findings.is_empty() {
+            steps.push(OpenStep {
+                task: Some(InterfaceTask::Loopback),
+                interface: loopback.map(|row| row.interface.clone()),
+                findings,
+                action: suggestion(&self.loopback_actions),
+            });
+        }
+        let mut rows = self
+            .rows
+            .iter()
+            .filter(|row| row.task != InterfaceTask::Loopback)
+            .collect::<Vec<_>>();
+        // stable: NetBox' order within a task
+        rows.sort_by_key(|row| row.task);
+        steps.extend(rows.into_iter().filter_map(|row| {
+            let findings = open(&row.findings);
+            (!findings.is_empty()).then(|| OpenStep {
+                task: Some(row.task),
+                interface: Some(row.interface.clone()),
+                findings,
+                action: suggestion(&row.actions),
+            })
+        }));
+        let findings = open(&self.other_findings);
+        if !findings.is_empty() {
+            steps.push(OpenStep {
+                task: None,
+                interface: None,
+                findings,
+                action: None,
+            });
+        }
+        steps
     }
 }
 

@@ -379,6 +379,48 @@ dl.neighbor-results {
     margin-block-end: var(--pf-t--global--spacer--md);
 }
 
+/* what the device still lacks, stage by stage (components/device/open_steps.rs) */
+div.pf-v6-c-card.open-steps {
+    & ol.open-steps-stages {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: var(--pf-t--global--spacer--md);
+    }
+    & ul.open-steps-list {
+        list-style: none;
+        padding-inline-start: var(--pf-t--global--spacer--lg);
+        margin-block-start: var(--pf-t--global--spacer--sm);
+        display: flex;
+        flex-direction: column;
+        gap: var(--pf-t--global--spacer--sm);
+    }
+    & span.open-steps-where {
+        font-weight: var(--pf-t--global--font--weight--body--bold);
+        overflow-wrap: anywhere;
+    }
+    & div.row-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--pf-t--global--spacer--sm);
+        margin-block-start: var(--pf-t--global--spacer--xs);
+    }
+    & span.open-steps-done {
+        color: var(--pf-t--global--icon--color--status--success--default);
+    }
+    & span.open-steps-open {
+        color: var(--pf-t--global--icon--color--status--warning--default);
+    }
+    & span.open-steps-failed {
+        color: var(--pf-t--global--icon--color--status--danger--default);
+    }
+    & span.open-steps-waiting {
+        color: var(--pf-t--global--text--color--subtle);
+    }
+}
+
 /* the device's interfaces by task (components/interfaces/) */
 div.pf-v6-c-card.interfaces {
     & div.interfaces-filter {

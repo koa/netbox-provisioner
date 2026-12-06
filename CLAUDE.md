@@ -287,6 +287,12 @@ rows by the interfaces they name (those about the device as a whole go with the 
 computed again; a new check is a new finding. The order of the rules and what a bridge device is
 (`DeviceAccess::is_bridge_device`) come from the stored export and the lab, see `docs/interface-view.md`;
 `interfaces_of_netbox_example` writes the export's rows to `target/netbox-example/interfaces.txt`.
+`InterfaceView::open_steps` (`DeviceAccess.openSteps`, E12) takes the view's errors and warnings
+in the order a device is built up (loopback with the device's own findings, then the rows by
+task, then those on no interface) with each row's suggestion: the device page's card „Was fehlt
+noch“ (`components::device::open_steps`), which adds reachable, applied and the live rows
+judged by `LiveRow.severities` (the backend judges a live row; the frontend counts nothing
+itself).
 The device page shows them in `components::device::interfaces`, every port with a row of its own (a
 bridge's ports below it, `InterfaceRow.portRows`, with PoE only; the free ones in a section
 that opens) and on it exactly the actions possible there, the helper starting from that port:

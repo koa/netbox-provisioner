@@ -509,6 +509,12 @@ impl DeviceAccess {
     async fn api_interface_view(&self) -> crate::topology::interfaces::InterfaceView {
         self.interface_view()
     }
+    /// What it still lacks in NetBox, in the order a device is built up (E12): the errors and
+    /// warnings of its interface view with their suggestions.
+    #[graphql(name = "openSteps")]
+    async fn api_open_steps(&self) -> Vec<crate::topology::interfaces::OpenStep> {
+        self.interface_view().open_steps()
+    }
     #[graphql(name = "wlanControllerOf")]
     async fn api_is_wlan_controller_of(&self) -> Option<WlanGroupAccess> {
         self.wlan_controller_of()
