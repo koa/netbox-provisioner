@@ -18,9 +18,9 @@ use crate::{
     Error,
     config::{CONFIG, MikrotikCredentials},
     device::{
-        Credentials, Path, connect, connect_reader, direct, other_device_named, proxied_stream,
+        Credentials, Path, connect, connect_reader, direct, proxied_stream,
         terminal::{LOGIN_FLAGS, Terminal, TerminalError, Tunnel},
-        update,
+        update, wrong_device,
     },
     device_state::BootstrapState,
     error_info::ApiError,
@@ -1084,16 +1084,21 @@ async fn wait_for_api(
     loop {
         let attempt = async {
             let client = connect_reader(device, address, &path, &credentials).await?;
-            Ok(SystemIdentityCfg::fetch(&client)
+            let identity = SystemIdentityCfg::fetch(&client)
                 .await?
-                .map(|identity| Box::<str>::from(identity.name.to_string())))
+                .map(|identity| Box::<str>::from(identity.name.to_string()));
+            // named like another device, unless its serial number is this one's
+            Ok(match identity {
+                Some(identity) => wrong_device(device, &identity, &client).await,
+                None => None,
+            })
         };
         let limit = deadline
             .saturating_duration_since(Instant::now())
             .clamp(MIN_API_ATTEMPT, API_ATTEMPT);
         let error = match timeout(limit, attempt).await {
             // the address answered from another device in NetBox: waiting won't change that
-            Ok(Ok(Some(identity))) if let Some(other) = other_device_named(device, &identity) => {
+            Ok(Ok(Some(other))) => {
                 return Err(Error::WrongDevice {
                     device: device.name().into(),
                     address: address.to_string().into(),

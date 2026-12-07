@@ -32,6 +32,7 @@ pub enum PlanStep {
     DeleteInterface(DeleteInterface),
     UpdateWirelessLan(UpdateWirelessLan),
     UpdateDeviceLocation(UpdateDeviceLocation),
+    UpdateDeviceName(UpdateDeviceName),
 }
 
 /// An object a step refers to: one NetBox has, or the one step `n` of the plan creates
@@ -405,6 +406,15 @@ pub struct UpdateDeviceLocation {
     pub device: PlanDevice,
     pub location: Option<LocationRef>,
     pub location_before: Option<LocationRef>,
+}
+
+/// The name of `device`: `name` in place of `name_before`, which it must still have. A device
+/// renamed in a swap gets a name for the moment first, so two steps rename it.
+#[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+pub struct UpdateDeviceName {
+    pub device: PlanDevice,
+    pub name: Box<str>,
+    pub name_before: Box<str>,
 }
 
 /// The VLAN of a port: `vlan` untagged (802.1Q mode access), or none (no mode); no tagged

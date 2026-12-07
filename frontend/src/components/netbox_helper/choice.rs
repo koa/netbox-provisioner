@@ -184,6 +184,8 @@ pub enum HelperChoice {
         device_type: u32,
         role: u32,
     },
+    /// devices and their new names, the page's first
+    Rename(Vec<(u32, String)>),
 }
 
 /// Where „Kunden-Netz“ puts the network.
@@ -363,6 +365,15 @@ pub(crate) fn helper(choice: HelperChoice, id: u32) -> input::Helper {
             device_type: device_type as i32,
             role: role as i32,
         }),
+        HelperChoice::Rename(renames) => Helper::Rename(RenameInput {
+            renames: renames
+                .into_iter()
+                .map(|(device, name)| RenameEntry {
+                    device: device as i32,
+                    name,
+                })
+                .collect(),
+        }),
         HelperChoice::AddressTakeover { interface, address } => {
             let interface = interface as i32;
             Helper::AddressTakeover(AddressTakeoverInput {
@@ -399,6 +410,8 @@ pub enum HelperKind {
     AddressTakeover,
     /// only from a live check: it needs the lease the device has
     LeaseTakeover,
+    /// from the device page's head: new names for it and others
+    Rename,
 }
 
 impl HelperKind {
@@ -429,6 +442,7 @@ impl Display for HelperKind {
             HelperKind::NewDevice => t::NEW_DEVICE,
             HelperKind::AddressTakeover => t::ADDRESS_TAKEOVER,
             HelperKind::LeaseTakeover => t::LEASE_TAKEOVER,
+            HelperKind::Rename => t::RENAME,
         })
     }
 }

@@ -325,6 +325,21 @@ pub const BRIDGE_LEAVE_HINT: &str = "Nimmt den Port aus seiner Bridge, mit den V
     selbst: danach ist er frei. Sein Kabel bleibt, die Bridge mit ihrem Netz auch.";
 pub const CHOOSE_BRIDGE_LEAVE: &str = "Über den Port der Bridge in den Interfaces starten.";
 pub const LEASE_TAKEOVER: &str = "Lease übernehmen";
+pub const RENAME: &str = "Umbenennen";
+pub const RENAME_HINT: &str = "Gibt dem Gerät einen neuen Namen in NetBox, auch mehreren auf \
+    einmal (ein Tausch, eine Kette: nur am Ende muss jeder Name einmal vorkommen). Die Labels \
+    der Ports anderer Geräte, die per Kabel zu ihm führen und es nennen, bekommen den neuen Namen. \
+    Das Gerät und seine Nachbarn erhalten mit dem Anwenden die neue Identity und neue \
+    Port-Namen. Meldet sich ein Gerät danach mit dem Namen eines anderen, gilt es trotzdem als \
+    das richtige, wenn seine Seriennummer die in NetBox ist.";
+pub const RENAME_NEW_NAME: &str = "Neuer Name";
+pub fn rename_new_name(device: &str) -> String {
+    format!("Neuer Name von {device}")
+}
+pub const RENAME_DEVICE: &str = "Weiteres Gerät";
+pub const RENAME_DEVICE_PLACEHOLDER: &str = "Gerät wählen";
+pub const RENAME_ADD: &str = "Weiteres Gerät umbenennen";
+pub const RENAME_REMOVE: &str = "Nicht umbenennen";
 pub const LEASE_TAKEOVER_HINT: &str = "Trägt den Client eines statischen DHCP-Leases, den nur der \
     Router hat, in NetBox ein: ein Gerät mit Interface eth0, seiner MAC und der Adresse, damit das \
     nächste Anwenden den Lease schreibt statt entfernt.";
@@ -438,6 +453,7 @@ pub fn delete_prefix(prefix: &str) -> String {
     format!("Prefix {prefix} löschen")
 }
 pub const CHOOSE_PORTS: &str = "Beide Ports wählen.";
+pub const CHOOSE_RENAME: &str = "Einen neuen Namen eingeben und mit Enter bestätigen.";
 pub const CHOOSE_PEER: &str = "Gegenseite und ihren Port wählen.";
 pub const COMPLETE: &str = "NetBox hat schon alles dafür.";
 pub const PORT: &str = "Port";
@@ -655,6 +671,10 @@ pub fn link_device(name: &str, site: Option<&str>) -> String {
         Some(site) => format!("{name} ({site})"),
         None => name.to_string(),
     }
+}
+/// a device given a new name
+pub fn update_device_name(before: &str, name: &str) -> String {
+    format!("{before} in {name} umbenennen")
 }
 /// a device put in another location (a room); none: the site only
 pub fn update_device_location(

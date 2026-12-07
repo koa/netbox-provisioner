@@ -179,6 +179,7 @@ impl NetboxHelper {
             (None, _) if self.kind == HelperKind::NewDevice => {
                 html!(<p>{t::CHOOSE_NEW_DEVICE_NAME}</p>)
             }
+            (None, _) if self.kind == HelperKind::Rename => html!(<p>{t::CHOOSE_RENAME}</p>),
             (None, _) if self.fixed_port => html!(<p>{t::CHOOSE_PEER}</p>),
             (None, _) => html!(<p>{t::CHOOSE_PORTS}</p>),
             (_, None) if self.removed => html!(),

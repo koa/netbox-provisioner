@@ -83,6 +83,10 @@ pub enum Plan {
     DeviceRoom {
         device: Box<str>,
     },
+    /// devices renamed: the old name and the new one of each
+    Rename {
+        renames: Box<[(Box<str>, Box<str>)]>,
+    },
     /// a port's VLAN, none to take it off
     PortVlan {
         port: Port,
@@ -141,6 +145,14 @@ pub fn plan(plan: &Plan) -> String {
         Plan::Flags { device } => format!("Flags {device}"),
         Plan::Wlan { ssid } => format!("WLAN {ssid}"),
         Plan::DeviceRoom { device } => format!("Raum von {device}"),
+        Plan::Rename { renames } => format!(
+            "Umbenannt: {}",
+            renames
+                .iter()
+                .map(|(old, new)| format!("{old} → {new}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
         Plan::PortVlan { port, vid } => match vid {
             Some(vid) => format!("VLAN {vid} an {port}"),
             None => format!("kein VLAN an {port}"),

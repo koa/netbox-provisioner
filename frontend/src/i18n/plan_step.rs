@@ -146,6 +146,7 @@ pub fn describe(step: &Step) -> String {
                 update.location_before.as_ref().map(path).as_deref(),
             )
         }
+        Step::UpdateDeviceName(update) => t::update_device_name(&update.name_before, &update.name),
         Step::Unknown => t::UNKNOWN_STEP.into(),
     }
 }

@@ -349,6 +349,7 @@ pub fn server(problem: &impl Problem) -> String {
         }
         "SSID_TAKEN" => format!("Den WLAN-Namen {} hat schon ein anderes WLAN", p("ssid")),
         "NOTHING_TO_CHANGE" => "Es gibt nichts zu ändern".into(),
+        "NAME_MISSING" => format!("Für {} fehlt der neue Name", p("device")),
         "SOCKET_WITHOUT_PORT" => format!(
             "Die Dose {} führt in NetBox zu keinem Switch-Port",
             p("socket")

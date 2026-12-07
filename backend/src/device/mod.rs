@@ -11,7 +11,11 @@ use crate::{
 use access::{Reader, Session};
 use async_graphql::{ComplexObject, SimpleObject};
 use mikrotik_api::prelude::{Connection, Generation};
-use mikrotik_model::{model::SystemIdentityCfg, resource::SingleResource};
+use mikrotik_model::{
+    command::Reads,
+    model::{SystemIdentityCfg, SystemRouterboardState},
+    resource::SingleResource,
+};
 use std::{
     net::{IpAddr, SocketAddr},
     sync::Arc,
@@ -183,7 +187,7 @@ pub(crate) async fn login(
                     .await?
                     .map(|identity| identity.name.to_string().into())
                     .unwrap_or_default();
-                if let Some(other) = other_device_named(&device, &identity) {
+                if let Some(other) = wrong_device(&device, &identity, &checking(&client)).await {
                     return Err(Error::WrongDevice {
                         device: device.name().into(),
                         address: address.to_string().into(),
@@ -374,6 +378,27 @@ pub struct Connecting {
 }
 
 /// The device other than `device` NetBox has by the name `identity`.
+/// The other NetBox device whose name `identity` is ([`other_device_named`]), unless the device
+/// at `client` reports the serial number NetBox has for `device` (E23): after names were
+/// swapped in NetBox, a device answers with the other's name until it is applied, and is the
+/// right one all the same. A device without a serial number in NetBox, or one not reporting
+/// it (a CHR has no `/system/routerboard`), stays the wrong one.
+pub(crate) async fn wrong_device(
+    device: &DeviceAccess,
+    identity: &str,
+    client: &impl Reads,
+) -> Option<Box<str>> {
+    let other = other_device_named(device, identity)?;
+    let serial = device.serial().map(str::trim).filter(|s| !s.is_empty());
+    if let Some(serial) = serial
+        && let Ok(Some(board)) = SystemRouterboardState::fetch(client).await
+        && board.serial_number.to_string().eq_ignore_ascii_case(serial)
+    {
+        return None;
+    }
+    Some(other)
+}
+
 pub(crate) fn other_device_named(device: &DeviceAccess, identity: &str) -> Option<Box<str>> {
     device
         .topology()

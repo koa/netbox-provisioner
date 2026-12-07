@@ -23,6 +23,18 @@ pub enum Helper {
     NewDevice(NewDeviceInput),
     AddressTakeover(AddressTakeoverInput),
     LeaseTakeover(LeaseTakeoverInput),
+    Rename(RenameInput),
+}
+
+#[derive(cynic::InputObject, Debug, Clone)]
+pub struct RenameInput {
+    pub renames: Vec<RenameEntry>,
+}
+
+#[derive(cynic::InputObject, Debug, Clone)]
+pub struct RenameEntry {
+    pub device: i32,
+    pub name: String,
 }
 
 #[derive(cynic::InputObject, Debug, Clone)]

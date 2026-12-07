@@ -29,6 +29,7 @@ pub mod poe;
 pub mod port_vlan;
 pub mod radio_bridge;
 pub mod radio_disconnect;
+pub mod rename;
 pub mod routes;
 pub mod sequence;
 pub mod wlan;
@@ -38,8 +39,8 @@ pub use plan::{
     CableEnd, CreateAddress, CreateCable, CreateDevice, CreateInterface, CreateIpRange,
     CreatePrefix, CreateWirelessLink, DeleteAddress, DeleteCable, DeleteInterface, DeletePrefix,
     DeleteWirelessLink, LocationRef, ObjectId, PlanDevice, PlanInterface, PlanStep, SetPrimaryIp,
-    UpdateDeviceLocation, UpdateInterface, UpdatePort, UpdatePortVlan, UpdateWirelessLan,
-    UpdateWirelessLink,
+    UpdateDeviceLocation, UpdateDeviceName, UpdateInterface, UpdatePort, UpdatePortVlan,
+    UpdateWirelessLan, UpdateWirelessLink,
 };
 pub(crate) use plan::{PlanId, plan_device, plan_interface};
 pub use write::{FieldChange, NetboxUndone, NetboxWritten, undo, write};
@@ -106,6 +107,8 @@ pub enum Helper {
     ConnectDevice(connect_device::ConnectDeviceInput),
     /// the location of a device (a room), for the device
     DeviceLocation(device_location::DeviceLocationInput),
+    /// new names of devices, for the first of them
+    Rename(rename::RenameInput),
 }
 
 impl Helper {
@@ -130,6 +133,7 @@ impl Helper {
             Helper::Wlan(input) => wlan::plan(topology, input),
             Helper::ConnectDevice(input) => connect_device::plan(topology, input).await,
             Helper::DeviceLocation(input) => device_location::plan(topology, input),
+            Helper::Rename(input) => rename::plan(topology, input),
         }
     }
     /// The device the plan is for, whose job writes it.
@@ -197,6 +201,12 @@ impl Helper {
             Helper::DeviceLocation(input) => topology
                 .get_device_by_id(&DeviceId(input.device))
                 .ok_or(Error::UnknownDevice(input.device)),
+            Helper::Rename(input) => {
+                let first = input.renames.first().map_or(0, |entry| entry.device);
+                topology
+                    .get_device_by_id(&DeviceId(first))
+                    .ok_or(Error::UnknownDevice(first))
+            }
         }
     }
 }
@@ -322,6 +332,23 @@ impl NetboxPlan {
         let mut touched = Vec::<ObjectId>::new();
         for step in &self.steps {
             match step {
+                // its identity, and the names of the ports cabled to it, which name it
+                PlanStep::UpdateDeviceName(update) => {
+                    touched.push(update.device.id);
+                    let topology = self.device.topology();
+                    if let Some(device) =
+                        topology.get_device_by_id(&DeviceId(update.device.id.preview_id()))
+                    {
+                        touched.extend(
+                            device
+                                .interfaces()
+                                .iter()
+                                .flat_map(|port| port.connected_interfaces())
+                                .filter_map(|far| far.device())
+                                .map(|far| ObjectId::Netbox(far.id().0)),
+                        );
+                    }
+                }
                 PlanStep::UpdatePortVlan(update) => touched.push(update.interface.device.id),
                 PlanStep::CreateCable(create) => {
                     touched.extend([create.a.device.id, create.b.device.id])
@@ -664,6 +691,11 @@ impl NetboxPlan {
                         if let Some(interface) = interface(json, &end.id.preview_id().to_string()) {
                             interface["wireless_link"] = link.clone();
                         }
+                    }
+                }
+                PlanStep::UpdateDeviceName(update) => {
+                    if let Some(device) = device(json, update.device.id) {
+                        device["name"] = json!(update.name);
                     }
                 }
                 PlanStep::UpdateDeviceLocation(update) => {

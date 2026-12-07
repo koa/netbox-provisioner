@@ -61,6 +61,7 @@ pub enum PlanStep {
     DeleteInterface(DeleteInterface),
     UpdateWirelessLan(UpdateWirelessLan),
     UpdateDeviceLocation(UpdateDeviceLocation),
+    UpdateDeviceName(UpdateDeviceName),
     #[cynic(fallback)]
     Unknown,
 }
@@ -190,6 +191,12 @@ pub struct UpdateDeviceLocation {
     pub device: PlanDevice,
     pub location: Option<LocationRef>,
     pub location_before: Option<LocationRef>,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct UpdateDeviceName {
+    pub name: String,
+    pub name_before: String,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]

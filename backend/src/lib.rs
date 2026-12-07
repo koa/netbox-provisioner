@@ -338,6 +338,9 @@ pub enum Error {
     /// a change that changes nothing
     #[error("nothing to change")]
     NothingToChange,
+    /// a device renamed to no name (`device`)
+    #[error("no new name for {0}")]
+    NameMissing(Box<str>),
     /// a socket whose rear port leads to no switch port (`device port`)
     #[error("socket {0} leads to no switch port")]
     SocketWithoutPort(Box<str>),

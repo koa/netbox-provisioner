@@ -511,7 +511,9 @@ it, then the helper taking it out, like „Abräumen“ after „Verbindung“).
 of `lab-keller-switch` (made by `seed-residents.py`, so the lab needs both seeds); „Verbindung“ lab-hex ether5 ↔ lab-crs226 ether24 (free ports, no
 cable) with „Abräumen“; „Kunden-Netz“ with DHCP on lab-crs226 ether24 (192.168.102.0/23,
 2a02:16a:fe00:9000::/56) with „Kunden-Port abräumen“; „Verbindung“ at the management proxy,
-lab-np2 ether9 ↔ lab-wap ether2 (lab-np2 rolls out automatically since 2026-11-28). No case on the lab's one radio link (lab-sxt-a/b): taking it out leaves
+lab-np2 ether9 ↔ lab-wap ether2 (lab-np2 rolls out automatically since 2026-11-28); „Umbenennen“
+of lab-crs226 (the rollout names a renamed device by its new name: the cases compare devices by
+NetBox id). No case on the lab's one radio link (lab-sxt-a/b): taking it out leaves
 the SXTs without OSPF, unreachable for the way back; „Richtfunk“ and „Neues Gerät“ wait for free
 hardware (E42).
 
@@ -1040,7 +1042,12 @@ The board `/system/routerboard` reports is compared with the NetBox device type'
 count, a revision does); the device page's head warns where they differ, NetBox is fixed by
 hand. Only `/system/identity` tells which device answers at an address. `AccessibleDevice::create_client`
 reads it, and one named like another NetBox device is `WrongDevice` (an address taken twice, a
-DHCP client left on), which `connect` treats as a failed way and tries the next. Any other
+DHCP client left on), which `connect` treats as a failed way and tries the next, unless it
+reports the serial number NetBox has for the device (`device::wrong_device`, E23: after names
+were swapped in NetBox it answers with the other's until applied; the setup checks the same).
+New names for devices are the helper `helper::rename` (`UpdateDeviceName`, a swap through a name
+for the moment, the labels of the ports cabled to it naming it; „Umbenennen“ in the page's
+head, lab case `rename`). Any other
 identity (a factory `MikroTik` after the initial setup, an old name) only shows: the device page
 has `access.connected` (address, the neighbor the tunnel goes through, identity) and warns when
 the identity isn't the NetBox name, so the operator sees what an apply would land on. Why a

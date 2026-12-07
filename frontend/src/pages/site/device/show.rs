@@ -18,7 +18,9 @@ use crate::{
             setup::Setup,
             state_card::StateCard,
         },
+        helper_flow::HelperFlow,
         job::JobView,
+        netbox_helper::{HelperKind, HelperPreset},
     },
     error::{FrontendError, ServerProblem},
     graphql::{
@@ -73,6 +75,8 @@ pub struct ShowDevice {
     live: Option<Subscription>,
     /// writing to devices is allowed (`allow_apply`); else the buttons that write are disabled
     allow_apply: bool,
+    /// the helper „Umbenennen“ is open
+    renaming: bool,
 }
 /// What a device that answered reports.
 #[derive(Debug)]
@@ -156,6 +160,8 @@ pub enum ShowDeviceMessage {
     ShowChanges,
     BatchStarted(Vec<BatchJob>),
     BatchJobFinished,
+    /// open or close „Umbenennen“
+    Rename(bool),
 }
 
 impl Component for ShowDevice {
@@ -180,6 +186,7 @@ impl Component for ShowDevice {
             applied: 0,
             live: None,
             allow_apply: false,
+            renaming: false,
         }
     }
 
@@ -202,6 +209,10 @@ impl Component for ShowDevice {
                     }
                 });
                 false
+            }
+            ShowDeviceMessage::Rename(open) => {
+                self.renaming = open;
+                true
             }
             ShowDeviceMessage::AllowApply(allow) => {
                 self.allow_apply = allow;
@@ -502,7 +513,19 @@ impl ShowDevice {
                 connected={data.connected.clone()}
                 target={self.alternate_target.clone()}
                 on_target={ctx.link().callback(ShowDeviceMessage::AdjustTarget)}
+                on_rename={ctx.link().callback(|()| ShowDeviceMessage::Rename(true))}
             />
+            if self.renaming {
+                <HelperFlow
+                    id={self.id}
+                    target={self.alternate_target.clone()}
+                    preset={HelperPreset::Kind(HelperKind::Rename)}
+                    title={crate::i18n::helper::RENAME.to_string()}
+                    onclose={ctx.link().callback(|()| ShowDeviceMessage::Rename(false))}
+                    on_written={ctx.link().callback(|()| ShowDeviceMessage::JobFinished)}
+                    on_apply={ctx.link().callback(|()| ShowDeviceMessage::ShowChanges)}
+                />
+            }
             if let Some(left) = &data.leftovers {
                 <Leftovers
                     left={left.clone()}

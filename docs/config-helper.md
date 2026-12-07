@@ -606,6 +606,33 @@ Mehrere Helfer zusammen plant `helper::sequence`: jeden auf der Vorschau der vor
 Schritte zu einem Plan aneinandergehängt (`NetboxPlan::append`); geschrieben wird dieser Plan
 in einem Job (`helper::write` nimmt die Teile).
 
+### Umbenennen
+
+Ein Gerät bekommt in NetBox einen neuen Namen (`helper::rename`, E23), geöffnet mit
+„Umbenennen“ neben dem Namen im Kopf der Geräteseite. Weitere Geräte lassen sich im selben Plan
+umbenennen, so dass zwei Namen getauscht oder in einer Kette weitergegeben werden können: Erst am
+Ende muss jeder Name einmal vorkommen, sonst lehnt der Plan ab (`DEVICE_NAME_TAKEN`, ein leerer
+Name `NAME_MISSING`). Die Schritte:
+
+- `UpdateDeviceName` pro Gerät, in einer Reihenfolge, in der kein Name einem anderen noch
+  gehört (NetBox hält Namen eindeutig). Bei einem Tausch oder Ring bekommt das erste Gerät
+  zuerst einen Namen für den Moment (`<alt>-umbenennen`), danach seinen neuen.
+- `UpdateInterface` mit dem neuen Namen als Label für jeden Port eines anderen Geräts, der per
+  Kabel zum umbenannten führt und dessen Label es nennt (dieselbe Regel wie `LabelNotFarEnd`).
+  Andere Labels bleiben.
+
+Die Vorschau zeigt die Diffs des Geräts (Identity, das WebFig-Zertifikat für den neuen Namen) und
+der Geräte an seinen Kabeln, deren Port-Namen nach ihm heissen. Ausgerollt wird wie jede
+NetBox-Änderung. Bis dahin meldet sich das Gerät mit dem alten Namen. Ist das der neue eines
+anderen Geräts (nach einem Tausch), gilt es trotzdem als das richtige, wenn es die Seriennummer
+meldet, die NetBox für dieses Gerät hat (`device::wrong_device`, `/system/routerboard
+serial-number` gegen NetBox' `serial`); ohne Seriennummer in NetBox bleibt es `WrongDevice`, bis
+es angewendet ist (eine Bestätigung auf der Geräteseite dafür ist E43).
+
+Im Lab geprüft (`lab_helpers.rs`, Fall `rename`, 2026-12-07): lab-crs226 als „lab-crs226-neu“,
+lab-np2 mit dem neuen Port-Namen an `ether8`, vom automatischen Rollout angewendet wie in der
+Vorschau, dann rückgängig. Ein Haltegrund des Rollouts kam dabei nicht.
+
 ### Brückengeräte mit fester Adresse
 
 Ohne feste Adresse holte sich ein Brückengerät seine per DHCP-Client von einem der beiden Router

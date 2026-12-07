@@ -333,14 +333,17 @@ impl Lab {
     /// Waits for the rollout's first round after `since` that does something: it must apply
     /// to `changed` (any, or none, where it is `None`), or have nothing to do where nothing
     /// changes. A round that found a device busy or the internet away is waited past; one
-    /// holding back, failing or not reading NetBox fails.
+    /// holding back, failing or not reading NetBox fails. A device the round applied to is
+    /// named as in `names` (by its NetBox id, before the write), as `changed` names it: a
+    /// renamed one has its new name in the round.
     async fn rolled_out(
         &self,
         since: Instant,
         changed: Option<&BTreeSet<String>>,
+        names: &BTreeMap<u32, String>,
     ) -> anyhow::Result<()> {
         let query = format!(
-            "{{ topology {{ siteById(id: {}) {{ autoRollout {{ error {{ __typename }} lastRound {{ age outcome applied {{ name }} heldBy {{ name }} held {{ device {{ name }} reasons }} deferred {{ name }} }} }} }} }} }}",
+            "{{ topology {{ siteById(id: {}) {{ autoRollout {{ error {{ __typename }} lastRound {{ age outcome applied {{ id name }} heldBy {{ name }} held {{ device {{ name }} reasons }} deferred {{ name }} }} }} }} }} }}",
             self.site
         );
         let deadline = Instant::now() + ROLLOUT_TIMEOUT;
@@ -358,8 +361,13 @@ impl Lab {
                     .as_array()
                     .into_iter()
                     .flatten()
-                    .filter_map(|device| device["name"].as_str())
-                    .map(String::from)
+                    .filter_map(|device| {
+                        let id = device["id"].as_u64()? as u32;
+                        names
+                            .get(&id)
+                            .cloned()
+                            .or_else(|| device["name"].as_str().map(String::from))
+                    })
                     .collect::<BTreeSet<_>>();
                 match round["outcome"].as_str() {
                     Some("APPLIED") => {
@@ -437,11 +445,15 @@ impl Lab {
         );
         let changed = preview.changed();
         eprintln!("{helper}: changes {changed:?}");
+        let names = devices
+            .iter()
+            .map(|device| (device.id, device.name.clone()))
+            .collect::<BTreeMap<_, _>>();
         let before = self.job_ids(&devices).await?;
         let job = self.write(helper, &preview.fingerprint).await?;
         let written = Instant::now();
         let checked = async {
-            self.rolled_out(written, Some(&changed)).await?;
+            self.rolled_out(written, Some(&changed), &names).await?;
             let applied = self.applied(&devices, &before).await?;
             let expected = preview
                 .scripts
@@ -457,7 +469,11 @@ impl Lab {
         }
         .await;
         Ok(Written {
-            write: Write { job, changed },
+            write: Write {
+                job,
+                changed,
+                names,
+            },
             checked,
         })
     }
@@ -466,8 +482,12 @@ impl Lab {
     /// NetBox after. Where its check failed (`checked`), which devices got it is unknown.
     async fn take_back(&self, write: &Write, checked: bool) -> anyhow::Result<()> {
         self.undo(write.job).await?;
-        self.rolled_out(Instant::now(), checked.then_some(&write.changed))
-            .await?;
+        self.rolled_out(
+            Instant::now(),
+            checked.then_some(&write.changed),
+            &write.names,
+        )
+        .await?;
         self.all_like_netbox(&self.routeros_devices().await?).await
     }
 
@@ -527,6 +547,8 @@ struct Write {
     job: u32,
     /// the devices its preview changes
     changed: BTreeSet<String>,
+    /// the devices' names before it, by NetBox id
+    names: BTreeMap<u32, String>,
 }
 
 /// `fields` as a form body.
@@ -643,6 +665,21 @@ async fn connection_at_the_management_proxy() {
     let peer = lab.interface_id(wap, "ether2").await.expect("ether2");
     lab.try_helper(&format!(
         "{{ connection: {{ interface: {port}, peer: {peer} }} }}"
+    ))
+    .await
+    .unwrap();
+}
+
+/// „Umbenennen“ (E23): lab-crs226 gets another name, lab-np2's port to it (no label) a name
+/// after it, undone. The device logs in under its old identity until applied, a name no other
+/// device has.
+#[tokio::test]
+#[ignore]
+async fn rename() {
+    let lab = Lab::from_env();
+    let crs226 = lab.device_id("lab-crs226").await.expect("lab-crs226");
+    lab.try_helper(&format!(
+        "{{ rename: {{ renames: [{{ device: {crs226}, name: \"lab-crs226-neu\" }}] }} }}"
     ))
     .await
     .unwrap();

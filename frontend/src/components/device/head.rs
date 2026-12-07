@@ -3,7 +3,7 @@
 use crate::{
     components::device::adjust_target::AdjustTarget,
     graphql::authenticated::device::Connected,
-    i18n::{device as t, target},
+    i18n::{device as t, helper, target},
     target::SelectedTarget,
 };
 use patternfly_yew::prelude::{
@@ -31,6 +31,9 @@ pub struct DeviceHeadProps {
     pub connected: Option<Connected>,
     pub target: SelectedTarget,
     pub on_target: Callback<SelectedTarget>,
+    /// „Umbenennen“: the helper giving it a new name in NetBox
+    #[prop_or_default]
+    pub on_rename: Callback<()>,
 }
 
 /// The head; the form for another target opens in it on a device that answered (on one that
@@ -59,7 +62,16 @@ impl Component for DeviceHead {
         let show = !self.show_target;
         html! {
             <Card class="device-head">
-                <CardHeader><CardTitle>{ props.name.clone() }</CardTitle></CardHeader>
+                <CardHeader>
+                    <CardTitle>
+                        { props.name.clone() }{" "}
+                        <Button
+                            variant={ButtonVariant::Link}
+                            label={helper::RENAME}
+                            onclick={props.on_rename.reform(|_| ())}
+                        />
+                    </CardTitle>
+                </CardHeader>
                 <CardBody>
                     <dl class="device-overview">
                         if let Some(board) = &props.board {

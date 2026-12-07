@@ -19,6 +19,7 @@ mod plan;
 mod poe;
 mod port_vlan;
 mod radio;
+mod rename;
 
 pub use choice::{HelperKind, HelperPreset, LinkPreset, NetTarget, RadioPreset};
 pub use new_device::SeenPreset;
@@ -53,6 +54,7 @@ use plan::{Preview, fetch_plan, fetch_preview, last_write};
 use poe::{Observed, PoeChoice, PoeDirection, PoeMsg, PoeOptionsData, fetch_poe_options};
 use port_vlan::{PortVlanChoice, PortVlanMsg, PortVlanOptionsData, fetch_port_vlan_options};
 use radio::{Candidate, RadioChoice, RadioMsg, fetch_radio_options};
+use rename::{RenameChoice, RenameMsg, fetch_rename_devices};
 use std::collections::BTreeMap;
 use yew::{Callback, Component, Context, Html, Properties, html, platform::spawn_local};
 
@@ -132,6 +134,10 @@ pub struct NetboxHelper {
     /// „Lease übernehmen“: the lease and the client chosen
     lease: LeaseChoice,
     lease_options: Option<Result<LeaseTakeoverOptions, FrontendError>>,
+    /// „Umbenennen“: the devices and their new names
+    rename: RenameChoice,
+    /// every device, to rename with the page's one
+    rename_devices: Option<Result<Vec<Choice>, FrontendError>>,
     /// what the plan shown was computed for
     planned: Option<HelperChoice>,
     plan: Option<Result<Box<NetboxPlanQuery>, FrontendError>>,
@@ -164,6 +170,7 @@ pub enum NetboxHelperMsg {
     Radio(RadioMsg),
     NewDevice(NewDeviceMsg),
     Lease(LeaseMsg),
+    Rename(RenameMsg),
     RadioDisconnectLink(bool),
     Plan(HelperChoice, Result<Box<NetboxPlanQuery>, FrontendError>),
     LoadPreview,
@@ -202,7 +209,8 @@ helper_msg!(
     Poe(PoeMsg),
     Radio(RadioMsg),
     NewDevice(NewDeviceMsg),
-    Lease(LeaseMsg)
+    Lease(LeaseMsg),
+    Rename(RenameMsg)
 );
 
 impl Component for NetboxHelper {
@@ -344,6 +352,8 @@ impl Component for NetboxHelper {
             new_device_options: None,
             lease,
             lease_options: None,
+            rename: RenameChoice::new(ctx.props().id),
+            rename_devices: None,
             planned: None,
             plan: None,
             removed: false,
@@ -482,6 +492,7 @@ impl Component for NetboxHelper {
                             | HelperKind::NewDevice
                             | HelperKind::AddressTakeover
                             | HelperKind::LeaseTakeover
+                            | HelperKind::Rename
                     );
                 self.removed = removed;
                 if removed {
@@ -537,6 +548,7 @@ impl Component for NetboxHelper {
             NetboxHelperMsg::Radio(msg) => return self.update_radio(ctx, msg),
             NetboxHelperMsg::NewDevice(msg) => return self.update_new_device(ctx, msg),
             NetboxHelperMsg::Lease(msg) => return self.update_lease(ctx, msg),
+            NetboxHelperMsg::Rename(msg) => return self.update_rename(ctx, msg),
         }
         true
     }
@@ -581,6 +593,7 @@ impl Component for NetboxHelper {
             HelperKind::LeaseTakeover => t::LEASE_TAKEOVER_HINT,
             HelperKind::PortVlan => t::PORT_VLAN_HINT,
             HelperKind::CableTakeover => t::CABLE_TAKEOVER_HINT,
+            HelperKind::Rename => t::RENAME_HINT,
         };
         let content = html! {<>
                     {error}
@@ -613,6 +626,9 @@ impl Component for NetboxHelper {
                     }
                     if self.kind == HelperKind::LeaseTakeover {
                         { self.lease_form(ctx) }
+                    }
+                    if self.kind == HelperKind::Rename {
+                        { self.rename_form(ctx) }
                     }
                     if self.kind == HelperKind::RadioDisconnect {
                         <Form>
@@ -670,6 +686,9 @@ impl NetboxHelper {
         if kind == HelperKind::LeaseTakeover && self.lease_options.is_none() {
             fetch_lease_options(ctx.link().clone());
         }
+        if kind == HelperKind::Rename && self.rename_devices.is_none() {
+            fetch_rename_devices(ctx.link().clone());
+        }
         if kind == HelperKind::Flags {
             if self.flag_interfaces.is_none() {
                 fetch_flag_interfaces(ctx.link().clone(), ctx.props().id);
@@ -696,6 +715,7 @@ impl NetboxHelper {
     fn choice(&self) -> Option<HelperChoice> {
         match self.kind {
             HelperKind::Loopback => Some(HelperChoice::Loopback),
+            HelperKind::Rename => self.rename_choice().map(HelperChoice::Rename),
             HelperKind::Connection => Some(HelperChoice::Connection {
                 interface: self.link.port?,
                 peer: self.link.peer?,

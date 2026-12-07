@@ -7,8 +7,8 @@ use super::{
     CableEnd, CreateAddress, CreateCable, CreateDevice, CreateInterface, CreateIpRange,
     CreatePrefix, CreateWirelessLink, DeleteAddress, DeleteCable, DeleteInterface, DeletePrefix,
     DeleteWirelessLink, Helper, NetboxPlan, ObjectId, PlanInterface, PlanStep, SetPrimaryIp,
-    UpdateDeviceLocation, UpdateInterface, UpdatePort, UpdatePortVlan, UpdateWirelessLan,
-    UpdateWirelessLink, flags,
+    UpdateDeviceLocation, UpdateDeviceName, UpdateInterface, UpdatePort, UpdatePortVlan,
+    UpdateWirelessLan, UpdateWirelessLink, flags,
 };
 use crate::{
     Error,
@@ -159,6 +159,10 @@ async fn write_step(
         }
         PlanStep::UpdateDeviceLocation(update) => {
             update_device_location(rest, update, ids, log).await?;
+            None
+        }
+        PlanStep::UpdateDeviceName(update) => {
+            update_device_name(rest, update, ids, log).await?;
             None
         }
         PlanStep::DeleteInterface(delete) => {
@@ -1187,6 +1191,35 @@ async fn update_device_location(
         path,
         json!({ "location": update.location.as_ref().map(|l| l.id) }),
         json!({ "location": location }),
+        changes,
+        update.device.id,
+    )
+    .await
+}
+
+/// Writes `update` once the device still has the name the plan found.
+async fn update_device_name(
+    rest: &NetboxRest,
+    update: &UpdateDeviceName,
+    ids: &Ids,
+    log: &Log,
+) -> Result<(), Error> {
+    let path = format!("dcim/devices/{}/", ids.netbox(update.device.id)?);
+    let current = rest.get(&path).await?;
+    if current["name"].as_str() != Some(&*update.name_before) {
+        return Err(Error::NetboxChanged(update.name_before.clone()));
+    }
+    let changes = vec![FieldChange {
+        field: "name".into(),
+        value: Some(update.name.clone()),
+        previous: Some(update.name_before.clone()),
+    }];
+    write_update(
+        rest,
+        log,
+        path,
+        json!({ "name": update.name }),
+        json!({ "name": update.name_before }),
         changes,
         update.device.id,
     )

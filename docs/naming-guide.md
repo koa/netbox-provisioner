@@ -2,7 +2,7 @@
 
 Ein Vorschlag, wie Geräte in NetBox heissen, damit man aus dem Namen sieht, wo ein Gerät steht
 und was es tut. Der Provisioner prüft ihn nicht und benennt nichts danach um; er ist eine Hilfe
-beim Wählen. Wie ein Name geändert wird, beschreibt [Geräte umbenennen](concepts/device-rename.md).
+beim Wählen. Wie ein Name geändert wird, beschreibt [Umbenennen](config-helper.md#umbenennen).
 
 ## Was die Software verlangt
 
@@ -41,9 +41,9 @@ Diese Regeln folgen aus dem Code und gelten unabhängig vom Leitfaden:
 
 Nicht alles auf einmal: zuerst die Ort-Kürzel festlegen, dann pro Site umbenennen und die Site
 anwenden (das Gerät und seine Nachbarn ändern Identity, Port-Namen und das Zertifikat). Ein
-Tausch zweier Namen sperrt heute die Anmeldung, bis der Helfer aus
-[Geräte umbenennen](concepts/device-rename.md) gebaut ist: den Umweg über einen dritten, freien
-Namen nehmen.
+Tausch zweier Namen geht mit dem Helfer [Umbenennen](config-helper.md#umbenennen) in einem Plan;
+bis zum Anwenden meldet sich ein Gerät mit dem Namen des anderen und gilt nur mit seiner
+Seriennummer in NetBox als das richtige.
 
 ## Offen
 
