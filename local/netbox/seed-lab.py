@@ -143,11 +143,12 @@ def psk(ssid, default):
 # neighbor discovers.
 DEVICES = {
     # the entry: the uplink e15 into the production network, the management proxy, the
-    # controller of the WLAN group; it rolls out by hand. No OSPF with production: its routers
+    # controller of the WLAN group; it rolls out automatically like the others (its field
+    # empty, so a run clears a `false` left from before). No OSPF with production: its routers
     # route the lab's networks statically to e15, and lab-np2 has static defaults to them
     # (`comment=uplink`, by hand: the provisioner leaves `/ip/route` alone), which it gives the
     # lab over OSPF. So nothing the lab announces reaches production. Never `nat` on e15.
-    "lab-np2": ("CRS318-16P-2S+", 3, {"auto_rollout": False, "propagate_default_route": True}, {
+    "lab-np2": ("CRS318-16P-2S+", 3, {"auto_rollout": None, "propagate_default_route": True}, {
         # free, but in NetBox: their PoE is off (the ports not in NetBox keep RouterOS' auto-on)
         **{f"ether{n}": {} for n in [1, 2, 4, 6, 9, 10]},
         "ether3": {"ip": ["192.168.101.14/31"], "tags": ["ospf"], "poe_mode": "pse"},
@@ -275,7 +276,7 @@ def main():
     nb.ensure("extras/config-contexts", {"name": "lab-dns"},
               {"weight": 1000, "tenants": [tenant],
                "data": {"dns_servers": ["172.16.1.4", "fd7e:907d:34ab::4"]}})
-    # NetBox changes reach the lab by themselves (lab-np2 aside), which lab_helpers.rs waits for
+    # NetBox changes reach the lab by themselves, which lab_helpers.rs waits for
     site = nb.ensure("dcim/sites", {"slug": "lab"},
                      {"name": "Lab", "region": region, "tenant": tenant, "status": "active",
                       "custom_fields": {"auto_rollout": True}})["id"]

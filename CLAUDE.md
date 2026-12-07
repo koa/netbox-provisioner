@@ -1614,7 +1614,7 @@ configuration, the watchers' watchdogs restored by their safety net).
 
 `local/` runs the lab: `netbox/` (NetBox + `seed-lab.py`, which models the lab as its devices
 were on 2026-12-05, imports `docs/netbox-import/` and sets the webhook of the automatic rollout,
-which the site has, lab-np2 aside; the WLAN keys from the ignored `.lab-netbox/psk-<ssid>`),
+which the site has, every device of it; the WLAN keys from the ignored `.lab-netbox/psk-<ssid>`),
 `lab/tunnel.sh` (one SSH session to lab-np2 forwarding its SOCKS, API and SSH to local ports, to
 its loopback, which the SOCKS access takes; `make-config.sh` with `LAB_TUNNEL=1` then points the
 config at them: a sandbox lets only `/usr/bin/ssh` reach the lab, by name, never a freshly built
