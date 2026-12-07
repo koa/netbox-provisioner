@@ -351,8 +351,17 @@ fn script_progress(progress: &ScriptProgress, planned: Option<&str>) -> Html {
         error: progress
             .error_line
             .zip(progress.error.as_deref())
+            .filter(|_| !progress.rejected)
             .map(|(line, error)| t::event::ScriptError {
                 line: line as u32,
+                error,
+            }),
+        rejected: progress
+            .error
+            .as_deref()
+            .filter(|_| progress.rejected)
+            .map(|error| t::event::Rejected {
+                line: progress.error_line.map(|line| line as u32),
                 error,
             }),
         probe: progress.probe.as_deref().map(|address| t::event::Probe {

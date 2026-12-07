@@ -149,6 +149,10 @@ pub struct SavedBatch {
 pub struct ScriptRun {
     /// the run's mark in the progress file
     pub run: Box<str>,
+    /// the newest entry of the device's log before the script, after which RouterOS' refusal
+    /// of it would be (E25); none in a file from before
+    #[serde(default)]
+    pub log_after: Option<u32>,
     /// a fallback is set
     pub armed: bool,
     #[serde(with = "unix_seconds")]

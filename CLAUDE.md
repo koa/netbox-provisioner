@@ -827,7 +827,12 @@ behind; by `next-run` and the clock 1og-sw1's fallback looked due at once, staye
 good apply back (CHR test `a_clock_jump_leaves_the_fallback_time`). Reached, even with a part left, the fallback goes; not reached, the apply
 waits for the device to be back with the config from before (`FallbackFired`) and shows the
 marks then (CHR tests `fallback_is_stopped_or_restores`, `marks_outlast_the_fallback`). A device
-without marks of the run counts as through after 90 s, as before them. An OSPF interface template's `networks=""` matches no network, so RouterOS
+without marks of the run counts as through after 90 s, as before them, unless RouterOS
+refused the script (a syntax error: no line runs, no mark): the log after the newest entry
+before it (`WrittenScript.log_after`, saved) names the line of the script on the device, which
+`progress::read_rejection` takes back to the diff's line, and `ScriptProgress.rejected` shows it
+(E25, CHR test `a_refused_script_names_its_line`; an unknown parameter `:onerror` catches as it
+runs). An OSPF interface template's `networks=""` matches no network, so RouterOS
 makes no interface of it; mikrotik-model tells it from a missing `networks` (`empty`) and the diff
 unsets it (berghof-haus-stall had no OSPFv2 with an empty diff, CHR test
 `an_empty_networks_is_unset_by_the_apply`). A diff that never gets empty after an apply usually means a field RouterOS accepts

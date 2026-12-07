@@ -17,7 +17,7 @@
 use crate::{Error, device::ros::fallback::Rearmed};
 use mikrotik_model::{
     command::Reads,
-    model::{File, UserActiveState},
+    model::{File, LogState, LogTopic, SystemScript, UserActiveState},
     resource::collect_resource,
 };
 use std::{collections::HashMap, fmt::Write, net::IpAddr, time::Duration};
@@ -176,8 +176,11 @@ pub struct Progress {
     pub rearmed_at: Option<Duration>,
     /// bringing the fallback forward failed: its delay from the start counts
     pub rearm_failed: bool,
-    /// the file as it is, each line with the device's time
+    /// the file as it is, each line with the device's time; for a script RouterOS refused,
+    /// its log entries
     pub text: Box<str>,
+    /// RouterOS refused the script before its first line (`error`, E25): nothing of it ran
+    pub rejected: bool,
 }
 
 impl Progress {
@@ -263,6 +266,120 @@ fn without_line(message: &str) -> String {
         Some(at) if message.ends_with(')') => format!("{})", &message[..at]),
         _ => message.into(),
     }
+}
+
+/// The newest entry of the device's log (`/log`), whose id a refusal of the script started
+/// after it is newer than ([`rejection`]).
+pub async fn last_log_id(raw: &impl Reads) -> Result<Option<u32>, Error> {
+    Ok(collect_resource::<LogState>(raw)
+        .await?
+        .iter()
+        .map(|entry| entry.id.0)
+        .max())
+}
+
+/// RouterOS' refusal of the apply script `script` (its name) in the log after `after` (E25):
+/// a script that doesn't parse runs no line and leaves no mark, only `script,error` entries
+/// naming the line and column of the script as it is on the device (CHR 7.24.6: `bad
+/// parameter foo (line 3 column 57)`). The line is taken back to the generated script's.
+pub async fn read_rejection(
+    raw: &impl Reads,
+    script: &str,
+    after: u32,
+) -> Result<Option<Progress>, Error> {
+    let log = collect_resource::<LogState>(raw).await?;
+    if !log.iter().any(|entry| entry.id.0 > after) {
+        return Ok(None);
+    }
+    let source = collect_resource::<SystemScript>(raw)
+        .await?
+        .into_iter()
+        .find(|entry| entry.cfg.name.to_string() == script)
+        .and_then(|entry| entry.cfg.source)
+        .map(|source| source.to_string())
+        .unwrap_or_default();
+    Ok(rejection(&log, after, &source))
+}
+
+/// [`read_rejection`] in `log` with the script's `source` as it is on the device.
+pub fn rejection(log: &[LogState], after: u32, source: &str) -> Option<Progress> {
+    let entries = log
+        .iter()
+        .filter(|entry| entry.id.0 > after)
+        .filter(|entry| {
+            entry.topics.contains(&LogTopic::Script) && entry.topics.contains(&LogTopic::Error)
+        })
+        .collect::<Vec<_>>();
+    let (at, message) = entries.iter().find_map(|entry| {
+        let message = entry.message.to_string();
+        Some((line_of(&message)?, message))
+    })?;
+    // the API's own run prefixes who ran it: `(api:admin@10.0.2.2) bad parameter …`
+    let message = match message.strip_prefix('(') {
+        Some(rest) if rest.starts_with("api:") => rest
+            .split_once(") ")
+            .map_or(message.clone(), |(_, after)| after.to_string()),
+        _ => message,
+    };
+    let lines = source
+        .lines()
+        .find_map(|line| {
+            line.strip_prefix("$mark \"start ")
+                .and_then(|rest| rest.split(' ').next())
+                .and_then(|n| n.parse().ok())
+        })
+        .unwrap_or(0);
+    let generated = generated_line(source, at);
+    Some(Progress {
+        lines,
+        error: Some((generated.unwrap_or(0), without_position(&message).into())),
+        rejected: true,
+        text: entries
+            .iter()
+            .map(|entry| format!("{} {}", entry.time, entry.message))
+            .collect::<Vec<_>>()
+            .join("\n")
+            .into(),
+        ..Progress::default()
+    })
+}
+
+/// The line RouterOS names in `… (line 3 column 57)`.
+fn line_of(message: &str) -> Option<u32> {
+    let at = message.rfind("(line ")?;
+    message[at + "(line ".len()..]
+        .split(|c: char| !c.is_ascii_digit())
+        .next()?
+        .parse()
+        .ok()
+}
+
+/// RouterOS' message without its position, which is the instrumented script's.
+fn without_position(message: &str) -> &str {
+    message
+        .rfind(" (line ")
+        .map_or(message, |at| &message[..at])
+}
+
+/// The line of the generated script that line `at` (from 1) of the instrumented `source` is
+/// ([`instrument`]): the last `:set ln` or table mark before it, or the line itself; none in
+/// the marks before the script's first line.
+fn generated_line(source: &str, at: u32) -> Option<u32> {
+    let mut current = None;
+    for (index, line) in source.lines().enumerate() {
+        if index + 1 > at as usize {
+            break;
+        }
+        if let Some(n) = line.strip_prefix(":set ln ") {
+            current = n.trim().parse().ok();
+        } else if let Some(n) = line
+            .strip_prefix("$mark \"section ")
+            .and_then(|rest| rest.strip_suffix('"'))
+        {
+            current = n.parse().ok();
+        }
+    }
+    current
 }
 
 /// The marks on the device, if there are any of `run` (in the root or under `flash/`).

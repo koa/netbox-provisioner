@@ -43,9 +43,9 @@ use crate::{
         ros::{
             apply::{
                 APPLY_TIMEOUT, ApplyStarted, FALLBACK_MARGIN, FallbackLeftReason, PlannedApply,
-                SCRIPT_LIMIT, ScriptProgress, arm_fallback_on, emit_checked, fallback_left,
-                fallback_window, look_on, remove_script, script_running, start_script,
-                write_script,
+                SCRIPT_LIMIT, ScriptProgress, WrittenScript, arm_fallback_on, emit_checked,
+                fallback_left, fallback_window, look_on, remove_script, script_running,
+                start_script, write_script,
             },
             fallback::{Pending, Rearmed},
             progress::Progress,
@@ -277,7 +277,7 @@ pub(crate) struct Reached {
     expected: Box<[ExpectedNeighbors]>,
     hold: Mutex<Option<RadioHold>>,
     /// the run of the script, to read its marks
-    run: Mutex<Option<Box<str>>>,
+    run: Mutex<Option<WrittenScript>>,
     /// what the last check found
     seen: Mutex<Seen>,
     /// the device's job, for the marks found by a check
@@ -384,9 +384,9 @@ impl Applying for Reached {
         arm_fallback_on(&self.control, delay, window, radio_wait, log).await
     }
     async fn write(&self, lead: Duration, rearm: Option<Duration>, log: &Log) -> Result<(), Error> {
-        let run = write_script(&self.control, &self.planned, lead, rearm, Some(log)).await?;
-        log.wrote_script(&run);
-        *self.run.lock_anyway() = Some(run);
+        let written = write_script(&self.control, &self.planned, lead, rearm, Some(log)).await?;
+        log.wrote_script(&written.run);
+        *self.run.lock_anyway() = Some(written);
         Ok(())
     }
     async fn start(&self) -> Result<bool, Error> {
@@ -399,7 +399,7 @@ impl Applying for Reached {
         remove_script(&self.control).await
     }
     fn keep(&self, fallback: bool, fires: Instant, batch: &SavedBatch, log: &Log) {
-        let (Some(run), Some(credentials)) =
+        let (Some(written), Some(credentials)) =
             (self.run.lock_anyway().clone(), self.link.credentials_name())
         else {
             return;
@@ -416,7 +416,8 @@ impl Applying for Reached {
                 apply: Box::new(SavedApply {
                     credentials: Some(credentials.into()),
                     script: ScriptRun {
-                        run,
+                        run: written.run,
+                        log_after: written.log_after,
                         armed: fallback,
                         armed_at: saved_job::system_time(
                             fires.checked_sub(batch.delay).unwrap_or(fires),
@@ -443,15 +444,23 @@ impl Watched for Reached {
         }
     }
     async fn check(&self, settled: Instant) -> Option<Result<Box<str>, Error>> {
-        let run = self.run.lock_anyway().clone()?;
-        check_on(&self.link, &run, &self.seen, &self.log, settled).await
+        let written = self.run.lock_anyway().clone()?;
+        check_on(
+            &self.link,
+            &written.run,
+            written.log_after,
+            &self.seen,
+            &self.log,
+            settled,
+        )
+        .await
     }
     fn pending(&self) -> Option<PendingSeen> {
         self.seen.lock_anyway().pending
     }
     async fn last_look(&self) -> Result<Box<str>, Error> {
-        let run = self.run.lock_anyway().clone();
-        last_look_on(&self.link, run.as_deref(), &self.seen, &self.log).await
+        let written = self.run.lock_anyway().clone();
+        last_look_on(&self.link, written.as_ref(), &self.seen, &self.log).await
     }
     async fn internet_after(&self) -> Option<InternetReached> {
         internet_on(&self.link).await
@@ -485,12 +494,13 @@ impl Watched for Reached {
 async fn check_on(
     link: &AccessibleDevice,
     run: &str,
+    log_after: Option<u32>,
     seen: &Mutex<Seen>,
     log: &Log,
     settled: Instant,
 ) -> Option<Result<Box<str>, Error>> {
     let look = tokio::time::timeout(Duration::from_secs(25), async {
-        look_on(&link.connect_again().await?, run).await
+        look_on(&link.connect_again().await?, run, log_after).await
     })
     .await
     .ok()?
@@ -535,13 +545,13 @@ const INTERNET_TIMEOUT: Duration = Duration::from_secs(70);
 /// [`Watched::last_look`] of a device reached at `link`.
 async fn last_look_on(
     link: &AccessibleDevice,
-    run: Option<&str>,
+    written: Option<&WrittenScript>,
     seen: &Mutex<Seen>,
     log: &Log,
 ) -> Result<Box<str>, Error> {
-    if let Some(run) = run
+    if let Some(written) = written
         && let Ok(raw) = link.connect_again().await
-        && let Ok(look) = look_on(&raw, run).await
+        && let Ok(look) = look_on(&raw, &written.run, written.log_after).await
     {
         show(
             seen,
@@ -619,6 +629,7 @@ impl Watched for Rejoined {
         check_on(
             &link,
             &self.saved.script.run,
+            self.saved.script.log_after,
             &self.seen,
             &self.log,
             settled,
@@ -631,7 +642,11 @@ impl Watched for Rejoined {
     async fn last_look(&self) -> Result<Box<str>, Error> {
         match self.link().await {
             Some(link) => {
-                last_look_on(&link, Some(&self.saved.script.run), &self.seen, &self.log).await
+                let written = WrittenScript {
+                    run: self.saved.script.run.clone(),
+                    log_after: self.saved.script.log_after,
+                };
+                last_look_on(&link, Some(&written), &self.seen, &self.log).await
             }
             None => Err(Error::Timeout(
                 bootstrap::reachable_address(&self.device).unwrap_or(IpAddr::from([0u8; 4])),

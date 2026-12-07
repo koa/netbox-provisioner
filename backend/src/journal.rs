@@ -673,7 +673,16 @@ fn script_lines(progress: &Progress) -> Vec<String> {
         error: script
             .error_line
             .zip(script.error.as_deref())
+            .filter(|_| !script.rejected)
             .map(|(line, error)| i18n::job::event::ScriptError { line, error }),
+        rejected: script
+            .error
+            .as_deref()
+            .filter(|_| script.rejected)
+            .map(|error| i18n::job::event::Rejected {
+                line: script.error_line,
+                error,
+            }),
         probe: script
             .probe
             .as_deref()

@@ -115,6 +115,15 @@ Die Übergänge sind mit ihrer Quelle bezeichnet: **(B)** Bedienung, **(G)** Beo
 - Ein gestartetes Skript wird nie angehalten, auch nicht beim Abbrechen; das entscheidet der
   Mensch.
 - Ein Gerät ohne Marken (Datei nicht schreibbar) gilt nach 90 s als durch, wie vor den Marken.
+- Ein Skript, das RouterOS gar nicht annimmt (ein Syntaxfehler, „expected end of command“),
+  läuft keine Zeile und setzt keine Marke. Dann liest der Auftrag `/log` nach dem Skript (die
+  Einträge `script,error` nach dem neuesten von vor dem Schreiben, `WrittenScript.log_after`,
+  auch nach einem Neustart gespeichert) und rechnet die genannte Zeile des Skripts auf dem
+  Gerät über die Marken auf die Zeile des Diffs zurück (`progress::read_rejection`). Er gilt
+  damit sofort als durch und zeigt im Event „Skript“: „RouterOS hat das Skript nicht angenommen,
+  in Zeile N von M: …; keine Zeile ist angewendet“, mit den Zeilen davor wie bei einem Fehler
+  (E25). Ein unbekannter Parameter ist kein solcher Fall: `:onerror` fängt ihn beim Laufen, die
+  Marken nennen ihn (CHR 7.24.6, Test `a_refused_script_names_its_line`).
 - Die Reihenfolge eines Rollouts (vom Management-Proxy nach aussen, z.B. bei MTU) ist beim
   einzelnen Anwenden Sache des Menschen, nicht des Auftrags. Gemeinsam angewendet gehen beide
   Enden eines Links zugleich; dass danach auch die Geräte dahinter antworten, soll der Batch

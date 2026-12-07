@@ -302,6 +302,7 @@ pub struct ScriptProgress {
     pub rearmed: Option<u64>,
     pub after_fallback: bool,
     pub marks: String,
+    pub rejected: bool,
 }
 
 /// The radios of a CAPsMAN provisioned again (`CapsmanRadios`).

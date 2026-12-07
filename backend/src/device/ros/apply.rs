@@ -151,8 +151,12 @@ pub struct ScriptProgress {
     pub rearmed: Option<ScalarDuration>,
     /// read after the fallback fired, from the device back with the config from before
     pub after_fallback: bool,
-    /// the file as it is, each mark with the device's time
+    /// the file as it is, each mark with the device's time; for a script RouterOS refused, its
+    /// log entries
     pub marks: Box<str>,
+    /// RouterOS refused the script before its first line (E25): nothing of it ran, `error`
+    /// says why and `error_line` where, in the generated script (none in the marks before it)
+    pub rejected: bool,
 }
 
 impl ScriptProgress {
@@ -169,7 +173,11 @@ impl ScriptProgress {
             lines: progress.lines,
             section: progress.section,
             done: progress.done,
-            error_line: progress.error.as_ref().map(|(line, _)| *line),
+            error_line: progress
+                .error
+                .as_ref()
+                .map(|(line, _)| *line)
+                .filter(|line| *line > 0),
             error: progress.error.as_ref().map(|(_, message)| message.clone()),
             probe: progress.probe.as_ref().map(|(address, _)| address.clone()),
             probe_answered: progress
@@ -181,6 +189,7 @@ impl ScriptProgress {
             rearmed: progress.rearmed.map(|s| Duration::from_secs(s).into()),
             after_fallback,
             marks: progress.text.clone(),
+            rejected: progress.rejected,
         }
     }
 }
@@ -339,6 +348,14 @@ pub(crate) fn fallback_window(radio_wait: Option<Duration>) -> Duration {
     CONFIG.apply_fallback() + radio_wait.unwrap_or_default()
 }
 
+/// The apply script left on the device: the name of its run, which its marks carry, and the
+/// newest entry of the device's log before it, after which a refusal of the script would be.
+#[derive(Debug, Clone)]
+pub(crate) struct WrittenScript {
+    pub run: Box<str>,
+    pub log_after: Option<u32>,
+}
+
 /// Leaves `planned` on the device as a script that waits `lead` before it applies, with the
 /// marks of `progress` (pinging the provisioner, the fallback brought forward to `rearm` at
 /// its end), until [`start_script`] starts it; the name of the run, to read its marks. The
@@ -350,8 +367,9 @@ pub(crate) async fn write_script(
     lead: Duration,
     rearm: Option<Duration>,
     log: Option<&Log>,
-) -> Result<Box<str>, Error> {
+) -> Result<WrittenScript, Error> {
     let _ = remove_script(raw).await;
+    let log_after = progress::last_log_id(raw).await?;
     let run = rand::rng()
         .sample_iter(Alphanumeric)
         .take(8)
@@ -377,7 +395,10 @@ pub(crate) async fn write_script(
     if let Some(log) = log {
         log.emit(ApplyWritten { lead: lead.into() });
     }
-    Ok(run.into())
+    Ok(WrittenScript {
+        run: run.into(),
+        log_after,
+    })
 }
 
 /// Saves the backup the device loads in `delay` unless the fallback is taken away
@@ -410,9 +431,19 @@ pub(crate) struct Look {
     pub pending: Pending,
 }
 
-/// The marks of `run` and the fallback on the device, over `raw`.
-pub(crate) async fn look_on(raw: &impl Reads, run: &str) -> Result<Look, Error> {
-    let progress = progress::read(raw, run).await?;
+/// The marks of `run` and the fallback on the device, over `raw`; without marks, RouterOS'
+/// refusal of the script in the log after `log_after` (E25) as its progress.
+pub(crate) async fn look_on(
+    raw: &impl Reads,
+    run: &str,
+    log_after: Option<u32>,
+) -> Result<Look, Error> {
+    let mut progress = progress::read(raw, run).await?;
+    if progress.is_none()
+        && let Some(after) = log_after
+    {
+        progress = progress::read_rejection(raw, APPLY_SCRIPT, after).await?;
+    }
     let rearmed = progress.as_ref().and_then(Progress::rearm);
     Ok(Look {
         progress,
@@ -692,9 +723,9 @@ impl AccessibleDevice {
         };
         let started = async {
             log.enter(ApplyState::WritingScript);
-            let run =
+            let written =
                 write_script(&raw, planned, SINGLE_LEAD, armed.then_some(window), None).await?;
-            log.wrote_script(&run);
+            log.wrote_script(&written.run);
             log.enter(ApplyState::StartingScript);
             let mut runs = start_script(&raw).await?;
             let seen = Instant::now() + SINGLE_LEAD;
@@ -702,12 +733,12 @@ impl AccessibleDevice {
                 tokio::time::sleep(Duration::from_millis(300)).await;
                 runs = script_running(&raw).await?;
             }
-            Ok::<_, Error>(run)
+            Ok::<_, Error>(written)
         }
         .await;
         drop(raw);
-        let run = match started {
-            Ok(run) => run,
+        let written = match started {
+            Ok(written) => written,
             Err(error) => {
                 // nothing applied: the fallback has nothing to bring back
                 log.enter(ApplyState::TakingBack);
@@ -726,7 +757,8 @@ impl AccessibleDevice {
             error: None,
         });
         let script = ScriptRun {
-            run,
+            run: written.run,
+            log_after: written.log_after,
             armed,
             armed_at: saved_job::system_time(armed_at),
             fires: saved_job::system_time(fires),
@@ -770,7 +802,7 @@ impl AccessibleDevice {
                 return (Err(error), Back::Fallback);
             }
             let look = tokio::time::timeout(CHECK_TIMEOUT, async {
-                look_on(&self.connect_again().await?, run).await
+                look_on(&self.connect_again().await?, run, script.log_after).await
             })
             .await
             .unwrap_or(Err(Error::Timeout(self.address)));

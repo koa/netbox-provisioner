@@ -79,6 +79,7 @@ fn a_job_is_saved_only_in_states_that_go_on() {
                 credentials: Some("lab".into()),
                 script: ScriptRun {
                     run: "a1b2c3d4".into(),
+                    log_after: None,
                     armed: true,
                     armed_at: SystemTime::now(),
                     fires: SystemTime::now(),

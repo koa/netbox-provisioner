@@ -138,6 +138,14 @@ pub mod event {
         pub back: &'a [u32],
         pub rearmed: Option<u64>,
         pub after_fallback: bool,
+        /// RouterOS refused the script before its first line (E25), and why
+        pub rejected: Option<Rejected<'a>>,
+    }
+    /// RouterOS' refusal of the script: the line of the generated script where it named one
+    /// (none in the marks before it), and its message.
+    pub struct Rejected<'a> {
+        pub line: Option<u32>,
+        pub error: &'a str,
     }
     /// Where the script stopped, and why.
     pub struct ScriptError<'a> {
@@ -152,6 +160,19 @@ pub mod event {
     }
     pub fn script_progress(p: Progress) -> Vec<String> {
         let mut out = Vec::new();
+        if let Some(Rejected { line, error }) = p.rejected {
+            out.push(match line {
+                Some(line) => format!(
+                    "RouterOS hat das Skript nicht angenommen, in Zeile {line} von {}: {error}; \
+                     keine Zeile ist angewendet",
+                    p.lines
+                ),
+                None => format!(
+                    "RouterOS hat das Skript nicht angenommen: {error}; keine Zeile ist angewendet"
+                ),
+            });
+            return out;
+        }
         let read = if p.after_fallback {
             "Nach dem Fallback vom Gerät gelesen: "
         } else {

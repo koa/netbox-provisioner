@@ -50,6 +50,7 @@ fn a_saved_job_is_read_back() {
             credentials: Some("lab".into()),
             script: ScriptRun {
                 run: "a1b2c3d4".into(),
+                log_after: None,
                 armed: true,
                 armed_at: SystemTime::UNIX_EPOCH + Duration::from_secs(1_790_000_000),
                 fires: SystemTime::UNIX_EPOCH + Duration::from_secs(1_790_000_210),

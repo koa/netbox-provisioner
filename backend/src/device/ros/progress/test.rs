@@ -1,5 +1,5 @@
 //! Scope: Tests of `ros::progress`; nothing else.
-use super::{Instrument, Progress, instrument};
+use super::{Instrument, Progress, instrument, rejection};
 use crate::device::ros::fallback::Rearmed;
 use std::time::Duration;
 
@@ -101,4 +101,65 @@ fn marks_of_another_run_are_not_taken() {
         None
     );
     assert_eq!(Progress::parse("", "r1"), None);
+}
+
+/// A log entry of the device, as `/log` gives one.
+fn entry(
+    id: u32,
+    topics: &[mikrotik_model::model::LogTopic],
+    message: &str,
+) -> mikrotik_model::model::LogState {
+    use mikrotik_model::value::{ParseRosValueResult, RosValue};
+    let ParseRosValueResult::Value(time) =
+        mikrotik_model::value::LogTime::parse_ros(b"2026-12-07 05:54:07")
+    else {
+        panic!("a log time")
+    };
+    mikrotik_model::model::LogState {
+        id: mikrotik_model::value::Id(id),
+        time,
+        topics: topics.iter().cloned().collect(),
+        message: message.into(),
+        extra_info: None,
+    }
+}
+
+/// A script RouterOS doesn't parse (E25): no mark, only the log naming the line of the script
+/// as it is on the device (CHR 7.24.6), which goes back to the generated script's line; an
+/// entry from before the script doesn't count.
+#[test]
+fn a_refused_script_names_its_line_of_the_generated_script() {
+    use mikrotik_model::model::LogTopic::{Debug, Error, Info, Script, System};
+    let source = instrument(SCRIPT, &how(true, true));
+    // the instrumented line of the generated line 5 (`add address=…`)
+    let at = source
+        .lines()
+        .position(|line| line == "add address=10.0.0.1/24 interface=a")
+        .unwrap()
+        + 1;
+    let log = [
+        entry(
+            3,
+            &[Script, Error, Debug],
+            "expected end of command (line 2 column 1)",
+        ),
+        entry(8, &[System, Info], "new script added"),
+        entry(
+            9,
+            &[Script, Error],
+            "executing script netbox-provisioner-apply",
+        ),
+        entry(
+            10,
+            &[Script, Error, Debug],
+            &format!("expected end of command (line {at} column 12)"),
+        ),
+    ];
+    let refused = rejection(&log, 8, &source).unwrap();
+    assert!(refused.rejected);
+    assert!(refused.finished());
+    assert_eq!(refused.lines, 5);
+    assert_eq!(refused.error, Some((5, "expected end of command".into())));
+    // nothing after the script started: no refusal
+    assert_eq!(rejection(&log, 10, &source), None);
 }

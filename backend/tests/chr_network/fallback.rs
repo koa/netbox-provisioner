@@ -11,7 +11,7 @@ use crate::chr_network::wait::wait_until;
 use backend::device::access::Session;
 use backend::device::ros::fallback::{NAME, Pending, arm, disarm, pending};
 use backend::device::ros::progress::{
-    Instrument, file_path, instrument, provisioner_address, read,
+    Instrument, file_path, instrument, last_log_id, provisioner_address, read, read_rejection,
 };
 use mikrotik_model::model::{File, SystemScheduler};
 use mikrotik_model::resource::collect_resource;
@@ -234,4 +234,62 @@ async fn a_clock_jump_leaves_the_fallback_time() {
         "{fires_in:?}"
     );
     disarm(&device).await.unwrap();
+}
+
+/// A script RouterOS doesn't parse (E25): it runs no line and leaves no mark, the log names the
+/// line of the script on the device, which `read_rejection` takes back to the generated
+/// script's (line 4, a `)` after the command). A parameter RouterOS doesn't know is no such
+/// case: `:onerror` catches it as the script runs, and the marks name it.
+#[tokio::test]
+#[ignore]
+async fn a_refused_script_names_its_line() {
+    if nix_unavailable() {
+        eprintln!("skipping: `nix` is not available in this environment");
+        return;
+    }
+    let golden = ensure_golden_image(&crate::cache_dir(), crate::TEST_PASSWORD)
+        .await
+        .expect("golden image build failed");
+    let work_dir = std::env::temp_dir().join("chr-network-refused-test");
+    let node = boot_node(&golden, &work_dir, "refused", &[], crate::TEST_PASSWORD)
+        .await
+        .expect("node did not boot");
+    let device = node.connect_api(crate::TEST_PASSWORD).await.unwrap();
+    let before = identity(&device).await;
+    let script = "/system/identity\nset name=changed-by-apply\n/system/identity\n\
+                  set name=x )\n";
+    let file = file_path(&device).await.unwrap();
+    let source = instrument(
+        script,
+        &Instrument {
+            file: &file,
+            run: "t2",
+            lead: Duration::from_secs(1),
+            probe: provisioner_address(&device).await.unwrap(),
+            rearm: None,
+            fallback: NAME,
+        },
+    );
+    let after = last_log_id(&device).await.unwrap().expect("a log");
+    add_script(&device, "refused", &source).await;
+    execute(&device, "/system script run refused").await;
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    let refused = loop {
+        if let Some(refused) = read_rejection(&device, "refused", after).await.unwrap() {
+            break refused;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "no refusal in the log: {:?}",
+            read(&device, "t2").await
+        );
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    };
+    eprintln!("{}", refused.text);
+    assert!(refused.rejected);
+    assert_eq!(refused.lines, 4);
+    assert_eq!(refused.error, Some((4, "expected end of command".into())));
+    // nothing ran: no mark, the identity as before
+    assert_eq!(read(&device, "t2").await.unwrap(), None);
+    assert_eq!(identity(&device).await, before);
 }
