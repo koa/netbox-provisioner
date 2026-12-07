@@ -287,6 +287,12 @@ rows by the interfaces they name (those about the device as a whole go with the 
 computed again; a new check is a new finding. The order of the rules and what a bridge device is
 (`DeviceAccess::is_bridge_device`) come from the stored export and the lab, see `docs/interface-view.md`;
 `interfaces_of_netbox_example` writes the export's rows to `target/netbox-example/interfaces.txt`.
+„Strecke prüfen“ (`device::link_check`, `AccessibleDevice.linkCheck(interface)`, E10) reads a
+direct or radio link's ends live, each from its own device (link and rate of a port by its
+default name, a radio's signal from `wlan_clients` under its generated name, `w01`), and pings
+the link's other devices from this one, normal and of the port's MTU without fragmenting
+(mikrotik-model's `PingSized`); `InterfaceRow.linkCheck` offers it, the frontend's
+`components::device::link_check` shows it in a modal.
 `InterfaceView::open_steps` (`DeviceAccess.openSteps`, E12) takes the view's errors and warnings
 in the order a device is built up (loopback with the device's own findings, then the rows by
 task, then those on no interface) with each row's suggestion: the device page's card „Was fehlt

@@ -64,6 +64,7 @@ pub struct InterfaceRow {
     pub radio_path: Option<RadioPath>,
     pub gateways: Vec<DeviceRef>,
     pub free: bool,
+    pub link_check: bool,
     pub findings: Vec<Finding>,
     pub actions: Vec<RowAction>,
 }

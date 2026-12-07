@@ -78,6 +78,8 @@ pub struct Row {
     pub radio_path: Option<RadioPath>,
     pub gateways: Box<[DeviceRef]>,
     pub free: bool,
+    /// „Strecke prüfen“ is possible: a direct link or a radio link
+    pub link_check: bool,
     pub findings: Box<[Finding]>,
     pub actions: Box<[Action]>,
     /// a bridge's ports, each chosen on its own
@@ -202,6 +204,7 @@ impl Row {
             radio_path: row.radio_path,
             gateways: row.gateways.into(),
             free: row.free,
+            link_check: row.link_check,
             findings: row.findings.into(),
             actions: actions(row.actions),
             port_rows: row

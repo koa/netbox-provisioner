@@ -54,6 +54,10 @@ pub mod device;
 /// Applying together with other devices (`components::device::batch_apply`).
 pub mod batch;
 
+/// One link of a device checked live: its ends and pings along it
+/// (`components::device::link_check`).
+pub mod link_check;
+
 /// What the device still lacks, from NetBox to the live checks
 /// (`components::device::open_steps`).
 pub mod open_steps;

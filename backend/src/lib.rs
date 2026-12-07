@@ -338,6 +338,9 @@ pub enum Error {
     /// a change that changes nothing
     #[error("nothing to change")]
     NothingToChange,
+    /// „Strecke prüfen“ at a row that is no direct or radio link (`interface`)
+    #[error("{0} is no link")]
+    NotALink(Box<str>),
     /// a device renamed to no name (`device`)
     #[error("no new name for {0}")]
     NameMissing(Box<str>),

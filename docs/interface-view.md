@@ -211,6 +211,28 @@ Entscheidung, was ein Vorschlag tut, im Backend.
   Gerät nicht erreichbar, sagt ein Hinweis über den Aufgaben warum, und die Zeilen stehen grau auf
   „ohne Gerät“; das zählt nicht als Fehler.
 
+### Strecke prüfen
+
+Eine Direkt- oder Richtfunkverbindung hat „Strecke prüfen“ (aufgeklappt als Knopf und im
+Kebab-Menü, `InterfaceRow.linkCheck`; E10, `device::link_check`). Ein Modal zeigt:
+
+- **Enden** der Reihe nach vom Gerät aus: der eigene Port, bei Richtfunk Port und Funk beider
+  Brückengeräte, der Port der Gegenseite. Jedes Ende liest sein eigenes Gerät (die anderen über
+  ein eigenes Login): Link und Geschwindigkeit eines Ports, an einem Funk-Port das Signal, mit
+  dem er die Gegenstelle hört, und wie weit über dem Rauschen. Ein Gerät ohne RouterOS oder
+  nicht erreicht heisst „nicht gelesen“.
+- **Pings vom Gerät** zu jedem anderen Gerät der Strecke: an seiner Adresse im Netz der Strecke
+  (die Brückengeräte an ihrer Primary IPv4), zehn normale (Verlust, Laufzeit, die längste) und
+  drei in der MTU des Ports ohne Fragmentierung (`PingSized` von mikrotik-model). Ist der Weg
+  hinaus kleiner, antwortet RouterOS „packet too large“ statt zu senden (CHR 7.24.6), das Modal
+  sagt „zu gross für den Weg hinaus“; fehlen nur Antworten, reicht die MTU vielleicht nicht bis
+  zum Ziel.
+
+Nur lesen, „Erneut prüfen“ fragt neu. Eine Bandbreite misst es nicht: Das bräuchte den
+Bandwidth-Server auf allen Geräten, und die Last träfe die Kunden. Im Lab geprüft (2026-12-07):
+die Direktverbindungen von lab-np2 je 1 Gbit/s an beiden Enden, 1500 Byte ohne Fragmentierung
+durch; die Richtfunkstrecke über lab-sxt-b und lab-sxt-a mit −75 und −74 dBm.
+
 ### Vom Vorschlag zum Gerät
 
 Eine Aktion öffnet ein `Modal` mit einem `ProgressStepper`: **Plan → Vorschau → In NetBox

@@ -330,6 +330,9 @@ impl From<&Error> for ErrorInfo {
             Error::SsidInvalid => ("SSID_INVALID", vec![]),
             Error::SsidTaken(ssid) => ("SSID_TAKEN", vec![("ssid", ssid.to_string())]),
             Error::NothingToChange => ("NOTHING_TO_CHANGE", vec![]),
+            Error::NotALink(interface) => {
+                ("NOT_A_LINK", vec![("interface", interface.to_string())])
+            }
             Error::NameMissing(device) => ("NAME_MISSING", vec![("device", device.to_string())]),
             Error::SocketWithoutPort(socket) => {
                 ("SOCKET_WITHOUT_PORT", vec![("socket", socket.to_string())])

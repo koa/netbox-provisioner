@@ -38,6 +38,7 @@ pub mod device_mode;
 pub mod interface_live;
 pub mod internet;
 pub mod leftovers;
+pub mod link_check;
 pub mod metrics;
 pub mod neighbors;
 pub mod ospf_auth;

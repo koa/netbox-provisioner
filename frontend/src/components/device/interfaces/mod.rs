@@ -76,6 +76,8 @@ pub struct Interfaces {
     only_findings: bool,
     /// the helper open in the modal
     flow: Option<Flow>,
+    /// „Strecke prüfen“ open: the row's interface and its name
+    link_check: Option<(u32, String)>,
     /// the rows written to NetBox since the last apply (their interface), with the action that
     /// wrote: its helper offers to take the write back
     changed: BTreeMap<i32, Action>,
@@ -105,6 +107,8 @@ pub enum InterfacesMsg {
     /// row)
     Open(Option<(i32, String)>, Action),
     Close,
+    /// „Strecke prüfen“ of a row's interface, its id and name; `None` closes it
+    LinkCheck(Option<(u32, String)>),
     Written,
     /// the write of the open helper is done (`true`) or taken back
     Done(bool),
@@ -123,6 +127,7 @@ impl Component for Interfaces {
             filter,
             only_findings: stored(ONLY_FINDINGS_KEY).as_deref() == Some("true"),
             flow: None,
+            link_check: None,
             changed: BTreeMap::new(),
             subscription: None,
             live_subscription: None,
@@ -176,6 +181,7 @@ impl Component for Interfaces {
                 });
             }
             InterfacesMsg::Close => self.flow = None,
+            InterfacesMsg::LinkCheck(check) => self.link_check = check,
             InterfacesMsg::Written => ctx.props().on_written.emit(()),
             InterfacesMsg::Done(done) => {
                 if let Some((row, action)) = self.flow.as_ref().and_then(|flow| flow.row.clone()) {
@@ -223,6 +229,17 @@ impl Component for Interfaces {
                 />
             }
         });
+        let link_check = self.link_check.as_ref().map(|(interface, name)| {
+            html! {
+                <crate::components::device::link_check::LinkCheckModal
+                    id={props.id}
+                    target={props.target.clone()}
+                    interface={*interface}
+                    name={name.clone()}
+                    onclose={ctx.link().callback(|()| InterfacesMsg::LinkCheck(None))}
+                />
+            }
+        });
         let as_of = match &self.live {
             Live::Checked(checked) => {
                 html!(<span class="interfaces-as-of">{as_of(&local_time(checked.read_at))}</span>)
@@ -246,6 +263,7 @@ impl Component for Interfaces {
                 <CardBody>{body}</CardBody>
             </Card>
             {flow}
+            {link_check}
         </>}
     }
 
@@ -438,7 +456,14 @@ impl Interfaces {
                     InterfacesMsg::Open(Some((id, name.clone())), action.clone())
                 })
             });
+            // a bridge's port is no link of its own, its row is
+            let on_link_check = (port.is_none() && row.link_check).then(|| {
+                let (interface, name) = (row.interface.id as u32, row.interface.name.clone());
+                ctx.link()
+                    .callback(move |()| InterfacesMsg::LinkCheck(Some((interface, name.clone()))))
+            });
             Entry {
+                on_link_check,
                 live: self.live.row(id),
                 changed: undo,
                 row: row.clone(),

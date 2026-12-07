@@ -181,6 +181,9 @@ pub struct InterfaceRow {
     pub gateways: Box<[DeviceRef]>,
     /// no cable, no address, no VLAN, no tag, no label: nothing in NetBox
     pub free: bool,
+    /// „Strecke prüfen“ (E10, `AccessibleDevice.linkCheck`) is possible: a direct link to a
+    /// router, or a radio link with its way known
+    pub link_check: bool,
     /// the worst first
     pub findings: Vec<Finding>,
     /// the helpers it offers, the suggestion first
@@ -489,6 +492,8 @@ fn row(interface: &InterfaceAccess, ports: &[InterfaceAccess]) -> RowOf {
         && !interface.is_bridge();
     let mut far_end_refs = far_ends.iter().map(interface_ref).collect::<Vec<_>>();
     far_end_refs.dedup();
+    let link_check =
+        task == InterfaceTask::Direct || (task == InterfaceTask::RadioLink && radio_path.is_some());
     let row = InterfaceRow {
         task,
         interface: interface_ref(interface),
@@ -523,6 +528,7 @@ fn row(interface: &InterfaceAccess, ports: &[InterfaceAccess]) -> RowOf {
         radio_path,
         gateways: gateways.into(),
         free,
+        link_check,
         findings: Vec::new(),
         actions: Vec::new(),
     };

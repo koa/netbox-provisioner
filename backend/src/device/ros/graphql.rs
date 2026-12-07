@@ -147,6 +147,14 @@ impl AccessibleDevice {
         let reader = self.reading(INTERFACE_LIVE_AGE);
         Ok(crate::device::interface_live::read(&reader, &self.device_config).await?)
     }
+    /// „Strecke prüfen“ (E10): the link of the interface view's row of `interface` (direct or
+    /// radio), its ends read live and pinged from this device.
+    async fn link_check(
+        &self,
+        interface: u32,
+    ) -> Result<crate::device::link_check::LinkCheck, ApiError> {
+        Ok(self.check_link(interface).await?)
+    }
     /// seconds since the device was read for `interfaceLive`
     async fn interface_live_age(&self) -> u64 {
         let device = &self.device_config;

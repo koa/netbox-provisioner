@@ -128,6 +128,8 @@ pub struct Entry {
     pub changed: Option<Callback<()>>,
     /// opens the helper of an action
     pub on_action: Callback<Action>,
+    /// „Strecke prüfen“ of the row, where it has a link to check
+    pub on_link_check: Option<Callback<()>>,
     /// „Anwenden“ of a changed row: to the card „Änderungen“
     pub on_apply: Callback<()>,
 }
@@ -215,6 +217,9 @@ impl Entry {
                                 {action.label()}
                             </MenuActionItem>)
                         }) }
+                        if let Some(check) = self.on_link_check.clone() {
+                            <MenuActionItem onclick={check}>{crate::i18n::link_check::CHECK}</MenuActionItem>
+                        }
                         <MenuActionItem onclick={open}>{t::OPEN_IN_NETBOX}</MenuActionItem>
                     </MenuGroup>
                 </PopupMenu>
@@ -371,6 +376,15 @@ impl TableEntryRenderer<Column> for Entry {
                     }
                 </dl>
                 {action_buttons(&self.actions(), &self.on_action)}
+                if let Some(check) = self.on_link_check.clone() {
+                    <div class="row-buttons">
+                        <Button
+                            variant={ButtonVariant::Secondary}
+                            label={crate::i18n::link_check::CHECK}
+                            onclick={check.reform(|_| ())}
+                        />
+                    </div>
+                }
             </div>
         })]
     }

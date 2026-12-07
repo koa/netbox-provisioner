@@ -176,7 +176,7 @@ const UNITS: &[Unit] = &[
 ];
 
 /// A round trip as RouterOS gives it: `1ms234us`, `342us`, `12ms`.
-fn rtt(value: &str) -> Option<Duration> {
+pub(crate) fn rtt(value: &str) -> Option<Duration> {
     let mut total = Duration::ZERO;
     let mut rest = value;
     while !rest.is_empty() {
