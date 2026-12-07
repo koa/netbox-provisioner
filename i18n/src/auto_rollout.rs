@@ -144,6 +144,7 @@ pub enum HoldReason<'a> {
     RadioLink,
     Rewire,
     Outward,
+    IdentityConfirmed,
     Other(&'a str),
 }
 
@@ -167,6 +168,11 @@ pub fn hold_reason(reason: HoldReason) -> String {
         HoldReason::Outward => {
             "ändert, was OSPF nach aussen ankündigt (an einem Uplink, die Default-Route oder \
              eine Adresse ausserhalb der Aggregates von NetBox)"
+                .into()
+        }
+        HoldReason::IdentityConfirmed => {
+            "meldet sich mit dem Namen eines anderen Geräts, ein Admin hat es als das richtige \
+             bestätigt: wird von Hand angewendet"
                 .into()
         }
         HoldReason::Other(other) => other.into(),

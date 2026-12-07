@@ -6,7 +6,7 @@
 //! admin: released (for exactly that diff), or applied by hand. In doubt it holds.
 use crate::{
     device::{
-        batch,
+        batch, identity_confirmed,
         neighbors::{NeighborFinding, NeighborFindingKind},
         ros::warning::ApplyWarning,
     },
@@ -35,6 +35,9 @@ pub enum HoldReason {
     /// it changes what OSPF announces to a router outside NetBox, a port facing outward, or
     /// adds an address outside NetBox's aggregates (`device::ros::outward`)
     Outward,
+    /// it answers with another device's name, and an admin confirmed it is the right one
+    /// (`device::identity_confirmed`, after names were swapped): an admin applies it
+    IdentityConfirmed,
 }
 
 /// The reasons to hold `device` back, whose planned apply has `warnings`, changes a radio
@@ -66,6 +69,9 @@ pub fn reasons(
     }
     if neighbors.is_some_and(rewired) {
         reasons.push(HoldReason::Rewire);
+    }
+    if identity_confirmed::confirmed(device.id()).is_some() {
+        reasons.push(HoldReason::IdentityConfirmed);
     }
     reasons.sort();
     reasons.dedup();

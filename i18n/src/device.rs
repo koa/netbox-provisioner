@@ -18,6 +18,13 @@ pub fn other_identity(identity: &str, name: &str) -> String {
          richtige ist (nach der Ersteinrichtung heisst es noch wie ab Werk)"
     )
 }
+/// an identity of another device, confirmed by an admin as this one (E43)
+pub fn confirmed_identity(identity: &str, name: &str) -> String {
+    format!(
+        "Das Gerät meldet sich noch als „{identity}“, ein Admin hat es als „{name}“ bestätigt. \
+         Das automatische Rollout lässt es aus: von Hand anwenden, dann heisst es „{name}“"
+    )
+}
 pub const ROUTEROS: &str = "RouterOS";
 
 /// a job of `device` working through this one
@@ -131,6 +138,15 @@ pub fn device_mode_missing(features: &[String]) -> String {
 }
 
 pub const UNREACHABLE: &str = "Gerät nicht erreichbar";
+/// it answered with the name of another device in NetBox (`WRONG_DEVICE`)
+pub fn confirm_identity_hint(identity: &str) -> String {
+    format!(
+        "Wurden die Namen getauscht und hat NetBox keine Seriennummer dafür, meldet es sich bis \
+         zum Anwenden als „{identity}“. Ist es das richtige Gerät, bestätigen: Das gilt, bis es \
+         sich anders meldet; das automatische Rollout lässt es bis dahin aus"
+    )
+}
+pub const CONFIRM_IDENTITY: &str = "Ist das richtige Gerät";
 pub const UNREACHABLE_HINT: &str = "Mit einer anderen Adresse oder anderen Zugangsdaten versuchen:";
 pub const NOT_GENERATED: &str = "Keine Konfiguration erzeugt";
 pub const NOT_GENERATED_HINT: &str = "Der Fehler steht oben.";

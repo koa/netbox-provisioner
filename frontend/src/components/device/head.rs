@@ -86,7 +86,10 @@ impl Component for DeviceHead {
                         if let Some(connected) = &props.connected {
                             <dt>{t::CONNECTED}</dt><dd>
                                 { t::connected(&connected.address, connected.neighbor.as_deref(), &connected.identity) }
-                                if !connected.same_name {
+                                if connected.confirmed {
+                                    <Alert inline=true r#type={AlertType::Info}
+                                        title={t::confirmed_identity(&connected.identity, &props.name)}/>
+                                } else if !connected.same_name {
                                     <Alert inline=true r#type={AlertType::Warning}
                                         title={t::other_identity(&connected.identity, &props.name)}/>
                                 }

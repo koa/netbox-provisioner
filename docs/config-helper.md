@@ -627,7 +627,14 @@ NetBox-Änderung. Bis dahin meldet sich das Gerät mit dem alten Namen. Ist das 
 anderen Geräts (nach einem Tausch), gilt es trotzdem als das richtige, wenn es die Seriennummer
 meldet, die NetBox für dieses Gerät hat (`device::wrong_device`, `/system/routerboard
 serial-number` gegen NetBox' `serial`); ohne Seriennummer in NetBox bleibt es `WrongDevice`, bis
-es angewendet ist (eine Bestätigung auf der Geräteseite dafür ist E43).
+es angewendet ist. Die Geräteseite zeigt dann unter „Änderungen“, dass sich das Gerät als das
+andere meldet, mit „Ist das richtige Gerät“ (`confirmDeviceIdentity`, E43): Die Bestätigung gilt
+für diese Identity (`device::identity_confirmed`, in `state_dir/confirmed_identities.json`), bis
+ein Login eine andere sieht, also bis das Anwenden den neuen Namen gesetzt hat. Bis dahin hält
+das automatische Rollout das Gerät zurück (`IdentityConfirmed`): Ein Admin wendet es von Hand an
+oder gibt es frei. Der Kopf der Geräteseite sagt, dass die Identity bestätigt ist. Ein Login aus
+den letzten 60 s wird nach einer Umbenennung in NetBox neu geprüft (`Login.named_other`), damit
+der Tausch nicht an einem alten Login vorbeigeht.
 
 Im Lab geprüft (`lab_helpers.rs`, Fall `rename`, 2026-12-07): lab-crs226 als „lab-crs226-neu“,
 lab-np2 mit dem neuen Port-Namen an `ether8`, vom automatischen Rollout angewendet wie in der

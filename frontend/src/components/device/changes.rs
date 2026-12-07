@@ -49,6 +49,11 @@ pub struct ChangesProps {
     pub cfg: Option<GeneratedCfg>,
     /// why it couldn't be reached
     pub access_problem: Option<Box<str>>,
+    /// it answered with another device's name: the button confirming it is this one
+    #[prop_or_default]
+    pub wrong_identity: Option<Box<str>>,
+    #[prop_or_default]
+    pub on_confirm_identity: Callback<Box<str>>,
     /// a job runs, or writing is locked
     pub disabled: bool,
     /// read the device anew
@@ -74,6 +79,18 @@ pub fn Changes(props: &ChangesProps) -> Html {
             html!(<Alert inline=true title={t::UNREACHABLE} r#type={AlertType::Warning}>
             if let Some(problem) = &props.access_problem {
                 <p>{problem.as_ref()}</p>
+            }
+            if let Some(identity) = &props.wrong_identity {
+                <p>{t::confirm_identity_hint(identity)}</p>
+                <Button
+                    variant={ButtonVariant::Secondary}
+                    label={t::CONFIRM_IDENTITY}
+                    disabled={props.disabled}
+                    onclick={props.on_confirm_identity.reform({
+                        let identity = identity.clone();
+                        move |_| identity.clone()
+                    })}
+                />
             }
             {props.setup.clone()}
             <p>{t::UNREACHABLE_HINT}</p>

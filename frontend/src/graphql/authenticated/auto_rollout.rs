@@ -114,6 +114,7 @@ pub enum HoldReason {
     RadioLink,
     Rewire,
     Outward,
+    IdentityConfirmed,
     #[cynic(fallback)]
     Other(String),
 }

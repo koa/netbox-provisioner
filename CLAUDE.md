@@ -519,7 +519,8 @@ cable) with „Abräumen“; „Kunden-Netz“ with DHCP on lab-crs226 ether24 (
 2a02:16a:fe00:9000::/56) with „Kunden-Port abräumen“; „Verbindung“ at the management proxy,
 lab-np2 ether9 ↔ lab-wap ether2 (lab-np2 rolls out automatically since 2026-11-28); „Umbenennen“
 of lab-crs226 (the rollout names a renamed device by its new name: the cases compare devices by
-NetBox id). No case on the lab's one radio link (lab-sxt-a/b): taking it out leaves
+NetBox id); a swap of lab-crs226 and lab-hex without serial numbers, each confirmed on its page
+and applied by hand, and back (`swap_without_serial`, E43). No case on the lab's one radio link (lab-sxt-a/b): taking it out leaves
 the SXTs without OSPF, unreachable for the way back; „Richtfunk“ and „Neues Gerät“ wait for free
 hardware (E42).
 
@@ -1055,7 +1056,11 @@ hand. Only `/system/identity` tells which device answers at an address. `Accessi
 reads it, and one named like another NetBox device is `WrongDevice` (an address taken twice, a
 DHCP client left on), which `connect` treats as a failed way and tries the next, unless it
 reports the serial number NetBox has for the device (`device::wrong_device`, E23: after names
-were swapped in NetBox it answers with the other's until applied; the setup checks the same).
+were swapped in NetBox it answers with the other's until applied; the setup checks the same), or
+an admin confirmed that identity on the device page (`device::identity_confirmed`, E43, kept in
+`state_dir` until a login sees another identity; the rollout holds such a device back,
+`IdentityConfirmed`). A login kept from before a rename in NetBox is checked anew
+(`Login.named_other`).
 New names for devices are the helper `helper::rename` (`UpdateDeviceName`, a swap through a name
 for the moment, the labels of the ports cabled to it naming it; „Umbenennen“ in the page's
 head, lab case `rename`). Any other

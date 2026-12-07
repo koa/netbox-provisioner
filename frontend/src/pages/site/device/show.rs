@@ -29,11 +29,12 @@ use crate::{
             device::{
                 AllowApply, ApplyDeviceCfg, BootPartition, BootPartitionVariables,
                 BootstrapCandidates, BootstrapDevice, BootstrapPlan, BootstrapVariables,
-                ChangeDeviceMode, ClearLeftover, ClearLeftoverVariables, Connected,
-                DeviceMode as Mode, DeviceOverview, Discovered, DowngradeRouteros,
-                DowngradeVariables, Leftovers as Left, LogEntry, Partitions as Parts, PowerCycle,
-                PowerSupply, RebootDevice, RefreshDevice, RepartitionDevice, Routeros as Ros,
-                TargetVariables, UpdateRouteros, UpdateVariables, Watchdog,
+                ChangeDeviceMode, ClearLeftover, ClearLeftoverVariables, ConfirmDeviceIdentity,
+                ConfirmIdentityVariables, Connected, DeviceMode as Mode, DeviceOverview,
+                Discovered, DowngradeRouteros, DowngradeVariables, Leftovers as Left, LogEntry,
+                Partitions as Parts, PowerCycle, PowerSupply, RebootDevice, RefreshDevice,
+                RepartitionDevice, Routeros as Ros, TargetVariables, UpdateRouteros,
+                UpdateVariables, Watchdog,
             },
             types::{DeviceVariables, ErrorInfo, JobState, LeftoverAction, Mac},
         },
@@ -95,6 +96,9 @@ pub struct ShowDeviceData {
     connected: Option<Connected>,
     /// why it couldn't be reached
     access_problem: Option<Box<str>>,
+    /// it answered with another device's name (`WRONG_DEVICE`): the name, which an admin may
+    /// confirm as this device's for now
+    wrong_identity: Option<Box<str>>,
     routeros: Option<Ros>,
     /// what a job that didn't see its work to the end left on the device
     leftovers: Option<Left>,
@@ -162,6 +166,8 @@ pub enum ShowDeviceMessage {
     BatchJobFinished,
     /// open or close „Umbenennen“
     Rename(bool),
+    /// it is the right device, answering with this name
+    ConfirmIdentity(Box<str>),
 }
 
 impl Component for ShowDevice {
@@ -208,6 +214,10 @@ impl Component for ShowDevice {
                         scope.send_message(ShowDeviceMessage::Error(error));
                     }
                 });
+                false
+            }
+            ShowDeviceMessage::ConfirmIdentity(identity) => {
+                confirm_identity(ctx.link().clone(), self.id, identity);
                 false
             }
             ShowDeviceMessage::Rename(open) => {
@@ -558,6 +568,8 @@ impl ShowDevice {
                     reachable={data.access.is_some()}
                     cfg={data.access.as_ref().and_then(|reached| reached.cfg.clone())}
                     access_problem={data.access_problem.clone()}
+                    wrong_identity={data.wrong_identity.clone()}
+                    on_confirm_identity={ctx.link().callback(ShowDeviceMessage::ConfirmIdentity)}
                     disabled={running}
                     on_reload={ctx.link().callback(|()| ShowDeviceMessage::Reload)}
                     on_apply={ctx.link().callback(|()| ShowDeviceMessage::Apply)}
@@ -647,9 +659,12 @@ fn overview_message(id: u32, response: Response<DeviceOverview>) -> ShowDeviceMe
                         .eq(["topology", "deviceById", "access"])
                 })
             });
-        let access_problem = access_errors
-            .first()
-            .map(|e| ServerProblem::of(e).text().into_boxed_str());
+        let access_problem = access_errors.first().map(ServerProblem::of);
+        let wrong_identity = access_problem
+            .as_ref()
+            .filter(|problem| &*problem.code == "WRONG_DEVICE")
+            .map(|problem| problem.param("other").into());
+        let access_problem = access_problem.map(|problem| problem.text().into_boxed_str());
         let error = Some(errors)
             .filter(|e| !e.is_empty())
             .map(FrontendError::Graphql);
@@ -680,6 +695,7 @@ fn overview_message(id: u32, response: Response<DeviceOverview>) -> ShowDeviceMe
                 configured_name: d.name.into_boxed_str(),
                 connected: d.access.as_ref().map(|a| a.connected.clone()),
                 access_problem,
+                wrong_identity,
                 routeros: d.access.as_mut().and_then(|a| a.routeros.take()),
                 log: d
                     .access
@@ -837,6 +853,20 @@ fn reboot(scope: Scope<ShowDevice>, id: u32, target: &SelectedTarget) {
             .await
             .map(|data| data.reboot_device.id);
         scope.send_message(ShowDeviceMessage::JobStarted(result));
+    });
+}
+
+/// Confirms the device answering as `identity` as this one (E43); its login is tried anew, and
+/// the overview subscribed shows it.
+fn confirm_identity(scope: Scope<ShowDevice>, id: u32, identity: Box<str>) {
+    let confirm = ConfirmDeviceIdentity::build(ConfirmIdentityVariables {
+        id: id as i32,
+        identity: identity.into(),
+    });
+    spawn_local(async move {
+        if let Err(error) = request(scope.clone(), confirm).await {
+            scope.send_message(ShowDeviceMessage::Error(error));
+        }
     });
 }
 

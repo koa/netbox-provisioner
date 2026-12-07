@@ -81,6 +81,15 @@ impl Lab {
     }
 
     async fn query(&self, query: &str) -> anyhow::Result<Value> {
+        let answer = self.answer(query).await?;
+        if let Some(errors) = answer["errors"].as_array().filter(|e| !e.is_empty()) {
+            bail!("{query}: {errors:?}");
+        }
+        Ok(answer["data"].clone())
+    }
+
+    /// The whole answer to `query`, errors included.
+    async fn answer(&self, query: &str) -> anyhow::Result<Value> {
         let token: Value = self
             .http
             .post(&self.token_url)
@@ -98,7 +107,7 @@ impl Lab {
             .json()
             .await?;
         let token = token["access_token"].as_str().context("no access token")?;
-        let answer: Value = self
+        Ok(self
             .http
             .post(&self.graphql)
             .bearer_auth(token)
@@ -107,11 +116,7 @@ impl Lab {
             .await
             .context("the provisioner")?
             .json()
-            .await?;
-        if let Some(errors) = answer["errors"].as_array().filter(|e| !e.is_empty()) {
-            bail!("{query}: {errors:?}");
-        }
-        Ok(answer["data"].clone())
+            .await?)
     }
 
     async fn routeros_devices(&self) -> anyhow::Result<Vec<LabDevice>> {
@@ -318,6 +323,119 @@ impl Lab {
         let job = data["writeNetboxPlan"]["id"].as_u64().context("a job")? as u32;
         self.job_done(job).await?;
         Ok(job)
+    }
+
+    /// Each of `answering` (a device and the name it answers with, another device's in NetBox)
+    /// refused at first (`WRONG_DEVICE`), then confirmed as the right one: the rollout holds
+    /// it back (`IDENTITY_CONFIRMED`) until it is applied by hand, after which it answers with
+    /// its name and the confirmation is gone. The rollout's next round after brings the rest.
+    async fn confirm_and_apply(
+        &self,
+        answering: &[(u32, &str)],
+        names: &BTreeMap<u32, String>,
+    ) -> anyhow::Result<()> {
+        for (device, identity) in answering {
+            self.refused_as(*device, identity).await?;
+            self.query(&format!(
+                "mutation {{ confirmDeviceIdentity(id: {device}, identity: {identity:?}) }}"
+            ))
+            .await?;
+            let connected = self.connected(*device).await?;
+            ensure!(
+                connected["confirmed"] == true && connected["identity"] == *identity,
+                "{device} not confirmed: {connected}"
+            );
+        }
+        let confirmed = Instant::now();
+        self.held_for_identity(confirmed, answering).await?;
+        for (device, _) in answering {
+            let data = self
+                .query(&format!("mutation {{ applyCfg(id: {device}) {{ id }} }}"))
+                .await?;
+            let job = data["applyCfg"]["id"].as_u64().context("a job")? as u32;
+            self.job_done(job).await?;
+            let connected = self.connected(*device).await?;
+            ensure!(
+                connected["sameName"] == true && connected["confirmed"] == false,
+                "{device} after its apply: {connected}"
+            );
+        }
+        self.rolled_out(Instant::now(), None, names).await
+    }
+
+    /// Waits for the login to `device` to be refused as answering with `identity`.
+    async fn refused_as(&self, device: u32, identity: &str) -> anyhow::Result<()> {
+        let deadline = Instant::now() + Duration::from_secs(3 * 60);
+        loop {
+            let answer = self.answer(&format!(
+                "{{ topology {{ deviceById(id: {device}) {{ access(maxAge: 0) {{ connected {{ identity }} }} }} }} }}"
+            ))
+            .await?;
+            let refused = answer["errors"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|error| {
+                    error["extensions"]["code"] == "WRONG_DEVICE"
+                        && error["extensions"]["params"]["other"] == identity
+                });
+            if refused {
+                return Ok(());
+            }
+            ensure!(
+                Instant::now() < deadline,
+                "{device} not refused as {identity}: {answer}"
+            );
+            tokio::time::sleep(POLL).await;
+        }
+    }
+
+    /// The device the login to `device` reached.
+    async fn connected(&self, device: u32) -> anyhow::Result<Value> {
+        let data = self
+            .query(&format!(
+                "{{ topology {{ deviceById(id: {device}) {{ access(maxAge: 0) {{ connected {{ identity sameName confirmed }} }} }} }} }}"
+            ))
+            .await?;
+        let connected = &data["topology"]["deviceById"]["access"]["connected"];
+        ensure!(!connected.is_null(), "{device} not reached");
+        Ok(connected.clone())
+    }
+
+    /// Waits for a round after `since` holding the site back with each of `answering` for its
+    /// confirmed identity.
+    async fn held_for_identity(
+        &self,
+        since: Instant,
+        answering: &[(u32, &str)],
+    ) -> anyhow::Result<()> {
+        let query = format!(
+            "{{ topology {{ siteById(id: {}) {{ autoRollout {{ lastRound {{ age outcome held {{ device {{ id }} reasons }} }} }} }} }} }}",
+            self.site
+        );
+        let deadline = Instant::now() + ROLLOUT_TIMEOUT;
+        loop {
+            let data = self.query(&query).await?;
+            let round = &data["topology"]["siteById"]["autoRollout"]["lastRound"];
+            let after = round["age"]
+                .as_u64()
+                .is_some_and(|age| Duration::from_secs(age) < since.elapsed());
+            if after && round["outcome"] == "HELD_BACK" {
+                let held = round["held"].as_array().cloned().unwrap_or_default();
+                let all = answering.iter().all(|(device, _)| {
+                    held.iter().any(|held| {
+                        held["device"]["id"] == *device
+                            && held["reasons"].as_array().is_some_and(|reasons| {
+                                reasons.contains(&json!("IDENTITY_CONFIRMED"))
+                            })
+                    })
+                });
+                ensure!(all, "held back otherwise: {round}");
+                return Ok(());
+            }
+            ensure!(Instant::now() < deadline, "not held back in time: {round}");
+            tokio::time::sleep(POLL).await;
+        }
     }
 
     async fn undo(&self, job: u32) -> anyhow::Result<()> {
@@ -683,4 +801,59 @@ async fn rename() {
     ))
     .await
     .unwrap();
+}
+
+/// „Umbenennen“ as a swap of two devices without a serial number in NetBox (E43): lab-crs226
+/// and lab-hex trade names. Each answers with the other's name until applied: refused
+/// (`WRONG_DEVICE`, the rollout's precondition unmet), confirmed as the right one on its page,
+/// held back by the rollout until applied by hand. The same once undone; the lab is as before.
+#[tokio::test]
+#[ignore]
+async fn swap_without_serial() {
+    let lab = Lab::from_env();
+    let crs226 = lab.device_id("lab-crs226").await.expect("lab-crs226");
+    let hex = lab.device_id("lab-hex").await.expect("lab-hex");
+    for device in [crs226, hex] {
+        let data = lab
+            .query(&format!(
+                "{{ topology {{ deviceById(id: {device}) {{ serial }} }} }}"
+            ))
+            .await
+            .unwrap();
+        let serial = &data["topology"]["deviceById"]["serial"];
+        assert!(
+            serial.as_str().is_none_or(str::is_empty),
+            "{device} has a serial number in NetBox: {serial}"
+        );
+    }
+    let helper = format!(
+        "{{ rename: {{ renames: [{{ device: {crs226}, name: \"lab-hex\" }}, {{ device: {hex}, name: \"lab-crs226\" }}] }} }}"
+    );
+    let devices = lab.routeros_devices().await.unwrap();
+    lab.all_like_netbox(&devices).await.unwrap();
+    let (fingerprint, _) = lab.plan_fingerprint(&helper).await.unwrap();
+    let job = lab.write(&helper, &fingerprint).await.unwrap();
+    let names = lab
+        .routeros_devices()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|device| (device.id, device.name))
+        .collect::<BTreeMap<_, _>>();
+    let swapped = lab
+        .confirm_and_apply(&[(crs226, "lab-crs226"), (hex, "lab-hex")], &names)
+        .await;
+    lab.undo(job).await.unwrap();
+    let names = devices
+        .iter()
+        .map(|device| (device.id, device.name.clone()))
+        .collect::<BTreeMap<_, _>>();
+    let back = lab
+        .confirm_and_apply(&[(crs226, "lab-hex"), (hex, "lab-crs226")], &names)
+        .await;
+    swapped.unwrap();
+    back.unwrap();
+    lab.all_like_netbox(&lab.routeros_devices().await.unwrap())
+        .await
+        .unwrap();
 }

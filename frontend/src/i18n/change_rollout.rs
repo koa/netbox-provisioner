@@ -50,6 +50,7 @@ pub fn site_hold_reason(reason: &SiteHold) -> String {
         SiteHold::RadioLink => HoldReason::RadioLink,
         SiteHold::Rewire => HoldReason::Rewire,
         SiteHold::Outward => HoldReason::Outward,
+        SiteHold::IdentityConfirmed => HoldReason::IdentityConfirmed,
         SiteHold::Other(other) => HoldReason::Other(other),
     })
 }
@@ -64,6 +65,7 @@ pub fn resident_hold_reason(reason: &ResidentHold) -> String {
         ResidentHold::ApiClientsOutside => HoldReason::ApiClientsOutside,
         ResidentHold::Rewire => HoldReason::Rewire,
         ResidentHold::Outward => HoldReason::Outward,
+        ResidentHold::IdentityConfirmed => HoldReason::IdentityConfirmed,
         ResidentHold::Other(other) => HoldReason::Other(other),
     })
 }

@@ -109,6 +109,7 @@ pub struct Connected {
     pub neighbor: Option<String>,
     pub identity: String,
     pub same_name: bool,
+    pub confirmed: bool,
 }
 
 #[derive(cynic::QueryFragment, Debug)]
@@ -220,6 +221,21 @@ pub struct ApplyDeviceCfg {
         target: $target,
     )]
     pub apply_cfg: JobId,
+}
+
+/// A device answering with another's name, and that name (`confirmDeviceIdentity`).
+#[derive(cynic::QueryVariables, Debug)]
+pub struct ConfirmIdentityVariables {
+    pub id: i32,
+    pub identity: String,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "Mutation", variables = "ConfirmIdentityVariables")]
+pub struct ConfirmDeviceIdentity {
+    #[arguments(id: $id, identity: $identity)]
+    #[expect(dead_code, reason = "selected because a mutation needs a field")]
+    pub confirm_device_identity: bool,
 }
 
 #[derive(cynic::QueryFragment, Debug)]

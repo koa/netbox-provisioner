@@ -35,6 +35,7 @@ pub mod batch;
 pub mod bootstrap;
 pub mod dependency;
 pub mod device_mode;
+pub mod identity_confirmed;
 pub mod interface_live;
 pub mod internet;
 pub mod leftovers;
@@ -124,6 +125,9 @@ impl Path {
 pub struct Login {
     client: Reader,
     identity: Box<str>,
+    /// the other NetBox device named like `identity` when it was checked
+    /// ([`other_device_named`]): a rename in NetBox since checks it anew
+    named_other: Option<Box<str>>,
     /// it went with the credentials' `previous_password` only
     password: Password,
 }
@@ -195,9 +199,11 @@ pub(crate) async fn login(
                         other,
                     });
                 }
+                let named_other = other_device_named(&device, &identity);
                 Ok(Login {
                     client,
                     identity,
+                    named_other,
                     password,
                 })
             })
@@ -213,6 +219,12 @@ pub(crate) async fn login(
     )
     .await;
     if let (Came::Hit, Ok(login)) = (fact.came, &fact.value) {
+        // NetBox renamed a device since: its identity is checked again (`wrong_device`)
+        if other_device_named(device, &login.identity) != login.named_other {
+            facts::forget(&key);
+            return facts::get_judged(key, Freshness::MaxAge(Duration::ZERO), judge_login, ask())
+                .await;
+        }
         // any answer on the connection counts (`Reader::answered`), a read of a page too
         let recent = login.client.answered().elapsed() < LOGIN_CHECKED;
         // the connection may have gone since (a reboot, a tunnel closed)
@@ -370,6 +382,9 @@ pub struct Connected {
     pub identity: Box<str>,
     /// the identity is the device's name in NetBox
     pub same_name: bool,
+    /// it is another device's name in NetBox, and an admin confirmed this is the right one
+    /// all the same (`identity_confirmed`)
+    pub confirmed: bool,
 }
 
 /// A job connects to `device`: the one it works on, or one powering it.
@@ -378,18 +393,23 @@ pub struct Connecting {
     pub device: Box<str>,
 }
 
-/// The device other than `device` NetBox has by the name `identity`.
 /// The other NetBox device whose name `identity` is ([`other_device_named`]), unless the device
 /// at `client` reports the serial number NetBox has for `device` (E23): after names were
 /// swapped in NetBox, a device answers with the other's name until it is applied, and is the
 /// right one all the same. A device without a serial number in NetBox, or one not reporting
-/// it (a CHR has no `/system/routerboard`), stays the wrong one.
+/// it (a CHR has no `/system/routerboard`), stays the wrong one, unless an admin confirmed
+/// that identity for it (E43, [`identity_confirmed`]).
 pub(crate) async fn wrong_device(
     device: &DeviceAccess,
     identity: &str,
     client: &impl Reads,
 ) -> Option<Box<str>> {
+    // a confirmation for another identity goes (the apply set the new name)
+    let confirmed = identity_confirmed::seen(device.id(), identity);
     let other = other_device_named(device, identity)?;
+    if confirmed {
+        return None;
+    }
     let serial = device.serial().map(str::trim).filter(|s| !s.is_empty());
     if let Some(serial) = serial
         && let Ok(Some(board)) = SystemRouterboardState::fetch(client).await
@@ -467,6 +487,8 @@ impl AccessibleDevice {
             },
             identity: self.login.identity.clone(),
             same_name: *self.login.identity == *self.device_config.name(),
+            confirmed: identity_confirmed::confirmed(self.device_config.id())
+                .is_some_and(|confirmed| confirmed == self.login.identity),
         }
     }
     /// What reads over the login, shared by everyone reading the device in this request.

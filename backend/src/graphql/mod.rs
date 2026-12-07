@@ -870,6 +870,19 @@ impl MutationAdmin {
         crate::facts::invalidate(DeviceId(id), crate::facts::FactKind::ABOUT_DEVICES);
         true
     }
+    /// Confirms that the device answering for `id` with `identity`, another device's name in
+    /// NetBox, is the right one all the same (E43, after names were swapped and without a
+    /// serial number in NetBox): its logins go until it answers with another identity, the
+    /// automatic rollout holds it back. The login refused before is tried anew.
+    async fn confirm_device_identity(&self, id: u32, identity: String) -> Result<bool, ApiError> {
+        let device = self.device(id).await?;
+        if crate::device::other_device_named(&device, &identity).is_none() {
+            return Err(Error::UnknownDeviceName(identity.into()).into());
+        }
+        crate::device::identity_confirmed::confirm(device.id(), &identity);
+        crate::facts::invalidate(device.id(), &[crate::facts::FactKind::Login]);
+        Ok(true)
+    }
     /// Starts applying the generated config to a device (`allow_apply` must be set). Target
     /// and credentials as for `DeviceAccess.access`.
     #[graphql(guard = "Admin.and(WritesAllowed)")]

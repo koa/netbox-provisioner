@@ -113,6 +113,11 @@ Entschieden wird ohne Gerät (`auto_rollout::decide`, getestet in `decide/test.r
     oder geht, oder wenn eine Adresse dazukommt, die in keinem Aggregate von NetBox liegt (dem
     eigenen Adressraum; ohne Aggregates jede). Verglichen wird das typisierte Soll mit dem
     Gerät, mit den Namen, die das Soll den Ports gibt.
+  - **Bestätigte Identity** (`IdentityConfirmed`, `device::identity_confirmed`, E43): Das Gerät
+    meldet sich mit dem Namen eines anderen NetBox-Geräts (nach einem Tausch beim Umbenennen,
+    ohne Seriennummer in NetBox), und ein Admin hat auf der Geräteseite bestätigt, dass es das
+    richtige ist. Unbestätigt kommt das Login gar nicht zustande (`WrongDevice`, die
+    Vorbedingung fehlt: `Connection`).
 
   Die Karte zeigt jedes mit seinen Gründen und „Freigeben und mit ausrollen“ (kein „Als Stand
   übernehmen“: ein automatisches Gerät soll wie in NetBox sein).

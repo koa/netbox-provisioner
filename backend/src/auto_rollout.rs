@@ -296,7 +296,8 @@ pub fn netbox_changed() {
     CHANGED.notify_one();
 }
 
-/// A round now (an admin cleared an error or released a device).
+/// A round now (an admin cleared an error, released a device, confirmed an identity or one
+/// confirmed went).
 pub fn wake() {
     WAKE.notify_one();
 }
