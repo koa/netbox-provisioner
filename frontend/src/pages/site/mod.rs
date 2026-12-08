@@ -2,6 +2,7 @@
 use crate::{
     components::{
         findings::{self, FindingsList},
+        frame::switch::SiteHead,
         site::auto_rollout::AutoRollout,
         site::device_entry_card::{DeviceEntryCard, DeviceRow},
         site::neighbor_check::NeighborCheck,
@@ -122,6 +123,7 @@ impl Component for Devices {
         };
         html! {
             <>
+                <SiteHead {site}/>
                 <FindingsList site={Some(site)}/>
                 <AutoRollout {site}/>
                 <SiteDiff {site}/>

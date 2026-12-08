@@ -58,7 +58,7 @@ Das liest nur. Es fasst keine Konfiguration an und läuft nicht als Job.
   Grenzwerte will, setzt sie als Alarm in Prometheus. Jeder Eintrag verlinkt das Gerät. Die Karte zeigt
   dasselbe räumlich.
 
-  **Umgesetzt (2026-11-25):** `/condition` „Zustand“ im Site-Menü der Breadcrumb, für alle Sites.
+  **Umgesetzt (2026-11-25):** `/condition` „Zustand“ (heute in der Kopfleiste), für alle Sites.
   Befunde in dieser Reihenfolge: Router, den der Provisioner nicht erreicht (seine Strecken, die
   nur seinetwegen unten sind, nicht noch einmal); Strecke unten in OSPFv2; Strecke nur in OSPFv2
   oben (OSPFv3 fehlt, IPv6 aus?); Router mit Uplink (Port mit Tag `internet`, oder er verteilt die Default-Route) ohne aktive Default-Route; Uplink mit

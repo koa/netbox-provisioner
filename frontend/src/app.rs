@@ -2,10 +2,10 @@
 //! route's page; not a page itself (`pages`).
 //!
 //! The frame of every page: the login's settings from the backend, the OIDC session, the router,
-//! and each route's page below the breadcrumb.
+//! and each route's page below the masthead.
 use crate::{
     components::{
-        frame::login::Login, frame::login_expired::LoginExpired, frame::navigation::Navigation,
+        frame::login::Login, frame::login_expired::LoginExpired, frame::masthead::AppMasthead,
     },
     error::FrontendError,
     graphql::{
@@ -25,9 +25,7 @@ use crate::{
     routes::{AppRoute, DeviceView, SiteView},
 };
 use cynic::QueryBuilder;
-use patternfly_yew::prelude::{
-    BackdropViewer, Bullseye, PageSection, PageSectionType, Spinner, ToastViewer,
-};
+use patternfly_yew::prelude::{BackdropViewer, Bullseye, PageSection, Spinner, ToastViewer};
 use yew::{Component, Context, Html, Properties, function_component, html, platform::spawn_local};
 use yew_nested_router::{Router, prelude::Switch as RouterSwitch};
 use yew_oauth2::{
@@ -193,34 +191,9 @@ fn main_page() -> Html {
     }
 }
 
-/// The page of `route` in PatternFly's page layout, as cable-editor does: the breadcrumb in a
-/// `PageSection` inside `<main>`, followed by the page. There is no masthead or sidebar, and
-/// the document scrolls instead of the main container (`.app-page` in `local.css`).
+/// The page of `route` in PatternFly's page layout below the masthead (`AppMasthead`), without
+/// a sidebar; the document scrolls instead of the main container (`.app-page` in `local.css`).
 fn content(route: AppRoute) -> Html {
-    let (site, device) = match &route {
-        AppRoute::Site {
-            id,
-            view: SiteView::Device { id: device, .. },
-        } => (Some(*id), Some(*device)),
-        AppRoute::Site { id, .. } => (Some(*id), None),
-        AppRoute::Sites
-        | AppRoute::NetworkMap
-        | AppRoute::Condition
-        | AppRoute::Rollout
-        | AppRoute::Residents
-        | AppRoute::NotFound => (None, None),
-    };
-    let map = matches!(
-        route,
-        AppRoute::NetworkMap
-            | AppRoute::Site {
-                view: SiteView::Map,
-                ..
-            }
-    );
-    let condition = route == AppRoute::Condition;
-    let rollout = route == AppRoute::Rollout;
-    let residents = route == AppRoute::Residents;
     let content = match route {
         AppRoute::Sites => html! {<Sites/>},
         AppRoute::NetworkMap => html! {<AllSitesMap/>},
@@ -232,13 +205,9 @@ fn content(route: AppRoute) -> Html {
     };
     html! {
         <div class="pf-v6-c-page pf-m-no-sidebar app-page">
+            <AppMasthead/>
             <div class="pf-v6-c-page__main-container">
                 <main class="pf-v6-c-page__main" id="main-content" tabindex="-1">
-                    <PageSection r#type={PageSectionType::Breadcrumbs}>
-                        <div class="breadcrumb-bar">
-                            <Navigation {site} {device} {map} {condition} {rollout} {residents}/>
-                        </div>
-                    </PageSection>
                     <PageSection>{content}</PageSection>
                 </main>
             </div>
@@ -248,7 +217,7 @@ fn content(route: AppRoute) -> Html {
 
 fn site_content(view: SiteView, site: u32) -> Html {
     match view {
-        // keyed: another site or device in the breadcrumb loads the page anew
+        // keyed: another site or device from a ▾ loads the page anew
         SiteView::Devices => html! {<Devices key={site} {site}/>},
         SiteView::Map => html! {<SiteMap key={site} {site}/>},
         SiteView::Device { id, view } => device_content(view, id),

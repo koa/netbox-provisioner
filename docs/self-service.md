@@ -215,9 +215,9 @@ Im Lab geprüft (2026-11-18, Keycloak und Lab-NetBox mit `local/netbox/seed-resi
 
 Nach dem Login fragt das UI zuerst `me { role }` am Endpunkt der Anwohner (`app::RoleGate`):
 
-- Ein **Admin** bekommt die Seiten der Admins und dazu im Breadcrumb „Anwohner“ (`/residents`):
+- Ein **Admin** bekommt die Seiten der Admins und dazu in der Kopfleiste „Anwohner“ (`/residents`):
   die Support-Ansicht mit der Wahl des Anwohners und der Ansicht, wie er sie sieht.
-- Ein **Anwohner** bekommt nur „Mein Netz“ (`pages::residents`), ohne Breadcrumb und ohne
+- Ein **Anwohner** bekommt nur „Mein Netz“ (`pages::residents`), ohne Kopfleiste und ohne
   Routen der Admins. Hat er mehrere Owner, steht jeder mit seinem Namen da.
 - **Niemand** bekommt den Hinweis, dass ein Admin ihn bei seinem Haushalt eintragen muss.
 

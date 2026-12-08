@@ -1,30 +1,38 @@
-//! Scope: The texts of the breadcrumb; nothing else.
+//! Scope: The texts of the masthead (its areas, the user's menu) and of the switches to a sibling
+//! site or device in a page's head; nothing else.
 pub const NOT_LOADED: &str = "Nicht geladen";
-pub const OVERVIEW: &str = "Übersicht";
-pub const ALL_DEVICES: &str = "Alle Geräte";
-/// the network map of every site, an entry of the sites' dropdown and its title there
-pub const ALL_SITES_MAP: &str = "Netz-Karte (alle Sites)";
-/// the rollout over several sites, an entry of the sites' dropdown and its title there
-pub const ROLLOUT: &str = "Netz aktualisieren";
-/// the admins' page of what to check or maintain, an entry of the sites' dropdown and its title
-/// there
+/// the areas of the masthead
+pub const AREAS: &str = "Bereiche";
+pub const SITES: &str = "Sites";
+/// the network map of every site
+pub const ALL_SITES_MAP: &str = "Netzwerkkarte";
+/// the RouterOS updates over several sites
+pub const ROLLOUT: &str = "Updates";
+/// the admins' page of what to check or maintain
 pub const CONDITION: &str = "Zustand";
-/// the residents' view for support, an entry of the sites' dropdown and its title there
+/// the residents' view for support
 pub const RESIDENTS: &str = "Anwohner";
-/// the site's network map, an entry of the devices' dropdown and its title there
-pub const SITE_MAP: &str = "Netz-Karte";
+pub const BRAND: &str = "Provisioner";
 
-/// `name`: the site shown, `None` with `known` an id NetBox doesn't have, none without
-pub fn site(name: Option<&str>, known: bool) -> String {
-    format!(
-        "Site: {}",
-        name.unwrap_or(if known { "unbekannt" } else { "-" })
-    )
-}
+/// the user's menu in the masthead
+pub const USER_MENU: &str = "Benutzer";
+pub const LOGOUT: &str = "Abmelden";
+/// the root CA of WebFig over HTTPS, downloaded from the user's menu
+pub const WWW_CA: &str = "Root-CA für WebFig";
+pub const WWW_CA_HINT: &str = "Einmal im Browser als Zertifizierungsstelle importieren";
 
-pub fn device(name: Option<&str>, known: bool) -> String {
-    format!(
-        "Gerät: {}",
-        name.unwrap_or(if known { "unbekannt" } else { "-" })
-    )
+/// the switch to another site, beside the site's name
+pub const OTHER_SITE: &str = "Andere Site";
+/// the switch to another device of the site, beside the device's name
+pub fn other_device(site: &str) -> String {
+    format!("Anderes Gerät von {site}")
 }
+/// the site's network map, and back to its devices, from the site's head
+pub const SITE_MAP: &str = "Karte";
+pub const SITE_DEVICES: &str = "Geräte";
+/// the head of a site's map
+pub fn site_map(site: &str) -> String {
+    format!("Karte von {site}")
+}
+/// a site or device NetBox doesn't have
+pub const UNKNOWN: &str = "unbekannt";

@@ -1,13 +1,13 @@
 //! Scope: The head card of the device page: its name, board, the device the connection reached
 //! and how it is reached, with the form for another address or credentials; nothing else.
 use crate::{
-    components::device::adjust_target::AdjustTarget,
+    components::{device::adjust_target::AdjustTarget, frame::switch::DeviceSwitch},
     graphql::authenticated::device::Connected,
     i18n::{device as t, helper, target},
     target::SelectedTarget,
 };
 use patternfly_yew::prelude::{
-    Alert, AlertType, Button, ButtonVariant, Card, CardBody, CardHeader, CardTitle,
+    Alert, AlertType, Button, ButtonVariant, Card, CardBody, CardHeader, CardTitle, Level, Title,
 };
 use yew::{AttrValue, Callback, Component, Context, Html, Properties, html};
 
@@ -23,8 +23,9 @@ pub struct Board {
 
 #[derive(Debug, Clone, PartialEq, Properties)]
 pub struct DeviceHeadProps {
-    /// its name in NetBox
+    /// its name in NetBox, and its NetBox id for ▾ to the other devices of its site
     pub name: AttrValue,
+    pub id: u32,
     /// `None` if the device couldn't be reached
     pub board: Option<Board>,
     /// the device the connection reached, `None` if it couldn't be reached
@@ -64,7 +65,10 @@ impl Component for DeviceHead {
             <Card class="device-head">
                 <CardHeader>
                     <CardTitle>
-                        { props.name.clone() }{" "}
+                        <span class="page-title">
+                            <Title level={Level::H1}>{ props.name.clone() }</Title>
+                            <DeviceSwitch device={props.id}/>
+                        </span>
                         <Button
                             variant={ButtonVariant::Link}
                             label={helper::RENAME}

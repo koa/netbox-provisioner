@@ -18,6 +18,13 @@ pub(crate) fn start_login<C: Component>(scope: &Scope<C>) -> Option<String> {
         .map(|error| error.to_string())
 }
 
+/// Ends the session („Abmelden“ in the masthead); the error if it can't.
+pub(crate) fn logout(agent: Option<&Agent<Client>>) -> Option<String> {
+    agent
+        .and_then(|agent| agent.logout().err())
+        .map(|error| error.to_string())
+}
+
 /// The close code async-graphql ends a WebSocket with whose `connection_init` it refused
 /// (`graphql-transport-ws`), the error as the reason.
 const WS_INIT_REFUSED: u16 = 1002;

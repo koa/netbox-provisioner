@@ -1,6 +1,6 @@
 //! Scope: The queries for the sites and their devices; nothing else.
 //!
-//! The sites with their devices (sites page, breadcrumb) and a site's devices (devices page).
+//! The sites with their devices (sites page, the ▾ in a page's head) and a site's devices (devices page).
 use super::types::Severity;
 use crate::graphql::schema::schema;
 

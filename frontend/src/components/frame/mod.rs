@@ -1,6 +1,6 @@
-//! Scope: What is around every page: the breadcrumb and the login's screens; not a page's content.
-//!
-//! Around every page: the breadcrumb, the login screen and the note of an expired login.
+//! Scope: What is around every page: the masthead, the switches in a page's head to its
+//! siblings, and the login's screens; not a page's content.
 pub mod login;
 pub mod login_expired;
-pub mod navigation;
+pub mod masthead;
+pub mod switch;

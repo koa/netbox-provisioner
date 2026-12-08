@@ -8,8 +8,8 @@ die Last der PoE-Gruppen gegen ihre Grenzen, Drag, `localStorage`, `publishLayou
 gebaut: der Klick auf eine Kante (keine Seitenleiste, entschieden); die Idee eines
 Log-Aggregators steht im Konzept [Überwachung](concepts/monitoring.md#historie-über-syslog).
 
-Eine Seite pro Site, und eine über alle Sites (`/network-map`, im Site-Menü der Breadcrumb; die
-Karte einer Site im Geräte-Menü): das Netz als Graph, Soll aus
+Eine Seite pro Site, und eine über alle Sites (`/network-map`, „Netzwerkkarte“ in der Kopfleiste; die
+Karte einer Site über „Karte“ im Kopf der Site und im ▾ eines Geräts): das Netz als Graph, Soll aus
 NetBox, Ist live aus dem Netz. Knoten sind Geräte, Kanten Kabel und
 Funkbrücken; ein Gerät ohne OSPF (`network_state::graphql::supports_ospf`: kein RouterOS, keine
 primäre IPv4 oder kein `ospf`-Interface) erscheint auf keiner der beiden Karten, mit seinen

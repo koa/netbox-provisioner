@@ -23,6 +23,9 @@ pub struct PopupMenuProps {
     pub variant: MenuToggleVariant,
     #[prop_or_default]
     pub disabled: bool,
+    /// the menu opens to the left, its end under the toggle's (a toggle at the page's right edge)
+    #[prop_or_default]
+    pub align_end: bool,
     /// `MenuGroup`s of `MenuLinkItem`s
     #[prop_or_default]
     pub children: Html,
@@ -92,7 +95,7 @@ impl Component for PopupMenu {
     fn view(&self, ctx: &Context<Self>) -> Html {
         let link = ctx.link();
         let props = ctx.props();
-        let class = classes!("popup-menu");
+        let class = classes!("popup-menu", props.align_end.then_some("pf-m-align-end"));
         let close = CloseMenu(link.callback(|()| PopupMenuMsg::Close));
         html! {
             <div
@@ -412,5 +415,40 @@ impl Component for MenuLinkItem {
                 </a>
             </li>
         }
+    }
+}
+
+#[derive(Properties, PartialEq)]
+pub struct MenuHrefItemProps {
+    pub href: AttrValue,
+    /// the file name to save it as: the link downloads instead of leaving the page
+    #[prop_or_default]
+    pub download: Option<AttrValue>,
+    /// a line below the entry's text
+    #[prop_or_default]
+    pub description: Option<AttrValue>,
+    #[prop_or_default]
+    pub children: Html,
+}
+
+/// Entry of a `PopupMenu` that is a plain link (a file of the backend), closing the menu.
+#[function_component]
+pub fn MenuHrefItem(props: &MenuHrefItemProps) -> Html {
+    let close = use_context::<CloseMenu>();
+    let onclick = Callback::from(move |_: MouseEvent| {
+        if let Some(CloseMenu(close)) = &close {
+            close.emit(());
+        }
+    });
+    html! {
+        <li class="pf-v6-c-menu__list-item" role="none">
+            <a class={item_class(false)} href={props.href.clone()} download={props.download.clone()}
+                role="menuitem" tabindex="-1" {onclick}>
+                {item_main(false, &props.children)}
+                if let Some(description) = &props.description {
+                    <span class="pf-v6-c-menu__item-description">{description.clone()}</span>
+                }
+            </a>
+        </li>
     }
 }

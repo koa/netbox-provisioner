@@ -519,6 +519,7 @@ impl ShowDevice {
             {locked}
             <DeviceHead
                 name={data.configured_name.to_string()}
+                id={self.id}
                 board={data.access.as_ref().map(|reached| reached.board.clone())}
                 connected={data.connected.clone()}
                 target={self.alternate_target.clone()}

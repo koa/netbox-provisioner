@@ -797,10 +797,11 @@ once a minute, concurrent requests wait for that fetch), and each request gets t
 moment as app data (`binary::issuer_keys`, `with_issuer_keys`; the WebSocket asks
 `IssuerKeys::for_token`): `actix-4-jwt-auth` keeps the keys it got. The UI picks a
 NetBox site first, then one of its devices (`/sites`, `/site/<id>`, `/site/<id>/device/<id>/show`,
-`routes.rs`, each rendered by `app.rs`): no sidebar, a breadcrumb of dropdowns to the sibling
-sites and devices, with the network map of every site among the sites and the site's map among
-its devices (`components/frame/navigation.rs`, page layout and `PopupMenu` taken from the
-cable-editor). Selects use `widgets::popup::Select` on `PopupMenu`, not patternfly-yew's
+`routes.rs`, each rendered by `app.rs`): no sidebar, PatternFly's masthead with a horizontal nav
+of the areas (sites, network map, condition, updates, residents) and the user's menu
+(`components/frame/masthead.rs`), and in a page's head the name with ▾ to its siblings
+(`components/frame/switch.rs`); no breadcrumb (`docs/ui.md`; page layout and `PopupMenu` taken
+from the cable-editor). Selects use `widgets::popup::Select` on `PopupMenu`, not patternfly-yew's
 `SimpleSelect`, whose fixed-position
 popper left the end of a long list out of reach. Devices are
 reached directly, or, with `management_proxy` set, all through one device's `/ip socks` (SOCKS5
@@ -1732,9 +1733,10 @@ applies in the lab need no asking; never `ospf` or `nat` on e15.
   and the server and the other jobs go on with its data.
 - The frontend's modules: a component a route shows is a page, in `pages`, its submodules as
   the routes nest (`sites`, `network_map`, `site` with `site/map` and `site/device/show`; a
-  page may be a thin one around a component), and every page is reached from the breadcrumb.
+  page may be a thin one around a component), and every page is reached from the masthead or a
+  page head's ▾.
   Every other component is in `components`, by what it shows: `frame` around every page
-  (breadcrumb, login), `widgets` without a subject of their own (`popup`, `confirm`), `device`
+  (masthead, ▾ switches, login), `widgets` without a subject of their own (`popup`, `confirm`), `device`
   and `site` what one device or one site shows, and a component shown for several subjects
   (`job`, `findings`, `neighbors`, `netbox_helper`, `helper_flow`, `network_map`,
   `saved_jobs`) a module of its own. `pages` and `components` hold only components with
