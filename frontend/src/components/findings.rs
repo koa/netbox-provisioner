@@ -20,7 +20,9 @@ use crate::{
     i18n::findings as t,
 };
 use cynic::SubscriptionBuilder;
-use patternfly_yew::prelude::{Card, CardBody, CardHeader, CardTitle, Color, Label, Spinner};
+use patternfly_yew::prelude::{
+    Card, CardBody, CardHeader, CardTitle, Color, ExpandableSection, Label, Spinner,
+};
 use yew::{Component, Context, Html, Properties, html};
 
 #[derive(Debug, Clone, PartialEq, Properties)]
@@ -78,20 +80,57 @@ impl Component for FindingsList {
                 Some(_) => html!(<p>{t::NONE}</p>),
                 None => return Html::default(),
             },
-            Some(Ok((netbox, findings))) => finding_list(netbox, findings),
+            Some(Ok((netbox, findings))) => grouped(netbox, findings),
         };
         let title = if site.is_some() {
             t::TITLE
         } else {
             t::NETWORK_TITLE
         };
+        let counts = match &self.data {
+            Some(Ok((_, findings))) if !findings.is_empty() => {
+                let hints = findings.iter().filter(|f| is_hint(f.severity)).count();
+                Some(t::counts(findings.len() - hints, hints))
+            }
+            _ => None,
+        };
         html! {
             <Card class="findings">
-                <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
+                <CardHeader>
+                    <CardTitle>
+                        {title}
+                        if let Some(counts) = counts {
+                            <span class="card-title-aside">{counts}</span>
+                        }
+                    </CardTitle>
+                </CardHeader>
                 <CardBody>{body}</CardBody>
             </Card>
         }
     }
+}
+
+fn is_hint(severity: Severity) -> bool {
+    matches!(severity, Severity::Hint | Severity::Other)
+}
+
+/// The errors and warnings open, the hints folded below them.
+fn grouped(netbox: &str, findings: &[Finding]) -> Html {
+    let (hints, open): (Vec<Finding>, Vec<Finding>) = findings
+        .iter()
+        .cloned()
+        .partition(|finding| is_hint(finding.severity));
+    let toggle = t::hints(hints.len());
+    html! {<>
+        if !open.is_empty() {
+            {finding_list(netbox, &open)}
+        }
+        if !hints.is_empty() {
+            <ExpandableSection toggle_text_hidden={toggle.clone()} toggle_text_expanded={toggle}>
+                {finding_list(netbox, &hints)}
+            </ExpandableSection>
+        }
+    </>}
 }
 
 /// The findings, each object a link into NetBox at `netbox` (ending in `/`).

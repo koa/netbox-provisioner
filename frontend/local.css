@@ -175,63 +175,15 @@ body {
     }
 }
 
-div.site-list > div.pf-v6-c-card {
-    margin: 0.5em;
+/* the site's devices and the sites as tables (pages/site/mod.rs, pages/sites.rs), and the
+   counts beside a card's title (the findings) */
+.card-title-aside {
+    margin-inline-start: var(--pf-t--global--spacer--md);
+    font-weight: var(--pf-t--global--font--weight--body--default);
+    font-size: var(--pf-t--global--font--size--body--sm);
+    color: var(--pf-t--global--text--color--subtle);
 }
 
-div.device-list {
-    container-type: inline-size;
-    container-name: ticket-search-width;
-
-    display: grid;
-    grid-template-columns: 1em 0fr 1fr 0fr;
-    column-gap: 1em;
-
-    & > ul.pf-v6-c-alert-group {
-        grid-column: 1 / -1;
-    }
-
-    & > div.pf-v6-c-card {
-        margin: 0.5em;
-        display: grid;
-        grid-column: 1 / -1;
-        grid-template-columns: subgrid;
-
-        & > div.pf-v6-c-card__header {
-            grid-column: 1 / -1;
-        }
-
-        & > div.pf-v6-c-card__body {
-            display: grid;
-            grid-column: 1 / -1;
-            grid-template-columns: subgrid;
-
-            & > div.device-address {
-                grid-column: 2;
-                grid-row: 1;
-            }
-
-            & > div.device-ping {
-                color: var(--pf-t--global--text--color--status--success--default);
-                grid-row: 1;
-                grid-column: 3;
-            }
-
-            & > div.device-detected-model {
-                grid-row: 2;
-                grid-column: 3;
-            }
-            & > div.device-serial {
-                grid-row: 3;
-                grid-column: 2;
-            }
-            & > div.device-detected-serial {
-                grid-row: 3;
-                grid-column: 3;
-            }
-        }
-    }
-}
 table.bootstrap-candidates {
     margin: 0.5em 0;
     border-collapse: collapse;
@@ -378,15 +330,11 @@ div.device-overview-tab {
     }
 }
 
-div.device-list > div.pf-v6-c-card > div.pf-v6-c-card__body > div.device-findings {
-    grid-row: 4;
-    grid-column: 2 / -1;
-}
-div.device-findings, div.site-findings {
-    color: var(--pf-t--global--text--color--subtle);
-}
-div.pf-v6-c-card.findings {
-    margin: 0.5em;
+/* the cards of the sites and a site's page, one below the other */
+div.card-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pf-t--global--spacer--md);
 }
 ul.finding-list {
     list-style: none;

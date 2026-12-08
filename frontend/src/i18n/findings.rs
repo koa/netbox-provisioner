@@ -8,6 +8,30 @@ pub const NONE: &str =
 pub const ERROR: &str = "Fehler";
 pub const WARNING: &str = "Warnung";
 pub const HINT: &str = "Hinweis";
+/// beside the title: how many findings need a look, how many are hints
+pub fn counts(open: usize, hints: usize) -> String {
+    match (open, hints) {
+        (0, hints) => hints_text(hints),
+        (open, 0) => open_text(open),
+        (open, hints) => format!("{} · {}", open_text(open), hints_text(hints)),
+    }
+}
+fn open_text(open: usize) -> String {
+    match open {
+        1 => "1 Fehler oder Warnung".into(),
+        n => format!("{n} Fehler und Warnungen"),
+    }
+}
+fn hints_text(hints: usize) -> String {
+    match hints {
+        1 => "1 Hinweis".into(),
+        n => format!("{n} Hinweise"),
+    }
+}
+/// the toggle of the folded hints
+pub fn hints(count: usize) -> String {
+    hints_text(count)
+}
 /// a kind of finding this frontend doesn't know yet (an older page than the provisioner)
 pub const UNKNOWN: &str = "Ein Befund, den diese Seite noch nicht kennt: neu laden.";
 

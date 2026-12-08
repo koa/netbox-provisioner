@@ -39,6 +39,12 @@ Site, das auf der Site-Seite steht.
 - **Sites:** die Sites als Tabelle mit ihrem Zustand.
 - **Site:** Kopf mit „Alle Geräte prüfen“, darunter Zahlen (Geräte, erreichbar, weichen ab,
   Warnungen), die Geräte als Tabelle, die Befunde nach Schwere mit eingeklappten Hinweisen.
+  Umgesetzt: Kopf mit „Karte“, die Befunde (Fehler und Warnungen offen, die Hinweise
+  eingeklappt, die Zahlen neben dem Titel), die Geräte als Tabelle (Name, Adresse, erreichbar
+  per Ping, Board und Seriennummer, wie das Gerät sie meldet, Befunde; ein Ping, den der
+  Provisioner nicht schicken kann, ist „nicht gepingt“ mit dem Grund als Tooltip, kein roter
+  Block), dann Rollout, „Abweichung von NetBox“ und „Vergleich mit den Geräten“.
+- **Sites:** die Sites als Tabelle (Geräte, Befunde).
 - **Gerät:** Kopf mit Zustand, „Anwenden“ und ⋮ (Neu laden, Gemeinsam anwenden, Umbenennen,
   Zugang, Update, Neustart, Strom). Ein laufender Auftrag unter dem Kopf. Tabs: Übersicht
   (Änderungen, Was fehlt noch, Eckdaten, zuletzt), Interfaces, RouterOS (mit Partitionen),
@@ -56,5 +62,5 @@ Site, das auf der Site-Seite steht.
 |---|---|
 | Rahmen: Kopfleiste, Benutzermenü, ▾ an Site und Gerät, Kopf der Site-Seiten | umgesetzt 2026-12-08 |
 | Geräteseite | umgesetzt 2026-12-08 (E44) |
-| Site-Seite und Sites | offen (E45) |
+| Site-Seite und Sites | umgesetzt 2026-12-08 (E45); ohne die Zahlen-Kacheln, „Alle Geräte prüfen“ und „Nachbarn lesen“ bleiben Karten unter der Tabelle (ihre Ergebnisse stehen dort) |
 | Netzwerkkarte, Zustand, Updates, Anwohner | offen (E46) |

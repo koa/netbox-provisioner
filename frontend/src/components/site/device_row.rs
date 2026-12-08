@@ -1,7 +1,8 @@
-//! Scope: A device of a site as a card; nothing else.
+//! Scope: A device of a site as a row of the site page's table; not the table (`pages::site`).
 //!
-//! A device of a site as a card on the site page: its name linking to the device page, and
-//! whether it answers a ping.
+//! A device of a site as a row on the site page: its name linking to the device page, its
+//! address, whether it answers a ping (and then its board and serial number as it reports them),
+//! and how many findings it has.
 use crate::{
     components::device_link::DeviceLink,
     error::FrontendError,
@@ -9,10 +10,10 @@ use crate::{
         authenticated::list_devices::{PingDevice, PingDeviceVariables, PingResult as Pinged},
         request_response,
     },
-    i18n,
+    i18n::{self, site_devices as t},
 };
 use cynic::QueryBuilder;
-use patternfly_yew::prelude::{Card, CardBody, CardHeader, CardTitle, Spinner, SpinnerSize};
+use patternfly_yew::prelude::{Color, Label, Spinner, SpinnerSize};
 use std::net::IpAddr;
 use yew::{Component, Context, Html, Properties, html, platform::spawn_local};
 
@@ -29,7 +30,7 @@ pub struct DeviceRow {
 }
 
 #[derive(Debug)]
-pub struct DeviceEntryCard {
+pub struct DeviceEntryRow {
     device: DeviceRow,
     ping_result: PingResult,
 }
@@ -45,10 +46,10 @@ enum PingResult {
     Failed(FrontendError),
 }
 #[derive(Debug, Clone, Properties, PartialEq)]
-pub struct DeviceEntryCardProps {
+pub struct DeviceEntryRowProps {
     pub device: DeviceRow,
 }
-pub enum DeviceEntryCardMsg {
+pub enum DeviceEntryRowMsg {
     PingResult {
         ping_result: Pinged,
         device_type: Box<str>,
@@ -58,9 +59,9 @@ pub enum DeviceEntryCardMsg {
     PingError(FrontendError),
 }
 
-impl Component for DeviceEntryCard {
-    type Message = DeviceEntryCardMsg;
-    type Properties = DeviceEntryCardProps;
+impl Component for DeviceEntryRow {
+    type Message = DeviceEntryRowMsg;
+    type Properties = DeviceEntryRowProps;
 
     fn create(ctx: &Context<Self>) -> Self {
         Self {
@@ -71,7 +72,7 @@ impl Component for DeviceEntryCard {
 
     fn update(&mut self, _ctx: &Context<Self>, msg: Self::Message) -> bool {
         match msg {
-            DeviceEntryCardMsg::PingResult {
+            DeviceEntryRowMsg::PingResult {
                 ping_result,
                 device_type,
                 serial,
@@ -83,11 +84,11 @@ impl Component for DeviceEntryCard {
                 };
                 true
             }
-            DeviceEntryCardMsg::NoPing => {
+            DeviceEntryRowMsg::NoPing => {
                 self.ping_result = PingResult::None;
                 true
             }
-            DeviceEntryCardMsg::PingError(e) => {
+            DeviceEntryRowMsg::PingError(e) => {
                 self.ping_result = PingResult::Failed(e);
                 true
             }
@@ -96,51 +97,49 @@ impl Component for DeviceEntryCard {
 
     fn view(&self, _ctx: &Context<Self>) -> Html {
         let device = &self.device;
-        let title = device.name.as_ref();
         let address = device
             .address
             .as_ref()
             .map(|a| a.to_string())
             .unwrap_or_default();
-        let (ping_result_data, type_description, detected_serial) = match &self.ping_result {
-            PingResult::Pending => (
-                html! {<Spinner size={SpinnerSize::Sm}/>},
-                Html::default(),
-                None,
-            ),
+        let (reached, board, serial) = match &self.ping_result {
+            PingResult::Pending => (html! {<Spinner size={SpinnerSize::Sm}/>}, None, None),
             PingResult::Success {
                 ping_result,
                 device_type,
                 serial,
             } => (
-                html!({ i18n::pages::ping(ping_result.duration) }),
-                html!({ device_type.as_ref() }),
-                Some(html!(<div class="device-detected-serial">{serial.as_ref()}</div>)),
+                html!(<Label compact=true color={Color::Green}
+                    label={t::reached(&i18n::pages::ping(ping_result.duration))}/>),
+                Some(device_type.to_string()),
+                Some(serial.to_string()),
             ),
-
-            PingResult::Failed(e) => (e.to_html(), Html::default(), None),
-            PingResult::None => Default::default(),
+            PingResult::None => (
+                html!(<Label compact=true color={Color::Red} label={t::NOT_REACHED}/>),
+                None,
+                None,
+            ),
+            // the provisioner couldn't ping (no ICMP where it runs): a word, not a banner
+            PingResult::Failed(error) => (
+                html!(<span title={error.message()}>
+                    <Label compact=true color={Color::Grey} label={t::NOT_PINGED}/>
+                </span>),
+                None,
+                None,
+            ),
         };
-        let serial = device
-            .serial
-            .as_deref()
-            .map(|serial| html!(<div class="device-serial">{serial}</div>));
-        let findings = device
-            .findings
-            .clone()
-            .map(|count| html!(<div class="device-findings">{count}</div>));
-
+        let serial = serial.or_else(|| device.serial.as_deref().map(str::to_string));
         html! {
-            <Card>
-                <CardHeader><CardTitle><DeviceLink site={Some(device.site)} id={device.id} name={title.to_string()}/></CardTitle></CardHeader>
-                <CardBody>
-                    <div class="device-address">{address}</div>
-                    <div class="device-ping">{ping_result_data}</div>
-                    <div class="device-detected-model">{type_description}</div>
-                    {findings}
-                    {serial} {detected_serial}
-                </CardBody>
-            </Card>
+            <tr class="pf-v6-c-table__tr" role="row">
+                <td class="pf-v6-c-table__td" role="cell" data-label={t::NAME}>
+                    <DeviceLink site={Some(device.site)} id={device.id} name={device.name.to_string()}/>
+                </td>
+                <td class="pf-v6-c-table__td" role="cell" data-label={t::ADDRESS}>{address}</td>
+                <td class="pf-v6-c-table__td" role="cell" data-label={t::REACHED}>{reached}</td>
+                <td class="pf-v6-c-table__td" role="cell" data-label={t::BOARD}>{board.unwrap_or_default()}</td>
+                <td class="pf-v6-c-table__td" role="cell" data-label={t::SERIAL}>{serial.unwrap_or_default()}</td>
+                <td class="pf-v6-c-table__td" role="cell" data-label={t::FINDINGS}>{device.findings.clone().unwrap_or_default()}</td>
+            </tr>
         }
     }
 
@@ -159,7 +158,7 @@ impl Component for DeviceEntryCard {
                                     data.topology.device_by_id.and_then(|d| d.access).and_then(
                                         |d| {
                                             d.ping.into_iter().next().map(|pr| {
-                                                DeviceEntryCardMsg::PingResult {
+                                                DeviceEntryRowMsg::PingResult {
                                                     ping_result: pr,
                                                     device_type: d
                                                         .device_stats
@@ -177,12 +176,12 @@ impl Component for DeviceEntryCard {
                                     )
                                 })
                                 .or(result.errors.filter(|e| !e.is_empty()).map(|e| {
-                                    DeviceEntryCardMsg::PingError(FrontendError::Graphql(e))
+                                    DeviceEntryRowMsg::PingError(FrontendError::Graphql(e))
                                 }))
-                                .unwrap_or(DeviceEntryCardMsg::NoPing);
+                                .unwrap_or(DeviceEntryRowMsg::NoPing);
                         scope.send_message(msg);
                     }
-                    Err(e) => scope.send_message(DeviceEntryCardMsg::PingError(e)),
+                    Err(e) => scope.send_message(DeviceEntryRowMsg::PingError(e)),
                 }
             });
         }

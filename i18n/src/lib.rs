@@ -54,6 +54,10 @@ pub mod device;
 /// Applying together with other devices (`components::device::batch_apply`).
 pub mod batch;
 
+/// The site page's table of devices and the sites' table (`components::site::device_row`,
+/// `pages::sites`).
+pub mod site_devices;
+
 /// One link of a device checked live: its ends and pings along it
 /// (`components::device::link_check`).
 pub mod link_check;

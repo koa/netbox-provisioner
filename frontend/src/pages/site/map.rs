@@ -11,8 +11,10 @@ pub struct SiteMapProps {
 
 #[function_component(SiteMap)]
 pub fn site_map(props: &SiteMapProps) -> Html {
-    html! {<>
-        <SiteHead site={props.site} map=true/>
-        <NetworkMap site={Some(props.site)}/>
-    </>}
+    html! {
+        <div class="card-stack">
+            <SiteHead site={props.site} map=true/>
+            <NetworkMap site={Some(props.site)}/>
+        </div>
+    }
 }

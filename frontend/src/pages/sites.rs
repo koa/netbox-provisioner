@@ -9,7 +9,7 @@ use crate::{
         authenticated::list_devices::{ListSites, Site},
         live::{Subscription, watch_data},
     },
-    i18n,
+    i18n::site_devices as t,
     routes::{AppRoute, SiteView},
 };
 use cynic::SubscriptionBuilder;
@@ -54,33 +54,50 @@ impl Component for Sites {
         let content = match &self.sites {
             None => html!(<Spinner/>),
             Some(Err(error)) => error.to_html(),
-            Some(Ok(sites)) => sites
-                .iter()
-                .map(|site| {
-                    let to = AppRoute::Site {
-                        id: site.id as u32,
-                        view: SiteView::Devices,
-                    };
-                    let count = i18n::pages::device_count(site.devices.len());
-                    let findings = findings::count(site.findings.iter().map(|f| f.severity))
-                        .map(|count| html!(<div class="site-findings">{count}</div>));
-                    html! {
-                        <Card key={site.id}>
-                            <CardHeader><CardTitle>
-                                <Link<AppRoute> {to}>{site.name.clone()}</Link<AppRoute>>
-                            </CardTitle></CardHeader>
-                            <CardBody>{count}{findings}</CardBody>
-                        </Card>
-                    }
-                })
-                .collect(),
+            Some(Ok(sites)) => html! {
+                <table class="pf-v6-c-table pf-m-grid-md pf-m-compact" role="grid">
+                    <thead class="pf-v6-c-table__thead">
+                        <tr class="pf-v6-c-table__tr" role="row">
+                            <th class="pf-v6-c-table__th" role="columnheader" scope="col">{t::SITE}</th>
+                            <th class="pf-v6-c-table__th" role="columnheader" scope="col">{t::DEVICES}</th>
+                            <th class="pf-v6-c-table__th" role="columnheader" scope="col">{t::FINDINGS}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="pf-v6-c-table__tbody" role="rowgroup">
+                        { for sites.iter().map(|site| {
+                            let to = AppRoute::Site {
+                                id: site.id as u32,
+                                view: SiteView::Devices,
+                            };
+                            let findings = findings::count(site.findings.iter().map(|f| f.severity))
+                                .unwrap_or_default();
+                            html! {
+                                <tr class="pf-v6-c-table__tr" role="row" key={site.id}>
+                                    <td class="pf-v6-c-table__td" role="cell" data-label={t::SITE}>
+                                        <Link<AppRoute> {to}>{site.name.clone()}</Link<AppRoute>>
+                                    </td>
+                                    <td class="pf-v6-c-table__td" role="cell" data-label={t::DEVICES}>
+                                        {site.devices.len()}
+                                    </td>
+                                    <td class="pf-v6-c-table__td" role="cell" data-label={t::FINDINGS}>
+                                        {findings}
+                                    </td>
+                                </tr>
+                            }
+                        }) }
+                    </tbody>
+                </table>
+            },
         };
         html! {
-            <>
+            <div class="card-stack">
                 <SavedJobs/>
                 <FindingsList site={None::<u32>}/>
-                <div class="site-list">{content}</div>
-            </>
+                <Card class="site-list">
+                    <CardHeader><CardTitle>{t::SITES_TITLE}</CardTitle></CardHeader>
+                    <CardBody>{content}</CardBody>
+                </Card>
+            </div>
         }
     }
 }

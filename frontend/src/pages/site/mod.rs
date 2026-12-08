@@ -4,7 +4,7 @@ use crate::{
         findings::{self, FindingsList},
         frame::switch::SiteHead,
         site::auto_rollout::AutoRollout,
-        site::device_entry_card::{DeviceEntryCard, DeviceRow},
+        site::device_row::{DeviceEntryRow, DeviceRow},
         site::neighbor_check::NeighborCheck,
         site::site_diff::SiteDiff,
     },
@@ -13,9 +13,10 @@ use crate::{
         authenticated::list_devices::{SiteDevices, SiteDevicesVariables},
         live::{Subscription, watch_data},
     },
+    i18n::site_devices as t,
 };
 use cynic::SubscriptionBuilder;
-use patternfly_yew::prelude::Spinner;
+use patternfly_yew::prelude::{Card, CardBody, CardHeader, CardTitle, Spinner};
 use std::{net::IpAddr, str::FromStr};
 use yew::{Component, Context, Html, Properties, html};
 pub mod device;
@@ -107,32 +108,39 @@ impl Component for Devices {
         };
         let error_msg = self.error_state.as_ref().map(FrontendError::to_html);
         let data = match &self.state {
-            DeviceState::Loading => {
-                html! {<Spinner/>}
-            }
-            DeviceState::Data(rows) => {
-                let cards = rows.iter().map(|row| {
-                    html! {
-                        <DeviceEntryCard device={row.clone()}/>
-                    }
-                });
-                html! {
-                    for card in cards { {card} }
-                }
-            }
+            DeviceState::Loading => html! {<Spinner/>},
+            DeviceState::Data(rows) => html! {
+                <table class="pf-v6-c-table pf-m-grid-md pf-m-compact" role="grid">
+                    <thead class="pf-v6-c-table__thead">
+                        <tr class="pf-v6-c-table__tr" role="row">
+                            <th class="pf-v6-c-table__th" role="columnheader" scope="col">{t::NAME}</th>
+                            <th class="pf-v6-c-table__th" role="columnheader" scope="col">{t::ADDRESS}</th>
+                            <th class="pf-v6-c-table__th" role="columnheader" scope="col">{t::REACHED}</th>
+                            <th class="pf-v6-c-table__th" role="columnheader" scope="col">{t::BOARD}</th>
+                            <th class="pf-v6-c-table__th" role="columnheader" scope="col">{t::SERIAL}</th>
+                            <th class="pf-v6-c-table__th" role="columnheader" scope="col">{t::FINDINGS}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="pf-v6-c-table__tbody" role="rowgroup">
+                        { for rows.iter().map(|row| html! {
+                            <DeviceEntryRow key={row.id} device={row.clone()}/>
+                        }) }
+                    </tbody>
+                </table>
+            },
         };
         html! {
-            <>
+            <div class="card-stack">
                 <SiteHead {site}/>
                 <FindingsList site={Some(site)}/>
+                <Card class="device-list">
+                    <CardHeader><CardTitle>{t::TITLE}</CardTitle></CardHeader>
+                    <CardBody>{error_msg}{data}</CardBody>
+                </Card>
                 <AutoRollout {site}/>
                 <SiteDiff {site}/>
                 {check}
-                <div class="device-list">
-                    {error_msg}
-                    {data}
-                </div>
-            </>
+            </div>
         }
     }
 }
