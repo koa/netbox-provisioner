@@ -13,17 +13,20 @@
 use crate::topology::interfaces::RowOf;
 use crate::{
     Error,
-    device::poe::{self, PoeMismatch, PoeProblem},
+    device::poe::{self, EthernetPort, PoeMismatch, PoeProblem},
     device::{
         access::answering,
         neighbors::{self, NeighborFinding, NeighborFindingKind, SeenNeighbor, port_named},
-        ros::dhcp::static_leases,
+        ros::{
+            cfg::{PortNames, moved_names},
+            dhcp::static_leases,
+        },
         update_fallback::is_adjacent,
     },
     topology::{
         DeviceId, InterfaceId,
         access::device::DeviceAccess,
-        findings::{DeviceRef, Severity, device_ref},
+        findings::{DeviceRef, InterfaceRef, Severity, device_ref, interface_ref},
         interfaces::{
             ActionHelper, ActionKind, InterfaceRow, InterfaceTask, LeaseSeen, RowAction, SeenDevice,
         },
@@ -80,6 +83,9 @@ pub struct LiveRow {
     pub device_only_leases: Box<[DeviceOnlyLease]>,
     /// the row's ports whose PoE mode in NetBox the device contradicts
     pub poe: Vec<PoeMismatch>,
+    /// the row's ports the device carries the generated name of under another factory name
+    /// (`cfg::moved_ports`): no configuration is generated
+    pub moved: Vec<MovedPortLive>,
     /// what the findings suggest: the link to the router the device sees at a port, an
     /// address to take over
     pub actions: Vec<RowAction>,
@@ -90,7 +96,8 @@ impl LiveRow {
     /// What fails at the row, one severity per failure: the neighbor findings as they are, a
     /// missing OSPF neighbor and a bridge device not answering are errors; an address or lease
     /// only the device has (the next apply removes it), a PoE mode the device contradicts and
-    /// an adjacency without `ospf` in NetBox (the next apply cuts it) warnings. Empty: in order.
+    /// an adjacency without `ospf` in NetBox (the next apply cuts it) warnings, a port moved to
+    /// another factory name an error (nothing is generated). Empty: in order.
     async fn severities(&self) -> Vec<Severity> {
         self.findings
             .iter()
@@ -105,6 +112,7 @@ impl LiveRow {
             .chain(self.device_only_addresses.iter().map(|_| Severity::Warning))
             .chain(self.device_only_leases.iter().map(|_| Severity::Warning))
             .chain(self.poe.iter().map(|_| Severity::Warning))
+            .chain(self.moved.iter().map(|_| Severity::Error))
             .chain(self.ospf_untagged.then_some(Severity::Warning))
             .collect()
     }
@@ -146,6 +154,18 @@ pub struct DeviceOnlyAddress {
     pub elsewhere: Option<DeviceRef>,
     /// NetBox has the address on no interface: taking it over is for NetBox' own hands
     pub unassigned: bool,
+}
+
+/// A port of the row whose generated name the device carries on a port with another factory
+/// name: RouterOS changed the factory names since it was named (`cfg::moved_ports`).
+#[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+pub struct MovedPortLive {
+    /// NetBox's port, the one the name was generated for
+    pub port: InterfaceRef,
+    /// the name on the device
+    pub name: Box<str>,
+    /// the factory name RouterOS reports for the port with that name now
+    pub default_name: Box<str>,
 }
 
 /// A neighbor of `/routing/ospf/neighbor`.
@@ -227,12 +247,57 @@ pub async fn read(client: &impl Reads, device: &DeviceAccess) -> Result<Interfac
         })
         .collect::<Vec<_>>();
     let answering = answering(client, &loopbacks).await;
-    let poe = poe::mismatches(device, &poe::read_ports(client).await?);
+    let ports = poe::read_ports(client).await?;
+    let poe = poe::mismatches(device, &ports);
     let mut live = check(
         device, &rows, neighbors, &ospf, &addresses, &dhcp, &answering,
     );
     place_poe(&mut live, &rows, poe);
+    place_moved(&mut live, &rows, device, &ports.ethernet);
     Ok(live)
+}
+
+/// Puts each port the device carries the generated name of under another factory name
+/// (`cfg::moved_names`, over the device's ports in NetBox) on the row of NetBox's port.
+pub fn place_moved(
+    live: &mut InterfaceLive,
+    rows: &[RowOf],
+    device: &DeviceAccess,
+    ethernet: &[EthernetPort],
+) {
+    let interfaces = device.interfaces();
+    let board = interfaces
+        .iter()
+        .filter_map(|interface| interface.external_port())
+        .collect::<Vec<_>>();
+    let moved = moved_names(
+        ethernet.iter().map(|port| PortNames {
+            name: port.name.to_string(),
+            default_name: port.default_name.to_string(),
+        }),
+        &board,
+    );
+    for port in moved {
+        let named_for = port.named_for.to_string();
+        let Some(interface) = interfaces
+            .iter()
+            .find(|interface| interface.external_port().is_some() && interface.name() == named_for)
+        else {
+            continue;
+        };
+        let Some(row) = rows
+            .iter()
+            .position(|of| of.members.contains(&interface.id().0))
+            .and_then(|index| live.rows.get_mut(index))
+        else {
+            continue;
+        };
+        row.moved.push(MovedPortLive {
+            port: interface_ref(interface),
+            name: port.name.to_string().into(),
+            default_name: port.default_name.to_string().into(),
+        });
+    }
 }
 
 /// Puts each PoE mismatch on the row of its port, with „PoE-Eintrag entfernen“, or „PoE
@@ -552,6 +617,7 @@ pub fn check(
                 device_only_addresses: device_only_addresses.into(),
                 device_only_leases: device_only_leases.into(),
                 poe: Vec::new(),
+                moved: Vec::new(),
                 actions,
             }
         })

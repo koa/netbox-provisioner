@@ -68,7 +68,12 @@ Benachbart heisst `Full`, oder `TwoWay` zwischen zwei DROther, wie nach einem Up
 (`update_fallback::is_adjacent`). Ist an einer Zeile ein Nachbar benachbart, deren Interface in
 NetBox kein `ospf` hat, warnt sie (`LiveRow.ospfUntagged`, E8): Das nächste Anwenden nimmt OSPF
 dort weg und trennt ihn. Im Lab geprüft: `ospf` an lab-wap `ether1` mit „Flags“ vorübergehend
-weggenommen (nicht angewendet), die Zeile warnte, danach rückgängig gemacht.
+weggenommen (nicht angewendet), die Zeile warnte, danach rückgängig gemacht. Trägt ein Port des
+Geräts den generierten Namen eines NetBox-Ports unter einem anderen Werksnamen (RouterOS hat die
+Werksnamen geändert, [Benennung](interface-naming.md#werksnamen-die-sich-geändert-haben)), steht
+das als Fehler an der Zeile des NetBox-Ports (`LiveRow.moved`, `interface_live::place_moved` mit
+`cfg::moved_names` über die Ports in NetBox, aus derselben Lesung von `/interface/ethernet` wie
+PoE); erzeugt wird dann nichts.
 
 ### Loopback
 

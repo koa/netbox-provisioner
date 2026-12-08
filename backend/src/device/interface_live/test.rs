@@ -572,3 +572,39 @@ fn interfaces_of_another_type_are_hand_made() {
         ["gre-colab", "ipipv6-loch", "pppoe-out1"]
     );
 }
+
+/// wng-926-sw1's case on the fixture: the port named for `ether1` (`e01-r2`) reports `ether3`
+/// as its factory name; the hint goes on `ether1`'s row, a name by its own factory name nowhere.
+#[test]
+fn a_port_moved_to_another_factory_name_goes_to_the_row_it_was_named_for() {
+    let net = Net::new();
+    let topology = Arc::new(net.builder.build());
+    let r1 = topology.get_device_by_id(&net.r1).unwrap();
+    let rows = r1.interface_rows();
+    let mut live = check(
+        &r1,
+        &rows,
+        Neighbors {
+            findings: Vec::new(),
+            seen: BTreeMap::new(),
+        },
+        &[],
+        &[],
+        &Dhcp::default(),
+        &BTreeSet::new(),
+    );
+    let port = |name: &str, default_name: &str| EthernetPort {
+        name: name.into(),
+        default_name: default_name.into(),
+        poe_out: false,
+    };
+    let ethernet = [port("e01-r2", "ether3"), port("e02", "ether2")];
+    place_moved(&mut live, &rows, &r1, &ethernet);
+
+    let moved = &live_row(&live, &r1, "ether1").moved;
+    assert_eq!(moved.len(), 1, "{moved:?}");
+    assert_eq!(&*moved[0].name, "e01-r2");
+    assert_eq!(&*moved[0].default_name, "ether3");
+    assert!(live_row(&live, &r1, "ether2").moved.is_empty());
+    assert!(live_row(&live, &r1, "ether3").moved.is_empty());
+}

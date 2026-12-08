@@ -14,8 +14,8 @@ use crate::{
         authenticated::{
             interface_live::{
                 BridgeAnswer, DeviceOnlyAddress as DeviceOnly, DeviceOnlyLease,
-                InterfaceLiveSubscription, InterfaceLiveVariables, OspfNeighbor, PoeMismatch,
-                RefreshInterfaceLive, RefreshInterfaceLiveVariables,
+                InterfaceLiveSubscription, InterfaceLiveVariables, MovedPortLive, OspfNeighbor,
+                PoeMismatch, RefreshInterfaceLive, RefreshInterfaceLiveVariables,
             },
             neighbor_findings::{NeighborFinding, SeenNeighbor as Seen},
             types::{DeviceRef as Device, PoeProblem, Severity},
@@ -76,6 +76,9 @@ pub struct LiveRow {
     pub device_only_leases: Box<[DeviceOnlyLease]>,
     /// its ports whose PoE mode in NetBox the device contradicts
     pub poe: Box<[PoeMismatch]>,
+    /// its port, whose generated name the device carries under another factory name: nothing
+    /// is generated
+    pub moved: Box<[MovedPortLive]>,
     /// what the findings suggest, as the row's actions
     pub actions: Box<[Action]>,
     /// what fails at the row, one severity per failure (`LiveRow.severities`); empty: in
@@ -195,6 +198,17 @@ pub fn details(netbox: &str, live: &RowLive, device: impl Fn(&Device) -> Html) -
                     }) }
                 </dd>
             }
+            if !row.moved.is_empty() {
+                <dt>{t::MOVED}</dt>
+                <dd>
+                    { for row.moved.iter().map(|moved| html! {
+                        <div>
+                            <span class="live-failed">{Icon::ExclamationCircle}</span>{" "}
+                            {t::moved_port(&moved.name, &moved.default_name)}
+                        </div>
+                    }) }
+                </dd>
+            }
         </dl>
         if !row.findings.is_empty() {
             {neighbor_finding_list(netbox, &row.findings)}
@@ -310,6 +324,7 @@ impl Checked {
                     device_only: row.device_only_addresses.into(),
                     device_only_leases: row.device_only_leases.into(),
                     poe: row.poe.into(),
+                    moved: row.moved.into(),
                     actions: row
                         .actions
                         .into_iter()

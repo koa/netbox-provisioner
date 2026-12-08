@@ -914,28 +914,49 @@ pub(super) fn moved_ports(
     target: &BaseDeviceDataTarget,
     current: &BaseDeviceDataCurrent,
 ) -> Vec<MovedPort> {
-    let shorts = target
+    let board = target
         .ethernet
         .keys()
-        .filter_map(|default_name| {
-            let port = default_name.to_string().parse::<PhysicalPortId>().ok()?;
-            Some(
-                port.short_names()
-                    .into_iter()
-                    .map(move |short| (short.to_string(), default_name)),
-            )
-        })
-        .flatten()
+        .filter_map(|default_name| default_name.to_string().parse::<PhysicalPortId>().ok())
         .collect::<Vec<_>>();
-    current
-        .ethernet
+    moved_names(
+        current.ethernet.iter().map(|port| PortNames {
+            name: port.data.name.to_string(),
+            default_name: port.default_name.to_string(),
+        }),
+        &board,
+    )
+}
+
+/// A port of the device as RouterOS names it: its name and its factory name.
+pub(crate) struct PortNames {
+    pub(crate) name: String,
+    pub(crate) default_name: String,
+}
+
+/// [`moved_ports`] of `ports` on a board with the ports `board` (the generator's board, the
+/// live check's NetBox ports).
+pub(crate) fn moved_names(
+    ports: impl IntoIterator<Item = PortNames>,
+    board: &[PhysicalPortId],
+) -> Vec<MovedPort> {
+    let shorts = board
         .iter()
+        .flat_map(|port| {
+            let default_name = port.to_string();
+            port.short_names()
+                .into_iter()
+                .map(move |short| (short.to_string(), default_name.clone()))
+        })
+        .collect::<Vec<_>>();
+    ports
+        .into_iter()
         .filter_map(|port| {
-            let name = port.data.name.to_string();
             let matching = shorts
                 .iter()
                 .filter(|(short, _)| {
-                    name.strip_prefix(short.as_str())
+                    port.name
+                        .strip_prefix(short.as_str())
                         .is_some_and(|rest| rest.is_empty() || rest.starts_with('-'))
                 })
                 .collect::<Vec<_>>();
@@ -944,12 +965,12 @@ pub(super) fn moved_ports(
             let named_for = matching
                 .iter()
                 .filter(|(short, _)| short.len() == longest)
-                .map(|(_, default_name)| *default_name)
+                .map(|(_, default_name)| default_name.as_str())
                 .collect::<Vec<_>>();
-            (!named_for.contains(&&port.default_name)).then(|| MovedPort {
-                name: port.data.name.clone(),
-                default_name: port.default_name.clone(),
-                named_for: named_for[0].clone(),
+            (!named_for.contains(&port.default_name.as_str())).then(|| MovedPort {
+                name: port.name.as_str().into(),
+                default_name: port.default_name.as_str().into(),
+                named_for: named_for[0].into(),
             })
         })
         .collect()

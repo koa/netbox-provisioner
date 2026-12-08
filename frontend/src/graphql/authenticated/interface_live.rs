@@ -78,8 +78,17 @@ pub struct LiveRow {
     pub device_only_addresses: Vec<DeviceOnlyAddress>,
     pub device_only_leases: Vec<DeviceOnlyLease>,
     pub poe: Vec<PoeMismatch>,
+    pub moved: Vec<MovedPortLive>,
     pub actions: Vec<RowAction>,
     pub severities: Vec<Severity>,
+}
+
+/// A port of the row whose generated name the device carries on a port with another factory
+/// name: no configuration is generated.
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct MovedPortLive {
+    pub name: String,
+    pub default_name: String,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]

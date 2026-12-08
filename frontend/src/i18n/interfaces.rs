@@ -185,6 +185,17 @@ pub const LEASES_DEVICE_ONLY: &str = "Leases nur auf dem Gerät";
 pub const POE: &str = "PoE";
 pub const POE_REMOVE: &str = "PoE-Eintrag entfernen";
 pub const POE_COMPLETE: &str = "PoE vervollständigen";
+/// a port RouterOS reports under another factory name than when it was named
+pub const MOVED: &str = "Werksname";
+/// the device's port carrying this row's generated `name` reports `default_name` as its factory
+/// name: nothing is generated
+pub fn moved_port(name: &str, default_name: &str) -> String {
+    format!(
+        "Der Port, den der Provisioner für diesen benannte ({name}), meldet jetzt den Werksnamen \
+         {default_name}: RouterOS hat die Werksnamen geändert, darum wird keine Konfiguration \
+         erzeugt. Am Gerät klären, welches Kabel in welcher Buchse steckt"
+    )
+}
 
 /// Where the device contradicts NetBox's PoE mode of a port (`PoeProblem`).
 pub enum PoeMismatch {

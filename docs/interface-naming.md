@@ -65,7 +65,8 @@ Neustart brachte die richtigen Werksnamen zurück (2026-11-23). Ein Name von
 Hand oder nach dem eigenen Werksnamen hält nichts an, auch einer, dessen Kurzname zwei Ports
 des Boards hatten (`s01` für `sfp1` und `sfp-sfpplus1`, bevor `sfp1` `g01` wurde) oder den ein
 Port früher trug (`PhysicalPortId::short_names`); router-faesigrund-keller hielt so fälschlich
-an. Am Gerät ist zu klären, welches Kabel in
+an. Die Live-Prüfung der Interfaces zeigt einen solchen Port an der Zeile des NetBox-Ports, für
+den sein Name erzeugt wurde (`LiveRow.moved`). Am Gerät ist zu klären, welches Kabel in
 welcher Buchse steckt.
 
 ## Bereinigung von Freitext
