@@ -28,6 +28,19 @@ die Kopfleiste nicht, nur seine eigene Seite.
 aktualisieren“). „Rollout“ meint im Programm das automatische Ausrollen der Konfiguration pro
 Site, das auf der Site-Seite steht.
 
+## Kopf aus der Route
+
+`app` stellt über jede Seite `PageHead` (`components/frame/page_head.rs`) und gibt ihm nur die
+Route. Welcher Kopf es ist, Titel, ▾ und Tabs folgen aus ihr; was der Kopf sonst zeigt, liest er
+selbst: der Gerätekopf (`components/device/head.rs`) den Namen, ob ein Job läuft, das Board, die
+Verbindung und ob Anwenden etwas ändern würde (`DeviceHeadWatch`), der Kopf von „Zustand“
+(`components/frame/condition_head.rs`) die Zahl der Befunde. „Anwenden“ und „Umbenennen“ starten im
+Kopf; die Seite zeigt den Job, der auf dem Gerät läuft, wie jeden. Den gewählten Zugang eines
+Geräts und „Neu lesen“ von „Zustand“ teilen Kopf und Seite über `target::shared`. Die Tabs eines
+Geräts sind Routen (`DeviceView`: `show`, `interfaces`, `routeros`, `history`, in `routes.rs`),
+gerendert mit patternfly-yews `TabsRouter`; ein anderer Tab behält die Seite (sie ist nach dem Gerät
+geschlüsselt).
+
 ## Auf dem Handy
 
 - Die Kopfleiste ist PatternFlys Masthead mit horizontaler Nav, als Markup geschrieben
@@ -67,4 +80,5 @@ Site, das auf der Site-Seite steht.
 | Rahmen: Kopfleiste, Benutzermenü, ▾ an Site und Gerät, Kopf der Site-Seiten | umgesetzt 2026-12-08 |
 | Geräteseite | umgesetzt 2026-12-08 (E44) |
 | Site-Seite und Sites | umgesetzt 2026-12-08 (E45); ohne die Zahlen-Kacheln, „Alle Geräte prüfen“ und „Nachbarn lesen“ bleiben Karten unter der Tabelle (ihre Ergebnisse stehen dort) |
-| Netzwerkkarte, Zustand, Updates, Anwohner | offen (E46) |
+| Zustand | umgesetzt 2026-12-08 (E46): Kopf mit Befunden und „Neu lesen“, die Befunde, die Router als sortierbare Tabelle (RouterOS, läuft seit, CPU, RAM frei, Disk frei, Health; knapp markiert unter 10 MiB Disk oder 20 % RAM, zuerst nach freier Disk) |
+| Netzwerkkarte, Updates, Anwohner | offen (E46) |

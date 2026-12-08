@@ -2,7 +2,6 @@
 use crate::{
     components::{
         findings::{self, FindingsList},
-        frame::switch::SiteHead,
         site::auto_rollout::AutoRollout,
         site::device_row::{DeviceEntryRow, DeviceRow},
         site::neighbor_check::NeighborCheck,
@@ -131,7 +130,6 @@ impl Component for Devices {
         };
         html! {
             <div class="card-stack">
-                <SiteHead {site}/>
                 <FindingsList site={Some(site)}/>
                 <Card class="device-list">
                     <CardHeader><CardTitle>{t::TITLE}</CardTitle></CardHeader>

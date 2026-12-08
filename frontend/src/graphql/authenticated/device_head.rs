@@ -1,0 +1,61 @@
+//! Scope: What the head of a device's page reads of it on its own; not the page's overview
+//! (`device`).
+//!
+//! The head (`components::device::head`) watches the device apart from the page below it: its
+//! name, whether a job runs on it, and through the chosen target the device it reached, its
+//! board and whether applying would change anything.
+use super::{
+    device::{Connected, DeviceStats, TargetVariablesFields, WwwCertificate},
+    types::JobState,
+};
+use crate::graphql::schema::schema;
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "Subscription", variables = "TargetVariables")]
+pub struct DeviceHeadWatch {
+    pub topology: HeadTopology,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "TopologyHolder", variables = "TargetVariables")]
+pub struct HeadTopology {
+    #[arguments(id: $id)]
+    pub device_by_id: Option<HeadDevice>,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "DeviceAccess", variables = "TargetVariables")]
+pub struct HeadDevice {
+    pub name: String,
+    pub jobs: Vec<HeadJob>,
+    #[arguments(target: $target)]
+    pub access: Option<HeadAccess>,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "Job")]
+pub struct HeadJob {
+    pub state: JobState,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "AccessibleDevice")]
+pub struct HeadAccess {
+    pub connected: Connected,
+    pub device_stats: DeviceStats,
+    pub generate_cfg: Option<HeadCfg>,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "GeneratedCfg")]
+pub struct HeadCfg {
+    pub diff: HeadDiff,
+    pub previous_password: bool,
+    pub www_certificate: WwwCertificate,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "CfgDiff")]
+pub struct HeadDiff {
+    pub script: String,
+}

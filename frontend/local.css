@@ -302,7 +302,6 @@ div.device-tab {
     display: flex;
     flex-direction: column;
     gap: var(--pf-t--global--spacer--md);
-    padding-block-start: var(--pf-t--global--spacer--md);
 }
 
 div.device-overview-tab {
@@ -334,6 +333,14 @@ div.device-overview-tab {
             margin-block-end: var(--pf-t--global--spacer--sm);
         }
     }
+}
+
+/* the head of every page (components/frame/page_head.rs) and the page below it, one below the
+   other; a device's tabs between them */
+div.page-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pf-t--global--spacer--md);
 }
 
 /* the cards of the sites and a site's page, one below the other */

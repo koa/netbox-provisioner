@@ -2,7 +2,9 @@
 
 Die Seite eines Geräts (`frontend/src/pages/site/device/show.rs`) trennt, was man liest (Zustand),
 was man tun kann (Aktionen) und was gerade passiert (Job): ein Kopf mit Zustand und Aktionen,
-darunter der Job und vier Tabs ([Oberfläche](ui.md)). In der Übersicht steht „Zuletzt“ auf breiten
+darunter der Job und vier Tabs, jeder eine Route (`…/show`, `…/interfaces`, `…/routeros`,
+`…/history`; [Oberfläche](ui.md)). Der Kopf liest das Gerät selbst, nur aus der Route
+([Kopf aus der Route](ui.md#kopf-aus-der-route)). In der Übersicht steht „Zuletzt“ auf breiten
 Bildschirmen neben den Karten, auf dem Telefon darunter. Lange Werte (Pakete, OSPF-Nachbarn)
 brechen um; ein Skript scrollt in seiner Box waagrecht, die Seite selbst nie. Die Helfer öffnen auf
 dem Telefon über die ganze Breite, ihre Schritte stehen auch dort in einer Zeile (senkrecht nahmen
@@ -26,7 +28,8 @@ Von oben nach unten (die Punkte 3 bis 8 sind die Tabs: 3 und 4 mit „Änderunge
    `DeviceStats.boardMatches`, `hw_facts::same_board`), „Verbunden mit“ (Adresse, Nachbar,
    Identity; eine Warnung, wenn die Identity nicht der Name in NetBox ist) und „Zugang“ (siehe
    unten). Ein Teil, der sich nicht lesen liess (die neueste RouterOS-Version, das Log: ein
-   Fehler unter `access`), steht als Zeile im Kopf, nicht als Fehler über der Seite.
+   Fehler unter `access`), steht als Warnung oben im Tab RouterOS, nicht als Fehler über der
+   Seite.
 3. **Liegengebliebenes:** eine Warnung, wenn ein Auftrag etwas auf dem Gerät zurückgelassen hat
    (`components::device::leftovers`, `AccessibleDevice.leftovers`): Fallback des Anwendens mit
    „Fallback stoppen“ und „Jetzt zurück“, Fallback des Updates, ausgesetzte Watchdogs, ein noch

@@ -6,6 +6,7 @@ pub mod auto_rollout;
 pub mod batch_apply;
 pub mod condition;
 pub mod device;
+pub mod device_head;
 pub mod findings;
 pub mod helper;
 pub mod helper_options;

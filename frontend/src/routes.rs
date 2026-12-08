@@ -7,7 +7,8 @@ use yew_nested_router::Target;
 /// `/sites`, `/network-map` (every site), `/condition` (what to check or maintain), `/rollout`
 /// (updates across sites), `/residents` (the
 /// admins' support view of a resident), `/site/<site>`
-/// (its devices), `/site/<site>/map`, `/site/<site>/device/<device>/show`
+/// (its devices), `/site/<site>/map`, `/site/<site>/device/<device>/show` and its other tabs
+/// (`interfaces`, `routeros`, `history`)
 #[derive(Debug, Clone, Default, PartialEq, Eq, Target)]
 pub enum AppRoute {
     NotFound,
@@ -36,19 +37,37 @@ pub enum SiteView {
         view: DeviceView,
     },
 }
-#[derive(Clone, Debug, PartialEq, Eq, Target)]
+/// The tabs of a device's page, each a route of its own (the head renders them, `PageHead`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Target)]
 pub enum DeviceView {
+    /// what is open: the changes, what is missing, the latest history
     Show,
+    Interfaces,
+    /// RouterOS, its device mode and partitions, with update and reboot
+    Routeros,
+    /// the device's history in NetBox and its log
+    History,
+}
+
+impl DeviceView {
+    /// The tabs in their order.
+    pub const ALL: [DeviceView; 4] = [
+        DeviceView::Show,
+        DeviceView::Interfaces,
+        DeviceView::Routeros,
+        DeviceView::History,
+    ];
 }
 
 impl AppRoute {
     pub fn device(site: u32, device: u32) -> Self {
+        Self::device_tab(site, device, DeviceView::Show)
+    }
+    /// The tab `view` of a device's page.
+    pub fn device_tab(site: u32, device: u32, view: DeviceView) -> Self {
         Self::Site {
             id: site,
-            view: SiteView::Device {
-                id: device,
-                view: DeviceView::Show,
-            },
+            view: SiteView::Device { id: device, view },
         }
     }
 }

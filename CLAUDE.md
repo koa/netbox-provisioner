@@ -799,8 +799,9 @@ moment as app data (`binary::issuer_keys`, `with_issuer_keys`; the WebSocket ask
 NetBox site first, then one of its devices (`/sites`, `/site/<id>`, `/site/<id>/device/<id>/show`,
 `routes.rs`, each rendered by `app.rs`): no sidebar, PatternFly's masthead with a horizontal nav
 of the areas (sites, network map, condition, updates, residents) and the user's menu
-(`components/frame/masthead.rs`), and in a page's head the name with ▾ to its siblings
-(`components/frame/switch.rs`); no breadcrumb (`docs/ui.md`; page layout and `PopupMenu` taken
+(`components/frame/masthead.rs`), and above every page `PageHead` with the route alone, which
+picks the head, its title, ▾ to the siblings (`components/frame/switch.rs`) and tabs (a device's
+tabs are routes, `DeviceView`) and reads what else it shows itself; no breadcrumb (`docs/ui.md`; page layout and `PopupMenu` taken
 from the cable-editor). Selects use `widgets::popup::Select` on `PopupMenu`, not patternfly-yew's
 `SimpleSelect`, whose fixed-position
 popper left the end of a long list out of reach. Devices are

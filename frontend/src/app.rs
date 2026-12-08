@@ -6,6 +6,7 @@
 use crate::{
     components::{
         frame::login::Login, frame::login_expired::LoginExpired, frame::masthead::AppMasthead,
+        frame::page_head::PageHead,
     },
     error::FrontendError,
     graphql::{
@@ -194,6 +195,7 @@ fn main_page() -> Html {
 /// The page of `route` in PatternFly's page layout below the masthead (`AppMasthead`), without
 /// a sidebar; the document scrolls instead of the main container (`.app-page` in `local.css`).
 fn content(route: AppRoute) -> Html {
+    let head = html!(<PageHead route={route.clone()}/>);
     let content = match route {
         AppRoute::Sites => html! {<Sites/>},
         AppRoute::NetworkMap => html! {<AllSitesMap/>},
@@ -208,7 +210,9 @@ fn content(route: AppRoute) -> Html {
             <AppMasthead/>
             <div class="pf-v6-c-page__main-container">
                 <main class="pf-v6-c-page__main" id="main-content" tabindex="-1">
-                    <PageSection class="pf-m-secondary">{content}</PageSection>
+                    <PageSection class="pf-m-secondary">
+                        <div class="page-stack">{head}{content}</div>
+                    </PageSection>
                 </main>
             </div>
         </div>
@@ -224,8 +228,7 @@ fn site_content(view: SiteView, site: u32) -> Html {
     }
 }
 
+/// A device's page, keyed by the device only: another tab keeps its readings.
 fn device_content(view: DeviceView, id: u32) -> Html {
-    match view {
-        DeviceView::Show => html! {<ShowDevice key={id} {id}/>},
-    }
+    html! {<ShowDevice key={id} {id} {view}/>}
 }

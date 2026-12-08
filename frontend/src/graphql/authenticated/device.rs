@@ -5,7 +5,8 @@
 //! and the jobs it starts (apply, setup, update, downgrade, reboot, power cycle, …).
 use super::types::{
     ApplyWarning, Channel, DeviceModeChange, DeviceModeName, DeviceRef, DeviceTarget,
-    DeviceVariablesFields, ErrorInfo, JobId, JobState, LeftoverAction, Mac, Partition, Watching,
+    DeviceVariablesFields, ErrorInfo, JobId, JobKind, JobState, LeftoverAction, Mac, Partition,
+    Watching,
 };
 use crate::graphql::schema::schema;
 
@@ -63,6 +64,7 @@ pub struct OverviewDevice {
 #[cynic(graphql_type = "Job")]
 pub struct DeviceJob {
     pub id: i32,
+    pub kind: JobKind,
     pub state: JobState,
     pub device_id: Option<i32>,
     pub device_name: Option<String>,
@@ -93,8 +95,6 @@ pub struct Watchdog {
 #[derive(cynic::QueryFragment, Debug)]
 #[cynic(graphql_type = "AccessibleDevice")]
 pub struct OverviewAccess {
-    pub connected: Connected,
-    pub device_stats: DeviceStats,
     pub generate_cfg: Option<OverviewCfg>,
     pub device_mode: Option<DeviceMode>,
     pub partitions: Option<Partitions>,
@@ -220,6 +220,7 @@ pub struct ApplyDeviceCfg {
         id: $id,
         target: $target,
     )]
+    #[expect(dead_code, reason = "selected because a mutation needs a field")]
     pub apply_cfg: JobId,
 }
 
