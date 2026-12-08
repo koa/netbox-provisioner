@@ -10,6 +10,7 @@ use crate::{
     components::{
         frame::page_head::{HeadCard, HeadLabel},
         network_map::tools::MapTools,
+        site::figures::SiteFigures,
         widgets::popup::{MenuGroup, MenuLinkItem, PopupMenu},
     },
     error::FrontendError,
@@ -62,11 +63,8 @@ pub struct SiteHeadProps {
 /// back to its devices).
 #[function_component]
 pub fn SiteHead(props: &SiteHeadProps) -> Html {
-    let name = props
-        .sites
-        .iter()
-        .find(|site| site.id as u32 == props.site)
-        .map_or("", |site| site.name.as_str());
+    let site = props.sites.iter().find(|site| site.id as u32 == props.site);
+    let name = site.map_or("", |site| site.name.as_str());
     let (title, other, other_label) = if props.map {
         (t::site_map(name), SiteView::Devices, t::SITE_DEVICES)
     } else {
@@ -88,6 +86,10 @@ pub fn SiteHead(props: &SiteHeadProps) -> Html {
         true => html!(<span>{map::INTRO}</span>),
         false => html!(),
     };
+    // the site's figures above its devices; keyed: another site from ▾ reads anew
+    let figures = site
+        .filter(|_| !props.map)
+        .map(|site| html!(<SiteFigures key={site.id} site={site.clone()}/>));
     html! {
         <HeadCard {title}
             switch={switch(t::OTHER_SITE.into(), html!(<MenuGroup>{for entries}</MenuGroup>))}
@@ -97,7 +99,9 @@ pub fn SiteHead(props: &SiteHeadProps) -> Html {
                     <MapTools/>
                 }
             </>}}
-            {facts}/>
+            {facts}>
+            {figures}
+        </HeadCard>
     }
 }
 

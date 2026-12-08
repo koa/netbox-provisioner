@@ -61,7 +61,9 @@ geschlüsselt).
 - **Sites:** die Sites als Tabelle mit ihrem Zustand.
 - **Site:** Kopf mit „Alle Geräte prüfen“, darunter Zahlen (Geräte, erreichbar, weichen ab,
   Warnungen), die Geräte als Tabelle, die Befunde nach Schwere mit eingeklappten Hinweisen.
-  Umgesetzt: Kopf mit „Karte“, die Befunde (Fehler und Warnungen offen, die Hinweise
+  Umgesetzt: Kopf mit „Karte“ und den Zahlen (`components/site/figures.rs`, live, ohne ein Gerät
+  zu fragen: Geräte; „Im OSPF erreicht“ aus der OSPF-Datenbank wie die Karte; „Weichen ab“ aus den
+  gespeicherten Diffs, von den gelesenen; Fehler und Warnungen), die Befunde (Fehler und Warnungen offen, die Hinweise
   eingeklappt, die Zahlen neben dem Titel), die Geräte als Tabelle (Name, Adresse, erreichbar
   per Ping, Board und Seriennummer, wie das Gerät sie meldet, Befunde; ein Ping, den der
   Provisioner nicht schicken kann, ist „nicht gepingt“ mit dem Grund als Tooltip, kein roter
@@ -87,6 +89,6 @@ geschlüsselt).
 |---|---|
 | Rahmen: Kopfleiste, Benutzermenü, ▾ an Site und Gerät, Kopf der Site-Seiten | umgesetzt 2026-12-08 |
 | Geräteseite | umgesetzt 2026-12-08 (E44) |
-| Site-Seite und Sites | umgesetzt 2026-12-08 (E45); ohne die Zahlen-Kacheln, „Alle Geräte prüfen“ und „Nachbarn lesen“ bleiben Karten unter der Tabelle (ihre Ergebnisse stehen dort) |
+| Site-Seite und Sites | umgesetzt 2026-12-08 (E45), mit den Zahlen im Kopf; „Alle Geräte prüfen“ und „Nachbarn lesen“ bleiben Karten unter der Tabelle (ihre Ergebnisse stehen dort) |
 | Zustand | umgesetzt 2026-12-08 (E46): Kopf mit Befunden und „Neu lesen“, die Befunde, die Router als sortierbare Tabelle (RouterOS, läuft seit, CPU, RAM frei, Disk frei, Health; knapp markiert unter 10 MiB Disk oder 20 % RAM, zuerst nach freier Disk) |
-| Netzwerkkarte, Updates, Anwohner | umgesetzt 2026-12-08 (E46): Titel und Erklärung im Kopf; Updates mit der Auswahl als eigener Karte, Plan und Ausführung darunter; Anwohner als Route `/resident/<owner>` mit Name, ▾ und „Support-Ansicht“ im Kopf (ohne Wahl der erste). Offen: der Knoten der Karte im Drawer und ihre Werkzeuge im Kopf (sie hängen an der Anordnung im Browser und am gezeichneten SVG), die Schritte von Updates als ProgressStepper |
+| Netzwerkkarte, Updates, Anwohner | umgesetzt 2026-12-08 (E46): Titel und Erklärung im Kopf; Updates mit den Schritten und der Auswahl als eigener Karte, Plan und Ausführung darunter; Anwohner als Route `/resident/<owner>` mit Name, ▾ und „Support-Ansicht“ im Kopf (ohne Wahl der erste); die Karte mit dem Knoten im Drawer und ihren Werkzeugen im ⋮ des Kopfs |

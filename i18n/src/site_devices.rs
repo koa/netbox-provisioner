@@ -20,3 +20,19 @@ pub fn reached(time: &str) -> String {
 pub const NOT_REACHED: &str = "nein";
 /// the provisioner couldn't ping it (no ICMP where it runs): the error in the tooltip
 pub const NOT_PINGED: &str = "nicht gepingt";
+
+/// the figures in the head of a site's page
+pub const FIGURE_REACHED: &str = "Im OSPF erreicht";
+pub const FIGURE_DIFFERS: &str = "Weichen ab";
+pub const FIGURE_FINDINGS: &str = "Fehler und Warnungen";
+/// `reached` of the `of` devices the map has
+pub fn reached_of(reached: usize, of: usize) -> String {
+    format!("{reached} von {of}")
+}
+/// `differ` of the `read` devices whose diff is stored; none read yet
+pub fn differ_of(differ: usize, read: usize) -> String {
+    match read {
+        0 => "noch nicht gelesen".to_string(),
+        read => format!("{differ} von {read} gelesenen"),
+    }
+}

@@ -22,5 +22,6 @@ pub mod network_map;
 pub mod rollout;
 pub mod saved_jobs;
 pub mod site_diff;
+pub mod site_figures;
 pub mod types;
 pub mod www_ca;
