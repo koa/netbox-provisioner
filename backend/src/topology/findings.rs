@@ -13,7 +13,8 @@ use crate::{
         DeviceId, PortType, PrefixPool, ServiceId, SiteId, Topology, WatchdogTarget,
         access::{
             AccessTopology, device::DeviceAccess, interface::InterfaceAccess,
-            ip_addresses::IpAddressAccess, vlan::VlanAccess, wlan_group::WlanGroupAccess,
+            ip_addresses::IpAddressAccess, ip_prefix::IpPrefixAccess, vlan::VlanAccess,
+            wlan_group::WlanGroupAccess,
         },
         interfaces::InterfaceTask,
         management::ManagementTree,
@@ -22,7 +23,7 @@ use crate::{
 };
 use async_graphql::{Enum, SimpleObject, Union};
 use ipnet::IpNet;
-use std::{net::IpAddr, sync::Arc};
+use std::{collections::HashSet, net::IpAddr, sync::Arc};
 
 /// How bad a finding is; ordered from the worst.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Enum)]
@@ -78,6 +79,9 @@ pub enum FindingKind {
     ForwardIncomplete(ForwardIncomplete),
     NoWayToRoot(NoWayToRoot),
     WatchdogTargetInvalid(WatchdogTargetInvalid),
+    InternalFirewallOnOspf(InternalFirewallOnOspf),
+    InternalFirewallTagsDiffer(InternalFirewallTagsDiffer),
+    InternalFirewallWithoutGateway(InternalFirewallWithoutGateway),
 }
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Enum)]
@@ -261,6 +265,30 @@ pub struct ForwardPortTaken {
 pub struct ForwardIncomplete {
     pub service: ServiceRef,
 }
+/// The gateway `interface` of a network whose `prefix` is tagged `guest` or `protected` has
+/// `ospf`: a router is reached over it, so the generator puts no rules there
+/// (`topology::internal_firewall`), the network stays open.
+#[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+pub struct InternalFirewallOnOspf {
+    pub interface: InterfaceRef,
+    pub prefix: PrefixRef,
+}
+/// The prefixes of one network (its gateway `interface`'s) have different tags `guest` and
+/// `protected`: the network gets the rules of every tag one of them has.
+#[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+pub struct InternalFirewallTagsDiffer {
+    pub interface: InterfaceRef,
+    /// the first with a tag
+    pub prefix: PrefixRef,
+    /// the first with others
+    pub other: PrefixRef,
+}
+/// A prefix tagged `guest` or `protected` has no address of a RouterOS device: no gateway puts
+/// rules for it.
+#[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+pub struct InternalFirewallWithoutGateway {
+    pub prefix: PrefixRef,
+}
 /// An uplink with `nat` but without `internet`: the perimeter firewall guards it all the same
 /// (`nat` needs `internet`, Z2), but NetBox doesn't say it is one to the internet.
 #[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
@@ -438,8 +466,83 @@ fn collect(topo: &Arc<Topology>) -> Box<[Finding]> {
         device_findings(device, &mut findings);
     }
     watchdogs(topo, &devices, &mut findings);
+    internal_firewalls(topo, &devices, &mut findings);
     findings.sort_by_key(|finding| finding.severity);
     findings.into_boxed_slice()
+}
+
+/// The networks tagged `guest` or `protected` (`topology::internal_firewall`) at the
+/// interfaces of `devices`: a gateway with `ospf` (`InternalFirewallOnOspf`), prefixes of one
+/// network with different tags (`InternalFirewallTagsDiffer`), and a tagged prefix without a
+/// gateway (`InternalFirewallWithoutGateway`).
+fn internal_firewalls(topo: &Arc<Topology>, devices: &[DeviceAccess], findings: &mut Vec<Finding>) {
+    let prefix_ref = |prefix: &IpPrefixAccess| PrefixRef {
+        id: prefix.id().0,
+        prefix: prefix
+            .prefix()
+            .map(|net| net.to_string())
+            .unwrap_or_default()
+            .into(),
+    };
+    let tags = |prefix: &IpPrefixAccess| {
+        prefix
+            .data()
+            .map(|d| (d.firewall.guest, d.firewall.protected))
+            .unwrap_or_default()
+    };
+    let mut with_gateway = HashSet::new();
+    for device in devices {
+        for interface in device.interfaces() {
+            let prefixes = interface
+                .ips()
+                .iter()
+                .filter_map(IpAddressAccess::prefix)
+                .collect::<Vec<_>>();
+            with_gateway.extend(prefixes.iter().map(AccessTopology::id));
+            let Some(tagged) = prefixes.iter().find(|p| tags(p) != (false, false)) else {
+                continue;
+            };
+            if interface.use_ospf() {
+                findings.push(Finding {
+                    severity: Severity::Error,
+                    devices: Box::new([device.id()]),
+                    kind: FindingKind::InternalFirewallOnOspf(InternalFirewallOnOspf {
+                        interface: interface_ref(&interface),
+                        prefix: prefix_ref(tagged),
+                    }),
+                });
+            }
+            if let Some(other) = prefixes.iter().find(|p| tags(p) != tags(tagged)) {
+                findings.push(Finding {
+                    severity: Severity::Warning,
+                    devices: Box::new([device.id()]),
+                    kind: FindingKind::InternalFirewallTagsDiffer(InternalFirewallTagsDiffer {
+                        interface: interface_ref(&interface),
+                        prefix: prefix_ref(tagged),
+                        other: prefix_ref(other),
+                    }),
+                });
+            }
+        }
+    }
+    let mut without = topo
+        .ip_prefixes
+        .iter()
+        .filter(|(id, data)| {
+            (data.firewall.guest || data.firewall.protected) && !with_gateway.contains(*id)
+        })
+        .map(|(id, _)| IpPrefixAccess::create(topo.clone(), *id))
+        .collect::<Vec<_>>();
+    without.sort_by_key(AccessTopology::id);
+    for prefix in without {
+        findings.push(Finding {
+            severity: Severity::Warning,
+            devices: Box::default(),
+            kind: FindingKind::InternalFirewallWithoutGateway(InternalFirewallWithoutGateway {
+                prefix: prefix_ref(&prefix),
+            }),
+        });
+    }
 }
 
 /// The watchdog targets of `devices`: none where one is expected (`NoWayToRoot`), or one that

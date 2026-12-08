@@ -22,6 +22,8 @@ werden, beschreibt [netbox-modeling.md](netbox-modeling.md).
 | `wlan_mgmt`            | Wireless LAN Group | Object → VLAN                   | Management-VLAN der Gruppe                  |
 | `vxlan_vni`            | VLAN Group         | Integer                         | VLANs der Gruppe über VXLAN verbinden       |
 | `dhcp_lease_time`      | Prefix             | Integer                         | Lease-Zeit des DHCP-Servers im Netz (s)     |
+| `guest_access`         | Prefix             | Multiple objects → Prefix       | Netze, die die Gäste erreichen              |
+| `protected_access`     | Prefix             | Multiple objects → Prefix       | Netze, die das geschützte Netz erreichen    |
 | `rf_country`           | Wireless Link      | Text                            | Land einer Funkbrücke übersteuern           |
 | `rf_frequency_mode`    | Wireless Link      | Selection                       | Frequency Mode einer Funkbrücke übersteuern |
 | `provisioner_job`      | Journal Entry      | JSON                            | Stand eines Jobs, vom Provisioner geschrieben |
@@ -143,6 +145,21 @@ Netze, deren Clients bei einem Ausfall schnell zu einem anderen Server wechseln 
 „Funkbrücke“ setzt sie an den DHCP-Netzen einer Funkbrücke ohne RouterOS
 ([config-helper.md](config-helper.md#brückengeräte-ohne-routeros)). Details:
 [IP-Adressen, Prefixe und DHCP](netbox-modeling.md#ip-adressen-prefixe-und-dhcp).
+
+### `guest_access` (Prefix, Multiple objects → Prefix)
+
+An einem Prefix mit dem Tag `guest`: die Netze, die seine Gäste erreichen, z.B. das Netz eines
+Medienservers. Sonst erreichen sie intern nur die Services mit `guest` und die DNS-Server aus
+`dns_servers`. Ohne das Tag wirkt das Feld nicht. Details:
+[Interne Firewall](netbox-modeling.md#interne-firewall-gäste--und-geschützte-netze).
+
+### `protected_access` (Prefix, Multiple objects → Prefix)
+
+An einem Prefix mit dem Tag `protected`: die Netze, die es erreichen, z.B. das Admin-Netz,
+mit seinem IPv4- und seinem IPv6-Prefix (das Feld nennt Prefixe; ein fehlendes sperrt diese
+Familie aus, für `guest_access` ebenso).
+Sonst kommen aus anderen internen Netzen nur Verbindungen zu den Services mit `protected` im
+Netz herein. Ohne das Tag wirkt das Feld nicht.
 
 ### `rf_country` (Wireless Link, Text)
 

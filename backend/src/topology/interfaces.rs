@@ -905,7 +905,8 @@ impl FindingKind {
             | FindingKind::ForwardPortTaken(_)
             | FindingKind::ForwardIncomplete(_)
             | FindingKind::NoWayToRoot(_)
-            | FindingKind::WatchdogTargetInvalid(_) => Vec::new(),
+            | FindingKind::WatchdogTargetInvalid(_)
+            | FindingKind::InternalFirewallWithoutGateway(_) => Vec::new(),
             FindingKind::PrimaryIpv4NotOnLoopback(f) => f.interface.iter().map(|i| i.id).collect(),
             FindingKind::AddressWithoutPrefix(f) => vec![f.interface.id],
             FindingKind::DhcpPoolEmpty(f) => vec![f.interface.id],
@@ -913,6 +914,8 @@ impl FindingKind {
             FindingKind::PortLikeName(f) => vec![f.interface.id],
             FindingKind::RadioWithoutRole(f) => vec![f.interface.id],
             FindingKind::NatWithoutInternet(f) => vec![f.interface.id],
+            FindingKind::InternalFirewallOnOspf(f) => vec![f.interface.id],
+            FindingKind::InternalFirewallTagsDiffer(f) => vec![f.interface.id],
             FindingKind::VlanWithoutGroup(f) => vec![f.interface.id],
             FindingKind::MtuMismatch(f) => vec![f.interface.id, f.far_end.id],
             FindingKind::OspfOnOneEnd(f) => vec![f.interface.id, f.far_end.id],

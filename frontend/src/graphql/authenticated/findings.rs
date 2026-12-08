@@ -73,6 +73,9 @@ pub enum FindingKind {
     ForwardIncomplete(ForwardIncomplete),
     NoWayToRoot(NoWayToRoot),
     WatchdogTargetInvalid(WatchdogTargetInvalid),
+    InternalFirewallOnOspf(InternalFirewallOnOspf),
+    InternalFirewallTagsDiffer(InternalFirewallTagsDiffer),
+    InternalFirewallWithoutGateway(InternalFirewallWithoutGateway),
     #[cynic(fallback)]
     Unknown,
 }
@@ -114,6 +117,9 @@ impl FindingKind {
             FindingKind::ForwardIncomplete(_) => "ForwardIncomplete",
             FindingKind::NoWayToRoot(_) => "NoWayToRoot",
             FindingKind::WatchdogTargetInvalid(_) => "WatchdogTargetInvalid",
+            FindingKind::InternalFirewallOnOspf(_) => "InternalFirewallOnOspf",
+            FindingKind::InternalFirewallTagsDiffer(_) => "InternalFirewallTagsDiffer",
+            FindingKind::InternalFirewallWithoutGateway(_) => "InternalFirewallWithoutGateway",
             FindingKind::Unknown => "Unknown",
         }
     }
@@ -229,6 +235,24 @@ pub struct RadioWithoutRole {
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
 pub struct NatWithoutInternet {
     pub interface: InterfaceRef,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct InternalFirewallOnOspf {
+    pub interface: InterfaceRef,
+    pub prefix: PrefixRef,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct InternalFirewallTagsDiffer {
+    pub interface: InterfaceRef,
+    pub prefix: PrefixRef,
+    pub other: PrefixRef,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct InternalFirewallWithoutGateway {
+    pub prefix: PrefixRef,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]

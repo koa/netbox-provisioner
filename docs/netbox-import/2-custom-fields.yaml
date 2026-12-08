@@ -110,6 +110,28 @@ filter_logic: loose
 weight: 100
 validation_minimum: 1
 ---
+name: guest_access
+label: Guest access
+type: multiobject
+object_types: ipam.prefix
+related_object_type: ipam.prefix
+description: On a prefix tagged guest - the networks its guests reach
+required: false
+search_weight: 1000
+filter_logic: loose
+weight: 100
+---
+name: protected_access
+label: Protected access
+type: multiobject
+object_types: ipam.prefix
+related_object_type: ipam.prefix
+description: On a prefix tagged protected - the networks that reach it
+required: false
+search_weight: 1000
+filter_logic: loose
+weight: 100
+---
 name: rf_country
 label: RF country
 type: text

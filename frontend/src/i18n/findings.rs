@@ -189,6 +189,15 @@ pub fn radio_without_role(interface: Html) -> Html {
 pub fn nat_without_internet(interface: Html) -> Html {
     html!(<>{interface}{" hat nat, aber nicht internet: Die Perimeter-Firewall schützt es trotzdem, in NetBox fehlt das Tag internet."}</>)
 }
+pub fn internal_firewall_on_ospf(interface: Html, prefix: Html) -> Html {
+    html!(<>{prefix}{" hat guest oder protected, aber sein Gateway "}{interface}{" hat ospf: Dort wird ein Router erreicht, den die Regeln abschnitten. Der Provisioner setzt keine, das Netz bleibt offen."}</>)
+}
+pub fn internal_firewall_tags_differ(interface: Html, prefix: Html, other: Html) -> Html {
+    html!(<>{"Die Prefixe des Netzes an "}{interface}{" tragen verschiedene Tags: "}{prefix}{" und "}{other}{". Das Netz bekommt die Regeln jedes Tags, das eines davon hat; beide sollten dieselben haben."}</>)
+}
+pub fn internal_firewall_without_gateway(prefix: Html) -> Html {
+    html!(<>{prefix}{" hat guest oder protected, aber kein RouterOS-Gerät hat eine Adresse darin: Kein Gateway setzt Regeln dafür."}</>)
+}
 pub fn forward_without_router(service: Html, address: Html, site: Html) -> Html {
     html!(<>{service}{" hat forward an "}{address}{", aber seine Site "}{site}{" hat keinen Router mit nat, und keiner mit nat, der die Default-Route verteilt, ist über OSPF mit ihr verbunden: Keine Port-Weiterleitung erreicht die Adresse."}</>)
 }

@@ -505,7 +505,7 @@ impl BaseDeviceDataTarget {
     }
 
     /// The steps before the radios (`DeviceCfg::generate_from` and the tests share them):
-    /// addresses, DNS and OSPF.
+    /// addresses, DNS, the firewall and OSPF.
     pub(super) fn setup_addressing<N: NameGenerator>(
         &mut self,
         device: &DeviceAccess,
@@ -515,6 +515,7 @@ impl BaseDeviceDataTarget {
         self.setup_dns(device);
         self.setup_router_advertisements(device);
         self.setup_perimeter(device);
+        self.setup_internal_firewall(device, l2);
         self.setup_ospf(device, l2);
         Ok(())
     }

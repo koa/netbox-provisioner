@@ -5,6 +5,7 @@ mod capsman;
 mod dhcp;
 mod firewall;
 mod hand_made;
+mod internal_firewall;
 mod mac_server;
 mod moved_ports;
 mod mtu;

@@ -1345,6 +1345,20 @@ on every router with an uplink. `/ip/firewall/nat` is an ordered list like the f
 router at its site), `ForwardWithoutSite`, `ForwardPortTaken` (a port per router once, lower service id wins),
 `ForwardIncomplete`. Older exports lack `service_list` (`example_topology` adds it empty).
 
+A prefix tagged `guest` or `protected` (C3, `topology/internal_firewall.rs`,
+`docs/firewall.md#interne-firewall`; `IpPrefixData.firewall`, custom fields `guest_access` and
+`protected_access`, ids of prefixes) puts rules at its gateway, the interface with an address in
+it (`setup_internal_firewall`, per L3 interface of `L2Setup`): a network is that interface's
+prefixes, `guest`/`protected` once one of them has the tag, for IPv4 and IPv6 alike, not
+inherited. Guests (`in-interface`) get the router's DHCP, DNS and ICMP only, and inside only
+`guest_access`, the services tagged `guest` (`ServiceData.tags`; `Topology::services` holds every
+service with `forward`, `guest` or `protected`) and DNS at `dns_servers`; the rest of
+`Topology::inside` (aggregates and prefixes, joined) is dropped, the internet routes. A protected
+network (`out-interface`) takes `protected_access` and the services tagged `protected` with an
+address in it, drops the rest. Never at an interface with `ospf` (`InternalFirewallOnOspf`, the
+network stays open); `InternalFirewallTagsDiffer`, `InternalFirewallWithoutGateway`. CHR test
+`guests_reach_the_internet_and_what_is_let_through_only`.
+
 `/ip/service` (`setup_services`, in `generate_for`) starts from the device's services, so what
 an operator set stays, and turns telnet and ftp off (A2; packages go up by SCP over SSH). www
 (WebFig over plain HTTP) stays on, turned on where it was off: in the field it is often the

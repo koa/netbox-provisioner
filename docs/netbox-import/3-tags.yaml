@@ -64,3 +64,17 @@ color: 607d8b
 description: Journal entry the provisioner writes for a job (see ../protocol.md)
 weight: 1000
 object_types: extras.journalentry
+---
+name: guest
+slug: guest
+color: 8bc34a
+description: Guest network - the internet, inside only its guest_access, services with guest and the DNS servers
+weight: 1000
+object_types: ipam.prefix,ipam.service
+---
+name: protected
+slug: protected
+color: f44336
+description: Protected network - from inside only its protected_access and services with protected in it
+weight: 1000
+object_types: ipam.prefix,ipam.service

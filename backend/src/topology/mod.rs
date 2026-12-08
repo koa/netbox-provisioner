@@ -28,6 +28,7 @@ pub mod findings;
 pub mod forwards;
 mod graphql;
 pub mod interfaces;
+pub mod internal_firewall;
 pub mod management;
 pub mod natural;
 pub mod ownership;
@@ -143,8 +144,9 @@ pub struct Topology {
     ip_prefixes: HashMap<IpPrefixId, IpPrefixData>,
     ip_ranges: HashMap<IpRangeId, IpRangeData>,
     ip_range_idx: HashMap<IpNet, Box<[IpRangeId]>>,
-    /// the NetBox services with tag `forward` (`forwards`)
-    services: HashMap<ServiceId, ForwardData>,
+    /// the NetBox services with tag `forward`, `guest` or `protected` (`forwards`,
+    /// `internal_firewall`)
+    services: HashMap<ServiceId, ServiceData>,
     /// NetBox's aggregates: the own address space
     aggregates: Box<[IpNet]>,
     /// the NetBox owners of devices, ports and VLANs, the residents (`ownership`)
@@ -530,10 +532,10 @@ pub struct IpRangeData {
     pub end: IpAddr,
     pub prefix: Option<IpPrefixId>,
 }
-/// A NetBox service with tag `forward`: its ports are open from the internet at its addresses
-/// (`docs/firewall.md#freigaben`); a service without the tag is only documentation.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ForwardData {
+/// A NetBox service with tag `forward`, `guest` or `protected`: what its tags open at its
+/// addresses (`docs/firewall.md`); a service without them is only documentation.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ServiceData {
     pub name: Box<str>,
     /// its parent, if that is a device
     pub device: Option<DeviceId>,
@@ -542,6 +544,17 @@ pub struct ForwardData {
     pub site: Option<SiteId>,
     pub addresses: Box<[IpAddressId]>,
     pub ports: Box<[ServicePort]>,
+    pub tags: ServiceTags,
+}
+/// What a service's tags open its ports to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ServiceTags {
+    /// `forward`: the internet (`topology::forwards`, `docs/firewall.md#freigaben`)
+    pub forward: bool,
+    /// `guest`: every guest network (`topology::internal_firewall`)
+    pub guest: bool,
+    /// `protected`: every network, where the address is in a protected one
+    pub protected: bool,
 }
 /// One of a service's `port_mappings`, `tcp/443`.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -608,6 +621,22 @@ pub struct IpPrefixData {
     /// custom field `dhcp_lease_time` (seconds): the lease time of its DHCP server, else
     /// RouterOS's 30 min
     pub dhcp_lease_time: Option<Duration>,
+    /// the tags `guest`, `protected` and what they let through
+    pub firewall: PrefixFirewall,
+}
+/// The NetBox tags `guest` and `protected` of a prefix and its custom fields `guest_access` and
+/// `protected_access`: the internal firewall at the gateway of its network
+/// (`topology::internal_firewall`, `docs/firewall.md#interne-firewall`).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PrefixFirewall {
+    /// a guest network: the internet, and inside only what is let through
+    pub guest: bool,
+    /// a protected network: no new connection from inside but what is let through
+    pub protected: bool,
+    /// the networks its guests reach (`guest_access`)
+    pub guest_access: Box<[IpPrefixId]>,
+    /// the networks that reach it (`protected_access`)
+    pub protected_access: Box<[IpPrefixId]>,
 }
 /// What a prefix with one of the tags `loopback` or `transfer` hands out: all prefixes with
 /// the same tag and IP version form one pool (`docs/config-helper.md`).

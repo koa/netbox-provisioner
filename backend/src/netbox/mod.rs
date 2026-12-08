@@ -96,6 +96,11 @@ pub struct JSON {
     pub propagate_default_route: Option<bool>,
     /// On a prefix: the lease time of its DHCP server in seconds; without, RouterOS's 30 min.
     pub dhcp_lease_time: Option<u32>,
+    /// On a prefix tagged `guest`: the prefixes (NetBox ids) its guests reach
+    /// (`docs/firewall.md#interne-firewall`).
+    pub guest_access: Option<Box<[u32]>>,
+    /// On a prefix tagged `protected`: the prefixes (NetBox ids) that reach it.
+    pub protected_access: Option<Box<[u32]>>,
     /// On a device: its position on the network map, published by an admin
     /// (`Mutation.publishLayout`, `docs/network-map.md`).
     pub map_position: Option<MapPosition>,

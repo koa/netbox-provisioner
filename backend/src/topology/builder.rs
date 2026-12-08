@@ -1,8 +1,8 @@
 //! Scope: Building a topology by hand, for tests and the CHR harness; not from NetBox (`fetch`).
 use crate::topology::{
     Cable, CableId, CablePort, CircuitTermination, CircuitTerminationId, Device, DeviceId,
-    ForwardData, FrontPort, FrontPortId, Interface, InterfaceId, IpAddressData, IpAddressId,
-    IpPrefixData, IpPrefixId, IpRangeData, IpRangeId, OwnerData, OwnerId, RearPort, RearPortId,
+    FrontPort, FrontPortId, Interface, InterfaceId, IpAddressData, IpAddressId, IpPrefixData,
+    IpPrefixId, IpRangeData, IpRangeId, OwnerData, OwnerId, RearPort, RearPortId, ServiceData,
     ServiceId, SiteData, SiteId, Topology, TopologyHolder, VlanData, VlanGroupData, VlanGroupId,
     VlanId, VxlanData, VxlanId, WlanData, WlanGroupData, WlanGroupId, WlanId,
 };
@@ -33,7 +33,7 @@ pub struct TopologyBuilder {
     pub ip_addresses: MapBuilder<IpAddressId, IpAddressData>,
     pub ip_prefixes: MapBuilder<IpPrefixId, IpPrefixData>,
     pub ip_ranges: MapBuilder<IpRangeId, IpRangeData>,
-    pub forwards: MapBuilder<ServiceId, ForwardData>,
+    pub services: MapBuilder<ServiceId, ServiceData>,
     /// the residents and what NetBox gives each (`Topology::owners`)
     pub owners: MapBuilder<OwnerId, OwnerData>,
     /// the management proxy's device (`Topology::management_proxy`)
@@ -178,6 +178,7 @@ impl TopologyBuilder {
                         pool: None,
                         site: None,
                         dhcp_lease_time: None,
+                        firewall: Default::default(),
                     },
                 );
                 prefix_id
@@ -210,6 +211,7 @@ impl TopologyBuilder {
                         pool: None,
                         site: None,
                         dhcp_lease_time: None,
+                        firewall: Default::default(),
                     },
                 );
                 prefix_id
@@ -274,7 +276,7 @@ impl TopologyBuilder {
                 .into_iter()
                 .map(|(id, ranges)| (id, ranges.into_boxed_slice()))
                 .collect(),
-            services: self.forwards.into(),
+            services: self.services.into(),
             aggregates: self.aggregates,
             owners: self.owners.into(),
             locations: Default::default(),

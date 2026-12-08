@@ -73,7 +73,11 @@ impl Topology {
         // the OSPF neighbors, once a site needs them
         let mut tree = None;
         let mut forwards = Forwards::default();
-        let mut services = self.services.iter().collect::<Vec<_>>();
+        let mut services = self
+            .services
+            .iter()
+            .filter(|(_, data)| data.tags.forward)
+            .collect::<Vec<_>>();
         services.sort_by_key(|(id, _)| **id);
         for (&service, data) in services {
             if data.addresses.is_empty() || data.ports.is_empty() {

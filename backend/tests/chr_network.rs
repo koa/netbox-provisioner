@@ -18,6 +18,7 @@ mod chr_network {
     pub mod diff_back;
     pub mod fallback;
     pub mod golden_image;
+    pub mod internal_firewall;
     pub mod leftovers;
     pub mod mac_telnet;
     pub mod multicast;

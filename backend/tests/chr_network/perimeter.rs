@@ -23,8 +23,8 @@ use backend::device::ros::l2::KeepNameGenerator;
 use backend::topology::access::device::DeviceAccess;
 use backend::topology::builder::TopologyBuilder;
 use backend::topology::{
-    Cable, CablePort, Device, DeviceId, ForwardData, Interface, IpAddressData, PhysicalPortId,
-    SiteData, TopologyHolder,
+    Cable, CablePort, Device, DeviceId, Interface, IpAddressData, PhysicalPortId, ServiceData,
+    ServiceTags, SiteData, TopologyHolder,
 };
 use ipnet::IpNet;
 use mikrotik_model::action::FetchProbe;
@@ -104,15 +104,19 @@ fn build() -> Net {
         builder.devices.get_mut(&id).unwrap().site = Some(site);
     }
     let addresses = [CLIENT_V4, CLIENT_V6].map(|ip| address(&mut builder, &format!("{ip}/24")));
-    let service = builder.forwards.next_id();
-    builder.forwards.insert(
+    let service = builder.services.next_id();
+    builder.services.insert(
         service,
-        ForwardData {
+        ServiceData {
             name: "webfig".into(),
             device: Some(client),
             site: None,
             addresses: addresses.into(),
             ports: Box::new(["tcp/80".parse().unwrap()]),
+            tags: ServiceTags {
+                forward: true,
+                ..Default::default()
+            },
         },
     );
     let port = |builder: &mut TopologyBuilder, device, ether: u16, ips: &[&str], internet: bool| {
@@ -169,12 +173,12 @@ fn build() -> Net {
 }
 
 /// Whether `address` answers a ping from `device`.
-async fn ping(device: &Session, address: &str) -> bool {
+pub(crate) async fn ping(device: &Session, address: &str) -> bool {
     answers_ping(device, address.parse().expect("an address"), 2).await
 }
 
 /// Adds `address` (`a:b::c/len`) to `interface`, not advertised.
-async fn add_address_v6(device: &Session, address: &str, interface: &str) {
+pub(crate) async fn add_address_v6(device: &Session, address: &str, interface: &str) {
     let address = Ipv6AddressCfg {
         address: address.parse().expect("an IPv6 network"),
         interface: interface.into(),
@@ -185,7 +189,7 @@ async fn add_address_v6(device: &Session, address: &str, interface: &str) {
 }
 
 /// Adds a static route to `dst` over `gateway`.
-async fn add_route(device: &Session, dst: &str, gateway: &str) {
+pub(crate) async fn add_route(device: &Session, dst: &str, gateway: &str) {
     let route = IpRouteCfg {
         check_gateway: None,
         comment: None,
@@ -202,7 +206,7 @@ async fn add_route(device: &Session, dst: &str, gateway: &str) {
 }
 
 /// Adds a static IPv6 route to `dst` over `gateway`.
-async fn add_route_v6(device: &Session, dst: &str, gateway: &str) {
+pub(crate) async fn add_route_v6(device: &Session, dst: &str, gateway: &str) {
     let route = Ipv6RouteCfg {
         dst_address: dst.parse().expect("an IPv6 network"),
         gateway: Some(gateway.into()),
@@ -214,7 +218,7 @@ async fn add_route_v6(device: &Session, dst: &str, gateway: &str) {
 /// Whether a TCP connection from `device` (from `source`) to `url` gets through: a dropped
 /// one stays `connecting` until the fetch gives up, one that gets through goes on to
 /// `requesting` or ends in a trap (refused, or SSH and the API speaking no HTTP).
-async fn reaches(device: &Session, url: &str, source: &str) -> bool {
+pub(crate) async fn reaches(device: &Session, url: &str, source: &str) -> bool {
     let probe = FetchProbe {
         url,
         src_address: Some(source.parse().expect("an address")),

@@ -37,13 +37,23 @@ einen fehlenden oder fast vollen Pool (unter 10 % frei):
 | `loopback` | daraus kommen die Loopback-Adressen (je ein Prefix für IPv4 und IPv6) |
 | `transfer` | daraus kommen die Transfernetze zwischen Routern (nur IPv4)          |
 
+Zwei weitere Tags am Prefix geben seinem Netz eine interne Firewall am Gateway
+([Interne Firewall](#interne-firewall-gäste--und-geschützte-netze)):
+
+| Tag-Slug    | Bedeutung, wenn am Prefix gesetzt                                   |
+|-------------|---------------------------------------------------------------------|
+| `guest`     | Gäste-Netz: das Internet, intern nur, was freigegeben ist            |
+| `protected` | geschütztes Netz: von innen nur, was freigegeben ist                 |
+
 An einem Service (IPAM → Services) öffnet das Tag `forward` seine Ports vom Internet her
-([Freigaben](#freigaben-vom-internet-services-mit-forward)); ein Service ohne es bleibt Doku.
+([Freigaben](#freigaben-vom-internet-services-mit-forward)), `guest` für alle Gäste-Netze und
+`protected` an einer Adresse in einem geschützten Netz für alle Netze; ein Service ohne sie bleibt
+Doku.
 
 An Journal-Einträgen erkennt der Provisioner seine eigenen am Tag `netbox-provisioner`
 ([Protokoll](protocol.md)); er setzt ihn selbst.
 
-Alle neun Tags lassen sich mit [netbox-import/3-tags.yaml](netbox-import/3-tags.yaml) anlegen
+Alle elf Tags lassen sich mit [netbox-import/3-tags.yaml](netbox-import/3-tags.yaml) anlegen
 (Customization > Tags > Import, YAML).
 
 `internet` (und `nat`, das es voraussetzt; fehlt es, meldet das der Befund
@@ -82,6 +92,26 @@ Ports (`tcp/443`, `udp/1194`; NetBox kennt TCP, UDP und SCTP), seinen IP-Adresse
   `ForwardIncomplete` (Warnung).
 
 Was das auf den Geräten ergibt: [firewall.md](firewall.md#freigaben).
+
+### Interne Firewall: Gäste- und geschützte Netze
+
+Das Tag kommt an das Prefix des Netzes, nicht an das Interface: Das Gateway (das Interface eines
+RouterOS-Geräts mit einer Adresse im Prefix) findet der Generator selbst, so folgt der Schutz dem
+Netz, wenn es auf einen anderen Router wandert. Ein Tag an einem der Prefixe (IPv4 oder IPv6)
+gilt für das ganze Netz, besser tragen beide dasselbe (sonst der Befund
+`InternalFirewallTagsDiffer`). Das Tag gilt nur für dieses Prefix, nicht für die darunter.
+
+- **`guest`:** Die Clients erreichen das Internet, am Router nur DHCP, DNS und ICMP. Intern
+  erreichen sie die Netze im Custom Field `guest_access` des Prefixes (Prefixe), die Ports der
+  Services mit `guest` (etwa der Drucker) und DNS bei den Servern aus `dns_servers`.
+- **`protected`:** Aus anderen internen Netzen kommen nur die Netze im Custom Field
+  `protected_access` des Prefixes herein und die Ports der Services mit `protected` an einer
+  Adresse im Netz; aus dem Netz hinaus geht alles, die Antworten kommen zurück.
+
+Das Gateway darf kein `ospf` haben: Über ein solches Interface wird ein Router erreicht, und es
+bekommt keine Regeln (Befund `InternalFirewallOnOspf`). Hat kein RouterOS-Gerät eine Adresse im
+Prefix, setzt niemand Regeln (`InternalFirewallWithoutGateway`). Die Regeln im Einzelnen:
+[firewall.md](firewall.md#interne-firewall).
 
 ### Config Context `dns_servers`
 
@@ -123,6 +153,8 @@ lange aus.
 | Wireless LAN Group  | `wlan_mgmt`            | Objekt → VLAN                | Management-VLAN der Gruppe                    |
 | VLAN Group          | `vxlan_vni`            | Integer                      | VLANs der Gruppe über VXLAN verbinden         |
 | Prefix              | `dhcp_lease_time`      | Integer (Sekunden)           | Lease-Zeit des DHCP-Servers dieses Netzes     |
+| Prefix              | `guest_access`         | Mehrere Objekte → Prefix     | Netze, die die Gäste eines `guest`-Prefixes erreichen |
+| Prefix              | `protected_access`     | Mehrere Objekte → Prefix     | Netze, die ein `protected`-Prefix erreichen   |
 | Wireless Link       | `rf_country`           | Text                         | Land beider Enden einer Funkbrücke übersteuern |
 | Wireless Link       | `rf_frequency_mode`    | Selection                    | Frequency Mode beider Enden übersteuern       |
 | Journal Entry       | `provisioner_job`      | JSON                         | Stand eines Jobs, vom Provisioner geschrieben |

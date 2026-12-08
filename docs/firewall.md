@@ -1,8 +1,9 @@
 # Firewall
 
 Was der Generator an Firewall schreibt (`device/ros/firewall.rs`, auch `masquerade`
-und die Liste `uplink`). Die interne Firewall ist noch Konzept:
-[concepts/firewall.md](concepts/firewall.md), Aufgabe C3 in [todo.md](todo.md).
+und die Liste `uplink`): die Perimeter-Firewall zum Internet, die Freigaben von dort und die
+[interne Firewall](#interne-firewall) der Gäste- und geschützten Netze. Warum so:
+[concepts/firewall.md](concepts/firewall.md).
 
 ## Eigene und fremde Regeln
 
@@ -110,3 +111,63 @@ kommt danach herein, und der Diff ist leer. Der Client erreicht das Internet üb
 (IPv4 und IPv6) und nach vier SSH-Verbindungen auf die Blacklist, der Provisioner nie. Ein
 Service mit `forward` an den Adressen des Clients öffnet seine WebFig (`tcp/80`): vom Internet
 über die Uplink-Adresse (IPv4, weitergeleitet) und über seine eigene (IPv6); seine API bleibt zu.
+
+## Interne Firewall
+
+**Wo:** am Gateway eines Netzes, dessen Prefix das Tag `guest` oder `protected` trägt
+(`topology/internal_firewall.rs`). Das Gateway ist das Interface eines RouterOS-Geräts mit einer
+Adresse im Prefix; ein Netz sind die Prefixe seiner Adressen, IPv4 und IPv6. Es ist `guest` oder
+`protected`, sobald eines davon das Tag trägt (die strengere Seite gewinnt), und bekommt die Regeln
+für beide Familien. Das Tag gilt nicht für die Prefixe darunter. Die Regeln nehmen nur, was am
+Gateway hereinkommt (`guest`, `in-interface`) oder hinausgeht (`protected`, `out-interface`); das
+übrige Netz routet ohne Regel. Sie stehen wie die der Perimeter-Firewall vor den fremden, hinter
+den eigenen der Perimeter-Firewall: Was ein Service mit `forward` vom Internet her öffnet, kommt
+auch in ein geschütztes Netz.
+
+**Gäste-Netz** (`guest`), Kommentar `<kette> guest <interface> …`:
+
+| Kette | Regel | Kommentar (nach `guest <interface>`) |
+|---|---|---|
+| `input` | `established,related` annehmen | `established` |
+| `input` | nur IPv4: DHCP (UDP 67) annehmen | `dhcp` |
+| `input` | DNS (UDP und TCP 53) annehmen | `dns udp`, `dns tcp` |
+| `input` | ICMP annehmen (IPv6: ICMPv6, darin Router Solicitation und ND) | `icmp`, `icmpv6` |
+| `input` | den Rest verwerfen: Gäste kommen nicht an das Management des Routers | `drop` |
+| `forward` | `established,related` annehmen: Antworten auf Verbindungen von innen | `established` |
+| `forward` | die Netze aus `guest_access` annehmen | `<netz>` |
+| `forward` | die Ports der Services mit `guest` und DNS (UDP und TCP 53) zu den Servern aus `dns_servers` annehmen | `<adresse> <protokoll>/<port>` |
+| `forward` | alles Interne verwerfen | `inside <netz>` |
+
+Intern sind die Aggregates der NetBox und alle Prefixe, zusammengefasst, wo sie aneinander
+grenzen (`Topology::inside`); was nicht darin liegt, ist das Internet und geht durch (RouterOS'
+`accept` am Ende der Kette). Die DNS-Server aus `dns_servers` sind freigegeben, weil der Router
+dann selbst keine Anfragen beantwortet ([netbox-modeling.md](netbox-modeling.md#config-context-dns_servers)).
+
+**Geschütztes Netz** (`protected`), Kommentar `forward protected <interface> …`:
+
+| Kette | Regel | Kommentar (nach `protected <interface>`) |
+|---|---|---|
+| `forward` | `established,related` annehmen: Antworten auf Verbindungen von innen | `established` |
+| `forward` | aus den Netzen von `protected_access` annehmen | `<netz>` |
+| `forward` | die Ports der Services mit `protected` an Adressen im Netz annehmen | `<adresse> <protokoll>/<port>` |
+| `forward` | den Rest verwerfen | `drop` |
+
+Ein Netz mit beiden Tags bekommt beide Sätze.
+
+**Nie an einem `ospf`-Interface:** Dort wird ein Router erreicht, und die Regeln schnitten ihn
+(und den Weg des Provisioners) ab. Ein solches Gateway bekommt keine Regeln, das Netz bleibt
+offen, der Befund `InternalFirewallOnOspf` (Fehler) sagt es. Die übrigen Befunde:
+`InternalFirewallTagsDiffer` (Warnung), wenn die Prefixe eines Netzes verschiedene Tags tragen,
+und `InternalFirewallWithoutGateway` (Warnung), wenn kein RouterOS-Gerät eine Adresse im
+markierten Prefix hat.
+
+**Geprüft** auf CHR 7.24.6 (`guests_reach_the_internet_and_what_is_let_through_only`, ein
+Router mit `outside`, `guest`, `protected` und `admin`): Der Gast erreicht das Internet (IPv4 und
+IPv6), sein Gateway per Ping und die WebFig des Druckers (Service mit `guest`, IPv4 und IPv6),
+nicht dessen API, nicht die API des Routers, nicht das Admin-Netz per Ping und nicht das
+geschützte Netz; das Admin-Netz erreicht den Gast. Das geschützte Netz erreicht das Admin-Netz
+(`protected_access` mit beiden Prefixen) und vom Internet her nur seine WebFig (Service mit
+`protected`); es selbst erreicht das Internet. Der Firewall-Diff nach dem Apply ist leer.
+
+**Leistung:** Regeln mit Verbindungszustand schalten auf dem Router Connection Tracking ein
+(`/ip firewall connection tracking` bleibt auf `auto`); nur Gateways solcher Netze haben sie.

@@ -12,7 +12,8 @@ use crate::{
                 RadioPathPart,
             },
             types::{
-                AddressRef, DeviceRef, InterfaceRef, IpVersion, ServiceRef, Severity, VlanRef,
+                AddressRef, DeviceRef, InterfaceRef, IpVersion, PrefixRef, ServiceRef, Severity,
+                VlanRef,
             },
         },
         live::{Subscription, watch_data},
@@ -189,6 +190,9 @@ impl Links<'_> {
             &address.address,
         )
     }
+    fn prefix(&self, prefix: &PrefixRef) -> Html {
+        self.link(&format!("ipam/prefixes/{}/", prefix.id), &prefix.prefix)
+    }
     fn service(&self, service: &ServiceRef) -> Html {
         self.link(&format!("ipam/services/{}/", service.id), &service.name)
     }
@@ -235,9 +239,7 @@ impl Links<'_> {
             Kind::DhcpPoolEmpty(f) => t::dhcp_pool_empty(
                 self.interface(&f.interface),
                 self.address(&f.address),
-                f.prefix.as_ref().map(|prefix| {
-                    self.link(&format!("ipam/prefixes/{}/", prefix.id), &prefix.prefix)
-                }),
+                f.prefix.as_ref().map(|prefix| self.prefix(prefix)),
             ),
             Kind::LeaseMacNotPrimary(f) => t::lease_mac_not_primary(
                 self.interface(&f.interface),
@@ -248,6 +250,17 @@ impl Links<'_> {
             Kind::PortLikeName(f) => t::port_like_name(self.interface(&f.interface)),
             Kind::RadioWithoutRole(f) => t::radio_without_role(self.interface(&f.interface)),
             Kind::NatWithoutInternet(f) => t::nat_without_internet(self.interface(&f.interface)),
+            Kind::InternalFirewallOnOspf(f) => {
+                t::internal_firewall_on_ospf(self.interface(&f.interface), self.prefix(&f.prefix))
+            }
+            Kind::InternalFirewallTagsDiffer(f) => t::internal_firewall_tags_differ(
+                self.interface(&f.interface),
+                self.prefix(&f.prefix),
+                self.prefix(&f.other),
+            ),
+            Kind::InternalFirewallWithoutGateway(f) => {
+                t::internal_firewall_without_gateway(self.prefix(&f.prefix))
+            }
             Kind::NoWayToRoot(f) => t::no_way_to_root(self.device(&f.device)),
             Kind::WatchdogTargetInvalid(f) => {
                 t::watchdog_target_invalid(self.device(&f.device), &f.value)

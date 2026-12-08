@@ -1,5 +1,6 @@
-//! Scope: The perimeter firewall's rules and the forwards from the internet; not the routing
-//! (`ospf`).
+//! Scope: The perimeter firewall's rules, the forwards from the internet and the internal
+//! firewall's rules; not the routing (`ospf`) nor which networks have an internal firewall
+//! (`topology::internal_firewall`).
 //!
 //! The perimeter firewall (`docs/firewall.md`): the rules on every device with an interface to
 //! the internet (NetBox tag `internet`, or `nat`, which needs it), for IPv4 and IPv6 alike,
@@ -13,8 +14,17 @@
 //! The NetBox services with tag `forward` (`topology::forwards`) open ports through it: an
 //! IPv4 one by a port forwarding on its site's router with `nat`, which `forward dstnat` lets
 //! in, an IPv6 one by an accept on `forward` before its drop.
-use super::{BaseDeviceDataTarget, firewall_comment};
-use crate::topology::{ServicePort, access::device::DeviceAccess, forwards::PortForward};
+//!
+//! The internal firewall (`docs/firewall.md#interne-firewall`) at the gateway interface of a
+//! network tagged `guest` or `protected`: a guest network's packets in (`in-interface`), a
+//! protected network's out (`out-interface`), so the other networks route without a rule.
+use super::{BaseDeviceDataTarget, NameGenerator, firewall_comment, l2::L2Setup};
+use crate::topology::{
+    ServicePort,
+    access::{AccessTopology, device::DeviceAccess},
+    forwards::PortForward,
+    internal_firewall::{Allowed, NetworkFirewall},
+};
 use ipnet::IpNet;
 use mikrotik_model::{
     ascii::AsciiString,
@@ -25,7 +35,11 @@ use mikrotik_model::{
     },
     resource::{DeserializeRosBuilder, OWNED_LAST},
 };
-use std::{collections::BTreeSet, net::Ipv6Addr, time::Duration};
+use std::{
+    collections::BTreeSet,
+    net::{IpAddr, Ipv6Addr},
+    time::Duration,
+};
 
 /// The address lists of the SSH bruteforce protection, each stage adding the source to the
 /// next (MikroTik's guide); what reaches the last is dropped.
@@ -36,6 +50,26 @@ enum Family {
     V4,
     V6,
 }
+impl Family {
+    fn has(self, address: IpAddr) -> bool {
+        matches!(
+            (self, address),
+            (Family::V4, IpAddr::V4(_)) | (Family::V6, IpAddr::V6(_))
+        )
+    }
+}
+
+/// Where a rule takes its packets from.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+enum Through {
+    /// in from the internet, the list `uplink` (the perimeter)
+    #[default]
+    Uplink,
+    /// in at an interface (a guest network's gateway)
+    In(AsciiString),
+    /// out at an interface (a protected network's gateway)
+    Out(AsciiString),
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Action {
@@ -45,7 +79,8 @@ enum Action {
     AddSource(&'static str, Duration),
 }
 
-/// One rule of the perimeter, the same for both families but where it says otherwise.
+/// One rule of the perimeter or the internal firewall, the same for both families but where
+/// it says otherwise.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 struct Rule {
     /// what it is, in its comment: unique in its chain
@@ -53,6 +88,7 @@ struct Rule {
     chain: &'static str,
     /// the drop ending the chain, after the rules of others
     last: bool,
+    through: Through,
     action: Option<Action>,
     protocol: Option<&'static str>,
     dst_port: Option<String>,
@@ -87,14 +123,23 @@ macro_rules! filter {
             connection_state: rule.connection_state.map(Into::into),
             dst_address: rule.dst_address.map(ros_address),
             dst_port: rule.dst_port.as_deref().map(Into::into),
-            in_interface_list: Some(UPLINK_LIST.as_slice().into()),
+            in_interface: match &rule.through {
+                Through::In(interface) => Some(interface.clone()),
+                _ => None,
+            },
+            in_interface_list: (rule.through == Through::Uplink)
+                .then(|| UPLINK_LIST.as_slice().into()),
+            out_interface: match &rule.through {
+                Through::Out(interface) => Some(interface.clone()),
+                _ => None,
+            },
             protocol: rule.protocol.map(Into::into),
             src_address: rule.src_address.map(ros_address),
             src_address_list: rule.src_address_list.map(Into::into),
             ..Default::default()
         }
         .build()
-        .expect("a perimeter rule has its chain and action")
+        .expect("a rule has its chain and action")
     }};
 }
 
@@ -230,6 +275,139 @@ fn openings(openings: &BTreeSet<(Ipv6Addr, ServicePort)>) -> Vec<Rule> {
         .collect()
 }
 
+/// The rules of the internal firewall of `family` at `interface`, the gateway of a network with
+/// `firewall`. A guest reaches the `dns` servers too and nothing `inside` but what is let
+/// through; of the router only DHCP, DNS and ICMP.
+fn internal(
+    family: Family,
+    interface: &AsciiString,
+    firewall: &NetworkFirewall,
+    dns: &[IpAddr],
+    inside: &[IpNet],
+) -> Vec<Rule> {
+    // RouterOS's script escapes `_` in a comment
+    let name = interface.to_string().replace('_', "-");
+    let of_family = |net: &&IpNet| family.has(net.addr());
+    let mut rules = Vec::new();
+    if let Some(guest) = &firewall.guest {
+        let through = Through::In(interface.clone());
+        let input = |what: &str, action| Rule {
+            through: through.clone(),
+            ..Rule::new("input", &format!("guest {name} {what}"), action)
+        };
+        rules.push(Rule {
+            connection_state: Some("established,related"),
+            ..input("established", Action::Accept)
+        });
+        if family == Family::V4 {
+            rules.push(Rule {
+                protocol: Some("udp"),
+                dst_port: Some("67".into()),
+                ..input("dhcp", Action::Accept)
+            });
+        }
+        for protocol in ["udp", "tcp"] {
+            rules.push(Rule {
+                protocol: Some(protocol),
+                dst_port: Some("53".into()),
+                ..input(&format!("dns {protocol}"), Action::Accept)
+            });
+        }
+        let icmp = match family {
+            Family::V4 => "icmp",
+            Family::V6 => "icmpv6",
+        };
+        rules.push(Rule {
+            protocol: Some(icmp),
+            ..input(icmp, Action::Accept)
+        });
+        rules.push(input("drop", Action::Drop));
+        let dns = dns
+            .iter()
+            .flat_map(|&address| {
+                ["udp/53", "tcp/53"].map(|port| (address, port.parse().expect("a port")))
+            })
+            .collect::<Vec<_>>();
+        rules.extend(accepted(
+            family,
+            &format!("guest {name}"),
+            &through,
+            guest,
+            &dns,
+        ));
+        for net in inside.iter().filter(of_family) {
+            rules.push(Rule {
+                dst_address: Some(*net),
+                through: through.clone(),
+                ..Rule::new(
+                    "forward",
+                    &format!("guest {name} inside {net}"),
+                    Action::Drop,
+                )
+            });
+        }
+    }
+    if let Some(protected) = &firewall.protected {
+        let through = Through::Out(interface.clone());
+        let side = format!("protected {name}");
+        rules.extend(accepted(family, &side, &through, protected, &[]));
+        rules.push(Rule {
+            through,
+            ..Rule::new("forward", &format!("protected {name} drop"), Action::Drop)
+        });
+    }
+    rules
+}
+
+/// The rules of `family` accepting what one side of a network's firewall lets through
+/// (`allowed`, and the ports `extra`), at `through`, their comments starting with `side`.
+fn accepted(
+    family: Family,
+    side: &str,
+    through: &Through,
+    allowed: &Allowed,
+    extra: &[(IpAddr, ServicePort)],
+) -> Vec<Rule> {
+    let mut rules = vec![Rule {
+        connection_state: Some("established,related"),
+        through: through.clone(),
+        ..Rule::new("forward", &format!("{side} established"), Action::Accept)
+    }];
+    for net in allowed.networks.iter().filter(|net| family.has(net.addr())) {
+        let (src_address, dst_address) = match through {
+            Through::Out(_) => (Some(*net), None),
+            _ => (None, Some(*net)),
+        };
+        rules.push(Rule {
+            src_address,
+            dst_address,
+            through: through.clone(),
+            ..Rule::new("forward", &format!("{side} {net}"), Action::Accept)
+        });
+    }
+    let ports = allowed
+        .ports
+        .iter()
+        .map(|open| (open.address, open.port))
+        .chain(extra.iter().copied())
+        .filter(|(address, _)| family.has(*address))
+        .collect::<BTreeSet<_>>();
+    for (address, port) in ports {
+        rules.push(Rule {
+            protocol: Some(port.protocol.name()),
+            dst_port: Some(port.port.to_string()),
+            dst_address: Some(IpNet::from(address)),
+            through: through.clone(),
+            ..Rule::new(
+                "forward",
+                &format!("{side} {address} {port}"),
+                Action::Accept,
+            )
+        });
+    }
+    rules
+}
+
 /// The port forwarding of `forward`: the same port outside as inside (Z3).
 fn dstnat(forward: &PortForward) -> IpFirewallNatCfg {
     IpFirewallNatCfg {
@@ -260,12 +438,7 @@ fn dstnat(forward: &PortForward) -> IpFirewallNatCfg {
 fn provisioner(family: Family, networks: &[IpNet]) -> Vec<Rule> {
     networks
         .iter()
-        .filter(|net| {
-            matches!(
-                (family, net),
-                (Family::V4, IpNet::V4(_)) | (Family::V6, IpNet::V6(_))
-            )
-        })
+        .filter(|net| family.has(net.addr()))
         .map(|net| Rule {
             src_address: Some(*net),
             ..Rule::new("input", &format!("provisioner {net}"), Action::Accept)
@@ -295,6 +468,42 @@ impl BaseDeviceDataTarget {
         self.ipv_6_firewall_filter.extend(v6.iter().map(Rule::v6));
         if let Some(on_device) = forwards.dstnat.get(&device.id()) {
             self.ip_firewall_nat.extend(on_device.iter().map(dstnat));
+        }
+    }
+    /// The internal firewall at each gateway of a network tagged `guest` or `protected`, but
+    /// one with `ospf`: a router is reached there, which the rules would cut off (finding
+    /// `InternalFirewallOnOspf`).
+    pub(super) fn setup_internal_firewall<N: NameGenerator>(
+        &mut self,
+        device: &DeviceAccess,
+        l2: &L2Setup<N>,
+    ) {
+        let topology = device.topology();
+        let mut inside = None;
+        for logical in l2.logical_interfaces() {
+            if logical.use_ospf {
+                continue;
+            }
+            let prefixes = logical
+                .addresses
+                .iter()
+                .filter_map(|address| Some(address.prefix()?.id()))
+                .collect::<Vec<_>>();
+            let Some(firewall) = topology.network_firewall(&prefixes) else {
+                continue;
+            };
+            let inside = inside.get_or_insert_with(|| topology.inside());
+            let dns = device.dns_servers();
+            self.ip_firewall_filter.extend(
+                internal(Family::V4, logical.if_name, &firewall, dns, inside)
+                    .iter()
+                    .map(Rule::v4),
+            );
+            self.ipv_6_firewall_filter.extend(
+                internal(Family::V6, logical.if_name, &firewall, dns, inside)
+                    .iter()
+                    .map(Rule::v6),
+            );
         }
     }
     /// Lets the provisioner in from `networks` (`api_networks`) through the perimeter, before

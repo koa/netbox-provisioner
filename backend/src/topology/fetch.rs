@@ -8,12 +8,13 @@ use crate::{
     },
     topology::{
         Cable, CableId, CablePort, CircuitTermination, CircuitTerminationId, Device, DeviceId,
-        DeviceRole, Duplex, ForwardData, FrontPort, FrontPortId, Interface, InterfaceId,
-        IpAddressData, IpAddressId, IpPrefixData, IpPrefixId, IpRangeData, IpRangeId, LocationData,
-        OwnerData, OwnerId, PhysicalPortId, PoeMode, PortType, PrefixPool, Radio, RadioLink,
-        RadioRole, RearPort, RearPortId, ServiceId, ServicePort, SiteData, SiteId, Topology,
-        VlanData, VlanGroupData, VlanGroupId, VlanId, VxlanData, VxlanId, WirelessLinkEnd,
-        WlanAuth, WlanData, WlanGroupData, WlanGroupId, WlanId, WlanOpenSettings, WlanWpaSettings,
+        DeviceRole, Duplex, FrontPort, FrontPortId, Interface, InterfaceId, IpAddressData,
+        IpAddressId, IpPrefixData, IpPrefixId, IpRangeData, IpRangeId, LocationData, OwnerData,
+        OwnerId, PhysicalPortId, PoeMode, PortType, PrefixFirewall, PrefixPool, Radio, RadioLink,
+        RadioRole, RearPort, RearPortId, ServiceData, ServiceId, ServicePort, ServiceTags,
+        SiteData, SiteId, Topology, VlanData, VlanGroupData, VlanGroupId, VlanId, VxlanData,
+        VxlanId, WirelessLinkEnd, WlanAuth, WlanData, WlanGroupData, WlanGroupId, WlanId,
+        WlanOpenSettings, WlanWpaSettings,
     },
 };
 use ipnet::IpNet;
@@ -93,7 +94,7 @@ pub(crate) fn build_topology_from(
     for ip_address in data.ip_address_list {
         builder.add_ip_address(ip_address);
     }
-    let services = forwards(data.service_list);
+    let services = services(data.service_list);
     let aggregates = data
         .aggregate_list
         .iter()
@@ -716,6 +717,16 @@ impl Builder {
                 .dhcp_lease_time
                 .filter(|secs| *secs > 0)
                 .map(|secs| std::time::Duration::from_secs(secs.into()));
+            let has_tag = |slug: &str| prefix_data.tags.iter().any(|tag| tag.slug == slug);
+            let ids = |ids: &Option<Box<[u32]>>| -> Box<[IpPrefixId]> {
+                ids.iter().flatten().copied().map(IpPrefixId).collect()
+            };
+            let firewall = PrefixFirewall {
+                guest: has_tag("guest"),
+                protected: has_tag("protected"),
+                guest_access: ids(&prefix_data.custom_field_data.guest_access),
+                protected_access: ids(&prefix_data.custom_field_data.protected_access),
+            };
             let site = prefix_data.scope.as_ref().and_then(|scope| match scope {
                 PrefixScope::Site(site) => site.id.inner().parse().ok().map(SiteId),
                 PrefixScope::Other => None,
@@ -731,6 +742,7 @@ impl Builder {
                     pool,
                     site,
                     dhcp_lease_time,
+                    firewall,
                 },
             );
         }
@@ -805,7 +817,7 @@ impl Builder {
         mut self,
         fetch_time: Instant,
         source: super::Source,
-        services: HashMap<ServiceId, ForwardData>,
+        services: HashMap<ServiceId, ServiceData>,
         aggregates: Box<[IpNet]>,
         management_proxy: Option<Box<str>>,
     ) -> Topology {
@@ -900,13 +912,21 @@ impl Builder {
     }
 }
 
-/// The NetBox services with tag `forward`: their addresses and ports, and the device or site
-/// they belong to.
-fn forwards(service_list: Vec<fetch_topology::Service>) -> HashMap<ServiceId, ForwardData> {
+/// The NetBox services with tag `forward`, `guest` or `protected`: their addresses and ports,
+/// and the device or site they belong to.
+fn services(service_list: Vec<fetch_topology::Service>) -> HashMap<ServiceId, ServiceData> {
     service_list
         .into_iter()
-        .filter(|service| service.tags.iter().any(|tag| tag.slug == "forward"))
         .filter_map(|service| {
+            let has_tag = |slug: &str| service.tags.iter().any(|tag| tag.slug == slug);
+            let tags = ServiceTags {
+                forward: has_tag("forward"),
+                guest: has_tag("guest"),
+                protected: has_tag("protected"),
+            };
+            if tags == ServiceTags::default() {
+                return None;
+            }
             let id = service.id.inner().parse().map(ServiceId).ok()?;
             let ports = service
                 .port_mappings
@@ -943,12 +963,13 @@ fn forwards(service_list: Vec<fetch_topology::Service>) -> HashMap<ServiceId, Fo
                 .collect();
             Some((
                 id,
-                ForwardData {
+                ServiceData {
                     name: service.name.into(),
                     device,
                     site,
                     addresses,
                     ports,
+                    tags,
                 },
             ))
         })

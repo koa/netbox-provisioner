@@ -5,8 +5,8 @@ use super::empty_current;
 use crate::{
     device::ros::{BaseDeviceDataTarget, l2::KeepNameGenerator},
     topology::{
-        Device, DeviceId, ForwardData, Interface, IpAddressData, PhysicalPortId, SiteData,
-        TopologyHolder, builder::TopologyBuilder, findings::FindingKind,
+        Device, DeviceId, Interface, IpAddressData, PhysicalPortId, ServiceData, ServiceTags,
+        SiteData, TopologyHolder, builder::TopologyBuilder, findings::FindingKind,
     },
 };
 use mikrotik_model::{
@@ -421,15 +421,19 @@ fn site_with(
                 id
             })
             .collect();
-        let id = builder.forwards.next_id();
-        builder.forwards.insert(
+        let id = builder.services.next_id();
+        builder.services.insert(
             id,
-            ForwardData {
+            ServiceData {
                 name: format!("service{index}").into(),
                 device: matches!(parent, Parent::Device).then_some(client),
                 site: matches!(parent, Parent::MachineOfSite).then_some(site),
                 addresses,
                 ports: ports.iter().map(|port| port.parse().unwrap()).collect(),
+                tags: ServiceTags {
+                    forward: true,
+                    ..Default::default()
+                },
             },
         );
     }
