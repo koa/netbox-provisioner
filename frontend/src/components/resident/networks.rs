@@ -12,7 +12,7 @@ use crate::graphql::resident::{
     live::{NetworkInternet, UplinkState},
     residents::{Resident, ResidentNetwork, ResidentWlan},
 };
-use i18n::resident as t;
+use crate::i18n::resident as t;
 use patternfly_yew::prelude::{
     Button, ButtonVariant, Content, Form, FormGroup, FormHelperText, InputState, Switch, TextInput,
     TextInputType,

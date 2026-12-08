@@ -3,13 +3,13 @@
 //! (with the form for another address or credentials), and the tabs; nothing of a tab's content.
 //!
 //! It watches the device on its own (`DeviceHeadWatch`), apart from the page below it, through
-//! the target chosen for it (`target::shared`, which the page follows too). „Anwenden“ and
+//! the target chosen for it (`target::chosen`; the page follows a change too, `page_change`). „Anwenden“ and
 //! „Umbenennen“ start here; the page shows the job running on the device as it shows any.
 use crate::{
     components::{
-        device::adjust_target::AdjustTarget,
+        device::{adjust_target::AdjustTarget, changes::nothing_to_do},
         frame::{
-            page_head::HeadCard,
+            page_head::{HeadCard, HeadLabel},
             switch::{DeviceSite, DeviceSwitch, Sites},
         },
         helper_flow::HelperFlow,
@@ -18,12 +18,9 @@ use crate::{
     },
     error::FrontendError,
     graphql::{
-        Response,
+        Response, ask_allow_apply,
         authenticated::{
-            device::{
-                AllowApply, ApplyDeviceCfg, Connected, RefreshDevice, TargetVariables,
-                WwwCertificate,
-            },
+            device::{ApplyDeviceCfg, Connected, RefreshDevice, TargetVariables, WwwCertificate},
             device_head::{DeviceHeadWatch, HeadDevice},
             types::{DeviceVariables, JobState},
         },
@@ -31,13 +28,11 @@ use crate::{
         request,
     },
     i18n::{device as t, helper, target},
-    routes::{AppRoute, DeviceView},
-    target::{
-        SelectedTarget,
-        shared::{self, Change},
-    },
+    page_change::{self, Change, Watching},
+    routes::{self, AppRoute, DeviceView},
+    target::{SelectedTarget, choose, chosen},
 };
-use cynic::{MutationBuilder, QueryBuilder, SubscriptionBuilder};
+use cynic::{MutationBuilder, SubscriptionBuilder};
 use patternfly_yew::prelude::{
     Alert, AlertType, Button, ButtonVariant, Color, Icon, MenuToggleVariant, TabRouterItem,
     TabsRouter,
@@ -45,7 +40,6 @@ use patternfly_yew::prelude::{
 use yew::{
     AttrValue, Component, Context, Html, Properties, html, html_nested, platform::spawn_local,
 };
-use yew_nested_router::prelude::RouterContext;
 
 /// Where the device stands, as the label beside its name says it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,13 +56,13 @@ enum HeadState {
 }
 
 impl HeadState {
-    fn label(self) -> (&'static str, Color) {
+    fn label(self) -> HeadLabel {
         match self {
-            HeadState::Running => (t::STATE_RUNNING, Color::Blue),
-            HeadState::Unreachable => (t::UNREACHABLE, Color::Red),
-            HeadState::NotGenerated => (t::NOT_GENERATED, Color::Red),
-            HeadState::Pending => (t::STATE_PENDING, Color::Orange),
-            HeadState::InLine => (t::IN_LINE, Color::Green),
+            HeadState::Running => HeadLabel::new(t::STATE_RUNNING, Color::Blue),
+            HeadState::Unreachable => HeadLabel::new(t::UNREACHABLE, Color::Red),
+            HeadState::NotGenerated => HeadLabel::new(t::NOT_GENERATED, Color::Red),
+            HeadState::Pending => HeadLabel::new(t::STATE_PENDING, Color::Orange),
+            HeadState::InLine => HeadLabel::new(t::IN_LINE, Color::Green),
         }
     }
 }
@@ -108,14 +102,14 @@ pub struct DeviceHead {
     /// an apply was asked for and hasn't shown as a job yet
     starting: bool,
     live: Option<Subscription>,
-    watching: u64,
-    router: Option<RouterContext<AppRoute>>,
+    /// another target chosen (`page_change`)
+    _watching: Watching,
 }
 
 pub enum DeviceHeadMsg {
     Seen(Box<Response<DeviceHeadWatch>>),
     Error(FrontendError),
-    AllowApply(bool),
+    AllowApply(Result<bool, FrontendError>),
     Apply,
     Started(Result<(), FrontendError>),
     Reload,
@@ -124,7 +118,7 @@ pub enum DeviceHeadMsg {
     Rename(bool),
     /// to a tab of the device: the changes after a helper, RouterOS from ⋮
     Go(DeviceView),
-    Shared(Change),
+    Changed(Change),
 }
 
 impl Component for DeviceHead {
@@ -132,18 +126,7 @@ impl Component for DeviceHead {
     type Properties = DeviceHeadProps;
 
     fn create(ctx: &Context<Self>) -> Self {
-        let watching = shared::watch(ctx.link().callback(DeviceHeadMsg::Shared));
-        let scope = ctx.link().clone();
-        spawn_local(async move {
-            let allowed = request(scope.clone(), AllowApply::build(()))
-                .await
-                .is_ok_and(|data| data.allow_apply);
-            scope.send_message(DeviceHeadMsg::AllowApply(allowed));
-        });
-        let router = ctx
-            .link()
-            .context::<RouterContext<AppRoute>>(Default::default())
-            .map(|(router, _)| router);
+        ask_allow_apply(ctx.link(), DeviceHeadMsg::AllowApply);
         let mut head = Self {
             seen: None,
             error: None,
@@ -152,8 +135,7 @@ impl Component for DeviceHead {
             renaming: false,
             starting: false,
             live: None,
-            watching,
-            router,
+            _watching: page_change::watch(ctx.link().callback(DeviceHeadMsg::Changed)),
         };
         head.start_live(ctx);
         head
@@ -173,13 +155,14 @@ impl Component for DeviceHead {
                 }
             }
             DeviceHeadMsg::Error(error) => self.error = Some(error),
-            DeviceHeadMsg::AllowApply(allowed) => self.allow_apply = allowed,
+            DeviceHeadMsg::AllowApply(Ok(allowed)) => self.allow_apply = allowed,
+            DeviceHeadMsg::AllowApply(Err(error)) => self.error = Some(error),
             DeviceHeadMsg::Apply => {
                 self.starting = true;
                 self.error = None;
                 let variables = TargetVariables {
                     id: id as i32,
-                    target: shared::target(id).input(),
+                    target: chosen(id).input(),
                 };
                 let scope = ctx.link().clone();
                 spawn_local(async move {
@@ -207,17 +190,17 @@ impl Component for DeviceHead {
                 return false;
             }
             DeviceHeadMsg::ShowTarget(show) => self.show_target = show,
-            DeviceHeadMsg::Target(target) => shared::choose(id, target),
+            DeviceHeadMsg::Target(target) => choose(id, target),
             DeviceHeadMsg::Rename(open) => self.renaming = open,
             DeviceHeadMsg::Go(view) => {
                 self.go(ctx, view);
                 return false;
             }
-            DeviceHeadMsg::Shared(Change::Target(device)) if device == id => {
+            DeviceHeadMsg::Changed(Change::Target(device)) if device == id => {
                 self.seen = None;
                 self.start_live(ctx);
             }
-            DeviceHeadMsg::Shared(_) => return false,
+            DeviceHeadMsg::Changed(_) => return false,
         }
         true
     }
@@ -238,14 +221,11 @@ impl Component for DeviceHead {
         let can_apply = self.allow_apply
             && !self.starting
             && seen.is_some_and(|seen| seen.state == HeadState::Pending);
-        let state = seen.map(|seen| {
-            let (label, color) = match self.starting {
-                true => HeadState::Running.label(),
-                false => seen.state.label(),
-            };
-            (AttrValue::from(label), color)
+        let state = seen.map(|seen| match self.starting {
+            true => HeadState::Running.label(),
+            false => seen.state.label(),
         });
-        let target = shared::target(props.id);
+        let target = chosen(props.id);
         let tabs = DeviceView::ALL.into_iter().map(|view| {
             html_nested! {
                 <TabRouterItem<AppRoute> to={AppRoute::device_tab(props.site, props.id, view)}
@@ -316,10 +296,6 @@ impl Component for DeviceHead {
             </>
         }
     }
-
-    fn destroy(&mut self, _ctx: &Context<Self>) {
-        shared::unwatch(self.watching);
-    }
 }
 
 impl DeviceHead {
@@ -327,7 +303,7 @@ impl DeviceHead {
         let id = ctx.props().id;
         let variables = TargetVariables {
             id: id as i32,
-            target: shared::target(id).input(),
+            target: chosen(id).input(),
         };
         let scope = ctx.link().clone();
         self.live = None;
@@ -345,10 +321,8 @@ impl DeviceHead {
 
     /// To the tab `view` of this device.
     fn go(&self, ctx: &Context<Self>, view: DeviceView) {
-        if let Some(router) = &self.router {
-            let props = ctx.props();
-            router.push(AppRoute::device_tab(props.site, props.id, view));
-        }
+        let props = ctx.props();
+        routes::go(ctx.link(), AppRoute::device_tab(props.site, props.id, view));
     }
 }
 
@@ -398,9 +372,11 @@ fn seen(response: Response<DeviceHeadWatch>) -> Option<Seen> {
             let state = match access.generate_cfg {
                 None => HeadState::NotGenerated,
                 Some(cfg)
-                    if cfg.diff.script.trim().is_empty()
-                        && !cfg.previous_password
-                        && cfg.www_certificate != WwwCertificate::Needed =>
+                    if nothing_to_do(
+                        &cfg.diff.script,
+                        cfg.previous_password,
+                        cfg.www_certificate == WwwCertificate::Needed,
+                    ) =>
                 {
                     HeadState::InLine
                 }

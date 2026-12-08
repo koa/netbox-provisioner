@@ -15,11 +15,11 @@ use crate::{
             residents::Resident,
         },
     },
+    i18n::resident as t,
 };
 use cynic::QueryBuilder;
 use drafts::{Drafts, LinkDraft, PortKey, current_link};
 use gloo::timers::callback::Interval;
-use i18n::resident as t;
 use networks::WlanEdit;
 use patternfly_yew::prelude::{
     Alert, AlertType, Badge, Button, ButtonVariant, Color, Label, Tab, Tabs,

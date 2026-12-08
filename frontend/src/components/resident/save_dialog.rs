@@ -15,10 +15,10 @@ use crate::{
             residents::Resident,
         },
     },
+    i18n::resident::{self as t, PortAt},
 };
 use cynic::{MutationBuilder, QueryBuilder};
 use gloo::timers::future::TimeoutFuture;
-use i18n::resident::{self as t, PortAt};
 use patternfly_yew::prelude::{
     Alert, AlertType, Bullseye, Button, ButtonVariant, Modal, ModalVariant,
 };

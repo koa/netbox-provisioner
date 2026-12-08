@@ -1,11 +1,11 @@
 //! Scope: Sending GraphQL requests and what all of them share; not the queries (`anonymous`,
 //! `authenticated`, `resident`).
-use crate::{auth, error::FrontendError};
+use crate::{auth, error::FrontendError, graphql::authenticated::device::AllowApply};
+use cynic::QueryBuilder;
 use reqwest::header::{AUTHORIZATION, HeaderMap};
 use serde::{Serialize, de::DeserializeOwned};
 use std::{sync::LazyLock, time::Duration};
-use yew::Component;
-use yew::html::Scope;
+use yew::{Component, html::Scope, platform::spawn_local};
 use yew_oauth2::prelude::{Authentication, OAuth2Context};
 
 /// An answer: the data, and the errors with their `extensions` (`code`, `params`,
@@ -70,6 +70,21 @@ pub async fn request<O: Sendable, S: Component>(
     response
         .data
         .ok_or_else(|| FrontendError::Graphql(response.errors.unwrap_or_default()))
+}
+
+/// Asks whether writing to devices is allowed (`allow_apply`) and sends `scope`'s component
+/// the answer as `message`: what writes is disabled without (each page or card asks this once).
+pub fn ask_allow_apply<S: Component>(
+    scope: &Scope<S>,
+    message: impl FnOnce(Result<bool, FrontendError>) -> S::Message + 'static,
+) {
+    let scope = scope.clone();
+    spawn_local(async move {
+        let allowed = request(scope.clone(), AllowApply::build(()))
+            .await
+            .map(|data| data.allow_apply);
+        scope.send_message(message(allowed));
+    });
 }
 
 /// [`request`] giving data and errors both: a field that failed leaves the rest.

@@ -2,7 +2,8 @@
 //!
 //! The routes of the UI: what the masthead and the links lead to (`app` renders each one's
 //! page).
-use yew_nested_router::Target;
+use yew::{Callback, Component, html::Scope};
+use yew_nested_router::{Target, prelude::RouterContext};
 
 /// `/sites`, `/network-map` (every site), `/condition` (what to check or maintain), `/rollout`
 /// (updates across sites), `/residents` and `/resident/<owner>` (the admins' support view of a
@@ -73,5 +74,13 @@ impl AppRoute {
             id: site,
             view: SiteView::Device { id: device, view },
         }
+    }
+}
+
+/// Goes to `route` from a struct component (a function component takes
+/// `use_context::<RouterContext<AppRoute>>`).
+pub fn go<C: Component>(link: &Scope<C>, route: AppRoute) {
+    if let Some((router, _)) = link.context::<RouterContext<AppRoute>>(Callback::noop()) {
+        router.push(route);
     }
 }

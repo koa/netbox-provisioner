@@ -13,11 +13,10 @@ use crate::{
         live::{LiveState, PortLive, SeenUplink},
         residents::{PortKind, Resident, ResidentDevice, ResidentNetwork, ResidentPort},
     },
-    i18n::change_rollout,
-};
-use i18n::{
-    auto_rollout as rollout,
-    resident::{self as t, StatusLabel},
+    i18n::{
+        auto_rollout as rollout, change_rollout,
+        resident::{self as t, StatusLabel},
+    },
 };
 use patternfly_yew::prelude::{Alert, AlertType, Color, Label};
 use yew::{Html, html};

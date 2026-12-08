@@ -225,11 +225,11 @@ fn site_content(view: SiteView, site: u32) -> Html {
         // keyed: another site or device from a ▾ loads the page anew
         SiteView::Devices => html! {<Devices key={site} {site}/>},
         SiteView::Map => html! {<SiteMap key={site} {site}/>},
-        SiteView::Device { id, view } => device_content(view, id),
+        SiteView::Device { id, view } => device_content(site, id, view),
     }
 }
 
 /// A device's page, keyed by the device only: another tab keeps its readings.
-fn device_content(view: DeviceView, id: u32) -> Html {
-    html! {<ShowDevice key={id} {id} {view}/>}
+fn device_content(site: u32, id: u32, view: DeviceView) -> Html {
+    html! {<ShowDevice key={id} {site} {id} {view}/>}
 }

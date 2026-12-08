@@ -7,13 +7,12 @@ use crate::{
         request,
         resident::residents::{Resident, Residents},
     },
-    routes::AppRoute,
+    i18n::resident as t,
+    routes::{self, AppRoute},
 };
 use cynic::QueryBuilder;
-use i18n::resident as t;
 use patternfly_yew::prelude::{Content, Level, Spinner, Title};
 use yew::{Component, Context, Html, Properties, html, platform::spawn_local};
-use yew_nested_router::prelude::RouterContext;
 
 #[derive(Debug, Clone, PartialEq, Properties)]
 pub struct ResidentsPageProps {
@@ -58,11 +57,8 @@ impl Component for ResidentsPage {
                 if props.support
                     && props.picked.is_none()
                     && let Some(first) = first
-                    && let Some((router, _)) = ctx
-                        .link()
-                        .context::<RouterContext<AppRoute>>(Default::default())
                 {
-                    router.push(AppRoute::Resident { id: first });
+                    routes::go(ctx.link(), AppRoute::Resident { id: first });
                 }
                 self.residents = Some(residents);
             }

@@ -8,7 +8,7 @@
 //! watches them once for every head (`Sites`).
 use crate::{
     components::{
-        frame::page_head::HeadCard,
+        frame::page_head::{HeadCard, HeadLabel},
         widgets::popup::{MenuGroup, MenuLinkItem, PopupMenu},
     },
     error::FrontendError,
@@ -219,7 +219,7 @@ impl Component for ResidentHead {
         html! {
             <HeadCard {title}
                 switch={switch(resident::PICK_RESIDENT.into(), html!(<MenuGroup>{for entries}</MenuGroup>))}
-                label={Some((resident::SUPPORT_LABEL.into(), Color::Orange))}
+                label={HeadLabel::new(resident::SUPPORT_LABEL, Color::Orange)}
                 facts={html!(<span>{resident::SUPPORT_HINT}</span>)}/>
         }
     }

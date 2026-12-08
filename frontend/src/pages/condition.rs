@@ -15,10 +15,10 @@ use crate::{
         },
         request,
     },
-    target::shared::{self, Change},
+    i18n::{condition as t, network_map as map},
+    page_change::{self, Change, Watching},
 };
 use cynic::QueryBuilder;
-use i18n::{condition as t, network_map as map};
 use patternfly_yew::prelude::{
     Alert, AlertType, Card, CardBody, CardHeader, CardTitle, Color, Icon, Label, Spinner,
     SpinnerSize,
@@ -27,8 +27,8 @@ use yew::{Component, Context, Html, classes, html, platform::spawn_local};
 
 pub struct ConditionPage {
     condition: Option<Result<NetworkCondition, FrontendError>>,
-    /// „Neu lesen“ in the head (`target::shared`)
-    watching: u64,
+    /// „Neu lesen“ in the head (`page_change`)
+    _watching: Watching,
     /// the routers' column sorted by, and whether ascending
     sort: (Column, bool),
 }
@@ -65,7 +65,7 @@ impl Component for ConditionPage {
         // what runs out first, at the top
         Self {
             condition: None,
-            watching: shared::watch(ctx.link().callback(ConditionMsg::Shared)),
+            _watching: page_change::watch(ctx.link().callback(ConditionMsg::Shared)),
             sort: (Column::Disk, true),
         }
     }
@@ -105,10 +105,6 @@ impl Component for ConditionPage {
             Some(Ok(condition)) => self.view_condition(ctx, condition),
         };
         html!(<div class="card-stack condition-page">{body}</div>)
-    }
-
-    fn destroy(&mut self, _ctx: &Context<Self>) {
-        shared::unwatch(self.watching);
     }
 }
 

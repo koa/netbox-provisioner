@@ -1,6 +1,6 @@
 //! Scope: The QR code a phone's camera joins a WLAN with, in a dialog with its name and
 //! password; not the WLAN's fields (`networks`).
-use i18n::resident as t;
+use crate::i18n::resident as t;
 use patternfly_yew::prelude::{
     Alert, AlertType, Bullseye, Button, ButtonVariant, Modal, ModalVariant,
 };

@@ -107,15 +107,30 @@ impl Component for PageHead {
     }
 }
 
+/// The label beside a head's title: the state of what the page shows.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HeadLabel {
+    pub text: AttrValue,
+    pub color: Color,
+}
+
+impl HeadLabel {
+    pub fn new(text: impl Into<AttrValue>, color: Color) -> Self {
+        Self {
+            text: text.into(),
+            color,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Properties)]
 pub struct HeadCardProps {
     pub title: AttrValue,
     /// beside the title: ▾ to the siblings
     #[prop_or_default]
     pub switch: Html,
-    /// the state of what the page shows, as a label
     #[prop_or_default]
-    pub label: Option<(AttrValue, Color)>,
+    pub label: Option<HeadLabel>,
     #[prop_or_default]
     pub actions: Html,
     /// a line below the title: what the page reads, how old it is
@@ -138,8 +153,8 @@ pub fn HeadCard(props: &HeadCardProps) -> Html {
                         <Title level={Level::H1}>{props.title.clone()}</Title>
                         {props.switch.clone()}
                     </div>
-                    if let Some((label, color)) = &props.label {
-                        <Label label={label.to_string()} color={*color}/>
+                    if let Some(label) = &props.label {
+                        <Label label={label.text.to_string()} color={label.color}/>
                     }
                     <div class="page-actions">{props.actions.clone()}</div>
                 </div>

@@ -8,6 +8,7 @@ mod error;
 mod graphql;
 mod i18n;
 mod local_storage;
+mod page_change;
 pub mod pages;
 mod reading_time;
 mod routes;

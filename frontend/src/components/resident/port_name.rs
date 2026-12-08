@@ -1,6 +1,6 @@
 //! Scope: How a resident's port or socket is named in its row and in texts; nothing else.
 use crate::graphql::resident::residents::{PortKind, ResidentPort};
-use i18n::resident as t;
+use crate::i18n::resident as t;
 
 /// A port row's name: its label, a socket by its wall and place, or the port's name.
 pub fn title(port: &ResidentPort) -> String {

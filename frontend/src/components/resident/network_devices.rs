@@ -7,9 +7,9 @@ use crate::{
         request,
         resident::live::{NetworkDevices, NetworkDevicesQuery, NetworkDevicesVariables},
     },
+    i18n::resident as t,
 };
 use cynic::QueryBuilder;
-use i18n::resident as t;
 use patternfly_yew::prelude::{Alert, AlertType, Button, ButtonVariant};
 use yew::{Component, Context, Html, Properties, html, platform::spawn_local};
 

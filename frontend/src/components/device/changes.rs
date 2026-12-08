@@ -32,13 +32,19 @@ pub struct GeneratedCfg {
 }
 
 impl GeneratedCfg {
-    /// Applying would change nothing: no script, and neither the password nor WebFig's
-    /// certificate to set.
     pub fn nothing_to_do(&self) -> bool {
-        self.diff.script.trim().is_empty()
-            && !self.previous_password
-            && !self.www_certificate_needed
+        nothing_to_do(
+            &self.diff.script,
+            self.previous_password,
+            self.www_certificate_needed,
+        )
     }
+}
+
+/// Applying would change nothing: no script, and neither the password nor WebFig's
+/// certificate to set. The head's label and „Anwenden“ go by it too.
+pub fn nothing_to_do(script: &str, previous_password: bool, www_certificate_needed: bool) -> bool {
+    script.trim().is_empty() && !previous_password && !www_certificate_needed
 }
 
 #[derive(Debug, Clone, PartialEq, Properties)]

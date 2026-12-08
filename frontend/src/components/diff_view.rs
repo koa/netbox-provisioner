@@ -5,9 +5,8 @@ use crate::{
     graphql::authenticated::types::{
         CfgDiff, DiffConcern, EntryChange, EntryChangeKind, TableChanges,
     },
-    i18n::diff,
+    i18n::{diff, diff_view as t},
 };
-use i18n::diff_view as t;
 use patternfly_yew::prelude::{
     CodeBlock, CodeBlockCode, Color, ExpandableSection, Label, Tab, Tabs,
 };

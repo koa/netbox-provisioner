@@ -9,10 +9,9 @@ use crate::{
             ChangeDevice, ChangeState, RolloutState, UndoChangeQuery, UndoChangeVariables, UndoStep,
         },
     },
-    i18n::change_rollout,
+    i18n::{auto_rollout as rollout, change_rollout, resident as t},
 };
 use cynic::QueryBuilder;
-use i18n::{auto_rollout as rollout, resident as t};
 use patternfly_yew::prelude::{Button, ButtonVariant, Color, Label};
 use yew::{Callback, Component, Context, Html, Properties, html, platform::spawn_local};
 

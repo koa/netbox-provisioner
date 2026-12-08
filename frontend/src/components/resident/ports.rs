@@ -22,8 +22,8 @@ use crate::{
             FarEnd, Named, PortKind, Resident, ResidentDevice, ResidentLocation, ResidentPort,
         },
     },
+    i18n::resident as t,
 };
-use i18n::resident as t;
 use patternfly_yew::prelude::{
     Alert, AlertType, Button, ButtonVariant, Content, Form, FormGroup, FormHelperText, Level, Title,
 };

@@ -1742,8 +1742,10 @@ applies in the lab need no asking; never `ospf` or `nat` on e15.
   (`job`, `findings`, `neighbors`, `netbox_helper`, `helper_flow`, `network_map`,
   `saved_jobs`) a module of its own. `pages` and `components` hold only components with
   their props, messages and private data; what several use is outside them (`routes`, `app`
-  for the frame and each route's page, `auth`, `target`, `graphql`, the wording in
-  `frontend/src/i18n`). A `fn` returning `Html` counts as a component.
+  for the frame and each route's page, `auth`, `target`, `page_change` for what a page's head
+  and the page tell each other, `graphql`, the wording in `frontend/src/i18n`, which
+  components import as `crate::i18n::…`, never the crate `i18n` itself). A `fn` returning
+  `Html` counts as a component.
 - The frontend's GraphQL is cynic (`docs/graphql.md`): a query is structs in
   `graphql/authenticated/<area>.rs`, each type naming its schema (`schema = "authenticated"`,
   registered by `frontend/build.rs`; the anonymous endpoint's `settings` has its own,

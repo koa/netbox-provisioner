@@ -10,7 +10,7 @@ use crate::graphql::resident::{
         ResidentWlan,
     },
 };
-use i18n::resident::StatusLabel;
+use crate::i18n::resident::StatusLabel;
 
 fn named(id: i32, name: &str) -> Named {
     Named {

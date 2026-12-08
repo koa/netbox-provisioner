@@ -3,26 +3,28 @@
 //!
 //! It reads the network's condition on its own, as the page does (the routers' readings are
 //! shared facts in the backend, so the second read finds them read), and „Neu lesen“ tells the
-//! page to read again too (`target::shared`).
+//! page to read again too (`page_change`).
 use crate::{
-    components::frame::page_head::HeadCard,
+    components::frame::page_head::{HeadCard, HeadLabel},
+    error::FrontendError,
     graphql::{authenticated::condition::Condition, request},
-    target::shared::{self, Change},
+    i18n::condition as t,
+    page_change::{self, Change},
 };
-use ::i18n::condition as t;
 use cynic::QueryBuilder;
 use patternfly_yew::prelude::{Button, ButtonVariant, Color};
 use yew::{Component, Context, Html, html, platform::spawn_local};
 
 pub struct ConditionHead {
-    /// how many findings, `None` while read
+    /// how many findings, `None` while read or when the read failed
     findings: Option<usize>,
+    error: Option<FrontendError>,
     reading: bool,
 }
 
 pub enum ConditionHeadMsg {
     Read,
-    Findings(Option<usize>),
+    Findings(Result<usize, FrontendError>),
 }
 
 impl Component for ConditionHead {
@@ -33,6 +35,7 @@ impl Component for ConditionHead {
         ctx.link().send_message(ConditionHeadMsg::Read);
         Self {
             findings: None,
+            error: None,
             reading: false,
         }
     }
@@ -46,14 +49,16 @@ impl Component for ConditionHead {
                 spawn_local(async move {
                     let findings = request(scope.clone(), Condition::build(()))
                         .await
-                        .ok()
                         .map(|data| data.topology.network_condition.findings.len());
                     scope.send_message(ConditionHeadMsg::Findings(findings));
                 });
             }
             ConditionHeadMsg::Findings(findings) => {
                 self.reading = false;
-                self.findings = findings;
+                (self.findings, self.error) = match findings {
+                    Ok(findings) => (Some(findings), None),
+                    Err(error) => (None, Some(error)),
+                };
             }
         }
         true
@@ -61,11 +66,11 @@ impl Component for ConditionHead {
 
     fn view(&self, ctx: &Context<Self>) -> Html {
         let label = self.findings.map(|count| match count {
-            0 => (t::NOTHING_LABEL.into(), Color::Green),
-            count => (t::findings(count).into(), Color::Orange),
+            0 => HeadLabel::new(t::NOTHING_LABEL, Color::Green),
+            count => HeadLabel::new(t::findings(count), Color::Orange),
         });
         let read = ctx.link().callback(|_| {
-            shared::tell(Change::ReloadCondition);
+            page_change::tell(Change::ReloadCondition);
             ConditionHeadMsg::Read
         });
         let actions = html! {
@@ -74,7 +79,11 @@ impl Component for ConditionHead {
             </Button>
         };
         html! {
-            <HeadCard title={t::TITLE} {label} {actions} facts={html!(<span>{t::INTRO}</span>)}/>
+            <HeadCard title={t::TITLE} {label} {actions} facts={html!(<span>{t::INTRO}</span>)}>
+                if let Some(error) = &self.error {
+                    {error.to_html()}
+                }
+            </HeadCard>
         }
     }
 }

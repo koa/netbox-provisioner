@@ -36,7 +36,9 @@ selbst: der Gerätekopf (`components/device/head.rs`) den Namen, ob ein Job läu
 Verbindung und ob Anwenden etwas ändern würde (`DeviceHeadWatch`), der Kopf von „Zustand“
 (`components/frame/condition_head.rs`) die Zahl der Befunde. „Anwenden“ und „Umbenennen“ starten im
 Kopf; die Seite zeigt den Job, der auf dem Gerät läuft, wie jeden. Den gewählten Zugang eines
-Geräts und „Neu lesen“ von „Zustand“ teilen Kopf und Seite über `target::shared`. Die Sites mit
+Geräts halten beide in `target` (`target::chosen`); dass er wechselt und „Neu lesen“ von „Zustand“
+sagen sie einander über `page_change` (ein `Watching` hört mit, bis die Komponente geht). Ob
+Schreiben erlaubt ist, fragt jede Komponente mit `graphql::ask_allow_apply`. Die Sites mit
 ihren Geräten beobachtet `PageHead` einmal und gibt sie dem Kopf einer Site und dem ▾ und den
 Eckdaten eines Geräts weiter. Jeder Kopf ist eine `HeadCard`: Titel mit ▾, Label, Aktionen,
 Eckdaten und darunter, was er braucht (Warnungen, das Formular für den Zugang). Die Tabs eines

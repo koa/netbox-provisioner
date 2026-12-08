@@ -8,21 +8,18 @@ use super::site_diff::SiteDiff;
 use crate::{
     error::FrontendError,
     graphql::{
-        authenticated::{
-            auto_rollout::{
-                AcceptAutoRolloutDiff, ChangeState, ClearAutoRolloutError, LastRound,
-                ReleaseAutoRollout, ReleaseVariables, RolloutState, RoundDevice, RoundOutcome,
-                SiteAutoRollout, SiteAutoRolloutQuery, SiteError, SiteVariables,
-            },
-            device::AllowApply,
+        ask_allow_apply,
+        authenticated::auto_rollout::{
+            AcceptAutoRolloutDiff, ChangeState, ClearAutoRolloutError, LastRound,
+            ReleaseAutoRollout, ReleaseVariables, RolloutState, RoundDevice, RoundOutcome,
+            SiteAutoRollout, SiteAutoRolloutQuery, SiteError, SiteVariables,
         },
         live::{Subscription, watch_data},
         request,
     },
-    i18n::change_rollout,
+    i18n::{auto_rollout as t, change_rollout},
 };
-use cynic::{MutationBuilder, QueryBuilder, SubscriptionBuilder};
-use i18n::auto_rollout as t;
+use cynic::{MutationBuilder, SubscriptionBuilder};
 use patternfly_yew::prelude::{
     Alert, AlertType, Bullseye, Button, ButtonVariant, Card, CardBody, CardHeader, CardTitle,
     Modal, ModalVariant,
@@ -79,11 +76,9 @@ impl Component for AutoRollout {
                 })
             },
         );
-        let scope = ctx.link().clone();
-        spawn_local(async move {
-            if let Ok(data) = request(scope.clone(), AllowApply::build(())).await {
-                scope.send_message(AutoRolloutMsg::AllowApply(data.allow_apply));
-            }
+        ask_allow_apply(ctx.link(), |allowed| match allowed {
+            Ok(allowed) => AutoRolloutMsg::AllowApply(allowed),
+            Err(error) => AutoRolloutMsg::Error(error),
         });
         Self {
             state: None,

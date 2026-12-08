@@ -1,7 +1,9 @@
 //! Scope: One device in one of a resident's networks, wherever it is listed (the devices of a
 //! network, the devices behind a port); not reading them (`network_devices`, `components::resident`).
-use crate::{graphql::resident::live::NetworkDevice, i18n::wlan_band};
-use i18n::resident as t;
+use crate::{
+    graphql::resident::live::NetworkDevice,
+    i18n::{resident as t, wlan_band},
+};
 use yew::{Html, Properties, function_component, html};
 
 #[derive(Debug, Clone, PartialEq, Properties)]

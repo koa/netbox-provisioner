@@ -1,7 +1,9 @@
 //! Scope: The dialog choosing the room one of a resident's devices stands in, over the page;
 //! not the draft it makes (`components::resident`).
-use crate::{components::widgets::popup::Select, graphql::resident::residents::ResidentLocation};
-use i18n::resident as t;
+use crate::{
+    components::widgets::popup::Select, graphql::resident::residents::ResidentLocation,
+    i18n::resident as t,
+};
 use patternfly_yew::prelude::{
     Bullseye, Button, ButtonVariant, Form, FormGroup, Modal, ModalVariant,
 };
