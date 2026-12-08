@@ -519,9 +519,8 @@ div.pf-v6-c-card.interfaces {
     }
 }
 
-/* a modal above the page (a helper `components::helper_flow`, a diff, a resident's preview and
-   room); on a phone full width */
-div.pf-v6-c-backdrop:is(.helper-flow, .link-check, .diff-details, .resident-preview, .resident-room, .resident-qr-dialog) {
+/* a dialog above the page (`components::widgets::dialog`); on a phone full width */
+div.pf-v6-c-backdrop.dialog {
     position: fixed;
     inset: 0;
 
@@ -564,7 +563,7 @@ div.pf-v6-c-backdrop:is(.helper-flow, .link-check, .diff-details, .resident-prev
 }
 
 @media (max-width: 576px) {
-    div.pf-v6-c-backdrop:is(.helper-flow, .link-check, .diff-details, .resident-preview, .resident-room, .resident-qr-dialog) .pf-v6-c-modal-box {
+    div.pf-v6-c-backdrop.dialog .pf-v6-c-modal-box {
         width: 100vw;
         max-width: 100vw;
         max-height: 100vh;

@@ -6,7 +6,7 @@
 //! the link's MTU that must not be fragmented. Asked on opening and on „Erneut prüfen“; nothing
 //! is written.
 use crate::{
-    components::widgets::table::plain_head,
+    components::widgets::{dialog::Dialog, table::plain_head},
     error::FrontendError,
     graphql::{
         authenticated::link_check::{LinkCheck, LinkCheckQuery, LinkCheckVariables},
@@ -17,8 +17,8 @@ use crate::{
 };
 use cynic::QueryBuilder;
 use patternfly_yew::prelude::{
-    Bullseye, Button, ButtonVariant, ComposableTable, Level, Modal, ModalVariant, Spinner,
-    SpinnerSize, TableBody, TableData, TableMode, TableRow, Title,
+    Button, ButtonVariant, ComposableTable, Level, ModalVariant, Spinner, SpinnerSize, TableBody,
+    TableData, TableMode, TableRow, Title,
 };
 use yew::{Callback, Component, Context, Html, Properties, html, platform::spawn_local};
 
@@ -101,18 +101,14 @@ impl Component for LinkCheckModal {
                 onclick={props.onclose.reform(|_| ())}/>
         </>};
         html! {
-            <div class="pf-v6-c-backdrop link-check">
-                <Bullseye>
-                    <Modal
-                        title={t::title(&props.name)}
-                        variant={ModalVariant::Large}
-                        onclose={props.onclose.clone()}
-                        {footer}
-                    >
-                        {body}
-                    </Modal>
-                </Bullseye>
-            </div>
+            <Dialog
+                title={t::title(&props.name)}
+                variant={ModalVariant::Large}
+                onclose={props.onclose.clone()}
+                {footer}
+            >
+                {body}
+            </Dialog>
         }
     }
 }

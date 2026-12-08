@@ -6,6 +6,7 @@
 //! error or a release shows at once. Clearing and releasing need `allowApply`, like applying.
 use super::site_diff::SiteDiff;
 use crate::{
+    components::widgets::dialog::Dialog,
     error::FrontendError,
     graphql::{
         ask_allow_apply,
@@ -21,8 +22,7 @@ use crate::{
 };
 use cynic::{MutationBuilder, SubscriptionBuilder};
 use patternfly_yew::prelude::{
-    Alert, AlertType, Bullseye, Button, ButtonVariant, Card, CardBody, CardHeader, CardTitle,
-    Modal, ModalVariant,
+    Alert, AlertType, Button, ButtonVariant, Card, CardBody, CardHeader, CardTitle, ModalVariant,
 };
 use yew::{Component, Context, Html, Properties, html, platform::spawn_local};
 
@@ -250,16 +250,11 @@ impl AutoRollout {
             </>
         };
         html! {
-            <div class="pf-v6-c-backdrop">
-                <Bullseye>
-                    <Modal title={t::PREVIEW_TITLE} variant={ModalVariant::Large} {onclose}
-                        {footer}>
-                        <p>{t::PREVIEW_HINT}</p>
-                        <SiteDiff site={ctx.props().site} fresh=true
-                            on_finished={link.callback(|()| AutoRolloutMsg::PreviewRead)}/>
-                    </Modal>
-                </Bullseye>
-            </div>
+            <Dialog title={t::PREVIEW_TITLE} variant={ModalVariant::Large} {onclose} {footer}>
+                <p>{t::PREVIEW_HINT}</p>
+                <SiteDiff site={ctx.props().site} fresh=true
+                    on_finished={link.callback(|()| AutoRolloutMsg::PreviewRead)}/>
+            </Dialog>
         }
     }
 

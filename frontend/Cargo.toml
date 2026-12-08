@@ -17,7 +17,7 @@ serde_json = "1.0.154"
 log = "0.4"
 wasm-logger = "0.2.0"
 web-sys = { version = "0.3.107", features = ["Blob", "BlobPropertyBag",
-    "CanvasRenderingContext2d", "CssStyleDeclaration", "Document",
+    "CanvasRenderingContext2d", "CssStyleDeclaration", "Document", "DomTokenList",
     "DomRect", "Element", "HtmlAnchorElement", "HtmlCanvasElement", "HtmlElement",
     "HtmlImageElement", "Location", "Node", "NodeList", "PointerEvent",
     "Crypto", "ScrollIntoViewOptions", "ScrollLogicalPosition", "Storage", "Url", "Window"] }

@@ -804,7 +804,8 @@ picks the head, its title, ▾ to the siblings (`components/frame/switch.rs`) an
 tabs are routes, `DeviceView`) and reads what else it shows itself; no breadcrumb (`docs/ui.md`; page layout and `PopupMenu` taken
 from the cable-editor). Tables are patternfly-yew's `ComposableTable` with `TableRow`/`TableData`
 (`data_label` for the grid mode on a phone; `widgets::table::plain_head` for a head that doesn't
-sort, `TableHeader` with `onsort` for one that does), checkboxes its `Checkbox`, no PatternFly
+sort, `TableHeader` with `onsort` for one that does), checkboxes its `Checkbox`, a dialog
+`widgets::dialog::Dialog` (its `Modal` in a portal into the body), no PatternFly
 markup by hand where patternfly-yew has the component. Selects use `widgets::popup::Select` on `PopupMenu`, not patternfly-yew's
 `SimpleSelect`, whose fixed-position
 popper left the end of a long list out of reach. Devices are

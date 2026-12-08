@@ -3,6 +3,7 @@
 //! (`drafts`, `components::resident`).
 use super::drafts::{Drafts, LinkDraft, PortKey};
 use crate::{
+    components::widgets::dialog::Dialog,
     error::{FrontendError, ServerProblem},
     graphql::{
         request,
@@ -19,9 +20,7 @@ use crate::{
 };
 use cynic::{MutationBuilder, QueryBuilder};
 use gloo::timers::future::TimeoutFuture;
-use patternfly_yew::prelude::{
-    Alert, AlertType, Bullseye, Button, ButtonVariant, Modal, ModalVariant,
-};
+use patternfly_yew::prelude::{Alert, AlertType, Button, ButtonVariant, ModalVariant};
 use yew::{Callback, Component, Context, Html, Properties, html, platform::spawn_local};
 
 #[derive(Debug, Clone, PartialEq, Properties)]
@@ -119,20 +118,16 @@ impl Component for SaveDialog {
             _ => footer,
         };
         html! {
-            <div class="pf-v6-c-backdrop resident-preview">
-                <Bullseye>
-                    <Modal
-                        title={t::PREVIEW_TITLE}
-                        description={t::PREVIEW_DESCRIPTION}
-                        variant={ModalVariant::Medium}
-                        onclose={props.on_close.clone()}
-                        disable_close_click_outside=true
-                        {footer}
-                    >
-                        {body}
-                    </Modal>
-                </Bullseye>
-            </div>
+            <Dialog
+                title={t::PREVIEW_TITLE}
+                description={t::PREVIEW_DESCRIPTION}
+                variant={ModalVariant::Medium}
+                onclose={props.on_close.clone()}
+                keep_open_outside=true
+                {footer}
+            >
+                {body}
+            </Dialog>
         }
     }
 }

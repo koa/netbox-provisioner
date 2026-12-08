@@ -1,12 +1,11 @@
 //! Scope: The dialog choosing the room one of a resident's devices stands in, over the page;
 //! not the draft it makes (`components::resident`).
 use crate::{
-    components::widgets::popup::Select, graphql::resident::residents::ResidentLocation,
+    components::widgets::{dialog::Dialog, popup::Select},
+    graphql::resident::residents::ResidentLocation,
     i18n::resident as t,
 };
-use patternfly_yew::prelude::{
-    Bullseye, Button, ButtonVariant, Form, FormGroup, Modal, ModalVariant,
-};
+use patternfly_yew::prelude::{Button, ButtonVariant, Form, FormGroup, ModalVariant};
 use std::fmt::{self, Display};
 use yew::{Callback, Component, Context, Html, Properties, html};
 
@@ -84,27 +83,23 @@ impl Component for RoomDialog {
             </>
         };
         html! {
-            <div class="pf-v6-c-backdrop resident-room">
-                <Bullseye>
-                    <Modal
-                        title={t::room_title(&props.device)}
-                        description={t::ROOM_HINT}
-                        variant={ModalVariant::Small}
-                        onclose={props.on_close.clone()}
-                        {footer}
-                    >
-                        <Form>
-                            <FormGroup label={t::ROOM}>
-                                <Select<RoomChoice>
-                                    selected={self.chosen.clone()}
-                                    entries={choices(props)}
-                                    onselect={ctx.link().callback(|chosen| chosen)}
-                                />
-                            </FormGroup>
-                        </Form>
-                    </Modal>
-                </Bullseye>
-            </div>
+            <Dialog
+                title={t::room_title(&props.device)}
+                description={t::ROOM_HINT}
+                variant={ModalVariant::Small}
+                onclose={props.on_close.clone()}
+                {footer}
+            >
+                <Form>
+                    <FormGroup label={t::ROOM}>
+                        <Select<RoomChoice>
+                            selected={self.chosen.clone()}
+                            entries={choices(props)}
+                            onselect={ctx.link().callback(|chosen| chosen)}
+                        />
+                    </FormGroup>
+                </Form>
+            </Dialog>
         }
     }
 }

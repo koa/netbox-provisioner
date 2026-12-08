@@ -1,9 +1,7 @@
 //! Scope: The QR code a phone's camera joins a WLAN with, in a dialog with its name and
 //! password; not the WLAN's fields (`networks`).
-use crate::i18n::resident as t;
-use patternfly_yew::prelude::{
-    Alert, AlertType, Bullseye, Button, ButtonVariant, Modal, ModalVariant,
-};
+use crate::{components::widgets::dialog::Dialog, i18n::resident as t};
+use patternfly_yew::prelude::{Alert, AlertType, Button, ButtonVariant, ModalVariant};
 use qrcode::{Color, EcLevel, QrCode};
 use yew::{Callback, Html, Properties, function_component, html};
 
@@ -65,33 +63,29 @@ pub fn qr_dialog(props: &QrDialogProps) -> Html {
         />
     };
     html! {
-        <div class="pf-v6-c-backdrop resident-qr-dialog">
-            <Bullseye>
-                <Modal
-                    title={t::qr_title(&props.ssid)}
-                    description={t::QR_HINT}
-                    variant={ModalVariant::Small}
-                    onclose={props.on_close.clone()}
-                    {footer}
-                >
-                    <div class="resident-qr-body">
-                        {unsaved}
-                        {code}
-                        <dl class="pf-v6-c-description-list pf-m-horizontal pf-m-compact">
-                            <div class="pf-v6-c-description-list__group">
-                                <dt class="pf-v6-c-description-list__term">
-                                    <span class="pf-v6-c-description-list__text">{t::WLAN}</span>
-                                </dt>
-                                <dd class="pf-v6-c-description-list__description">
-                                    <div class="pf-v6-c-description-list__text">{&props.ssid}</div>
-                                </dd>
-                            </div>
-                            {psk}
-                        </dl>
+        <Dialog
+            title={t::qr_title(&props.ssid)}
+            description={t::QR_HINT}
+            variant={ModalVariant::Small}
+            onclose={props.on_close.clone()}
+            {footer}
+        >
+            <div class="resident-qr-body">
+                {unsaved}
+                {code}
+                <dl class="pf-v6-c-description-list pf-m-horizontal pf-m-compact">
+                    <div class="pf-v6-c-description-list__group">
+                        <dt class="pf-v6-c-description-list__term">
+                            <span class="pf-v6-c-description-list__text">{t::WLAN}</span>
+                        </dt>
+                        <dd class="pf-v6-c-description-list__description">
+                            <div class="pf-v6-c-description-list__text">{&props.ssid}</div>
+                        </dd>
                     </div>
-                </Modal>
-            </Bullseye>
-        </div>
+                    {psk}
+                </dl>
+            </div>
+        </Dialog>
     }
 }
 

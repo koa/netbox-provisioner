@@ -6,11 +6,10 @@
 //! „Funkbrücke“ from a free router port first asks for the bridge device to cable there (one radio,
 //! no cable to a router but to this port), then embeds that device's helper. Written, „Jetzt
 //! anwenden“ goes to the card „Änderungen“, „Später“ closes it.
-use crate::target::SelectedTarget;
 use crate::{
     components::{
         netbox_helper::{HelperPreset, NetboxHelper, Phase, RadioPreset},
-        widgets::popup::Select,
+        widgets::{dialog::Dialog, popup::Select},
     },
     error::FrontendError,
     graphql::{
@@ -18,10 +17,11 @@ use crate::{
         request,
     },
     i18n::helper_flow as t,
+    target::SelectedTarget,
 };
 use cynic::QueryBuilder;
 use patternfly_yew::prelude::{
-    Bullseye, Button, ButtonVariant, Form, FormGroup, Modal, ModalVariant, ProgressStepperStep,
+    Button, ButtonVariant, Form, FormGroup, ModalVariant, ProgressStepperStep,
     ProgressStepperStepStatus, Spinner, SpinnerSize,
 };
 use std::fmt::{self, Display, Formatter};
@@ -177,40 +177,36 @@ impl Component for HelperFlow {
             html!(<Button variant={ButtonVariant::Link} label={t::CLOSE} onclick={onclose.reform(|_| ())}/>)
         };
         html! {
-            <div class="pf-v6-c-backdrop helper-flow">
-                <Bullseye>
-                    <Modal
-                        title={props.title.clone()}
-                        variant={ModalVariant::Large}
-                        onclose={props.onclose.clone()}
-                        disable_close_click_outside=true
-                        {footer}
-                    >
-                        // in a row also on a phone, where `ProgressStepper` stacks the steps and
-                        // takes a third of the height
-                        <ol class="pf-v6-c-progress-stepper pf-m-horizontal">
-                            { for [t::PLAN, t::PREVIEW, t::WRITE, t::APPLY]
-                                .into_iter()
-                                .enumerate()
-                                .map(|(index, label)| step(index, label)) }
-                        </ol>
-                        if matches!(props.preset, HelperPreset::RadioChoose { .. }) {
-                            {self.bridge_choice(ctx)}
-                        }
-                        if let Some(preset) = preset {
-                            <NetboxHelper
-                                key={helper_device}
-                                id={helper_device}
-                                target={target}
-                                {preset}
-                                embedded=true
-                                on_phase={ctx.link().callback(HelperFlowMsg::Phase)}
-                                on_written={props.on_written.clone()}
-                            />
-                        }
-                    </Modal>
-                </Bullseye>
-            </div>
+            <Dialog
+                title={props.title.clone()}
+                variant={ModalVariant::Large}
+                onclose={props.onclose.clone()}
+                keep_open_outside=true
+                {footer}
+            >
+                // in a row also on a phone, where `ProgressStepper` stacks the steps and
+                // takes a third of the height
+                <ol class="pf-v6-c-progress-stepper pf-m-horizontal">
+                    { for [t::PLAN, t::PREVIEW, t::WRITE, t::APPLY]
+                        .into_iter()
+                        .enumerate()
+                        .map(|(index, label)| step(index, label)) }
+                </ol>
+                if matches!(props.preset, HelperPreset::RadioChoose { .. }) {
+                    {self.bridge_choice(ctx)}
+                }
+                if let Some(preset) = preset {
+                    <NetboxHelper
+                        key={helper_device}
+                        id={helper_device}
+                        target={target}
+                        {preset}
+                        embedded=true
+                        on_phase={ctx.link().callback(HelperFlowMsg::Phase)}
+                        on_written={props.on_written.clone()}
+                    />
+                }
+            </Dialog>
         }
     }
 }

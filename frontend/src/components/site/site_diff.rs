@@ -10,8 +10,11 @@
 //! of a device since (`knownDiff`, subscribed: the device page read it after an apply) goes
 //! before the job's reading; a device changed since and not read again says so.
 use crate::{
-    components::device_link::DeviceLink,
-    components::diff_view::{DiffView, summary_line, total},
+    components::{
+        device_link::DeviceLink,
+        diff_view::{DiffView, summary_line, total},
+        widgets::dialog::Dialog,
+    },
     error::{FrontendError, ServerProblem},
     graphql::{
         POLL, RETRY,
@@ -30,8 +33,8 @@ use crate::{
 };
 use cynic::{MutationBuilder, QueryBuilder, SubscriptionBuilder};
 use patternfly_yew::prelude::{
-    Bullseye, Button, ButtonVariant, Card, CardBody, CardHeader, CardTitle, Modal, ModalVariant,
-    Spinner, SpinnerSize,
+    Button, ButtonVariant, Card, CardBody, CardHeader, CardTitle, ModalVariant, Spinner,
+    SpinnerSize,
 };
 use std::{cell::Cell, collections::HashMap, rc::Rc};
 use yew::{
@@ -360,18 +363,9 @@ fn details_view(name: &str, diff: CfgDiff, onclose: Callback<()>) -> Html {
         <Button variant={ButtonVariant::Link} label={t::CLOSE} onclick={onclose.reform(|_| ())}/>
     };
     html! {
-        <div class="pf-v6-c-backdrop diff-details">
-            <Bullseye>
-                <Modal
-                    title={t::details_title(name)}
-                    variant={ModalVariant::Large}
-                    {onclose}
-                    {footer}
-                >
-                    <DiffView {diff} summary=false/>
-                </Modal>
-            </Bullseye>
-        </div>
+        <Dialog title={t::details_title(name)} variant={ModalVariant::Large} {onclose} {footer}>
+            <DiffView {diff} summary=false/>
+        </Dialog>
     }
 }
 
