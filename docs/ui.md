@@ -55,6 +55,6 @@ Site, das auf der Site-Seite steht.
 | Schritt | Stand |
 |---|---|
 | Rahmen: Kopfleiste, Benutzermenü, ▾ an Site und Gerät, Kopf der Site-Seiten | umgesetzt 2026-12-08 |
-| Geräteseite | offen (E44) |
+| Geräteseite | umgesetzt 2026-12-08 (E44) |
 | Site-Seite und Sites | offen (E45) |
 | Netzwerkkarte, Zustand, Updates, Anwohner | offen (E46) |

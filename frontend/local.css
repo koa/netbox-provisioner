@@ -53,6 +53,51 @@ body {
     gap: var(--pf-t--global--spacer--sm);
 }
 
+/* a page's facts below its name: label and value pairs in a row that wraps, one per line on
+   phones; the head's warnings below them */
+.page-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--pf-t--global--spacer--xs) var(--pf-t--global--spacer--lg);
+    margin-block-start: var(--pf-t--global--spacer--sm);
+    color: var(--pf-t--global--text--color--subtle);
+    overflow-wrap: anywhere;
+
+    & b {
+        color: var(--pf-t--global--text--color--regular);
+        font-weight: var(--pf-t--global--font--weight--body--default);
+    }
+}
+
+.page-head .pf-v6-c-alert,
+.page-head .pf-v6-c-helper-text {
+    margin-block-start: var(--pf-t--global--spacer--sm);
+}
+
+/* a part that couldn't be read names its URL: it wraps anywhere, in the body's weight */
+.page-head .pf-v6-c-helper-text {
+    overflow-wrap: anywhere;
+    font-weight: var(--pf-t--global--font--weight--body--default);
+}
+
+@media screen and (max-width: 47.99rem) {
+    .page-facts {
+        flex-direction: column;
+    }
+
+    .page-actions {
+        width: 100%;
+        margin-inline-start: 0;
+
+        & > .pf-v6-c-button.pf-m-primary {
+            flex: 1;
+        }
+        & > .page-action-wide {
+            display: none;
+        }
+    }
+}
+
 /* The masthead (components/frame/masthead.rs): the brand as text, the user's name only where
    there is room. */
 .app-brand {
@@ -237,8 +282,7 @@ ul.job-events {
     }
 }
 
-/* Device page (pages/devices/show.rs): head, job, then device and configuration side by side
-   where there is room, one below the other on phones. */
+/* Device page (pages/site/device/show.rs): head, job, then the tabs. */
 div.device-page {
     display: flex;
     flex-direction: column;
@@ -271,12 +315,6 @@ div.device-page {
     & .device-cfg .pf-v6-c-card__body > .pf-v6-c-button {
         margin-block-start: var(--pf-t--global--spacer--md);
     }
-    /* "Ändern" next to the access, on its line */
-    & .device-head dd > .pf-v6-c-button.pf-m-link {
-        padding: 0;
-        vertical-align: baseline;
-        margin-inline-start: var(--pf-t--global--spacer--sm);
-    }
     /* the form for another address or other credentials (components/adjust_target.rs) */
     & .pf-v6-c-form {
         max-width: 40rem;
@@ -300,21 +338,31 @@ div.batch-jobs {
     }
 }
 
-div.device-columns {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
+/* the tabs of the device page (pages/site/device/show.rs): each its cards one below the other;
+   the overview with „Zuletzt“ beside them where there is room */
+div.device-tab {
+    display: flex;
+    flex-direction: column;
     gap: var(--pf-t--global--spacer--md);
+    padding-block-start: var(--pf-t--global--spacer--md);
 }
 
-@media screen and (min-width: 72rem) {
-    div.device-columns {
-        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-        align-items: start;
+div.device-overview-tab {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
 
-        /* without the device card (unreachable) the configuration takes the whole width */
-        & > :only-child {
-            grid-column: 1 / -1;
-        }
+    & > div.device-main {
+        display: flex;
+        flex-direction: column;
+        gap: var(--pf-t--global--spacer--md);
+        min-width: 0;
+    }
+}
+
+@media screen and (min-width: 62rem) {
+    div.device-overview-tab {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
+        align-items: start;
     }
 }
 

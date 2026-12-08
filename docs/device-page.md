@@ -1,8 +1,9 @@
 # Geräteseite
 
 Die Seite eines Geräts (`frontend/src/pages/site/device/show.rs`) trennt, was man liest (Zustand),
-was man tun kann (Aktionen) und was gerade passiert (Job). Sie besteht aus Karten, auf breiten
-Bildschirmen teils in zwei Spalten, auf dem Telefon untereinander. Lange Werte (Pakete, OSPF-Nachbarn)
+was man tun kann (Aktionen) und was gerade passiert (Job): ein Kopf mit Zustand und Aktionen,
+darunter der Job und vier Tabs ([Oberfläche](ui.md)). In der Übersicht steht „Zuletzt“ auf breiten
+Bildschirmen neben den Karten, auf dem Telefon darunter. Lange Werte (Pakete, OSPF-Nachbarn)
 brechen um; ein Skript scrollt in seiner Box waagrecht, die Seite selbst nie. Die Helfer öffnen auf
 dem Telefon über die ganze Breite, ihre Schritte stehen auch dort in einer Zeile (senkrecht nahmen
 sie ein Drittel der Höhe), und nur der Helfer darunter scrollt; die Auswahlen öffnen unter dem Feld
@@ -10,13 +11,22 @@ in der Breite des Dialogs (im Lab bei 390 px geprüft).
 
 ## Aufbau
 
-Von oben nach unten:
+Von oben nach unten (die Punkte 3 bis 8 sind die Tabs: 3 und 4 mit „Änderungen“ aus 7 und
+„Zuletzt“ in **Übersicht**, 6 in **Interfaces**, „Gerät“ aus 7 in **RouterOS**, der Verlauf und 8 in
+**Verlauf & Log**):
 
 1. **Sperre:** Ist Schreiben auf Geräte gesperrt (`allow_apply`), sagt ein Hinweis, wo es
    freigegeben wird.
-2. **Kopf:** Name, Board (eine Warnung, wenn es nicht das `model` des Device Types in NetBox
-   ist, `DeviceStats.boardMatches`, `hw_facts::same_board`), „Verbunden mit“ (Adresse, Nachbar, Identity; eine Warnung, wenn die
-   Identity nicht der Name in NetBox ist) und „Zugang“ (siehe unten).
+2. **Kopf** (`components::device::head`): der Name mit ▾ zu den anderen Geräten der Site, zur
+   Site und zu ihrer Karte; daneben der Zustand als Label (Entspricht NetBox, Änderungen offen,
+   Keine Konfiguration erzeugt, Gerät nicht erreichbar, Auftrag läuft); rechts „Neu laden“,
+   „Anwenden“ (nur mit etwas zu tun, ohne laufenden Job und mit `allow_apply`) und ⋮ mit
+   „Umbenennen“, „Zugang ändern“ und „Update, Neustart“ (zum Tab RouterOS). Darunter die Site,
+   das Board (eine Warnung, wenn es nicht das `model` des Device Types in NetBox ist,
+   `DeviceStats.boardMatches`, `hw_facts::same_board`), „Verbunden mit“ (Adresse, Nachbar,
+   Identity; eine Warnung, wenn die Identity nicht der Name in NetBox ist) und „Zugang“ (siehe
+   unten). Ein Teil, der sich nicht lesen liess (die neueste RouterOS-Version, das Log: ein
+   Fehler unter `access`), steht als Zeile im Kopf, nicht als Fehler über der Seite.
 3. **Liegengebliebenes:** eine Warnung, wenn ein Auftrag etwas auf dem Gerät zurückgelassen hat
    (`components::device::leftovers`, `AccessibleDevice.leftovers`): Fallback des Anwendens mit
    „Fallback stoppen“ und „Jetzt zurück“, Fallback des Updates, ausgesetzte Watchdogs, ein noch
@@ -53,8 +63,8 @@ Von oben nach unten:
      ein“ ([Update-Fallback](update-fallback.md)). Seltene oder gefährliche Aktionen
      (Partitionieren, Device-Mode anpassen, von einer Partition starten) brauchen eine
      Bestätigung.
-   - **Änderungen:** die Warnungen zum Anwenden, das Skript und „Anwenden“, daneben „Gemeinsam
-     anwenden“ mit den anderen Enden der Funkstrecken vorgewählt und den Geräten der Sites zum
+   - **Änderungen:** die Warnungen zum Anwenden und das Skript („Anwenden“ steht im Kopf),
+     darunter „Gemeinsam anwenden“ mit den anderen Enden der Funkstrecken vorgewählt und den Geräten der Sites zum
      Dazunehmen (`DeviceAccess.batchCandidates`); dort zeigt jedes Gerät der Auswahl, dieses
      zuerst, die Änderungen, die es mit den anderen bekäme (`generateCfg(together:)`: OSPF-Segmente
      mit allen Enden in der Auswahl wechseln die Credentials, [OSPF-Authentisierung](ospf-auth.md)),
@@ -92,7 +102,9 @@ Von oben nach unten:
      über HTTPS braucht ein Zertifikat“, und „Anwenden“ geht auch ohne Skript: Es stellt eines
      aus und legt es vor dem Plan an, der dann `www-ssl` ein- und `www` ausschaltet.
      „Abweichung von NetBox“ zählt es als Änderung in `certificate`.
-8. **Log des Geräts:** die Einträge aus `/log`, eingeklappt.
+8. **Log des Geräts:** die Einträge aus `/log`, eingeklappt. Darüber der **Verlauf**: die Einträge
+   des Provisioners im Journal des Geräts in NetBox, einer pro Zeile mit dem Link ins Journal;
+   in der Übersicht als „Zuletzt“ die neuesten drei mit „Alle“ zum Tab.
 
 ## Nicht erreichbar
 
@@ -112,5 +124,5 @@ Statt der Primary IP aus NetBox eine andere Adresse, und statt der Zugangsdaten 
 braucht es, solange in NetBox eine Primary IP fehlt oder falsch ist, oder ein Gerät noch ein
 anderes Passwort hat (für einen Passwortwechsel siehe `previous_password` in
 [Betrieb](deployment.md)). Das Formular steht in der Meldung „nicht erreichbar“ und, für ein
-erreichbares Gerät, aufklappbar im Kopf. Der Kopf zeigt immer, welcher Zugang gilt, damit niemand
+erreichbares Gerät, im Kopf über ⋮ „Zugang ändern“. Der Kopf zeigt immer, welcher Zugang gilt, damit niemand
 vergisst, dass er nicht über NetBox zugreift.

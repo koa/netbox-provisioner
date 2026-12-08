@@ -145,7 +145,12 @@ pub fn removed(left: &[Left]) -> String {
 pub mod history {
     pub const TITLE: &str = "Verlauf";
     pub const NONE: &str = "Noch keine Einträge des Provisioners im Journal des Geräts in NetBox.";
-    pub const IN_NETBOX: &str = "im Journal in NetBox";
+    pub const IN_NETBOX: &str = "Journal";
+    /// the short history on the overview: its title, and to the whole one
+    pub const LATELY: &str = "Zuletzt";
+    pub fn all(count: usize) -> String {
+        format!("Alle {count}")
+    }
     pub const OBSERVED: &str = "Beobachtung auf dem Gerät, ohne Job";
     pub fn by(user: &str) -> String {
         format!("von {user}")

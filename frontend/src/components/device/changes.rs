@@ -1,5 +1,6 @@
 //! Scope: The card „Änderungen“ on the device page: what an apply would change, or why the
-//! device can't be reached, and the buttons to apply; not the setup it shows then (`setup`).
+//! device can't be reached, and applying with other devices; not „Anwenden“ (the head) nor the
+//! setup it shows then (`setup`).
 use crate::{
     components::{
         device::batch_apply::{BatchApply, BatchJob},
@@ -56,9 +57,6 @@ pub struct ChangesProps {
     pub on_confirm_identity: Callback<Box<str>>,
     /// a job runs, or writing is locked
     pub disabled: bool,
-    /// read the device anew
-    pub on_reload: Callback<()>,
-    pub on_apply: Callback<()>,
     pub on_batch_started: Callback<Vec<BatchJob>>,
     /// shown on an unreachable device: its setup over the neighbor
     #[prop_or_default]
@@ -126,25 +124,11 @@ pub fn Changes(props: &ChangesProps) -> Html {
         <Card class="device-cfg">
             <CardHeader><CardTitle>{t::CHANGES}</CardTitle></CardHeader>
             <CardBody>
-                <p class="as-of">
-                    if let Some(generated) = cfg {
-                        {t::as_of(&local_time(generated.as_of))}
-                    }
-                    <Button
-                        variant={ButtonVariant::Link}
-                        label={t::RELOAD}
-                        disabled={props.disabled}
-                        onclick={props.on_reload.reform(|_| ())}
-                    />
-                </p>
+                if let Some(generated) = cfg {
+                    <p class="as-of">{t::as_of(&local_time(generated.as_of))}</p>
+                }
                 {changes}
                 if props.reachable {
-                    <Button
-                        variant={ButtonVariant::Primary}
-                        label={t::APPLY}
-                        disabled={nothing_to_do || props.disabled}
-                        onclick={props.on_apply.reform(|_| ())}
-                    />
                     <BatchApply
                         id={props.id}
                         disabled={props.disabled}

@@ -36,6 +36,20 @@ pub fn job_through(device: &str) -> String {
 }
 pub const CHANGES: &str = "Änderungen";
 pub const RELOAD: &str = "Neu laden";
+/// the label beside the device's name in its head
+pub const STATE_RUNNING: &str = "Auftrag läuft";
+pub const STATE_PENDING: &str = "Änderungen offen";
+/// the head's ⋮ and its entries
+pub const MORE_ACTIONS: &str = "Weitere Aktionen";
+pub const CHANGE_ACCESS: &str = "Zugang ändern …";
+pub const ROUTEROS_ACTIONS: &str = "Update, Neustart …";
+/// the head's facts
+pub const SITE: &str = "Site";
+/// the tabs below the head
+pub const TAB_OVERVIEW: &str = "Übersicht";
+pub const TAB_INTERFACES: &str = "Interfaces";
+pub const TAB_ROUTEROS: &str = "RouterOS";
+pub const TAB_HISTORY: &str = "Verlauf & Log";
 /// when the device was read for what the page shows (`generateCfg.age`, as the local time)
 pub fn as_of(time: &str) -> String {
     format!("Stand {time}")

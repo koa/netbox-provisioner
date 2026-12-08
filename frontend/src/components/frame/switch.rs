@@ -19,7 +19,7 @@ use patternfly_yew::prelude::{
     Button, ButtonVariant, Card, CardBody, Icon, Level, MenuToggleVariant, Title,
 };
 use yew::{Component, Context, Html, Properties, html, platform::spawn_local};
-use yew_nested_router::prelude::RouterContext;
+use yew_nested_router::{components::Link, prelude::RouterContext};
 
 /// The sites as `ListSites` gives them, asked once on creating `C`.
 fn ask_sites<C: Component>(ctx: &Context<C>)
@@ -222,5 +222,46 @@ impl Component for DeviceSwitch {
                 </MenuGroup>
             </PopupMenu>
         }
+    }
+}
+
+/// The site of a device, as a link to it (the head's facts).
+pub struct DeviceSite {
+    sites: Option<Result<Vec<Site>, FrontendError>>,
+}
+
+impl Component for DeviceSite {
+    type Message = SitesLoaded;
+    type Properties = DeviceSwitchProps;
+
+    fn create(ctx: &Context<Self>) -> Self {
+        ask_sites(ctx);
+        Self { sites: None }
+    }
+
+    fn update(&mut self, _ctx: &Context<Self>, SitesLoaded(sites): Self::Message) -> bool {
+        self.sites = Some(sites);
+        true
+    }
+
+    fn view(&self, ctx: &Context<Self>) -> Html {
+        let device = ctx.props().device;
+        let site = self
+            .sites
+            .as_ref()
+            .and_then(|sites| sites.as_ref().ok())
+            .and_then(|sites| {
+                sites
+                    .iter()
+                    .find(|site| site.devices.iter().any(|d| d.id as u32 == device))
+            });
+        let Some(site) = site else {
+            return html!();
+        };
+        let to = AppRoute::Site {
+            id: site.id as u32,
+            view: SiteView::Devices,
+        };
+        html!(<Link<AppRoute> {to}>{site.name.clone()}</Link<AppRoute>>)
     }
 }

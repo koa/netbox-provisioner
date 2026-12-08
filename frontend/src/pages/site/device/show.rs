@@ -7,7 +7,7 @@ use crate::{
             batch_apply::{BatchJob, BatchJobs},
             changes::{Changes, GeneratedCfg},
             device_mode::DeviceMode,
-            head::{Board, DeviceHead},
+            head::{Board, DeviceHead, HeadState},
             history::History,
             interfaces::Interfaces,
             leftovers::{Leftover, Leftovers},
@@ -45,7 +45,7 @@ use crate::{
     reading_time::{read_at, same_reading},
 };
 use cynic::{MutationBuilder, QueryBuilder, SubscriptionBuilder};
-use patternfly_yew::prelude::{Alert, AlertType, Spinner, SpinnerSize};
+use patternfly_yew::prelude::{Alert, AlertType, Spinner, SpinnerSize, Tab, Tabs};
 use yew::{Component, Context, Html, Properties, html, html::Scope, platform::spawn_local};
 
 pub struct ShowDevice {
@@ -78,6 +78,22 @@ pub struct ShowDevice {
     allow_apply: bool,
     /// the helper „Umbenennen“ is open
     renaming: bool,
+    /// the tab shown below the head
+    tab: DeviceTab,
+    /// „Änderungen“ is to be scrolled into view once the overview's tab is rendered
+    scroll_to_changes: bool,
+}
+
+/// The tabs of the device page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeviceTab {
+    /// what is open: the changes, what is missing, a job's leftovers
+    Overview,
+    Interfaces,
+    /// RouterOS, its device mode and partitions, with update and reboot
+    Routeros,
+    /// the device's history in NetBox and its log
+    History,
 }
 /// What a device that answered reports.
 #[derive(Debug)]
@@ -96,6 +112,8 @@ pub struct ShowDeviceData {
     connected: Option<Connected>,
     /// why it couldn't be reached
     access_problem: Option<Box<str>>,
+    /// parts of it that couldn't be read (its newest RouterOS, its log), as lines in the head
+    side_problems: Box<[Box<str>]>,
     /// it answered with another device's name (`WRONG_DEVICE`): the name, which an admin may
     /// confirm as this device's for now
     wrong_identity: Option<Box<str>>,
@@ -166,6 +184,7 @@ pub enum ShowDeviceMessage {
     BatchJobFinished,
     /// open or close „Umbenennen“
     Rename(bool),
+    Tab(DeviceTab),
     /// it is the right device, answering with this name
     ConfirmIdentity(Box<str>),
 }
@@ -193,6 +212,8 @@ impl Component for ShowDevice {
             live: None,
             allow_apply: false,
             renaming: false,
+            tab: DeviceTab::Overview,
+            scroll_to_changes: false,
         }
     }
 
@@ -222,6 +243,10 @@ impl Component for ShowDevice {
             }
             ShowDeviceMessage::Rename(open) => {
                 self.renaming = open;
+                true
+            }
+            ShowDeviceMessage::Tab(tab) => {
+                self.tab = tab;
                 true
             }
             ShowDeviceMessage::AllowApply(allow) => {
@@ -343,13 +368,9 @@ impl Component for ShowDevice {
                 true
             }
             ShowDeviceMessage::ShowChanges => {
-                let card = web_sys::window()
-                    .and_then(|window| window.document())
-                    .and_then(|document| document.query_selector(".device-cfg").ok().flatten());
-                if let Some(card) = card {
-                    card.scroll_into_view();
-                }
-                false
+                self.tab = DeviceTab::Overview;
+                self.scroll_to_changes = true;
+                true
             }
             ShowDeviceMessage::Candidates(candidates) => {
                 self.candidates = Some(candidates);
@@ -389,6 +410,14 @@ impl Component for ShowDevice {
     }
 
     fn rendered(&mut self, ctx: &Context<Self>, first_render: bool) {
+        if std::mem::take(&mut self.scroll_to_changes) {
+            let card = web_sys::window()
+                .and_then(|window| window.document())
+                .and_then(|document| document.query_selector(".device-cfg").ok().flatten());
+            if let Some(card) = card {
+                card.scroll_into_view();
+            }
+        }
         if first_render {
             self.start_live(ctx);
             let scope = ctx.link().clone();
@@ -515,16 +544,58 @@ impl ShowDevice {
                 />
             }
         });
+        let reachable = data.access.is_some();
+        let state = if self.job_running {
+            HeadState::Running
+        } else {
+            match applied(data) {
+                Applied::Unknown => HeadState::Unreachable,
+                Applied::Failed => HeadState::NotGenerated,
+                Applied::Pending => HeadState::Pending,
+                Applied::InLine => HeadState::InLine,
+            }
+        };
+        let tab = |tab: DeviceTab| ctx.link().callback(move |()| ShowDeviceMessage::Tab(tab));
+        let changes = html! {
+            <Changes
+                id={self.id}
+                {reachable}
+                cfg={data.access.as_ref().and_then(|reached| reached.cfg.clone())}
+                access_problem={data.access_problem.clone()}
+                wrong_identity={data.wrong_identity.clone()}
+                on_confirm_identity={ctx.link().callback(ShowDeviceMessage::ConfirmIdentity)}
+                disabled={running}
+                on_batch_started={ctx.link().callback(ShowDeviceMessage::BatchStarted)}
+                setup={html! {
+                    <Setup
+                        name={data.configured_name.to_string()}
+                        plan={data.bootstrap_plan.clone()}
+                        problem={data.bootstrap_problem.clone()}
+                        candidates={self.candidates.clone()}
+                        disabled={running}
+                        on_setup={ctx.link().callback(ShowDeviceMessage::Bootstrap)}
+                    />
+                }}
+            >
+                {self.target_form(ctx)}
+            </Changes>
+        };
         html! {<>
             {locked}
             <DeviceHead
                 name={data.configured_name.to_string()}
                 id={self.id}
+                {state}
                 board={data.access.as_ref().map(|reached| reached.board.clone())}
                 connected={data.connected.clone()}
+                side_problems={data.side_problems.clone()}
                 target={self.alternate_target.clone()}
                 on_target={ctx.link().callback(ShowDeviceMessage::AdjustTarget)}
+                can_apply={reachable && applied(data) == Applied::Pending && !running}
+                on_apply={ctx.link().callback(|()| ShowDeviceMessage::Apply)}
+                on_reload={ctx.link().callback(|()| ShowDeviceMessage::Reload)}
                 on_rename={ctx.link().callback(|()| ShowDeviceMessage::Rename(true))}
+                on_routeros={tab(DeviceTab::Routeros)}
             />
             if self.renaming {
                 <HelperFlow
@@ -537,60 +608,59 @@ impl ShowDevice {
                     on_apply={ctx.link().callback(|()| ShowDeviceMessage::ShowChanges)}
                 />
             }
-            if let Some(left) = &data.leftovers {
-                <Leftovers
-                    left={left.clone()}
-                    disabled={running}
-                    on_clear={ctx.link().callback(ShowDeviceMessage::ClearLeftover)}
-                />
-            }
-            <OpenSteps
-                id={self.id}
-                refresh={self.jobs_finished}
-                target={self.alternate_target.clone()}
-                reachable={data.access.is_some()}
-                applied={applied(data)}
-                on_written={ctx.link().callback(|()| ShowDeviceMessage::JobFinished)}
-                on_changes={ctx.link().callback(|()| ShowDeviceMessage::ShowChanges)}
-            />
             {job}
-            <Interfaces
-                id={self.id}
-                refresh={self.jobs_finished}
-                applied={self.applied}
-                target={self.alternate_target.clone()}
-                on_written={ctx.link().callback(|()| ShowDeviceMessage::JobFinished)}
-                on_apply={ctx.link().callback(|()| ShowDeviceMessage::ShowChanges)}
-            />
-            <div class="device-columns">
-                <StateCard {routeros} {device_mode} {partitions}/>
-                <Changes
-                    id={self.id}
-                    reachable={data.access.is_some()}
-                    cfg={data.access.as_ref().and_then(|reached| reached.cfg.clone())}
-                    access_problem={data.access_problem.clone()}
-                    wrong_identity={data.wrong_identity.clone()}
-                    on_confirm_identity={ctx.link().callback(ShowDeviceMessage::ConfirmIdentity)}
-                    disabled={running}
-                    on_reload={ctx.link().callback(|()| ShowDeviceMessage::Reload)}
-                    on_apply={ctx.link().callback(|()| ShowDeviceMessage::Apply)}
-                    on_batch_started={ctx.link().callback(ShowDeviceMessage::BatchStarted)}
-                    setup={html! {
-                        <Setup
-                            name={data.configured_name.to_string()}
-                            plan={data.bootstrap_plan.clone()}
-                            problem={data.bootstrap_problem.clone()}
-                            candidates={self.candidates.clone()}
-                            disabled={running}
-                            on_setup={ctx.link().callback(ShowDeviceMessage::Bootstrap)}
+            <Tabs<DeviceTab> selected={self.tab} onselect={ctx.link().callback(ShowDeviceMessage::Tab)}>
+                <Tab<DeviceTab> index={DeviceTab::Overview} title={t::TAB_OVERVIEW}>
+                    <div class="device-tab device-overview-tab">
+                        <div class="device-main">
+                            if let Some(left) = &data.leftovers {
+                                <Leftovers
+                                    left={left.clone()}
+                                    disabled={running}
+                                    on_clear={ctx.link().callback(ShowDeviceMessage::ClearLeftover)}
+                                />
+                            }
+                            {changes}
+                            <OpenSteps
+                                id={self.id}
+                                refresh={self.jobs_finished}
+                                target={self.alternate_target.clone()}
+                                {reachable}
+                                applied={applied(data)}
+                                on_written={ctx.link().callback(|()| ShowDeviceMessage::JobFinished)}
+                                on_changes={ctx.link().callback(|()| ShowDeviceMessage::ShowChanges)}
+                            />
+                        </div>
+                        <div class="device-side">
+                            <History id={self.id} refresh={self.jobs_finished} limit={3}
+                                on_more={tab(DeviceTab::History)}/>
+                        </div>
+                    </div>
+                </Tab<DeviceTab>>
+                <Tab<DeviceTab> index={DeviceTab::Interfaces} title={t::TAB_INTERFACES}>
+                    <div class="device-tab">
+                        <Interfaces
+                            id={self.id}
+                            refresh={self.jobs_finished}
+                            applied={self.applied}
+                            target={self.alternate_target.clone()}
+                            on_written={ctx.link().callback(|()| ShowDeviceMessage::JobFinished)}
+                            on_apply={ctx.link().callback(|()| ShowDeviceMessage::ShowChanges)}
                         />
-                    }}
-                >
-                    {self.target_form(ctx)}
-                </Changes>
-            </div>
-            <DeviceLog log={data.log.clone()}/>
-            <History id={self.id} refresh={self.jobs_finished}/>
+                    </div>
+                </Tab<DeviceTab>>
+                <Tab<DeviceTab> index={DeviceTab::Routeros} title={t::TAB_ROUTEROS}>
+                    <div class="device-tab">
+                        <StateCard {routeros} {device_mode} {partitions}/>
+                    </div>
+                </Tab<DeviceTab>>
+                <Tab<DeviceTab> index={DeviceTab::History} title={t::TAB_HISTORY}>
+                    <div class="device-tab">
+                        <History id={self.id} refresh={self.jobs_finished}/>
+                        <DeviceLog log={data.log.clone()}/>
+                    </div>
+                </Tab<DeviceTab>>
+            </Tabs<DeviceTab>>
         </>}
     }
     /// The form for another address or other credentials.
@@ -666,6 +736,22 @@ fn overview_message(id: u32, response: Response<DeviceOverview>) -> ShowDeviceMe
             .filter(|problem| &*problem.code == "WRONG_DEVICE")
             .map(|problem| problem.param("other").into());
         let access_problem = access_problem.map(|problem| problem.text().into_boxed_str());
+        // a part of the device that couldn't be read (its newest RouterOS, its log) goes to a
+        // line in the head; the banner keeps what concerns the page
+        let (side_errors, errors): (Vec<_>, Vec<_>) = errors.into_iter().partition(|e| {
+            e.path.as_ref().is_some_and(|path| {
+                path.len() > 3
+                    && path.iter().take(3).map(path_segment).eq([
+                        "topology",
+                        "deviceById",
+                        "access",
+                    ])
+            })
+        });
+        let side_problems = side_errors
+            .iter()
+            .map(|e| ServerProblem::of(e).text().into_boxed_str())
+            .collect();
         let error = Some(errors)
             .filter(|e| !e.is_empty())
             .map(FrontendError::Graphql);
@@ -696,6 +782,7 @@ fn overview_message(id: u32, response: Response<DeviceOverview>) -> ShowDeviceMe
                 configured_name: d.name.into_boxed_str(),
                 connected: d.access.as_ref().map(|a| a.connected.clone()),
                 access_problem,
+                side_problems,
                 wrong_identity,
                 routeros: d.access.as_mut().and_then(|a| a.routeros.take()),
                 log: d

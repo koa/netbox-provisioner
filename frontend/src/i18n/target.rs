@@ -1,7 +1,6 @@
 //! Scope: The words of picking another address or credentials; nothing else.
 use crate::target::{SelectedCredentials, SelectedTarget};
 
-pub const SHOW: &str = "Ändern";
 pub const HIDE: &str = "Ausblenden";
 pub const ACCESS: &str = "Zugang";
 

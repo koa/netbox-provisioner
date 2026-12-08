@@ -2,7 +2,8 @@
 //!
 //! The device page's „Verlauf“: the provisioner's entries in the device's journal in NetBox
 //! (`DeviceAccess.journal`, `docs/protocol.md`), newest first, each linking to NetBox. Read again
-//! whenever a job of the page ends (`refresh`).
+//! whenever a job of the page ends (`refresh`). One line per entry; with `limit` only the newest,
+//! as „Zuletzt“ on the overview, with a link to the whole one.
 use crate::{
     error::FrontendError,
     graphql::{
@@ -21,14 +22,22 @@ use crate::{
     },
 };
 use cynic::QueryBuilder;
-use patternfly_yew::prelude::{Card, CardBody, CardHeader, CardTitle};
-use yew::{Component, Context, Html, Properties, html, platform::spawn_local};
+use patternfly_yew::prelude::{
+    Button, ButtonVariant, Card, CardBody, CardHeader, CardHeaderActionsObject, CardTitle,
+};
+use yew::{Callback, Component, Context, Html, Properties, html, platform::spawn_local};
 
 #[derive(Debug, Clone, PartialEq, Properties)]
 pub struct HistoryProps {
     pub id: u32,
     /// changes when a job ended: read again
     pub refresh: u32,
+    /// only the newest so many, as „Zuletzt“
+    #[prop_or_default]
+    pub limit: Option<usize>,
+    /// to the whole history (with `limit`)
+    #[prop_or_default]
+    pub on_more: Callback<()>,
 }
 
 pub struct History {
@@ -81,18 +90,38 @@ impl Component for History {
         false
     }
 
-    fn view(&self, _ctx: &Context<Self>) -> Html {
+    fn view(&self, ctx: &Context<Self>) -> Html {
+        let props = ctx.props();
         let error = self.error.as_ref().map(FrontendError::to_html);
+        let total = self.entries.as_ref().map_or(0, Vec::len);
+        let shown = props.limit.unwrap_or(total);
         let body = match &self.entries {
             None => html! {},
             Some(entries) if entries.is_empty() => html! {<p>{h::NONE}</p>},
             Some(entries) => html! {
-                <ul class="device-history">{ for entries.iter().map(entry) }</ul>
+                <ul class="device-history">{ for entries.iter().take(shown).map(entry) }</ul>
             },
+        };
+        let more = (props.limit.is_some() && total > shown).then(|| {
+            html! {
+                <Button variant={ButtonVariant::Link} label={h::all(total)}
+                    onclick={props.on_more.reform(|_| ())}/>
+            }
+        });
+        let title = if props.limit.is_some() {
+            h::LATELY
+        } else {
+            h::TITLE
         };
         html! {
             <Card class="device-history-card">
-                <CardHeader><CardTitle>{h::TITLE}</CardTitle></CardHeader>
+                <CardHeader actions={more.map(|actions| CardHeaderActionsObject {
+                    actions,
+                    has_no_offset: false,
+                    class: Default::default(),
+                })}>
+                    <CardTitle>{title}</CardTitle>
+                </CardHeader>
                 <CardBody>{error}{body}</CardBody>
             </Card>
         }
@@ -106,9 +135,9 @@ fn entry(entry: &Entry) -> Html {
         .get(..16)
         .unwrap_or(&entry.created)
         .replace('T', " ");
-    let link = html! {
-        <div><a href={entry.url.clone()} target="_blank" rel="noopener">{h::IN_NETBOX}</a></div>
-    };
+    let link = html! {<>
+        {" · "}<a href={entry.url.clone()} target="_blank" rel="noopener">{h::IN_NETBOX}</a>
+    </>};
     if let Some(seen) = &entry.observation {
         let lefts = |list: &[JournalLeft]| list.iter().filter_map(left).collect::<Vec<_>>();
         let (fired, found, removed) =
