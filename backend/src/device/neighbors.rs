@@ -417,9 +417,7 @@ pub fn compare(
 pub(crate) fn port_named(device: &DeviceAccess, name: &str) -> Option<InterfaceAccess> {
     let names = name.split(['/', ',']).collect::<Vec<_>>();
     device.interfaces().into_iter().find(|interface| {
-        let short = interface
-            .external_port()
-            .map(|port| port.short_name().to_string());
+        let short = interface.short_name().map(|short| short.to_string());
         names.iter().any(|name| {
             interface.name() == *name
                 || short.as_deref().is_some_and(|short| {

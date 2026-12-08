@@ -349,6 +349,32 @@ mod physical_port_names {
         }
     }
 
+    /// A CCR1009-8G-1S-1S+ has `sfp1` and `sfp-sfpplus1`: the plain SFP is `g01` beside the
+    /// SFP+ cage, `s01` alone, and the SFP+ cage stays `s01`.
+    #[test]
+    fn a_plain_sfp_beside_an_sfp_plus_of_its_number_is_g() {
+        let ccr1009 = [
+            PhysicalPortId::Ethernet(1),
+            PhysicalPortId::Sfp(1),
+            PhysicalPortId::SfpSfpPlus(1),
+        ];
+        assert_eq!(
+            PhysicalPortId::Sfp(1).short_name_among(ccr1009).to_string(),
+            "g01"
+        );
+        assert_eq!(
+            PhysicalPortId::SfpSfpPlus(1)
+                .short_name_among(ccr1009)
+                .to_string(),
+            "s01"
+        );
+        let hex_s = [PhysicalPortId::Ethernet(1), PhysicalPortId::Sfp(1)];
+        assert_eq!(
+            PhysicalPortId::Sfp(1).short_name_among(hex_s).to_string(),
+            "s01"
+        );
+    }
+
     /// Names that merely contain a port name are virtual interfaces in NetBox (a
     /// VLAN interface, the 40G parent of a QSFP+ breakout), not that port.
     #[test]

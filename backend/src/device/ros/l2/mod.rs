@@ -319,8 +319,8 @@ impl NameGenerator for EndpointNameGenerator {
             return port.to_string().into();
         }
         let mut parts = Vec::new();
-        if let Some(port) = interface.external_port() {
-            parts.push(port.short_name().to_string());
+        if let Some(short) = interface.short_name() {
+            parts.push(short.to_string());
         }
         // A human-entered label on the interface itself is the strongest signal of
         // intent (e.g. "AP Keller", "Bachmann Dachboden") and is how most
@@ -364,7 +364,7 @@ impl NameGenerator for EndpointNameGenerator {
                     access.device().map(|device| device.name().to_string()),
                     match &access {
                         CablePortAccess::Interface(ifa) => {
-                            ifa.external_port().map(|p| p.short_name().to_string())
+                            ifa.short_name().map(|short| short.to_string())
                         }
                         _ => None,
                     },

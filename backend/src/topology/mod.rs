@@ -882,6 +882,37 @@ impl PhysicalPortId {
             PhysicalPortId::Loopback => "lo".to_string(),
         })
     }
+    /// Its short name among the other ports of its device (`siblings`): a plain `sfp<N>` is
+    /// `g<N>` where the device has an `sfp-sfpplus<N>` or `sfpplus<N>` too, which is `s<N>` (a
+    /// CCR1009-8G-1S-1S+'s `sfp1` and `sfp-sfpplus1`, both `s01` before); else
+    /// [`Self::short_name`].
+    pub fn short_name_among(
+        &self,
+        siblings: impl IntoIterator<Item = PhysicalPortId>,
+    ) -> AsciiString {
+        match self {
+            PhysicalPortId::Sfp(id)
+                if siblings.into_iter().any(|sibling| {
+                    matches!(sibling,
+                        PhysicalPortId::SfpSfpPlus(other) | PhysicalPortId::SfpPlus(other)
+                            if other == *id)
+                }) =>
+            {
+                AsciiString::from(format!("g{id:02}"))
+            }
+            _ => self.short_name(),
+        }
+    }
+    /// The short names a port may carry from being named: [`Self::short_name`], and for a plain
+    /// `sfp<N>` also `g<N>` ([`Self::short_name_among`]).
+    pub fn short_names(&self) -> Vec<AsciiString> {
+        match self {
+            PhysicalPortId::Sfp(id) => {
+                vec![self.short_name(), AsciiString::from(format!("g{id:02}"))]
+            }
+            _ => vec![self.short_name()],
+        }
+    }
     pub fn default_name(&self) -> Option<AsciiString> {
         match self {
             PhysicalPortId::Ethernet(_)

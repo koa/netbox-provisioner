@@ -906,8 +906,10 @@ pub(super) fn remote_address(remote: &str) -> Option<IpAddr> {
 /// RouterOS reports another factory name now, it changed them (wng-926-sw1, a CRS326-24G-2S+ r2
 /// on 7.24.6: every port's shifted by 14, its name, addresses and bridge port staying with the
 /// socket). Renaming by them would move all onto other sockets. A short name two ports of the
-/// board share (`s01`: `sfp1` and `sfp-sfpplus1` of a CCR1009-8G-1S-1S+) is the port's own when
-/// one of them is it; the other was taken for it before (router-faesigrund-keller).
+/// board share (`s01`: `sfp1` and `sfp-sfpplus1` of a CCR1009-8G-1S-1S+ before `sfp1` became
+/// `g01`) is the port's own when one of them is it; the other was taken for it before
+/// (router-faesigrund-keller). Every short name a port may have had counts
+/// ([`PhysicalPortId::short_names`]).
 pub(super) fn moved_ports(
     target: &BaseDeviceDataTarget,
     current: &BaseDeviceDataCurrent,
@@ -917,8 +919,13 @@ pub(super) fn moved_ports(
         .keys()
         .filter_map(|default_name| {
             let port = default_name.to_string().parse::<PhysicalPortId>().ok()?;
-            Some((port.short_name().to_string(), default_name))
+            Some(
+                port.short_names()
+                    .into_iter()
+                    .map(move |short| (short.to_string(), default_name)),
+            )
         })
+        .flatten()
         .collect::<Vec<_>>();
     current
         .ethernet

@@ -23,10 +23,12 @@ Zwei Implementierungen existieren:
 
 Baut den Namen aus bis zu zwei Teilen, durch `-` verbunden:
 
-1. **Port-Kurzname** (`InterfaceAccess::external_port().short_name()`), z.B. `e03` für den dritten
-   Ethernet-Port (`EthernetNamePattern::short_name`: `e{idx:02}` für Ether, `s{idx:02}` für
+1. **Port-Kurzname** (`InterfaceAccess::short_name`), z.B. `e03` für den dritten
+   Ethernet-Port (`PhysicalPortId::short_name`: `e{idx:02}` für Ether, `s{idx:02}` für
    SFP/SFP+, `c{idx:02}` für Combo, `q{port:02}-{lane}` für QSFP+-Lanes, `w{idx:02}` für Funk-Ports
-   `wifi`/`wlan`/`wlan60-`). Fehlt, wenn das Interface
+   `wifi`/`wlan`/`wlan60-`). Ein einfaches `sfp<N>` heisst `g{idx:02}`, wo das Gerät in NetBox
+   auch ein `sfp-sfpplus<N>` oder `sfpplus<N>` hat (`short_name_among`, der CCR1009-8G-1S-1S+
+   mit `sfp1` und `sfp-sfpplus1`): sonst hiessen beide `s01`. Fehlt, wenn das Interface
    kein physischer Port ist (z.B. eine reine VLAN-Schnittstelle ohne eigenen Port).
 2. **Kontext-Teil**, mit klarer Priorität:
    - Ist auf dem NetBox-Interface ein **Label** gesetzt (z.B. "AP Keller", "Bachmann Dachboden"),
@@ -60,7 +62,10 @@ nach den Werksnamen benannt, nach einem Neustart meldete jeder Port einen um 14 
 Werksnamen (`e01` als `ether15`, `e17-cap-whg-926` als `ether7`), während Namen, Adressen und
 Kabel blieben; das nächste Anwenden hätte den Uplink auf eine leere Buchse gelegt. Ein weiterer
 Neustart brachte die richtigen Werksnamen zurück (2026-11-23). Ein Name von
-Hand oder nach dem eigenen Werksnamen hält nichts an. Am Gerät ist zu klären, welches Kabel in
+Hand oder nach dem eigenen Werksnamen hält nichts an, auch einer, dessen Kurzname zwei Ports
+des Boards hatten (`s01` für `sfp1` und `sfp-sfpplus1`, bevor `sfp1` `g01` wurde) oder den ein
+Port früher trug (`PhysicalPortId::short_names`); router-faesigrund-keller hielt so fälschlich
+an. Am Gerät ist zu klären, welches Kabel in
 welcher Buchse steckt.
 
 ## Bereinigung von Freitext

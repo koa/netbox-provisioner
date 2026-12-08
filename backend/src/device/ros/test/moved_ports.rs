@@ -90,3 +90,18 @@ fn a_short_name_two_ports_share_is_each_ones_own() {
     }
     assert_eq!(moved_ports(&target, &current), Vec::new());
 }
+
+/// The same board's `sfp1` named `g01`, as since it shares `s01` no more, is its own name.
+#[test]
+fn a_plain_sfp_named_g_is_no_moved_port() {
+    let target = BaseDeviceDataTarget::new(b"CCR1009-8G-1S-1S+").expect("a known board");
+    let mut current = empty_current(&target);
+    for port in current.ethernet.iter_mut() {
+        port.data.name = match port.default_name.to_string().as_str() {
+            "sfp-sfpplus1" => "s01-router-schmidrueti".into(),
+            "sfp1" => "g01-kunde".into(),
+            _ => port.default_name.clone(),
+        };
+    }
+    assert_eq!(moved_ports(&target, &current), Vec::new());
+}

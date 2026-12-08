@@ -121,10 +121,24 @@ impl InterfaceAccess {
             .unwrap_or_default()
     }
 
+    /// The short name of its port among the ports of its device
+    /// ([`PhysicalPortId::short_name_among`]): what its generated name starts with.
+    pub fn short_name(&self) -> Option<AsciiString> {
+        let port = self.external_port()?;
+        let siblings = self
+            .device()
+            .map(|device| device.interfaces())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(InterfaceAccess::external_port)
+            .collect::<Vec<_>>();
+        Some(port.short_name_among(siblings))
+    }
+
     pub fn interface_name(&self) -> Option<AsciiString> {
-        self.external_port().map(|port| {
+        self.short_name().map(|short| {
             if let Some(label) = self.label() {
-                let mut name = port.short_name().0.to_vec();
+                let mut name = short.0.to_vec();
                 name.push(b'-');
                 for char in label.chars() {
                     if char.is_ascii_alphanumeric() {
@@ -141,7 +155,7 @@ impl InterfaceAccess {
                 }
                 name.into_boxed_slice().into()
             } else {
-                port.short_name()
+                short
             }
         })
     }
