@@ -12,7 +12,7 @@ use crate::{
     },
     i18n::{common::CANCEL, device as t},
 };
-use patternfly_yew::prelude::{Alert, AlertType, Button, ButtonVariant, TextInput};
+use patternfly_yew::prelude::{Alert, AlertType, Button, ButtonVariant, Checkbox, TextInput};
 use yew::{Callback, Component, Context, Html, Properties, html};
 
 /// An update or a downgrade asked for, with the choices about its way back.
@@ -308,14 +308,8 @@ impl Routeros {
         html! {
             <Alert inline=true title={t::NO_WAY_BACK_TITLE} r#type={AlertType::Danger}>
                 <p>{t::NO_WAY_BACK}</p>
-                <label class="suspend-watchdogs">
-                    <input
-                        type="checkbox"
-                        checked={without}
-                        onchange={ctx.link().callback(move |_| RouterosMsg::WithoutFallback(!without))}
-                    />
-                    {" "}{t::UPDATE_WITHOUT_WAY_BACK}
-                </label>
+                <Checkbox checked={without} label={t::UPDATE_WITHOUT_WAY_BACK}
+                    onchange={ctx.link().callback(move |_| RouterosMsg::WithoutFallback(!without))}/>
             </Alert>
         }
     }
@@ -352,14 +346,8 @@ impl Routeros {
                 { for watching.iter().cloned() }
                 { for unread.iter().cloned() }
                 if !watching.is_empty() {
-                    <label class="suspend-watchdogs">
-                        <input
-                            type="checkbox"
-                            checked={suspend}
-                            onchange={ctx.link().callback(move |_| RouterosMsg::SuspendWatchdogs(!suspend))}
-                        />
-                        {" "}{t::SUSPEND_WATCHDOGS}
-                    </label>
+                    <Checkbox checked={suspend} label={t::SUSPEND_WATCHDOGS}
+                        onchange={ctx.link().callback(move |_| RouterosMsg::SuspendWatchdogs(!suspend))}/>
                 }
             </Alert>
         }

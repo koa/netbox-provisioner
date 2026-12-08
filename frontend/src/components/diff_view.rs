@@ -2,13 +2,15 @@
 //! site check): its summary by table, the changed fields, the script and the script back; not
 //! what is shown around it.
 use crate::{
+    components::widgets::table::plain_head,
     graphql::authenticated::types::{
         CfgDiff, DiffConcern, EntryChange, EntryChangeKind, TableChanges,
     },
     i18n::{diff, diff_view as t},
 };
 use patternfly_yew::prelude::{
-    CodeBlock, CodeBlockCode, Color, ExpandableSection, Label, Tab, Tabs,
+    CodeBlock, CodeBlockCode, Color, ComposableTable, ExpandableSection, Label, Tab, TableBody,
+    TableData, TableMode, TableRow, Tabs,
 };
 use yew::{Html, Properties, function_component, html, html_nested, use_state};
 
@@ -211,40 +213,34 @@ fn value(value: &Option<String>) -> Html {
 fn fields(entries: &[EntryChange]) -> Html {
     html! {
         <div class="diff-fields">
-            <table class="pf-v6-c-table pf-m-compact">
-                <thead class="pf-v6-c-table__thead">
-                    <tr class="pf-v6-c-table__tr">
-                        <th class="pf-v6-c-table__th">{t::FIELD}</th>
-                        <th class="pf-v6-c-table__th">{t::BEFORE}</th>
-                        <th class="pf-v6-c-table__th">{t::AFTER}</th>
-                    </tr>
-                </thead>
+            <ComposableTable mode={TableMode::Compact}>
+                {plain_head(&[t::FIELD, t::BEFORE, t::AFTER])}
                 { for entries.iter().map(entry_rows) }
-            </table>
+            </ComposableTable>
         </div>
     }
 }
 
 fn entry_rows(entry: &EntryChange) -> Html {
     html! {
-        <tbody class="pf-v6-c-table__tbody">
-            <tr class="pf-v6-c-table__tr diff-entry">
-                <th class="pf-v6-c-table__th" colspan="3">
+        <TableBody>
+            <TableRow class="diff-entry">
+                <TableData colspan={3}>
                     <strong>{format!("/{}", entry.table)}</strong>
                     {" "}
                     {diff::kind(&entry.kind)}
                     if let Some(key) = &entry.entry {
                         {" "}<code>{key.clone()}</code>
                     }
-                </th>
-            </tr>
+                </TableData>
+            </TableRow>
             { for entry.fields.iter().map(|field| html! {
-                <tr class="pf-v6-c-table__tr">
-                    <td class="pf-v6-c-table__td">{field.field.clone()}</td>
-                    <td class="pf-v6-c-table__td diff-before">{value(&field.before)}</td>
-                    <td class="pf-v6-c-table__td diff-after">{value(&field.after)}</td>
-                </tr>
+                <TableRow>
+                    <TableData>{field.field.clone()}</TableData>
+                    <TableData class="diff-before">{value(&field.before)}</TableData>
+                    <TableData class="diff-after">{value(&field.after)}</TableData>
+                </TableRow>
             }) }
-        </tbody>
+        </TableBody>
     }
 }

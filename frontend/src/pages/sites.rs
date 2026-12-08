@@ -3,6 +3,7 @@ use crate::{
     components::{
         findings::{self, FindingsList},
         saved_jobs::SavedJobs,
+        widgets::table::plain_head,
     },
     error::FrontendError,
     graphql::{
@@ -13,7 +14,10 @@ use crate::{
     routes::{AppRoute, SiteView},
 };
 use cynic::SubscriptionBuilder;
-use patternfly_yew::prelude::{Card, CardBody, CardHeader, CardTitle, Spinner};
+use patternfly_yew::prelude::{
+    Card, CardBody, CardHeader, CardTitle, ComposableTable, Spinner, TableBody, TableData,
+    TableGridMode, TableMode, TableRow,
+};
 use yew::{Component, Context, Html, html};
 use yew_nested_router::components::Link;
 
@@ -55,15 +59,9 @@ impl Component for Sites {
             None => html!(<Spinner/>),
             Some(Err(error)) => error.to_html(),
             Some(Ok(sites)) => html! {
-                <table class="pf-v6-c-table pf-m-grid-md pf-m-compact" role="grid">
-                    <thead class="pf-v6-c-table__thead">
-                        <tr class="pf-v6-c-table__tr" role="row">
-                            <th class="pf-v6-c-table__th" role="columnheader" scope="col">{t::SITE}</th>
-                            <th class="pf-v6-c-table__th" role="columnheader" scope="col">{t::DEVICES}</th>
-                            <th class="pf-v6-c-table__th" role="columnheader" scope="col">{t::FINDINGS}</th>
-                        </tr>
-                    </thead>
-                    <tbody class="pf-v6-c-table__tbody" role="rowgroup">
+                <ComposableTable mode={TableMode::Compact} grid={TableGridMode::Medium}>
+                    {plain_head(&[t::SITE, t::DEVICES, t::FINDINGS])}
+                    <TableBody>
                         { for sites.iter().map(|site| {
                             let to = AppRoute::Site {
                                 id: site.id as u32,
@@ -72,21 +70,17 @@ impl Component for Sites {
                             let findings = findings::count(site.findings.iter().map(|f| f.severity))
                                 .unwrap_or_default();
                             html! {
-                                <tr class="pf-v6-c-table__tr" role="row" key={site.id}>
-                                    <td class="pf-v6-c-table__td" role="cell" data-label={t::SITE}>
+                                <TableRow key={site.id}>
+                                    <TableData data_label={t::SITE}>
                                         <Link<AppRoute> {to}>{site.name.clone()}</Link<AppRoute>>
-                                    </td>
-                                    <td class="pf-v6-c-table__td" role="cell" data-label={t::DEVICES}>
-                                        {site.devices.len()}
-                                    </td>
-                                    <td class="pf-v6-c-table__td" role="cell" data-label={t::FINDINGS}>
-                                        {findings}
-                                    </td>
-                                </tr>
+                                    </TableData>
+                                    <TableData data_label={t::DEVICES}>{site.devices.len()}</TableData>
+                                    <TableData data_label={t::FINDINGS}>{findings}</TableData>
+                                </TableRow>
                             }
                         }) }
-                    </tbody>
-                </table>
+                    </TableBody>
+                </ComposableTable>
             },
         };
         html! {

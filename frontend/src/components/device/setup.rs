@@ -1,6 +1,7 @@
 //! Scope: The initial setup of an unreachable device over its neighbor on the device page;
 //! not asking the neighbor nor starting the job (the page).
 use crate::{
+    components::widgets::table::plain_head,
     error::ServerProblem,
     graphql::authenticated::{
         device::{BootstrapPlan, Discovered},
@@ -8,7 +9,10 @@ use crate::{
     },
     i18n::device::setup,
 };
-use patternfly_yew::prelude::{Button, ButtonVariant, Spinner, SpinnerSize, TextInput};
+use patternfly_yew::prelude::{
+    Button, ButtonVariant, ComposableTable, Spinner, SpinnerSize, TableBody, TableData,
+    TableGridMode, TableMode, TableRow, TextInput,
+};
 use yew::{AttrValue, Callback, Component, Context, Html, Properties, html};
 
 #[derive(Debug, Clone, PartialEq, Properties)]
@@ -71,26 +75,37 @@ impl Component for Setup {
                 html!(<p>{setup::nothing_found(&plan.neighbor, &plan.neighbor_port)}</p>)
             }
             Some(Ok(found)) => html! {
-                <table class="bootstrap-candidates">
-                    <thead><tr>
-                        <th>{setup::IDENTITY}</th><th>{setup::BOARD}</th><th>{setup::ROUTEROS}</th><th>{setup::MAC}</th><th>{setup::PORT}</th><th/>
-                    </tr></thead>
-                    <tbody>
+                <ComposableTable class="bootstrap-candidates" mode={TableMode::Compact}
+                    grid={TableGridMode::Medium}>
+                    {plain_head(&[
+                        setup::IDENTITY,
+                        setup::BOARD,
+                        setup::ROUTEROS,
+                        setup::MAC,
+                        setup::PORT,
+                        "",
+                    ])}
+                    <TableBody>
                     { for found.iter().map(|c| {
                         let mac = c.mac.0.clone();
-                        html! {<tr>
-                            <td>{&c.identity}</td><td>{&c.board}</td><td>{&c.version}</td>
-                            <td><code>{&c.mac.0}</code></td><td>{&c.interface}</td>
-                            <td><Button
-                                variant={ButtonVariant::Secondary}
-                                label={setup::set_up_as(&props.name)}
-                                disabled={props.disabled}
-                                onclick={props.on_setup.reform(move |_| mac.clone())}
-                            /></td>
-                        </tr>}
+                        html! {<TableRow>
+                            <TableData data_label={setup::IDENTITY}>{&c.identity}</TableData>
+                            <TableData data_label={setup::BOARD}>{&c.board}</TableData>
+                            <TableData data_label={setup::ROUTEROS}>{&c.version}</TableData>
+                            <TableData data_label={setup::MAC}><code>{&c.mac.0}</code></TableData>
+                            <TableData data_label={setup::PORT}>{&c.interface}</TableData>
+                            <TableData action=true>
+                                <Button
+                                    variant={ButtonVariant::Secondary}
+                                    label={setup::set_up_as(&props.name)}
+                                    disabled={props.disabled}
+                                    onclick={props.on_setup.reform(move |_| mac.clone())}
+                                />
+                            </TableData>
+                        </TableRow>}
                     })}
-                    </tbody>
-                </table>
+                    </TableBody>
+                </ComposableTable>
             },
         };
         let manual = self.manual_mac.clone();

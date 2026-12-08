@@ -10,7 +10,7 @@ use crate::{
     components::{
         device_link::DeviceLink,
         job::{JobView, reboots},
-        widgets::popup::Select,
+        widgets::{popup::Select, table::plain_head},
     },
     error::{FrontendError, ServerProblem},
     graphql::{
@@ -34,8 +34,9 @@ use crate::{
 };
 use cynic::{MutationBuilder, QueryBuilder, SubscriptionBuilder};
 use patternfly_yew::prelude::{
-    Alert, AlertType, Button, ButtonVariant, Card, CardBody, CardHeader, CardTitle, Spinner,
-    SpinnerSize,
+    Alert, AlertType, Button, ButtonVariant, Card, CardBody, CardHeader, CardTitle, Checkbox,
+    ComposableTable, Spinner, SpinnerSize, TableBody, TableData, TableGridMode, TableMode,
+    TableRow,
 };
 use std::{
     cell::Cell,
@@ -272,16 +273,9 @@ impl Component for Rollout {
                         let id = site.id;
                         html! {
                             <li>
-                                <label>
-                                    <input
-                                        type="checkbox"
-                                        checked={self.chosen.contains(&id)}
-                                        onchange={ctx.link().callback(
-                                            move |_| RolloutMsg::Toggle(id)
-                                        )}
-                                    />
-                                    {" "}{site.name.clone()}
-                                </label>
+                                <Checkbox checked={self.chosen.contains(&id)}
+                                    label={site.name.clone()}
+                                    onchange={ctx.link().callback(move |_| RolloutMsg::Toggle(id))}/>
                             </li>
                         }
                     }) }
@@ -384,14 +378,8 @@ impl Rollout {
             }
             let id = device.id;
             html! {
-                <label>
-                    <input
-                        type="checkbox"
-                        checked={self.pilots.contains(&id)}
-                        onchange={ctx.link().callback(move |_| RolloutMsg::TogglePilot(id))}
-                    />
-                    {" "}{t::PILOT}
-                </label>
+                <Checkbox checked={self.pilots.contains(&id)} label={t::PILOT}
+                    onchange={ctx.link().callback(move |_| RolloutMsg::TogglePilot(id))}/>
             }
         };
         html! {
@@ -539,31 +527,37 @@ impl Following {
 }
 
 /// The plan's devices in their order; `last` names the last column, `cell` fills it.
-fn table(plan: &RolloutPlan, last: &str, cell: impl Fn(&PlannedDevice) -> Html) -> Html {
+fn table(plan: &RolloutPlan, last: &'static str, cell: impl Fn(&PlannedDevice) -> Html) -> Html {
+    let head = [
+        t::POSITION,
+        t::DEVICE,
+        t::SITE,
+        t::VERSION,
+        t::ARCHITECTURE,
+        t::PACKAGES,
+        t::FALLBACK,
+        last,
+    ];
     html! {
-        <table class="pf-v6-c-table pf-m-compact rollout-plan">
-            <thead>
-                <tr>
-                    <th>{t::POSITION}</th>
-                    <th>{t::DEVICE}</th>
-                    <th>{t::SITE}</th>
-                    <th>{t::VERSION}</th>
-                    <th>{t::ARCHITECTURE}</th>
-                    <th>{t::PACKAGES}</th>
-                    <th>{t::FALLBACK}</th>
-                    <th>{last}</th>
-                </tr>
-            </thead>
-            <tbody>
+        <ComposableTable class="rollout-plan" mode={TableMode::Compact} grid={TableGridMode::Medium}>
+            {plain_head(&head)}
+            <TableBody>
                 { for plan.devices.iter().enumerate().map(|(index, device)| {
-                    row(index, device, &plan.target, cell(device))
+                    row(index, device, &plan.target, last, cell(device))
                 }) }
-            </tbody>
-        </table>
+            </TableBody>
+        </ComposableTable>
     }
 }
 
-fn row(index: usize, device: &PlannedDevice, target: &str, last: Html) -> Html {
+/// A device of the plan; `last` fills the column named `last_label`.
+fn row(
+    index: usize,
+    device: &PlannedDevice,
+    target: &str,
+    last_label: &'static str,
+    last: Html,
+) -> Html {
     let position = match &device.skip {
         None => t::position(index + 1, device.pilot, device.depth),
         Some(skip) => rollout_plan::skip(skip).into(),
@@ -593,27 +587,29 @@ fn row(index: usize, device: &PlannedDevice, target: &str, last: Html) -> Html {
         (None, false) => "",
     };
     html! {
-        <tr {class}>
-            <td>
+        <TableRow {class}>
+            <TableData data_label={t::POSITION}>
                 {position}
                 if let Some(error) = &device.error {
                     <div class="rollout-error">{ServerProblem::from(error).text()}</div>
                 }
-            </td>
-            <td>
+            </TableData>
+            <TableData data_label={t::DEVICE}>
                 <DeviceLink
                     site={Some(device.site_id as u32)}
                     id={device.id as u32}
                     name={device.name.clone()}
                 />
-            </td>
-            <td>{device.site.clone()}</td>
-            <td>{version}</td>
-            <td>{device.architecture.clone().unwrap_or_default()}</td>
-            <td>{packages}</td>
-            <td>{fallback}</td>
-            <td>{last}</td>
-        </tr>
+            </TableData>
+            <TableData data_label={t::SITE}>{device.site.clone()}</TableData>
+            <TableData data_label={t::VERSION}>{version}</TableData>
+            <TableData data_label={t::ARCHITECTURE}>
+                {device.architecture.clone().unwrap_or_default()}
+            </TableData>
+            <TableData data_label={t::PACKAGES}>{packages}</TableData>
+            <TableData data_label={t::FALLBACK}>{fallback}</TableData>
+            <TableData data_label={last_label}>{last}</TableData>
+        </TableRow>
     }
 }
 

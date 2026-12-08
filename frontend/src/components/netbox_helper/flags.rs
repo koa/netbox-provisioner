@@ -4,7 +4,7 @@
 //! after them (`topology.findings(after:)`).
 use super::{HelperChoice, NetboxHelper, choice::helper, t};
 use crate::{
-    components::findings::finding_list,
+    components::{findings::finding_list, widgets::table::plain_head},
     error::FrontendError,
     graphql::{
         authenticated::{
@@ -16,7 +16,10 @@ use crate::{
     },
 };
 use cynic::{QueryBuilder, SubscriptionBuilder};
-use patternfly_yew::prelude::{Spinner, SpinnerSize};
+use patternfly_yew::prelude::{
+    Checkbox, CheckboxState, ComposableTable, Spinner, SpinnerSize, TableBody, TableData,
+    TableGridMode, TableMode, TableRow,
+};
 use yew::{Context, Html, classes, html, html::Scope, platform::spawn_local};
 
 pub enum FlagsMsg {
@@ -151,7 +154,7 @@ impl NetboxHelper {
                     let has = interface.tags.iter().any(|tag| tag.slug() == flag.slug());
                     let set = self.flags.get(&(id, flag)).copied().unwrap_or(has);
                     let class = (set != has).then_some("flag-changed");
-                    let onchange = ctx.link().callback(move |_| {
+                    let onchange = ctx.link().callback(move |_: CheckboxState| {
                         FlagsMsg::Toggle(FlagChange {
                             interface: id,
                             flag,
@@ -159,25 +162,24 @@ impl NetboxHelper {
                         })
                     });
                     html! {
-                        <td class={classes!("pf-v6-c-table__td", class)} data-label={flag.slug()}>
-                            <input
-                                type="checkbox"
+                        <TableData class={classes!(class)} data_label={flag.slug()}>
+                            <Checkbox
                                 checked={set}
-                                aria-label={format!("{} {}", interface.name, flag.slug())}
+                                aria_label={format!("{} {}", interface.name, flag.slug())}
                                 disabled={self.job_running}
                                 {onchange}
                             />
-                        </td>
+                        </TableData>
                     }
                 });
                 html! {
-                    <tr class="pf-v6-c-table__tr" key={id}>
-                        <td class="pf-v6-c-table__td" data-label={t::INTERFACE}>
+                    <TableRow key={id}>
+                        <TableData data_label={t::INTERFACE}>
                             <div>{name}</div>
                             <small>{about.join(", ")}</small>
-                        </td>
+                        </TableData>
                         { for switches }
-                    </tr>
+                    </TableRow>
                 }
             });
         let findings = match &self.flag_findings {
@@ -200,17 +202,16 @@ impl NetboxHelper {
                 { finding_list(&found.netbox, &found.findings) }
             </>},
         };
+        let head = [t::INTERFACE]
+            .into_iter()
+            .chain(FLAGS.iter().map(|flag| flag.slug()))
+            .collect::<Vec<_>>();
         html! {<>
             <div class="flag-table">
-                <table class="pf-v6-c-table pf-m-compact pf-m-grid-md" role="grid">
-                    <thead class="pf-v6-c-table__thead">
-                        <tr class="pf-v6-c-table__tr">
-                            <th class="pf-v6-c-table__th">{t::INTERFACE}</th>
-                            { for FLAGS.iter().map(|flag| html!(<th class="pf-v6-c-table__th">{flag.slug()}</th>)) }
-                        </tr>
-                    </thead>
-                    <tbody class="pf-v6-c-table__tbody">{ for rows }</tbody>
-                </table>
+                <ComposableTable mode={TableMode::Compact} grid={TableGridMode::Medium}>
+                    {plain_head(&head)}
+                    <TableBody>{ for rows }</TableBody>
+                </ComposableTable>
             </div>
             <div class="helper-findings">{findings}</div>
         </>}

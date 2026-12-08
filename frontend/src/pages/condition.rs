@@ -20,25 +20,26 @@ use crate::{
 };
 use cynic::QueryBuilder;
 use patternfly_yew::prelude::{
-    Alert, AlertType, Card, CardBody, CardHeader, CardTitle, Color, Icon, Label, Spinner,
-    SpinnerSize,
+    Alert, AlertType, Card, CardBody, CardHeader, CardTitle, Color, ComposableTable, Label, Order,
+    Spinner, SpinnerSize, TableBody, TableColumn, TableData, TableGridMode, TableHeader,
+    TableHeaderSortBy, TableMode, TableRow, TextModifier,
 };
-use yew::{Component, Context, Html, classes, html, platform::spawn_local};
+use yew::{Component, Context, Html, html, html_nested, platform::spawn_local};
 
 pub struct ConditionPage {
     condition: Option<Result<NetworkCondition, FrontendError>>,
     /// „Neu lesen“ in the head (`page_change`)
     _watching: Watching,
-    /// the routers' column sorted by, and whether ascending
-    sort: (Column, bool),
+    /// the routers' column sorted by, and which way
+    sort: TableHeaderSortBy<Column>,
 }
 
 pub enum ConditionMsg {
     Load,
     Loaded(Result<NetworkCondition, FrontendError>),
     Shared(Change),
-    /// sort the routers by this column; again: the other way round
-    Sort(Column),
+    /// sort the routers so (a column's head again: the other way round)
+    Sort(TableHeaderSortBy<Column>),
 }
 
 /// A column of the routers' table to sort by.
@@ -50,6 +51,8 @@ pub enum Column {
     Cpu,
     Memory,
     Disk,
+    /// not sorted by
+    Health,
 }
 
 /// Less free than this is marked as scarce: disk space in bytes, memory as a share of all.
@@ -66,7 +69,7 @@ impl Component for ConditionPage {
         Self {
             condition: None,
             _watching: page_change::watch(ctx.link().callback(ConditionMsg::Shared)),
-            sort: (Column::Disk, true),
+            sort: TableHeaderSortBy::ascending(Column::Disk),
         }
     }
 
@@ -88,12 +91,7 @@ impl Component for ConditionPage {
                 return false;
             }
             ConditionMsg::Shared(_) => return false,
-            ConditionMsg::Sort(column) => {
-                self.sort = match self.sort {
-                    (current, ascending) if current == column => (column, !ascending),
-                    _ => (column, true),
-                };
-            }
+            ConditionMsg::Sort(sort) => self.sort = sort,
         }
         true
     }
@@ -117,20 +115,27 @@ impl ConditionPage {
         let findings = match condition.findings.is_empty() {
             true => html!(<Alert inline=true r#type={AlertType::Success} title={t::NOTHING}/>),
             false => html! {
-                <table class="pf-v6-c-table pf-m-compact pf-m-grid-md condition-findings">
-                    <tbody class="pf-v6-c-table__tbody">
-                        { for condition.findings.iter().map(view_finding) }
-                    </tbody>
-                </table>
+                <ComposableTable mode={TableMode::Compact} grid={TableGridMode::Medium}>
+                    <TableBody>{ for condition.findings.iter().map(view_finding) }</TableBody>
+                </ComposableTable>
             },
         };
         let mut devices = condition.devices.iter().collect::<Vec<_>>();
-        let (column, ascending) = self.sort;
         devices.sort_by(|a, b| {
-            let order = compare(column, a, b);
-            if ascending { order } else { order.reverse() }
+            let order = compare(self.sort.index, a, b);
+            match self.sort.order {
+                Order::Ascending => order,
+                Order::Descending => order.reverse(),
+            }
         });
-        let head = |column: Column, label: &'static str| self.sort_head(ctx, column, label);
+        let onsort = ctx.link().callback(ConditionMsg::Sort);
+        let sortby = Some(self.sort);
+        let column = |index: Column, label: &'static str| {
+            html_nested! {
+                <TableColumn<Column> {index} label={label.to_string()}
+                    text_modifier={TextModifier::NoWrap} onsort={onsort.clone()} {sortby}/>
+            }
+        };
         html! {
             <>
                 <Card>
@@ -140,58 +145,21 @@ impl ConditionPage {
                 <Card>
                     <CardHeader><CardTitle>{t::DEVICES}</CardTitle></CardHeader>
                     <CardBody>
-                        <table class="pf-v6-c-table pf-m-compact pf-m-grid-md condition-devices" role="grid">
-                            <thead class="pf-v6-c-table__thead">
-                                <tr class="pf-v6-c-table__tr" role="row">
-                                    {head(Column::Name, t::COL_ROUTER)}
-                                    {head(Column::Version, t::COL_VERSION)}
-                                    {head(Column::Uptime, t::COL_UPTIME)}
-                                    {head(Column::Cpu, t::COL_CPU)}
-                                    {head(Column::Memory, t::COL_MEMORY)}
-                                    {head(Column::Disk, t::COL_DISK)}
-                                    <th class="pf-v6-c-table__th" role="columnheader" scope="col">{t::COL_HEALTH}</th>
-                                </tr>
-                            </thead>
-                            <tbody class="pf-v6-c-table__tbody" role="rowgroup">
-                                { for devices.into_iter().map(view_device) }
-                            </tbody>
-                        </table>
+                        <ComposableTable mode={TableMode::Compact} grid={TableGridMode::Medium}>
+                            <TableHeader<Column> hide_actions=true>
+                                {column(Column::Name, t::COL_ROUTER)}
+                                {column(Column::Version, t::COL_VERSION)}
+                                {column(Column::Uptime, t::COL_UPTIME)}
+                                {column(Column::Cpu, t::COL_CPU)}
+                                {column(Column::Memory, t::COL_MEMORY)}
+                                {column(Column::Disk, t::COL_DISK)}
+                                <TableColumn<Column> index={Column::Health} label={t::COL_HEALTH.to_string()}/>
+                            </TableHeader<Column>>
+                            <TableBody>{ for devices.into_iter().map(view_device) }</TableBody>
+                        </ComposableTable>
                     </CardBody>
                 </Card>
             </>
-        }
-    }
-
-    /// A sortable column's head (PatternFly's sort button and indicator).
-    fn sort_head(&self, ctx: &Context<Self>, column: Column, label: &'static str) -> Html {
-        let (current, ascending) = self.sort;
-        let selected = current == column;
-        let class = classes!(
-            "pf-v6-c-table__th",
-            "pf-v6-c-table__sort",
-            "pf-m-nowrap",
-            selected.then_some("pf-m-selected")
-        );
-        let icon = match (selected, ascending) {
-            (false, _) => Icon::ArrowsAltV,
-            (true, true) => Icon::LongArrowAltUp,
-            (true, false) => Icon::LongArrowAltDown,
-        };
-        let sort = match (selected, ascending) {
-            (true, true) => "ascending",
-            (true, false) => "descending",
-            (false, _) => "none",
-        };
-        html! {
-            <th {class} role="columnheader" aria-sort={sort} scope="col">
-                <button class="pf-v6-c-table__button" type="button"
-                    onclick={ctx.link().callback(move |_| ConditionMsg::Sort(column))}>
-                    <div class="pf-v6-c-table__button-content">
-                        <span class="pf-v6-c-table__text">{label}</span>
-                        <span class="pf-v6-c-table__sort-indicator">{icon}</span>
-                    </div>
-                </button>
-            </th>
         }
     }
 }
@@ -217,6 +185,7 @@ fn compare(column: Column, a: &MapNodeDetails, b: &MapNodeDetails) -> std::cmp::
         Column::Cpu => ra.cpu_load.cmp(&rb.cpu_load),
         Column::Memory => memory_share(ra).total_cmp(&memory_share(rb)),
         Column::Disk => ra.free_hdd_space.0.cmp(&rb.free_hdd_space.0),
+        Column::Health => Ordering::Equal,
     };
     order.then(by_name)
 }
@@ -243,18 +212,21 @@ fn port(interface: &InterfaceRef) -> String {
     format!("{} {}", interface.device.name, interface.name)
 }
 
-/// How urgent a finding is, as PatternFly's status colour.
+/// How urgent a finding is, as a class marking its row in PatternFly's status colour
+/// (`local.css`).
 fn status(kind: ConditionKind) -> &'static str {
     match kind {
-        ConditionKind::Unreachable | ConditionKind::LinkDown | ConditionKind::NoDefaultRoute => {
-            "danger"
-        }
-        ConditionKind::SignalBad => "danger",
+        ConditionKind::Unreachable
+        | ConditionKind::LinkDown
+        | ConditionKind::NoDefaultRoute
+        | ConditionKind::SignalBad => "condition-danger",
         ConditionKind::LinkIpv6Down
         | ConditionKind::UplinkLoss
         | ConditionKind::SignalWeak
-        | ConditionKind::PoeMismatch => "warning",
-        ConditionKind::Rebooted | ConditionKind::PoeNoLoad | ConditionKind::Other => "info",
+        | ConditionKind::PoeMismatch => "condition-warning",
+        ConditionKind::Rebooted | ConditionKind::PoeNoLoad | ConditionKind::Other => {
+            "condition-info"
+        }
     }
 }
 
@@ -310,15 +282,13 @@ fn view_finding(finding: &ConditionFinding) -> Html {
         ),
         _ => t::UNKNOWN.to_string(),
     };
-    let style = format!(
-        "border-left: 4px solid var(--pf-t--global--color--status--{}--default)",
-        status(finding.kind)
-    );
     html! {
-        <tr class="pf-v6-c-table__tr">
-            <td class="pf-v6-c-table__td" {style}>{device_link(&finding.device)}</td>
-            <td class="pf-v6-c-table__td">{text}</td>
-        </tr>
+        <TableRow>
+            <TableData class={status(finding.kind)}>
+                {device_link(&finding.device)}
+            </TableData>
+            <TableData>{text}</TableData>
+        </TableRow>
     }
 }
 
@@ -329,7 +299,8 @@ fn view_device(node: &MapNodeDetails) -> Html {
         .map(|h| map::health_row(&h.name, &h.value, h.unit.as_deref()))
         .collect::<Vec<_>>()
         .join(", ");
-    let cell = |label: &'static str, value: Html| html!(<td class="pf-v6-c-table__td" role="cell" data-label={label}>{value}</td>);
+    let cell =
+        |label: &'static str, value: Html| html!(<TableData data_label={label}>{value}</TableData>);
     let scarce = |text: String, scarce: bool| match scarce {
         true => html!(<Label compact=true color={Color::Orange} label={text}/>),
         false => html!({ text }),
@@ -354,10 +325,10 @@ fn view_device(node: &MapNodeDetails) -> Html {
         </>},
     };
     html! {
-        <tr class="pf-v6-c-table__tr" role="row">
-            <td class="pf-v6-c-table__td" role="cell" data-label={t::COL_ROUTER}>{device_link(&node.device)}</td>
+        <TableRow>
+            {cell(t::COL_ROUTER, device_link(&node.device))}
             {resources}
             {cell(t::COL_HEALTH, html!({ health }))}
-        </tr>
+        </TableRow>
     }
 }

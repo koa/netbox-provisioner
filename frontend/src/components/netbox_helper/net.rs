@@ -14,7 +14,7 @@ use crate::{
     },
 };
 use cynic::QueryBuilder;
-use patternfly_yew::prelude::{Form, FormGroup, Spinner, SpinnerSize, TextInput};
+use patternfly_yew::prelude::{Checkbox, Form, FormGroup, Spinner, SpinnerSize, TextInput};
 use yew::{Context, Html, html, html::Scope, platform::spawn_local};
 
 pub enum NetMsg {
@@ -209,25 +209,13 @@ impl NetboxHelper {
                     />
                 </FormGroup>
                 <FormGroup>
-                    <label class="net-dhcp">
-                        <input
-                            type="checkbox"
-                            checked={dhcp}
-                            onchange={ctx.link().callback(move |_| NetMsg::Dhcp(!dhcp))}
-                        />
-                        {" "}{t::DHCP_SERVER}
-                    </label>
+                    <Checkbox checked={dhcp} label={t::DHCP_SERVER}
+                        onchange={ctx.link().callback(move |_| NetMsg::Dhcp(!dhcp))}/>
                 </FormGroup>
                 if range_possible {
                     <FormGroup>
-                        <label class="net-dhcp">
-                            <input
-                                type="checkbox"
-                                checked={range}
-                                onchange={ctx.link().callback(move |_| NetMsg::Range(!range))}
-                            />
-                            {" "}{t::DHCP_RANGE}
-                        </label>
+                        <Checkbox checked={range} label={t::DHCP_RANGE}
+                            onchange={ctx.link().callback(move |_| NetMsg::Range(!range))}/>
                     </FormGroup>
                     if range {
                         <FormGroup label={t::DHCP_RANGE_FIRST}>

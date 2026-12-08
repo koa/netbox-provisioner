@@ -802,7 +802,10 @@ of the areas (sites, network map, condition, updates, residents) and the user's 
 (`components/frame/masthead.rs`), and above every page `PageHead` with the route alone, which
 picks the head, its title, ▾ to the siblings (`components/frame/switch.rs`) and tabs (a device's
 tabs are routes, `DeviceView`) and reads what else it shows itself; no breadcrumb (`docs/ui.md`; page layout and `PopupMenu` taken
-from the cable-editor). Selects use `widgets::popup::Select` on `PopupMenu`, not patternfly-yew's
+from the cable-editor). Tables are patternfly-yew's `ComposableTable` with `TableRow`/`TableData`
+(`data_label` for the grid mode on a phone; `widgets::table::plain_head` for a head that doesn't
+sort, `TableHeader` with `onsort` for one that does), checkboxes its `Checkbox`, no PatternFly
+markup by hand where patternfly-yew has the component. Selects use `widgets::popup::Select` on `PopupMenu`, not patternfly-yew's
 `SimpleSelect`, whose fixed-position
 popper left the end of a long list out of reach. Devices are
 reached directly, or, with `management_proxy` set, all through one device's `/ip socks` (SOCKS5

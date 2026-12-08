@@ -192,16 +192,6 @@ body {
 
 table.bootstrap-candidates {
     margin: 0.5em 0;
-    border-collapse: collapse;
-
-    & th, & td {
-        padding: 0.25em 1em 0.25em 0;
-        text-align: left;
-        vertical-align: middle;
-    }
-    & tbody tr {
-        border-top: 1px solid var(--pf-t--global--border--color--default, #d2d2d2);
-    }
 }
 
 div.bootstrap-manual {
@@ -750,11 +740,8 @@ ul.rollout-sites {
 table.rollout-plan {
     margin-top: 1em;
 }
-table.rollout-plan th,
 table.rollout-plan td {
     vertical-align: top;
-    padding: 0.2em 1em 0.2em 0;
-    text-align: left;
 }
 table.rollout-plan .pf-v6-c-button.pf-m-link {
     padding: 0;
@@ -806,8 +793,7 @@ div.diff-fields table {
     margin-bottom: 1em;
 }
 /* an entry's head above its fields */
-div.diff-fields tr.diff-entry th {
-    font-weight: normal;
+div.diff-fields tr.diff-entry td {
     padding-top: var(--pf-t--global--spacer--md);
 }
 div.diff-fields td code {
@@ -1022,4 +1008,18 @@ dl.site-diff > dd > .pf-v6-c-button {
 .condition-page td:first-child {
     white-space: nowrap;
     width: 1%;
+}
+.condition-danger,
+.condition-warning,
+.condition-info {
+    border-left: 4px solid var(--condition-status);
+}
+.condition-danger {
+    --condition-status: var(--pf-t--global--color--status--danger--default);
+}
+.condition-warning {
+    --condition-status: var(--pf-t--global--color--status--warning--default);
+}
+.condition-info {
+    --condition-status: var(--pf-t--global--color--status--info--default);
 }

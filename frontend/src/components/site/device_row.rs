@@ -13,7 +13,7 @@ use crate::{
     i18n::{self, site_devices as t},
 };
 use cynic::QueryBuilder;
-use patternfly_yew::prelude::{Color, Label, Spinner, SpinnerSize};
+use patternfly_yew::prelude::{Color, Label, Spinner, SpinnerSize, TableData, TableRow};
 use std::net::IpAddr;
 use yew::{Component, Context, Html, Properties, html, platform::spawn_local};
 
@@ -130,16 +130,18 @@ impl Component for DeviceEntryRow {
         };
         let serial = serial.or_else(|| device.serial.as_deref().map(str::to_string));
         html! {
-            <tr class="pf-v6-c-table__tr" role="row">
-                <td class="pf-v6-c-table__td" role="cell" data-label={t::NAME}>
+            <TableRow>
+                <TableData data_label={t::NAME}>
                     <DeviceLink site={Some(device.site)} id={device.id} name={device.name.to_string()}/>
-                </td>
-                <td class="pf-v6-c-table__td" role="cell" data-label={t::ADDRESS}>{address}</td>
-                <td class="pf-v6-c-table__td" role="cell" data-label={t::REACHED}>{reached}</td>
-                <td class="pf-v6-c-table__td" role="cell" data-label={t::BOARD}>{board.unwrap_or_default()}</td>
-                <td class="pf-v6-c-table__td" role="cell" data-label={t::SERIAL}>{serial.unwrap_or_default()}</td>
-                <td class="pf-v6-c-table__td" role="cell" data-label={t::FINDINGS}>{device.findings.clone().unwrap_or_default()}</td>
-            </tr>
+                </TableData>
+                <TableData data_label={t::ADDRESS}>{address}</TableData>
+                <TableData data_label={t::REACHED}>{reached}</TableData>
+                <TableData data_label={t::BOARD}>{board.unwrap_or_default()}</TableData>
+                <TableData data_label={t::SERIAL}>{serial.unwrap_or_default()}</TableData>
+                <TableData data_label={t::FINDINGS}>
+                    {device.findings.clone().unwrap_or_default()}
+                </TableData>
+            </TableRow>
         }
     }
 

@@ -6,6 +6,7 @@ use crate::{
         site::device_row::{DeviceEntryRow, DeviceRow},
         site::neighbor_check::NeighborCheck,
         site::site_diff::SiteDiff,
+        widgets::table::plain_head,
     },
     error::FrontendError,
     graphql::{
@@ -15,7 +16,10 @@ use crate::{
     i18n::site_devices as t,
 };
 use cynic::SubscriptionBuilder;
-use patternfly_yew::prelude::{Card, CardBody, CardHeader, CardTitle, Spinner};
+use patternfly_yew::prelude::{
+    Card, CardBody, CardHeader, CardTitle, ComposableTable, Spinner, TableBody, TableGridMode,
+    TableMode,
+};
 use std::{net::IpAddr, str::FromStr};
 use yew::{Component, Context, Html, Properties, html};
 pub mod device;
@@ -109,23 +113,14 @@ impl Component for Devices {
         let data = match &self.state {
             DeviceState::Loading => html! {<Spinner/>},
             DeviceState::Data(rows) => html! {
-                <table class="pf-v6-c-table pf-m-grid-md pf-m-compact" role="grid">
-                    <thead class="pf-v6-c-table__thead">
-                        <tr class="pf-v6-c-table__tr" role="row">
-                            <th class="pf-v6-c-table__th" role="columnheader" scope="col">{t::NAME}</th>
-                            <th class="pf-v6-c-table__th" role="columnheader" scope="col">{t::ADDRESS}</th>
-                            <th class="pf-v6-c-table__th" role="columnheader" scope="col">{t::REACHED}</th>
-                            <th class="pf-v6-c-table__th" role="columnheader" scope="col">{t::BOARD}</th>
-                            <th class="pf-v6-c-table__th" role="columnheader" scope="col">{t::SERIAL}</th>
-                            <th class="pf-v6-c-table__th" role="columnheader" scope="col">{t::FINDINGS}</th>
-                        </tr>
-                    </thead>
-                    <tbody class="pf-v6-c-table__tbody" role="rowgroup">
+                <ComposableTable mode={TableMode::Compact} grid={TableGridMode::Medium}>
+                    {plain_head(&[t::NAME, t::ADDRESS, t::REACHED, t::BOARD, t::SERIAL, t::FINDINGS])}
+                    <TableBody>
                         { for rows.iter().map(|row| html! {
                             <DeviceEntryRow key={row.id} device={row.clone()}/>
                         }) }
-                    </tbody>
-                </table>
+                    </TableBody>
+                </ComposableTable>
             },
         };
         html! {

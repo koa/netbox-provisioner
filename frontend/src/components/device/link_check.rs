@@ -6,6 +6,7 @@
 //! the link's MTU that must not be fragmented. Asked on opening and on „Erneut prüfen“; nothing
 //! is written.
 use crate::{
+    components::widgets::table::plain_head,
     error::FrontendError,
     graphql::{
         authenticated::link_check::{LinkCheck, LinkCheckQuery, LinkCheckVariables},
@@ -16,7 +17,8 @@ use crate::{
 };
 use cynic::QueryBuilder;
 use patternfly_yew::prelude::{
-    Bullseye, Button, ButtonVariant, Modal, ModalVariant, Spinner, SpinnerSize, Title,
+    Bullseye, Button, ButtonVariant, ComposableTable, Level, Modal, ModalVariant, Spinner,
+    SpinnerSize, TableBody, TableData, TableMode, TableRow, Title,
 };
 use yew::{Callback, Component, Context, Html, Properties, html, platform::spawn_local};
 
@@ -127,16 +129,17 @@ fn checked(check: &LinkCheck) -> Html {
         let rate = end
             .rate_bits_per_second
             .map_or_else(|| t::NONE.to_string(), |rate| t::rate(rate.0));
-        let signal = end
-            .signal
-            .map_or_else(|| t::NONE.to_string(), |dbm| t::signal(dbm, end.signal_to_noise));
+        let signal = end.signal.map_or_else(
+            || t::NONE.to_string(),
+            |dbm| t::signal(dbm, end.signal_to_noise),
+        );
         html! {
-            <tr class="pf-v6-c-table__tr">
-                <td class="pf-v6-c-table__td">{format!("{} {}", end.port.device.name, end.port.name)}</td>
-                <td class="pf-v6-c-table__td">{link}</td>
-                <td class="pf-v6-c-table__td">{rate}</td>
-                <td class="pf-v6-c-table__td">{signal}</td>
-            </tr>
+            <TableRow>
+                <TableData>{format!("{} {}", end.port.device.name, end.port.name)}</TableData>
+                <TableData>{link}</TableData>
+                <TableData>{rate}</TableData>
+                <TableData>{signal}</TableData>
+            </TableRow>
         }
     });
     let pings = check.pings.iter().map(|ping| {
@@ -145,46 +148,36 @@ fn checked(check: &LinkCheck) -> Html {
             |rtt| t::round_trip(rtt, ping.max_rtt_ms),
         );
         html! {
-            <tr class="pf-v6-c-table__tr">
-                <td class="pf-v6-c-table__td">{format!("{} ({})", ping.to.name, ping.address)}</td>
-                <td class="pf-v6-c-table__td">{t::loss(ping.sent as u32, ping.received as u32)}</td>
-                <td class="pf-v6-c-table__td">{round_trip}</td>
-                <td class="pf-v6-c-table__td">{t::full_size(
+            <TableRow>
+                <TableData>{format!("{} ({})", ping.to.name, ping.address)}</TableData>
+                <TableData>{t::loss(ping.sent as u32, ping.received as u32)}</TableData>
+                <TableData>{round_trip}</TableData>
+                <TableData>{t::full_size(
                     ping.size as u32,
                     ping.full_size_sent as u32,
                     ping.full_size_received as u32,
                     ping.too_large,
-                )}</td>
-            </tr>
+                )}</TableData>
+            </TableRow>
         }
     });
     html! {<>
-        <Title level={patternfly_yew::prelude::Level::H3}>{t::ENDS}</Title>
+        <Title level={Level::H3}>{t::ENDS}</Title>
         <div class="link-check-table">
-            <table class="pf-v6-c-table pf-m-compact">
-                <thead class="pf-v6-c-table__thead"><tr class="pf-v6-c-table__tr">
-                    <th class="pf-v6-c-table__th">{t::PORT}</th>
-                    <th class="pf-v6-c-table__th">{t::LINK}</th>
-                    <th class="pf-v6-c-table__th">{t::RATE}</th>
-                    <th class="pf-v6-c-table__th">{t::SIGNAL}</th>
-                </tr></thead>
-                <tbody class="pf-v6-c-table__tbody">{ for ends }</tbody>
-            </table>
+            <ComposableTable mode={TableMode::Compact}>
+                {plain_head(&[t::PORT, t::LINK, t::RATE, t::SIGNAL])}
+                <TableBody>{ for ends }</TableBody>
+            </ComposableTable>
         </div>
-        <Title level={patternfly_yew::prelude::Level::H3}>{t::PINGS}</Title>
+        <Title level={Level::H3}>{t::PINGS}</Title>
         if check.pings.is_empty() {
             <p>{t::NO_PINGS}</p>
         } else {
             <div class="link-check-table">
-                <table class="pf-v6-c-table pf-m-compact">
-                    <thead class="pf-v6-c-table__thead"><tr class="pf-v6-c-table__tr">
-                        <th class="pf-v6-c-table__th">{t::TO}</th>
-                        <th class="pf-v6-c-table__th">{t::LOSS}</th>
-                        <th class="pf-v6-c-table__th">{t::ROUND_TRIP}</th>
-                        <th class="pf-v6-c-table__th">{t::FULL_SIZE}</th>
-                    </tr></thead>
-                    <tbody class="pf-v6-c-table__tbody">{ for pings }</tbody>
-                </table>
+                <ComposableTable mode={TableMode::Compact}>
+                    {plain_head(&[t::TO, t::LOSS, t::ROUND_TRIP, t::FULL_SIZE])}
+                    <TableBody>{ for pings }</TableBody>
+                </ComposableTable>
             </div>
         }
     </>}

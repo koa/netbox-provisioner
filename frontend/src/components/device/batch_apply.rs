@@ -19,8 +19,8 @@ use crate::{
 };
 use cynic::{MutationBuilder, QueryBuilder};
 use patternfly_yew::prelude::{
-    Alert, AlertType, Button, ButtonVariant, Card, CardBody, CardHeader, CardTitle, Spinner,
-    SpinnerSize,
+    Alert, AlertType, Button, ButtonVariant, Card, CardBody, CardHeader, CardTitle, Checkbox,
+    Spinner, SpinnerSize,
 };
 use std::collections::{BTreeSet, HashMap};
 use yew::{
@@ -288,22 +288,19 @@ impl BatchApply {
             />
         };
         let planned = picked.then(|| self.planned_view(id));
+        let label = html! {<>
+            {name}
+            if let Some(site) = site {
+                {" "}<span class="batch-site">{format!("({})", site.name)}</span>
+            }
+            if candidate.partner {
+                {" "}<span class="batch-partner">{t::PARTNER}</span>
+            }
+        </>};
         html! {
             <li>
-                <label>
-                    <input
-                        type="checkbox"
-                        checked={picked}
-                        onchange={ctx.link().callback(move |_| BatchMessage::Toggle(id))}
-                    />
-                    {" "}{name}
-                    if let Some(site) = site {
-                        {" "}<span class="batch-site">{format!("({})", site.name)}</span>
-                    }
-                    if candidate.partner {
-                        {" "}<span class="batch-partner">{t::PARTNER}</span>
-                    }
-                </label>
+                <Checkbox checked={picked} {label}
+                    onchange={ctx.link().callback(move |_| BatchMessage::Toggle(id))}/>
                 {planned}
             </li>
         }
