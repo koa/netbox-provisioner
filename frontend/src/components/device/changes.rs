@@ -56,6 +56,9 @@ pub struct ChangesProps {
     pub cfg: Option<GeneratedCfg>,
     /// why it couldn't be reached
     pub access_problem: Option<Box<str>>,
+    /// why the generator made no configuration
+    #[prop_or_default]
+    pub generate_problem: Option<Box<str>>,
     /// it answered with another device's name: the button confirming it is this one
     #[prop_or_default]
     pub wrong_identity: Option<Box<str>>,
@@ -102,7 +105,7 @@ pub fn Changes(props: &ChangesProps) -> Html {
         </Alert>)
         }
         None => html!(<Alert inline=true title={t::NOT_GENERATED} r#type={AlertType::Warning}>
-            <p>{t::NOT_GENERATED_HINT}</p>
+            <p>{props.generate_problem.as_deref().unwrap_or(t::NOT_GENERATED_UNKNOWN)}</p>
         </Alert>),
         Some(_) if nothing_to_do => {
             html!(<Alert inline=true title={t::IN_LINE} r#type={AlertType::Success}/>)

@@ -163,7 +163,8 @@ pub fn confirm_identity_hint(identity: &str) -> String {
 pub const CONFIRM_IDENTITY: &str = "Ist das richtige Gerät";
 pub const UNREACHABLE_HINT: &str = "Mit einer anderen Adresse oder anderen Zugangsdaten versuchen:";
 pub const NOT_GENERATED: &str = "Keine Konfiguration erzeugt";
-pub const NOT_GENERATED_HINT: &str = "Der Fehler steht oben.";
+/// the generator failed without saying why (its error comes with the answer otherwise)
+pub const NOT_GENERATED_UNKNOWN: &str = "Der Provisioner hat keinen Grund mitgeteilt.";
 pub const IN_LINE: &str = "Gerät entspricht NetBox";
 pub const PREVIOUS_PASSWORD: &str = "Das Gerät hat noch das vorherige Passwort";
 pub const WWW_CERTIFICATE_NEEDED: &str = "WebFig über HTTPS braucht ein Zertifikat";

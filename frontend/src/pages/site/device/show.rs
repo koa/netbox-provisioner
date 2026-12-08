@@ -103,7 +103,10 @@ pub struct ShowDeviceData {
     access: Option<Reached>,
     /// why it couldn't be reached
     access_problem: Option<Box<str>>,
-    /// parts of it that couldn't be read (its newest RouterOS, its log), as lines in the head
+    /// why the generator made no configuration (`generateCfg` failed), in „Änderungen“
+    generate_problem: Option<Box<str>>,
+    /// parts of it that couldn't be read (its newest RouterOS, its log), as lines in the tab
+    /// „RouterOS“
     side_problems: Box<[Box<str>]>,
     /// it answered with another device's name (`WRONG_DEVICE`): the name, which an admin may
     /// confirm as this device's for now
@@ -522,6 +525,7 @@ impl ShowDevice {
                 {reachable}
                 cfg={data.access.as_ref().and_then(|reached| reached.cfg.clone())}
                 access_problem={data.access_problem.clone()}
+                generate_problem={data.generate_problem.clone()}
                 wrong_identity={data.wrong_identity.clone()}
                 on_confirm_identity={ctx.link().callback(ShowDeviceMessage::ConfirmIdentity)}
                 disabled={running}
@@ -691,6 +695,18 @@ fn overview_message(id: u32, response: Response<DeviceOverview>) -> ShowDeviceMe
                     ])
             })
         });
+        // the generator's error goes with „Änderungen“, where the configuration is missing
+        let (generate_errors, side_errors): (Vec<_>, Vec<_>) =
+            side_errors.into_iter().partition(|e| {
+                e.path
+                    .as_ref()
+                    .and_then(|path| path.get(3))
+                    .map(path_segment)
+                    == Some("generateCfg".to_string())
+            });
+        let generate_problem = generate_errors
+            .first()
+            .map(|e| ServerProblem::of(e).text().into_boxed_str());
         let side_problems = side_errors
             .iter()
             .map(|e| ServerProblem::of(e).text().into_boxed_str())
@@ -728,6 +744,7 @@ fn overview_message(id: u32, response: Response<DeviceOverview>) -> ShowDeviceMe
             .map(|mut d| ShowDeviceData {
                 configured_name: d.name.into_boxed_str(),
                 access_problem,
+                generate_problem,
                 side_problems,
                 wrong_identity,
                 routeros: d.access.as_mut().and_then(|a| a.routeros.take()),
