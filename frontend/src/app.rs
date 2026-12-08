@@ -202,6 +202,7 @@ fn content(route: AppRoute) -> Html {
         AppRoute::Condition => html! {<ConditionPage/>},
         AppRoute::Rollout => html! {<Rollout/>},
         AppRoute::Residents => html! {<ResidentsPage support=true/>},
+        AppRoute::Resident { id } => html! {<ResidentsPage support=true picked={Some(id)}/>},
         AppRoute::Site { id, view } => site_content(view, id),
         AppRoute::NotFound => html! {<h1>{i18n::pages::NOT_FOUND}</h1>},
     };

@@ -10,13 +10,14 @@ use crate::{
     graphql::{
         authenticated::list_devices::{ListSites, Site},
         request,
+        resident::residents::{Resident, Residents},
     },
-    i18n::menu as t,
+    i18n::{menu as t, network_map as map, resident},
     routes::{AppRoute, SiteView},
 };
-use cynic::SubscriptionBuilder;
+use cynic::{QueryBuilder, SubscriptionBuilder};
 use patternfly_yew::prelude::{
-    Button, ButtonVariant, Card, CardBody, Icon, Level, MenuToggleVariant, Title,
+    Button, ButtonVariant, Card, CardBody, Color, Icon, Label, Level, MenuToggleVariant, Title,
 };
 use yew::{Component, Context, Html, Properties, html, platform::spawn_local};
 use yew_nested_router::{components::Link, prelude::RouterContext};
@@ -116,6 +117,9 @@ impl Component for SiteHead {
                             <RouteButton {to} label={other_label}/>
                         </div>
                     </div>
+                    if props.map {
+                        <div class="page-facts"><span>{map::INTRO}</span></div>
+                    }
                 </CardBody>
             </Card>
         }
@@ -263,5 +267,76 @@ impl Component for DeviceSite {
             view: SiteView::Devices,
         };
         html!(<Link<AppRoute> {to}>{site.name.clone()}</Link<AppRoute>>)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Properties)]
+pub struct ResidentHeadProps {
+    /// the resident shown (`/resident/<owner>`)
+    #[prop_or_default]
+    pub id: Option<u32>,
+}
+
+/// The head of the residents' support view: the resident's name with ▾ to the others, and that
+/// it is the support view.
+pub struct ResidentHead {
+    residents: Option<Result<Vec<Resident>, FrontendError>>,
+}
+
+impl Component for ResidentHead {
+    type Message = Result<Vec<Resident>, FrontendError>;
+    type Properties = ResidentHeadProps;
+
+    fn create(ctx: &Context<Self>) -> Self {
+        let scope = ctx.link().clone();
+        spawn_local(async move {
+            let residents = request(scope.clone(), Residents::build(()))
+                .await
+                .map(|data| data.residents);
+            scope.send_message(residents);
+        });
+        Self { residents: None }
+    }
+
+    fn update(&mut self, _ctx: &Context<Self>, residents: Self::Message) -> bool {
+        self.residents = Some(residents);
+        true
+    }
+
+    fn view(&self, ctx: &Context<Self>) -> Html {
+        let id = ctx.props().id;
+        let residents = match &self.residents {
+            Some(Ok(residents)) => residents.as_slice(),
+            Some(Err(error)) => return error.to_html(),
+            None => &[],
+        };
+        let title = residents
+            .iter()
+            .find(|resident| Some(resident.id as u32) == id)
+            .map_or(t::RESIDENTS.to_string(), |resident| resident.name.clone());
+        let entries = residents.iter().map(|resident| {
+            html! {
+                <MenuLinkItem key={resident.id} to={AppRoute::Resident { id: resident.id as u32 }}>
+                    {resident.name.clone()}
+                </MenuLinkItem>
+            }
+        });
+        html! {
+            <Card class="page-head">
+                <CardBody>
+                    <div class="page-head-top">
+                        <div class="page-title">
+                            <Title level={Level::H1}>{title}</Title>
+                            <PopupMenu variant={MenuToggleVariant::Plain} icon={html!(Icon::AngleDown)}
+                                aria_label={resident::PICK_RESIDENT}>
+                                <MenuGroup>{for entries}</MenuGroup>
+                            </PopupMenu>
+                        </div>
+                        <Label label={resident::SUPPORT_LABEL} color={Color::Orange}/>
+                    </div>
+                    <div class="page-facts"><span>{resident::SUPPORT_HINT}</span></div>
+                </CardBody>
+            </Card>
+        }
     }
 }

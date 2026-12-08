@@ -24,6 +24,9 @@ use yew_oauth2::{components::context::Agent, context::OAuth2Context, openid::Cli
 pub fn AppMasthead() -> Html {
     let sites =
         Callback::from(|route: AppRoute| matches!(route, AppRoute::Sites | AppRoute::Site { .. }));
+    let residents = Callback::from(|route: AppRoute| {
+        matches!(route, AppRoute::Residents | AppRoute::Resident { .. })
+    });
     html! {
         <header class="pf-v6-c-masthead">
             <div class="pf-v6-c-masthead__main">
@@ -52,7 +55,7 @@ pub fn AppMasthead() -> Html {
                                         <NavRouterItem<AppRoute> to={AppRoute::Rollout}>
                                             {t::ROLLOUT}
                                         </NavRouterItem<AppRoute>>
-                                        <NavRouterItem<AppRoute> to={AppRoute::Residents}>
+                                        <NavRouterItem<AppRoute> to={AppRoute::Residents} predicate={residents}>
                                             {t::RESIDENTS}
                                         </NavRouterItem<AppRoute>>
                                     </ul>

@@ -5,8 +5,8 @@
 use yew_nested_router::Target;
 
 /// `/sites`, `/network-map` (every site), `/condition` (what to check or maintain), `/rollout`
-/// (updates across sites), `/residents` (the
-/// admins' support view of a resident), `/site/<site>`
+/// (updates across sites), `/residents` and `/resident/<owner>` (the admins' support view of a
+/// resident), `/site/<site>`
 /// (its devices), `/site/<site>/map`, `/site/<site>/device/<device>/show` and its other tabs
 /// (`interfaces`, `routeros`, `history`)
 #[derive(Debug, Clone, Default, PartialEq, Eq, Target)]
@@ -19,6 +19,10 @@ pub enum AppRoute {
     Condition,
     Rollout,
     Residents,
+    /// the support view of one resident (`/resident/<owner>`)
+    Resident {
+        id: u32,
+    },
     Site {
         id: u32,
         #[target(nested)]

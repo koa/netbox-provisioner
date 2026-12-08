@@ -8,9 +8,12 @@
 use crate::{
     components::{
         device::head::DeviceHead,
-        frame::{condition_head::ConditionHead, switch::SiteHead},
+        frame::{
+            condition_head::ConditionHead,
+            switch::{ResidentHead, SiteHead},
+        },
     },
-    i18n::menu as t,
+    i18n::{menu as t, network_map as map, rollout},
     routes::{AppRoute, SiteView},
 };
 use patternfly_yew::prelude::{Card, CardBody, Color, Label, Level, Title};
@@ -26,10 +29,15 @@ pub struct PageHeadProps {
 pub fn PageHead(props: &PageHeadProps) -> Html {
     match &props.route {
         AppRoute::Sites => html!(<HeadCard title={t::SITES}/>),
-        AppRoute::NetworkMap => html!(<HeadCard title={t::ALL_SITES_MAP}/>),
+        AppRoute::NetworkMap => html! {
+            <HeadCard title={t::ALL_SITES_MAP} facts={html!(<span>{map::INTRO_ALL}</span>)}/>
+        },
         AppRoute::Condition => html!(<ConditionHead/>),
-        AppRoute::Rollout => html!(<HeadCard title={t::ROLLOUT}/>),
-        AppRoute::Residents => html!(<HeadCard title={t::RESIDENTS}/>),
+        AppRoute::Rollout => html! {
+            <HeadCard title={t::ROLLOUT} facts={html!(<span>{rollout::INTRO}</span>)}/>
+        },
+        AppRoute::Residents => html!(<ResidentHead/>),
+        AppRoute::Resident { id } => html!(<ResidentHead id={Some(*id)}/>),
         AppRoute::Site {
             id,
             view: SiteView::Devices,

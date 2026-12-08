@@ -40,9 +40,7 @@ use crate::{
 };
 use cynic::{MutationBuilder, QueryBuilder};
 use layout::*;
-use patternfly_yew::prelude::{
-    Button, ButtonVariant, Card, CardBody, CardHeader, CardTitle, Spinner, SpinnerSize,
-};
+use patternfly_yew::prelude::{Button, ButtonVariant, Card, CardBody, Spinner, SpinnerSize};
 use std::{
     cell::Cell,
     collections::{HashMap, HashSet},
@@ -376,16 +374,10 @@ impl Component for NetworkMap {
                 }
             }
         };
-        let intro = if ctx.props().site.is_some() {
-            t::INTRO
-        } else {
-            t::INTRO_ALL
-        };
+        // its title and what it shows are in the page's head (`PageHead`)
         html! {
             <Card>
-                <CardHeader><CardTitle>{t::TITLE}</CardTitle></CardHeader>
                 <CardBody>
-                    <p>{intro}</p>
                     {error}
                     {body}
                 </CardBody>

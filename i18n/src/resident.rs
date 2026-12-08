@@ -375,7 +375,9 @@ pub const DONE: &str = "Fertig";
 pub const SUPPORT_TITLE: &str = "Anwohner";
 pub const SUPPORT_HINT: &str =
     "Support-Ansicht: Du siehst das Netz so, wie es dieser Anwohner sieht.";
-pub const PICK_RESIDENT: &str = "Anwohner";
+pub const PICK_RESIDENT: &str = "Anderer Anwohner";
+/// the label beside the resident's name in the support view's head
+pub const SUPPORT_LABEL: &str = "Support-Ansicht";
 pub const NO_RESIDENTS: &str = "NetBox nennt keinen Owner an einem Gerät, Port oder VLAN.";
 
 pub const NO_CHANGES: &str = "Noch keine gespeicherten Änderungen.";

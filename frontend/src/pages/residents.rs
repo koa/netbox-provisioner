@@ -1,49 +1,39 @@
 //! Scope: The residents' page: a resident's own network, or for an admin the support view of a
 //! chosen resident (`/residents`); not the view itself (`components::resident`).
 use crate::{
-    components::{resident::ResidentView, widgets::popup::Select},
+    components::resident::ResidentView,
     error::FrontendError,
     graphql::{
         request,
         resident::residents::{Resident, Residents},
     },
+    routes::AppRoute,
 };
 use cynic::QueryBuilder;
 use i18n::resident as t;
-use patternfly_yew::prelude::{Alert, AlertType, Content, Level, Spinner, Title};
-use std::fmt::{Display, Formatter};
+use patternfly_yew::prelude::{Content, Level, Spinner, Title};
 use yew::{Component, Context, Html, Properties, html, platform::spawn_local};
+use yew_nested_router::prelude::RouterContext;
 
 #[derive(Debug, Clone, PartialEq, Properties)]
 pub struct ResidentsPageProps {
     /// the admins' support view: one resident to pick; else the resident's own page
     #[prop_or_default]
     pub support: bool,
+    /// the resident the support view shows (`/resident/<owner>`); without, the first one, as
+    /// its route
+    #[prop_or_default]
+    pub picked: Option<u32>,
 }
 
 pub struct ResidentsPage {
     residents: Option<Result<Vec<Resident>, FrontendError>>,
-    /// the support view's pick
-    picked: Option<i32>,
 }
 
 pub enum ResidentsMsg {
     Residents(Result<Vec<Resident>, FrontendError>),
-    Pick(i32),
     /// a change is saved: load the residents again
     Reload,
-}
-
-/// A resident as an entry of the support view's select.
-#[derive(Debug, Clone, PartialEq)]
-struct Pick {
-    id: i32,
-    name: String,
-}
-impl Display for Pick {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.name)
-    }
 }
 
 impl Component for ResidentsPage {
@@ -51,25 +41,31 @@ impl Component for ResidentsPage {
     type Properties = ResidentsPageProps;
 
     fn create(_ctx: &Context<Self>) -> Self {
-        Self {
-            residents: None,
-            picked: None,
-        }
+        Self { residents: None }
     }
 
     fn update(&mut self, ctx: &Context<Self>, msg: Self::Message) -> bool {
         match msg {
             ResidentsMsg::Residents(residents) => {
-                if self.picked.is_none() {
-                    self.picked = residents
-                        .as_ref()
-                        .ok()
-                        .and_then(|residents| residents.first())
-                        .map(|resident| resident.id);
+                // the support view without a pick shows the first resident, as its route: the
+                // head names it then
+                let first = residents
+                    .as_ref()
+                    .ok()
+                    .and_then(|residents| residents.first())
+                    .map(|resident| resident.id as u32);
+                let props = ctx.props();
+                if props.support
+                    && props.picked.is_none()
+                    && let Some(first) = first
+                    && let Some((router, _)) = ctx
+                        .link()
+                        .context::<RouterContext<AppRoute>>(Default::default())
+                {
+                    router.push(AppRoute::Resident { id: first });
                 }
                 self.residents = Some(residents);
             }
-            ResidentsMsg::Pick(id) => self.picked = Some(id),
             ResidentsMsg::Reload => {
                 load(ctx);
                 return false;
@@ -110,40 +106,20 @@ fn load(ctx: &Context<ResidentsPage>) {
 }
 
 impl ResidentsPage {
+    /// The resident picked (the head has the pick, `components::frame::switch::ResidentHead`).
     fn support(&self, ctx: &Context<Self>, residents: &[Resident]) -> Html {
         if residents.is_empty() {
             return html!(<Content><p>{t::NO_RESIDENTS}</p></Content>);
         }
-        let entries: Vec<Pick> = residents
-            .iter()
-            .map(|resident| Pick {
-                id: resident.id,
-                name: resident.name.clone(),
-            })
-            .collect();
-        let selected = entries
-            .iter()
-            .find(|entry| Some(entry.id) == self.picked)
-            .cloned();
-        let onselect = ctx
-            .link()
-            .callback(|pick: Pick| ResidentsMsg::Pick(pick.id));
+        let picked = ctx.props().picked;
         let view = residents
             .iter()
-            .find(|resident| Some(resident.id) == self.picked)
+            .find(|resident| Some(resident.id as u32) == picked)
             .map(|resident| {
                 let on_saved = ctx.link().callback(|()| ResidentsMsg::Reload);
                 html!(<ResidentView key={resident.id} resident={resident.clone()} {on_saved}/>)
             });
-        html! {
-            <div class="resident-page">
-                <Title level={Level::H1}>{t::SUPPORT_TITLE}</Title>
-                <Alert inline=true r#type={AlertType::Warning} title={t::SUPPORT_HINT}>
-                    <Select<Pick> placeholder={t::PICK_RESIDENT} {entries} {selected} {onselect}/>
-                </Alert>
-                {view}
-            </div>
-        }
+        html!(<div class="resident-page">{view}</div>)
     }
 }
 

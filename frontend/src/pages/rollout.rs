@@ -314,11 +314,11 @@ impl Component for Rollout {
             (None, Plan::Failed(error)) => error.to_html(),
             (None, Plan::Done(plan)) => self.plan_view(ctx, plan),
         };
-        html! {
+        // the title and what the page does are in its head (`PageHead`)
+        html! {<div class="card-stack">
             <Card>
-                <CardHeader><CardTitle>{t::TITLE}</CardTitle></CardHeader>
+                <CardHeader><CardTitle>{t::CHOICE}</CardTitle></CardHeader>
                 <CardBody>
-                    <p>{t::INTRO}</p>
                     <h3>{t::SITES}</h3>
                     {sites}
                     <h3>{t::CHANNEL}</h3>
@@ -338,10 +338,12 @@ impl Component for Rollout {
                         }
                     </p>
                     {self.error.as_ref().map(FrontendError::to_html)}
-                    {below}
                 </CardBody>
             </Card>
-        }
+            if below != Html::default() {
+                <Card><CardBody>{below}</CardBody></Card>
+            }
+        </div>}
     }
 
     fn destroy(&mut self, _ctx: &Context<Self>) {

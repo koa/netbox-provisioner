@@ -81,4 +81,4 @@ geschlüsselt).
 | Geräteseite | umgesetzt 2026-12-08 (E44) |
 | Site-Seite und Sites | umgesetzt 2026-12-08 (E45); ohne die Zahlen-Kacheln, „Alle Geräte prüfen“ und „Nachbarn lesen“ bleiben Karten unter der Tabelle (ihre Ergebnisse stehen dort) |
 | Zustand | umgesetzt 2026-12-08 (E46): Kopf mit Befunden und „Neu lesen“, die Befunde, die Router als sortierbare Tabelle (RouterOS, läuft seit, CPU, RAM frei, Disk frei, Health; knapp markiert unter 10 MiB Disk oder 20 % RAM, zuerst nach freier Disk) |
-| Netzwerkkarte, Updates, Anwohner | offen (E46) |
+| Netzwerkkarte, Updates, Anwohner | umgesetzt 2026-12-08 (E46): Titel und Erklärung im Kopf; Updates mit der Auswahl als eigener Karte, Plan und Ausführung darunter; Anwohner als Route `/resident/<owner>` mit Name, ▾ und „Support-Ansicht“ im Kopf (ohne Wahl der erste). Offen: der Knoten der Karte im Drawer und ihre Werkzeuge im Kopf (sie hängen an der Anordnung im Browser und am gezeichneten SVG), die Schritte von Updates als ProgressStepper |
