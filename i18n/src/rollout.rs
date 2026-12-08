@@ -1,7 +1,9 @@
 //! Scope: The texts of the rollout page; nothing else.
 pub const TITLE: &str = "Updates";
-/// the card choosing sites and channel
+/// the card choosing sites and channel, also the first step
 pub const CHOICE: &str = "Auswahl";
+/// the steps above the page: choosing, the plan, running it
+pub const STEPS: &[&str] = &[CHOICE, "Plan", "Ausführen"];
 pub const INTRO: &str = "Bringt die RouterOS-Geräte der gewählten Sites auf das neueste Release \
     eines Kanals, mit einem normalen Update pro Gerät: zuerst je ein Pilot pro Architektur, dann \
     von aussen nach innen. Ein Gerät startet erst neu, wenn keines, das nur über es erreichbar \

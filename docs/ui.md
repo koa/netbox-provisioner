@@ -75,7 +75,9 @@ geschlüsselt).
 - **Netzwerkkarte:** die Karte über die ganze Fläche, ein Klick auf einen Knoten zeigt ihn in einem
   Drawer mit dem Link zur Geräteseite, Export im ⋮.
 - **Zustand:** zuerst die Befunde, dann die Router als sortierbare Tabelle mit eigenen Spalten.
-- **Updates:** Auswahl, Plan als Tabelle in Update-Reihenfolge, Ausführen.
+- **Updates:** Auswahl, Plan als Tabelle in Update-Reihenfolge, Ausführen; die drei als
+  Schritte oben (`widgets::steps`, auch die Schritte eines Helfers: PatternFlys horizontaler
+  Stepper, auf dem Handy in einer Zeile).
 - **Anwohner:** die Wahl des Anwohners als Name mit ▾, „Support-Ansicht“ als Label.
 
 ## Stand

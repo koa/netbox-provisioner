@@ -10,7 +10,7 @@ use crate::{
     components::{
         device_link::DeviceLink,
         job::{JobView, reboots},
-        widgets::{popup::Select, table::plain_head},
+        widgets::{popup::Select, steps::Steps, table::plain_head},
     },
     error::{FrontendError, ServerProblem},
     graphql::{
@@ -310,6 +310,7 @@ impl Component for Rollout {
         };
         // the title and what the page does are in its head (`PageHead`)
         html! {<div class="card-stack">
+            <Card><CardBody>{self.steps()}</CardBody></Card>
             <Card>
                 <CardHeader><CardTitle>{t::CHOICE}</CardTitle></CardHeader>
                 <CardBody>
@@ -346,6 +347,24 @@ impl Component for Rollout {
 }
 
 impl Rollout {
+    /// Where the page stands: choosing, planning (or a plan to start), the rollout running or
+    /// over.
+    fn steps(&self) -> Html {
+        let (current, failed, done) = match (&self.job, &self.plan) {
+            (Some(job), _) => match job.state {
+                JobState::Running if !job.lost => (2, false, false),
+                JobState::Done => (2, false, true),
+                _ => (2, true, false),
+            },
+            (None, Plan::None) => (0, false, false),
+            (None, Plan::Planning) => (1, false, false),
+            (None, Plan::Failed(_)) => (1, true, false),
+            // the plan stands, starting it is next
+            (None, Plan::Done(_)) => (2, false, false),
+        };
+        html!(<Steps labels={t::STEPS} {current} {failed} {done}/>)
+    }
+
     /// Follows rollout job `id` from its first event on.
     fn follow(&mut self, ctx: &Context<Self>, id: i32) {
         self.stop_following();

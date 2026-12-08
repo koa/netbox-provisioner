@@ -9,7 +9,7 @@
 use crate::{
     components::{
         netbox_helper::{HelperPreset, NetboxHelper, Phase, RadioPreset},
-        widgets::{dialog::Dialog, popup::Select},
+        widgets::{dialog::Dialog, popup::Select, steps::Steps},
     },
     error::FrontendError,
     graphql::{
@@ -21,8 +21,7 @@ use crate::{
 };
 use cynic::QueryBuilder;
 use patternfly_yew::prelude::{
-    Button, ButtonVariant, Form, FormGroup, ModalVariant, ProgressStepperStep,
-    ProgressStepperStepStatus, Spinner, SpinnerSize,
+    Button, ButtonVariant, Form, FormGroup, ModalVariant, Spinner, SpinnerSize,
 };
 use std::fmt::{self, Display, Formatter};
 use yew::{Callback, Component, Context, Html, Properties, html, platform::spawn_local};
@@ -44,6 +43,9 @@ pub struct HelperFlowProps {
     #[prop_or_default]
     pub on_apply: Callback<()>,
 }
+
+/// A helper's steps (`Steps`).
+const STEPS: &[&str] = &[t::PLAN, t::PREVIEW, t::WRITE, t::APPLY];
 
 pub struct HelperFlow {
     phase: Phase,
@@ -148,18 +150,6 @@ impl Component for HelperFlow {
             Phase::WriteFailed => (2, true),
             Phase::Written => (3, false),
         };
-        let step = |index: usize, label: &'static str| {
-            let status = if index == current && failed {
-                ProgressStepperStepStatus::Danger
-            } else if index < current || (index == 3 && current == 3) {
-                ProgressStepperStepStatus::Success
-            } else if index == current {
-                ProgressStepperStepStatus::Info
-            } else {
-                ProgressStepperStepStatus::Pending
-            };
-            html!(<ProgressStepperStep {status} is_current={index == current}><span>{label}</span></ProgressStepperStep>)
-        };
         let onclose = props.onclose.clone();
         let footer = if self.phase == Phase::Written {
             let apply = {
@@ -184,14 +174,8 @@ impl Component for HelperFlow {
                 keep_open_outside=true
                 {footer}
             >
-                // in a row also on a phone, where `ProgressStepper` stacks the steps and
-                // takes a third of the height
-                <ol class="pf-v6-c-progress-stepper pf-m-horizontal">
-                    { for [t::PLAN, t::PREVIEW, t::WRITE, t::APPLY]
-                        .into_iter()
-                        .enumerate()
-                        .map(|(index, label)| step(index, label)) }
-                </ol>
+                // written, the last step is reached and done
+                <Steps labels={STEPS} {current} {failed} done={current == STEPS.len() - 1}/>
                 if matches!(props.preset, HelperPreset::RadioChoose { .. }) {
                     {self.bridge_choice(ctx)}
                 }
