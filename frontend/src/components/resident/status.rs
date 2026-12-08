@@ -18,7 +18,9 @@ use crate::{
         resident::{self as t, StatusLabel},
     },
 };
-use patternfly_yew::prelude::{Alert, AlertType, Color, Label};
+use patternfly_yew::prelude::{
+    Alert, AlertType, Color, HelperText, HelperTextItem, HelperTextItemVariant, Label,
+};
 use yew::{Html, html};
 
 /// Since how many seconds `live`'s port has no link, where its switch knows.
@@ -54,15 +56,13 @@ impl Status {
     /// its text, at the end of a card's body
     pub fn text(&self) -> Option<Html> {
         let text = self.text.as_ref()?;
-        let class = match self.label {
-            StatusLabel::Failed => "pf-v6-c-helper-text__item pf-m-error",
-            StatusLabel::Rolling => "pf-v6-c-helper-text__item pf-m-indeterminate",
-            _ => "pf-v6-c-helper-text__item pf-m-warning",
+        let variant = match self.label {
+            StatusLabel::Failed => HelperTextItemVariant::Error,
+            StatusLabel::Rolling => HelperTextItemVariant::Intermediate,
+            _ => HelperTextItemVariant::Warning,
         };
         Some(html! {
-            <div class="pf-v6-c-helper-text">
-                <div {class}><span class="pf-v6-c-helper-text__item-text">{text}</span></div>
-            </div>
+            <HelperText><HelperTextItem {variant}>{text}</HelperTextItem></HelperText>
         })
     }
 }

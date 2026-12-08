@@ -25,7 +25,8 @@ use crate::{
     i18n::resident as t,
 };
 use patternfly_yew::prelude::{
-    Alert, AlertType, Button, ButtonVariant, Content, Form, FormGroup, FormHelperText, Level, Title,
+    Alert, AlertType, Button, ButtonVariant, Card, CardBody, CardSize, CardTitle, Content, Form,
+    FormGroup, FormHelperText, Level, Title,
 };
 use std::fmt::{self, Display};
 use yew::{Callback, Html, html};
@@ -145,23 +146,19 @@ impl PortsTab<'_> {
                 });
                 let title = (!room.key.path.is_empty()).then(|| {
                     let path = t::location_path(room.key.path);
-                    html! {
-                        <div class="pf-v6-c-card__title">
-                            <h3 class="pf-v6-c-card__title-text">{path}</h3>
-                        </div>
-                    }
+                    html!(<CardTitle component="h3">{path}</CardTitle>)
                 });
                 // keyed: a device moving to another room moves its rows, the rest keeps its state
                 let key = format!("{:?}\0{}", room.key.site, room.key.path.join("\0"));
                 html! {
                     <section class="resident-site" {key}>
                         {site.flatten()}
-                        <div class="pf-v6-c-card resident-room">
+                        <Card>
                             {title}
-                            <div class="pf-v6-c-card__body resident-rows">
+                            <CardBody class="resident-rows">
                                 { for room.rows.iter().map(|row| self.row(room.key, row)) }
-                            </div>
-                        </div>
+                            </CardBody>
+                        </Card>
                     </section>
                 }
             })
@@ -370,7 +367,7 @@ impl PortsTab<'_> {
         });
         let changed = coming || self.drafts.port_vlans.contains_key(&key);
         let reset = self.edit.reform(move |_| PortEdit::ResetPort(key));
-        let heading = html!(<h4 class="pf-v6-c-card__title-text">{title(port)}</h4>);
+        let heading = html!(<CardTitle component="h4">{title(port)}</CardTitle>);
         let occupant = port.far_ends.iter().find_map(|end| self.own(end));
         let status = self.state.port(port, occupant);
         let text = status
@@ -378,9 +375,9 @@ impl PortsTab<'_> {
             .filter(|_| !changed)
             .and_then(|status| status.text());
         html! {
-            <div class="pf-v6-c-card pf-m-compact">
+            <Card size={CardSize::Compact}>
                 {card_header(heading, changed, reset, status.as_ref())}
-                <div class="pf-v6-c-card__body resident-edit">
+                <CardBody class="resident-edit">
                     <p><small>{sub}</small></p>
                     {network}
                     if vlan.is_some() || connect.is_some() {
@@ -388,8 +385,8 @@ impl PortsTab<'_> {
                     }
                     { for remove }
                     {text}
-                </div>
-            </div>
+                </CardBody>
+            </Card>
         }
     }
 
@@ -515,12 +512,12 @@ impl PortsTab<'_> {
                     let status =
                         self.state
                             .device(device, self.upstream(device), self.at(device.id));
-                    let title = html!(<h4 class="pf-v6-c-card__title-text">{&device.name}</h4>);
+                    let title = html!(<CardTitle component="h4">{&device.name}</CardTitle>);
                     html! {
-                        <div class="pf-v6-c-card pf-m-compact">
+                        <Card size={CardSize::Compact}>
                             {card_header(title, false, Callback::noop(), status.as_ref())}
-                            <div class="pf-v6-c-card__body">{t::see_room(&path)}</div>
-                        </div>
+                            <CardBody>{t::see_room(&path)}</CardBody>
+                        </Card>
                     }
                 }
                 None => far_card(end),
@@ -607,7 +604,7 @@ impl PortsTab<'_> {
         });
         let title = html! {
             <>
-                <h4 class="pf-v6-c-card__title-text">{&device.name}</h4>
+                <CardTitle component="h4">{&device.name}</CardTitle>
                 {room_button}
             </>
         };
@@ -621,13 +618,13 @@ impl PortsTab<'_> {
             .filter(|_| !changed)
             .and_then(|status| status.text());
         html! {
-            <div class="pf-v6-c-card pf-m-compact">
+            <Card size={CardSize::Compact}>
                 {card_header(title, changed, reset, status.as_ref())}
-                <div class="pf-v6-c-card__body resident-edit">
+                <CardBody class="resident-edit">
                     {self.link_fields(device, draft, current)}
                     {text}
-                </div>
-            </div>
+                </CardBody>
+            </Card>
         }
     }
 
@@ -850,28 +847,28 @@ fn patched_from(port: &ResidentPort) -> String {
 fn cable_card(cable: &Cable) -> Html {
     match cable {
         Cable::Patch(port) => html! {
-            <div class="pf-v6-c-card pf-m-compact">
-                <div class="pf-v6-c-card__body">
+            <Card size={CardSize::Compact}>
+                <CardBody>
                     <strong>{patched_from(port)}</strong>
                     <p><small>{t::PATCHED_HINT}</small></p>
-                </div>
-            </div>
+                </CardBody>
+            </Card>
         },
         Cable::Operator(end) => html! {
-            <div class="pf-v6-c-card pf-m-compact">
-                <div class="pf-v6-c-card__body">
+            <Card size={CardSize::Compact}>
+                <CardBody>
                     <strong>{t::socket_name(&end.device.name, &end.port)}</strong>
                     <p><small>{t::OPERATOR_PORT}</small></p>
-                </div>
-            </div>
+                </CardBody>
+            </Card>
         },
         Cable::None => html! {
-            <div class="pf-v6-c-card pf-m-compact pf-m-plain sock-none">
-                <div class="pf-v6-c-card__body">
+            <Card size={CardSize::Compact} plain=true class="sock-none">
+                <CardBody>
                     <strong>{t::NOT_CONNECTED}</strong>
                     <p><small>{t::NOT_CONNECTED_HINT}</small></p>
-                </div>
-            </div>
+                </CardBody>
+            </Card>
         },
     }
 }
@@ -882,11 +879,9 @@ fn far_card(end: &FarEnd) -> Html {
         .own_device
         .then(|| html!(<><br/><small>{t::YOUR_DEVICE}</small></>));
     html! {
-        <div class="pf-v6-c-card pf-m-compact">
-            <div class="pf-v6-c-card__title">
-                <h4 class="pf-v6-c-card__title-text">{&end.device.name}</h4>
-            </div>
-            <div class="pf-v6-c-card__body"><small>{t::far_port(&end.port)}</small>{own}</div>
-        </div>
+        <Card size={CardSize::Compact}>
+            <CardTitle component="h4">{&end.device.name}</CardTitle>
+            <CardBody><small>{t::far_port(&end.port)}</small>{own}</CardBody>
+        </Card>
     }
 }

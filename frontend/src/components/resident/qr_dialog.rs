@@ -1,7 +1,10 @@
 //! Scope: The QR code a phone's camera joins a WLAN with, in a dialog with its name and
 //! password; not the WLAN's fields (`networks`).
 use crate::{components::widgets::dialog::Dialog, i18n::resident as t};
-use patternfly_yew::prelude::{Alert, AlertType, Button, ButtonVariant, ModalVariant};
+use patternfly_yew::prelude::{
+    Alert, AlertType, Button, ButtonVariant, DescriptionGroup, DescriptionList,
+    DescriptionListMode, ModalVariant, WithBreakpoints,
+};
 use qrcode::{Color, EcLevel, QrCode};
 use yew::{Callback, Html, Properties, function_component, html};
 
@@ -43,18 +46,10 @@ pub fn qr_dialog(props: &QrDialogProps) -> Html {
             <Alert inline=true plain=true r#type={AlertType::Warning} title={t::QR_UNSAVED}/>
         }
     });
-    let psk = props.psk.as_ref().map(|psk| {
-        html! {
-            <div class="pf-v6-c-description-list__group">
-                <dt class="pf-v6-c-description-list__term">
-                    <span class="pf-v6-c-description-list__text">{t::PSK}</span>
-                </dt>
-                <dd class="pf-v6-c-description-list__description">
-                    <div class="pf-v6-c-description-list__text"><code>{psk}</code></div>
-                </dd>
-            </div>
-        }
-    });
+    let psk = props
+        .psk
+        .as_ref()
+        .map(|psk| html!(<DescriptionGroup term={t::PSK}><code>{psk}</code></DescriptionGroup>));
     let footer = html! {
         <Button
             variant={ButtonVariant::Primary}
@@ -73,17 +68,10 @@ pub fn qr_dialog(props: &QrDialogProps) -> Html {
             <div class="resident-qr-body">
                 {unsaved}
                 {code}
-                <dl class="pf-v6-c-description-list pf-m-horizontal pf-m-compact">
-                    <div class="pf-v6-c-description-list__group">
-                        <dt class="pf-v6-c-description-list__term">
-                            <span class="pf-v6-c-description-list__text">{t::WLAN}</span>
-                        </dt>
-                        <dd class="pf-v6-c-description-list__description">
-                            <div class="pf-v6-c-description-list__text">{&props.ssid}</div>
-                        </dd>
-                    </div>
+                <DescriptionList mode={WithBreakpoints::from(DescriptionListMode::Horizontal)} compact=true>
+                    <DescriptionGroup term={t::WLAN}>{&props.ssid}</DescriptionGroup>
                     {psk}
-                </dl>
+                </DescriptionList>
             </div>
         </Dialog>
     }

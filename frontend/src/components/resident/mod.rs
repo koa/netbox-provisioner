@@ -22,13 +22,15 @@ use drafts::{Drafts, LinkDraft, PortKey, current_link};
 use gloo::timers::callback::Interval;
 use networks::WlanEdit;
 use patternfly_yew::prelude::{
-    Alert, AlertType, Badge, Button, ButtonVariant, Color, Label, Tab, Tabs,
+    Alert, AlertType, Badge, Button, ButtonVariant, CardHeader, CardHeaderActionsObject, Color,
+    Label, Tab, Tabs,
 };
 use ports::{PortEdit, PortsTab};
 use room_dialog::RoomDialog;
 use save_dialog::SaveDialog;
 use yew::{
-    Callback, Component, Context, Html, MouseEvent, Properties, html, platform::spawn_local,
+    Callback, Classes, Component, Context, Html, MouseEvent, Properties, html,
+    platform::spawn_local,
 };
 
 mod changes;
@@ -467,8 +469,8 @@ fn read_state(ctx: &Context<ResidentView>) {
     });
 }
 
-/// A card's header: its title, and its one label: where it has a draft the one saying so and
-/// resetting it, else its `status`.
+/// A card's header: its title (a `CardTitle`, maybe with an action beside it), and its one
+/// label: where it has a draft the one saying so and resetting it, else its `status`.
 fn card_header(
     title: Html,
     changed: bool,
@@ -476,22 +478,20 @@ fn card_header(
     status: Option<&status::Status>,
 ) -> Html {
     let actions = match changed {
-        true => Some(html! {
-            <div class="pf-v6-c-card__actions">
-                <Button variant={ButtonVariant::InlineLink} label={t::RESET} onclick={reset}/>
-                <Label label={t::UNSAVED} color={Color::Orange} compact=true/>
-            </div>
-        }),
-        false => {
-            status.map(|status| html!(<div class="pf-v6-c-card__actions">{status.label()}</div>))
-        }
+        true => Some(html! {<>
+            <Button variant={ButtonVariant::InlineLink} label={t::RESET} onclick={reset}/>
+            <Label label={t::UNSAVED} color={Color::Orange} compact=true/>
+        </>}),
+        false => status.map(status::Status::label),
     };
+    let actions = actions.map(|actions| CardHeaderActionsObject {
+        actions,
+        has_no_offset: false,
+        class: Classes::new(),
+    });
     html! {
-        <div class="pf-v6-c-card__header">
-            {actions}
-            <div class="pf-v6-c-card__header-main">
-                <div class="pf-v6-c-card__title resident-card-title">{title}</div>
-            </div>
-        </div>
+        <CardHeader {actions}>
+            <div class="resident-card-title">{title}</div>
+        </CardHeader>
     }
 }

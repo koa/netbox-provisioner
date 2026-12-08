@@ -14,8 +14,9 @@ use crate::graphql::resident::{
 };
 use crate::i18n::resident as t;
 use patternfly_yew::prelude::{
-    Button, ButtonVariant, Content, Form, FormGroup, FormHelperText, InputState, Switch, TextInput,
-    TextInputType,
+    Button, ButtonVariant, Card, CardBody, CardTitle, Content, DescriptionGroup, DescriptionList,
+    Form, FormGroup, FormHelperText, HelperText, HelperTextItem, HelperTextItemVariant, InputState,
+    Switch, TextInput, TextInputType,
 };
 use yew::{Callback, Component, Context, Html, Properties, html, html_nested};
 
@@ -73,16 +74,16 @@ pub fn networks(
                 })
                 .collect()
         };
-        let heading = html!(<h2 class="pf-v6-c-card__title-text">{title}</h2>);
+        let heading = html!(<CardTitle component="h2">{title}</CardTitle>);
         let status = state.network(network);
         let text = status
             .as_ref()
             .filter(|_| !changed)
             .and_then(|status| status.text());
         html_nested! {
-            <div class="pf-v6-c-card" key={network.id}>
+            <Card key={network.id}>
                 {super::card_header(heading, changed, reset, status.as_ref())}
-                <div class="pf-v6-c-card__body resident-network">
+                <CardBody class="resident-network">
                     <div class="resident-wlan">
                         {text}
                         {internet(state, network.id)}
@@ -90,8 +91,8 @@ pub fn networks(
                         {cabled(resident, network)}
                     </div>
                     <NetworkDevicesView resident={resident.id} vlan={network.id}/>
-                </div>
-            </div>
+                </CardBody>
+            </Card>
         }
     });
     html!(<div class="resident-networks">{ for cards }</div>)
@@ -147,11 +148,13 @@ fn internet(state: State, network: i32) -> Option<Html> {
     let live = state.live.filter(|live| live.known)?;
     let internet = live.internet.iter().find(|i| i.network == network)?;
     let judged = judge(internet);
-    let class = match judged {
-        Internet::Cut(_) | Internet::NoDefaultRoute | Internet::NoAnswer => "pf-m-error",
-        Internet::Measured { loss, .. } if loss > 0.0 => "pf-m-warning",
-        Internet::Measured { .. } => "pf-m-success",
-        Internet::Unmeasured => "",
+    let variant = match judged {
+        Internet::Cut(_) | Internet::NoDefaultRoute | Internet::NoAnswer => {
+            HelperTextItemVariant::Error
+        }
+        Internet::Measured { loss, .. } if loss > 0.0 => HelperTextItemVariant::Warning,
+        Internet::Measured { .. } => HelperTextItemVariant::Success,
+        Internet::Unmeasured => HelperTextItemVariant::Default,
     };
     let text = match judged {
         Internet::Cut(names) => t::internet_cut(&names),
@@ -169,14 +172,10 @@ fn internet(state: State, network: i32) -> Option<Html> {
         })
         .collect::<Vec<_>>();
     Some(html! {
-        <div class="pf-v6-c-helper-text resident-internet">
-            <div class={format!("pf-v6-c-helper-text__item {class}")}>
-                <span class="pf-v6-c-helper-text__item-text">{text}</span>
-            </div>
-            <div class="pf-v6-c-helper-text__item">
-                <span class="pf-v6-c-helper-text__item-text">{t::internet_way(&hops)}</span>
-            </div>
-        </div>
+        <HelperText>
+            <HelperTextItem {variant}>{text}</HelperTextItem>
+            <HelperTextItem>{t::internet_way(&hops)}</HelperTextItem>
+        </HelperText>
     })
 }
 
@@ -195,16 +194,9 @@ fn cabled(resident: &Resident, network: &ResidentNetwork) -> Html {
         false => names.join(", "),
     };
     html! {
-        <dl class="pf-v6-c-description-list pf-m-compact">
-            <div class="pf-v6-c-description-list__group">
-                <dt class="pf-v6-c-description-list__term">
-                    <span class="pf-v6-c-description-list__text">{t::CABLED_AT}</span>
-                </dt>
-                <dd class="pf-v6-c-description-list__description">
-                    <div class="pf-v6-c-description-list__text">{text}</div>
-                </dd>
-            </div>
-        </dl>
+        <DescriptionList compact=true>
+            <DescriptionGroup term={t::CABLED_AT}>{text}</DescriptionGroup>
+        </DescriptionList>
     }
 }
 
@@ -314,7 +306,9 @@ impl Component for WlanFields {
             return html! {
                 <>
                     {switch}
-                    <p class="pf-v6-c-helper-text">{t::WLAN_OFF_HINT}</p>
+                    <HelperText>
+                        <HelperTextItem>{t::WLAN_OFF_HINT}</HelperTextItem>
+                    </HelperText>
                 </>
             };
         }
@@ -399,7 +393,9 @@ impl Component for WlanFields {
                         onclick={link.callback(|_| WlanFieldsMsg::Qr(true))}
                     />
                 </div>
-                <p class="pf-v6-c-helper-text">{t::access_points(wlan.access_points)}</p>
+                <HelperText>
+                    <HelperTextItem>{t::access_points(wlan.access_points)}</HelperTextItem>
+                </HelperText>
                 {qr}
             </>
         }

@@ -12,7 +12,10 @@ use crate::{
     i18n::{auto_rollout as rollout, change_rollout, resident as t},
 };
 use cynic::QueryBuilder;
-use patternfly_yew::prelude::{Button, ButtonVariant, Color, Label};
+use patternfly_yew::prelude::{
+    Button, ButtonVariant, Card, CardBody, CardFooter, CardHeader, CardSize, CardTitle, Color,
+    Label,
+};
 use yew::{Callback, Component, Context, Html, Properties, html, platform::spawn_local};
 
 #[derive(Debug, Clone, PartialEq, Properties)]
@@ -134,20 +137,18 @@ fn change(ctx: &Context<ChangesTab>, change: &ChangeState) -> Html {
     let undo = change.undoable.then(|| {
         let id = change.id;
         html! {
-            <div class="pf-v6-c-card__footer">
+            <CardFooter>
                 <Button variant={ButtonVariant::Secondary} label={t::UNDO_CHANGE}
                     onclick={ctx.link().callback(move |_| ChangesMsg::Undo(id))}/>
-            </div>
+            </CardFooter>
         }
     });
     html! {
-        <div class="pf-v6-c-card pf-m-compact resident-change" key={change.id}>
-            <div class="pf-v6-c-card__header">
-                <div class="pf-v6-c-card__title">{head}</div>
-            </div>
-            <div class="pf-v6-c-card__body">{body}</div>
+        <Card size={CardSize::Compact} key={change.id}>
+            <CardHeader><CardTitle>{head}</CardTitle></CardHeader>
+            <CardBody>{body}</CardBody>
             {undo}
-        </div>
+        </Card>
     }
 }
 
