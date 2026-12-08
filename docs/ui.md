@@ -17,6 +17,10 @@ Zwei Ebenen, jede mit einer Aufgabe:
   Gerät zu den anderen Geräten seiner Site, zur Site und zu ihrer Karte. Dazu der Zustand und die
   Aktionen.
 
+Der Grund der Seiten ist PatternFlys sekundäres Grau (`pf-m-secondary` am Seitenbereich), die
+Karten stehen einzeln weiss darauf, über die ganze Breite; die Hülle um den Seitenbereich ist über
+ihre eigenen Variablen unsichtbar (`local.css`, `.app-page`).
+
 Brotkrumen gibt es nicht mehr: Sie wiederholten den Bereich der Kopfleiste. Ein Anwohner sieht
 die Kopfleiste nicht, nur seine eigene Seite.
 

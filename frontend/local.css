@@ -5,7 +5,13 @@ body {
     background-color: var(--pf-t--global--background--color--secondary--default);
 }
 
+/* The page's ground is PatternFly's secondary grey (`pf-m-secondary` on the section, in app.rs)
+   and the cards stand on it one by one: the main container around it, white with a border,
+   is set through its own variables to show nothing of itself. */
 .app-page {
+    --pf-v6-c-page__main-container--BackgroundColor: transparent;
+    --pf-v6-c-page__main-container--BorderColor: transparent;
+    --pf-v6-c-page__main-container--BoxShadow: none;
     height: auto;
     min-height: 100dvh;
     max-height: none;

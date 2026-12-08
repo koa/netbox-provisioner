@@ -148,7 +148,7 @@ impl Component for RoleGate {
                     <div class="pf-v6-c-page pf-m-no-sidebar app-page">
                         <div class="pf-v6-c-page__main-container">
                             <main class="pf-v6-c-page__main" id="main-content" tabindex="-1">
-                                <PageSection><ResidentsPage/></PageSection>
+                                <PageSection class="pf-m-secondary"><ResidentsPage/></PageSection>
                             </main>
                         </div>
                     </div>
@@ -208,7 +208,7 @@ fn content(route: AppRoute) -> Html {
             <AppMasthead/>
             <div class="pf-v6-c-page__main-container">
                 <main class="pf-v6-c-page__main" id="main-content" tabindex="-1">
-                    <PageSection>{content}</PageSection>
+                    <PageSection class="pf-m-secondary">{content}</PageSection>
                 </main>
             </div>
         </div>
