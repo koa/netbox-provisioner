@@ -8,7 +8,10 @@
 use crate::{
     components::{
         device::adjust_target::AdjustTarget,
-        frame::switch::{DeviceSite, DeviceSwitch},
+        frame::{
+            page_head::HeadCard,
+            switch::{DeviceSite, DeviceSwitch, Sites},
+        },
         helper_flow::HelperFlow,
         netbox_helper::{HelperKind, HelperPreset},
         widgets::popup::{MenuActionItem, MenuGroup, PopupMenu},
@@ -36,8 +39,8 @@ use crate::{
 };
 use cynic::{MutationBuilder, QueryBuilder, SubscriptionBuilder};
 use patternfly_yew::prelude::{
-    Alert, AlertType, Button, ButtonVariant, Card, CardBody, Color, Icon, Label, Level,
-    MenuToggleVariant, TabRouterItem, TabsRouter, Title,
+    Alert, AlertType, Button, ButtonVariant, Color, Icon, MenuToggleVariant, TabRouterItem,
+    TabsRouter,
 };
 use yew::{
     AttrValue, Component, Context, Html, Properties, html, html_nested, platform::spawn_local,
@@ -90,6 +93,8 @@ struct Seen {
 pub struct DeviceHeadProps {
     pub site: u32,
     pub id: u32,
+    /// the sites with their devices (`PageHead`), for ▾ and the site among the facts
+    pub sites: Sites,
 }
 
 pub struct DeviceHead {
@@ -238,7 +243,7 @@ impl Component for DeviceHead {
                 true => HeadState::Running.label(),
                 false => seen.state.label(),
             };
-            html!(<Label {label} {color}/>)
+            (AttrValue::from(label), color)
         });
         let target = shared::target(props.id);
         let tabs = DeviceView::ALL.into_iter().map(|view| {
@@ -248,59 +253,52 @@ impl Component for DeviceHead {
             }
         });
         let name = seen.map(|seen| seen.name.clone()).unwrap_or_default();
+        let actions = html! {<>
+            <Button variant={ButtonVariant::Link} label={t::RELOAD}
+                class="page-action-wide" onclick={link.callback(|_| DeviceHeadMsg::Reload)}/>
+            <Button variant={ButtonVariant::Primary} label={t::APPLY}
+                disabled={!can_apply} onclick={link.callback(|_| DeviceHeadMsg::Apply)}/>
+            <PopupMenu variant={MenuToggleVariant::Plain} icon={html!(Icon::EllipsisV)}
+                aria_label={t::MORE_ACTIONS} align_end=true>
+                <MenuGroup>
+                    <MenuActionItem onclick={link.callback(|()| DeviceHeadMsg::Reload)}>{t::RELOAD}</MenuActionItem>
+                    <MenuActionItem onclick={link.callback(|()| DeviceHeadMsg::Rename(true))}>{helper::RENAME}</MenuActionItem>
+                    if reachable {
+                        <MenuActionItem onclick={link.callback(|()| DeviceHeadMsg::ShowTarget(true))}>
+                            {t::CHANGE_ACCESS}
+                        </MenuActionItem>
+                    }
+                    <MenuActionItem onclick={link.callback(|()| DeviceHeadMsg::Go(DeviceView::Routeros))}>
+                        {t::ROUTEROS_ACTIONS}
+                    </MenuActionItem>
+                </MenuGroup>
+            </PopupMenu>
+        </>};
+        let facts = html! {<>
+            <span>{t::SITE}{" "}<DeviceSite device={props.id} sites={props.sites.clone()}/></span>
+            if let Some(board) = seen.and_then(|seen| seen.board.as_ref()) {
+                <span>{t::BOARD}{" "}<b>{ board.reported.clone() }</b></span>
+            }
+            if let Some(connected) = seen.and_then(|seen| seen.connected.as_ref()) {
+                <span>{t::CONNECTED}{" "}<b>{ t::connected(&connected.address, connected.neighbor.as_deref(), &connected.identity) }</b></span>
+            }
+            <span>{target::ACCESS}{" "}<b>{ target::describe(&target) }</b></span>
+        </>};
         html! {
             <>
-            <Card class="page-head device-head">
-                <CardBody>
-                    <div class="page-head-top">
-                        <div class="page-title">
-                            <Title level={Level::H1}>{name}</Title>
-                            <DeviceSwitch device={props.id}/>
-                        </div>
-                        {state}
-                        <div class="page-actions">
-                            <Button variant={ButtonVariant::Link} label={t::RELOAD}
-                                class="page-action-wide" onclick={link.callback(|_| DeviceHeadMsg::Reload)}/>
-                            <Button variant={ButtonVariant::Primary} label={t::APPLY}
-                                disabled={!can_apply} onclick={link.callback(|_| DeviceHeadMsg::Apply)}/>
-                            <PopupMenu variant={MenuToggleVariant::Plain} icon={html!(Icon::EllipsisV)}
-                                aria_label={t::MORE_ACTIONS} align_end=true>
-                                <MenuGroup>
-                                    <MenuActionItem onclick={link.callback(|()| DeviceHeadMsg::Reload)}>{t::RELOAD}</MenuActionItem>
-                                    <MenuActionItem onclick={link.callback(|()| DeviceHeadMsg::Rename(true))}>{helper::RENAME}</MenuActionItem>
-                                    if reachable {
-                                        <MenuActionItem onclick={link.callback(|()| DeviceHeadMsg::ShowTarget(true))}>
-                                            {t::CHANGE_ACCESS}
-                                        </MenuActionItem>
-                                    }
-                                    <MenuActionItem onclick={link.callback(|()| DeviceHeadMsg::Go(DeviceView::Routeros))}>
-                                        {t::ROUTEROS_ACTIONS}
-                                    </MenuActionItem>
-                                </MenuGroup>
-                            </PopupMenu>
-                        </div>
-                    </div>
-                    <div class="page-facts">
-                        <span>{t::SITE}{" "}<DeviceSite device={props.id}/></span>
-                        if let Some(board) = seen.and_then(|seen| seen.board.as_ref()) {
-                            <span>{t::BOARD}{" "}<b>{ board.reported.clone() }</b></span>
-                        }
-                        if let Some(connected) = seen.and_then(|seen| seen.connected.as_ref()) {
-                            <span>{t::CONNECTED}{" "}<b>{ t::connected(&connected.address, connected.neighbor.as_deref(), &connected.identity) }</b></span>
-                        }
-                        <span>{target::ACCESS}{" "}<b>{ target::describe(&target) }</b></span>
-                    </div>
-                    {warnings(seen)}
-                    if let Some(error) = &self.error {
-                        {error.to_html()}
-                    }
-                    if reachable && self.show_target {
-                        <AdjustTarget onchange={link.callback(DeviceHeadMsg::Target)} value={target.clone()}/>
-                        <Button variant={ButtonVariant::Link} label={target::HIDE}
-                            onclick={link.callback(|_| DeviceHeadMsg::ShowTarget(false))}/>
-                    }
-                </CardBody>
-            </Card>
+            <HeadCard title={name}
+                switch={html!(<DeviceSwitch device={props.id} sites={props.sites.clone()}/>)}
+                label={state} {actions} {facts}>
+                {warnings(seen)}
+                if let Some(error) = &self.error {
+                    {error.to_html()}
+                }
+                if reachable && self.show_target {
+                    <AdjustTarget onchange={link.callback(DeviceHeadMsg::Target)} value={target.clone()}/>
+                    <Button variant={ButtonVariant::Link} label={target::HIDE}
+                        onclick={link.callback(|_| DeviceHeadMsg::ShowTarget(false))}/>
+                }
+            </HeadCard>
             <div class="page-tabs">
                 <TabsRouter<AppRoute>>{ for tabs }</TabsRouter<AppRoute>>
             </div>

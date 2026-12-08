@@ -36,7 +36,10 @@ selbst: der Gerätekopf (`components/device/head.rs`) den Namen, ob ein Job läu
 Verbindung und ob Anwenden etwas ändern würde (`DeviceHeadWatch`), der Kopf von „Zustand“
 (`components/frame/condition_head.rs`) die Zahl der Befunde. „Anwenden“ und „Umbenennen“ starten im
 Kopf; die Seite zeigt den Job, der auf dem Gerät läuft, wie jeden. Den gewählten Zugang eines
-Geräts und „Neu lesen“ von „Zustand“ teilen Kopf und Seite über `target::shared`. Die Tabs eines
+Geräts und „Neu lesen“ von „Zustand“ teilen Kopf und Seite über `target::shared`. Die Sites mit
+ihren Geräten beobachtet `PageHead` einmal und gibt sie dem Kopf einer Site und dem ▾ und den
+Eckdaten eines Geräts weiter. Jeder Kopf ist eine `HeadCard`: Titel mit ▾, Label, Aktionen,
+Eckdaten und darunter, was er braucht (Warnungen, das Formular für den Zugang). Die Tabs eines
 Geräts sind Routen (`DeviceView`: `show`, `interfaces`, `routeros`, `history`, in `routes.rs`),
 gerendert mit patternfly-yews `TabsRouter`; ein anderer Tab behält die Seite (sie ist nach dem Gerät
 geschlüsselt).

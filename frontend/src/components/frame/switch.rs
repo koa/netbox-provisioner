@@ -1,46 +1,50 @@
 //! Scope: The switches beside a page's name to its siblings (another site, another device of the
-//! site) and the head of a site's pages; not the masthead (`masthead`).
+//! site, another resident) and the heads of a site's and a resident's pages; not the masthead
+//! (`masthead`) nor which head a route has (`page_head`).
 //!
 //! What the breadcrumb did before the masthead: a site's head names the site, with ▾ to the
 //! other sites and a link between its devices and its map; a device's ▾ leads to the other
-//! devices of its site, to the site and to its map. Both read the sites once (`ListSites`).
+//! devices of its site, to the site and to its map. The sites come from `PageHead`, which
+//! watches them once for every head (`Sites`).
 use crate::{
-    components::widgets::popup::{MenuGroup, MenuLinkItem, PopupMenu},
+    components::{
+        frame::page_head::HeadCard,
+        widgets::popup::{MenuGroup, MenuLinkItem, PopupMenu},
+    },
     error::FrontendError,
     graphql::{
-        authenticated::list_devices::{ListSites, Site},
+        authenticated::list_devices::Site,
         request,
         resident::residents::{Resident, Residents},
     },
     i18n::{menu as t, network_map as map, resident},
     routes::{AppRoute, SiteView},
 };
-use cynic::{QueryBuilder, SubscriptionBuilder};
-use patternfly_yew::prelude::{
-    Button, ButtonVariant, Card, CardBody, Color, Icon, Label, Level, MenuToggleVariant, Title,
+use cynic::QueryBuilder;
+use patternfly_yew::prelude::{Button, ButtonVariant, Color, Icon, MenuToggleVariant};
+use std::rc::Rc;
+use yew::{
+    Callback, Component, Context, Html, Properties, function_component, html,
+    platform::spawn_local, use_context,
 };
-use yew::{Component, Context, Html, Properties, html, platform::spawn_local};
 use yew_nested_router::{components::Link, prelude::RouterContext};
 
-/// The sites as `ListSites` gives them, asked once on creating `C`.
-fn ask_sites<C: Component>(ctx: &Context<C>)
-where
-    C::Message: From<Result<Vec<Site>, FrontendError>>,
-{
-    let scope = ctx.link().clone();
-    spawn_local(async move {
-        let sites = request(scope.clone(), ListSites::build(()))
-            .await
-            .map(|data| data.topology.all_sites);
-        scope.send_message(sites);
-    });
+/// The sites with their devices, as `PageHead` watches them; empty while read.
+pub type Sites = Rc<[Site]>;
+
+/// The site with the device `device`.
+fn site_of(sites: &[Site], device: u32) -> Option<&Site> {
+    sites
+        .iter()
+        .find(|site| site.devices.iter().any(|d| d.id as u32 == device))
 }
 
-pub struct SitesLoaded(Result<Vec<Site>, FrontendError>);
-
-impl From<Result<Vec<Site>, FrontendError>> for SitesLoaded {
-    fn from(sites: Result<Vec<Site>, FrontendError>) -> Self {
-        Self(sites)
+/// ▾ beside a page's name: `entries` under the `aria_label` the toggle has.
+fn switch(aria_label: String, entries: Html) -> Html {
+    html! {
+        <PopupMenu variant={MenuToggleVariant::Plain} icon={html!(Icon::AngleDown)} {aria_label}>
+            {entries}
+        </PopupMenu>
     }
 }
 
@@ -50,79 +54,44 @@ pub struct SiteHeadProps {
     /// the page is the site's map, not its devices
     #[prop_or_default]
     pub map: bool,
+    pub sites: Sites,
 }
 
 /// The head of a site's pages: its name with ▾ to the other sites, and the link to its map (or
 /// back to its devices).
-pub struct SiteHead {
-    sites: Option<Result<Vec<Site>, FrontendError>>,
-}
-
-impl Component for SiteHead {
-    type Message = SitesLoaded;
-    type Properties = SiteHeadProps;
-
-    fn create(ctx: &Context<Self>) -> Self {
-        ask_sites(ctx);
-        Self { sites: None }
-    }
-
-    fn update(&mut self, _ctx: &Context<Self>, SitesLoaded(sites): Self::Message) -> bool {
-        self.sites = Some(sites);
-        true
-    }
-
-    fn view(&self, ctx: &Context<Self>) -> Html {
-        let props = ctx.props();
-        let sites = match &self.sites {
-            Some(Ok(sites)) => sites.as_slice(),
-            Some(Err(error)) => return error.to_html(),
-            None => &[],
-        };
-        let name = sites
-            .iter()
-            .find(|site| site.id as u32 == props.site)
-            .map_or(if self.sites.is_some() { t::UNKNOWN } else { "" }, |site| {
-                site.name.as_str()
-            });
-        let (title, other, other_label) = if props.map {
-            (t::site_map(name), SiteView::Devices, t::SITE_DEVICES)
-        } else {
-            (name.to_string(), SiteView::Map, t::SITE_MAP)
-        };
-        let entries = sites.iter().map(|site| {
-            html! {
-                <MenuLinkItem key={site.id} to={AppRoute::Site { id: site.id as u32, view: SiteView::Devices }}
-                    selected={site.id as u32 == props.site}>
-                    {site.name.clone()}
-                </MenuLinkItem>
-            }
-        });
-        let to = AppRoute::Site {
-            id: props.site,
-            view: other,
-        };
+#[function_component]
+pub fn SiteHead(props: &SiteHeadProps) -> Html {
+    let name = props
+        .sites
+        .iter()
+        .find(|site| site.id as u32 == props.site)
+        .map_or("", |site| site.name.as_str());
+    let (title, other, other_label) = if props.map {
+        (t::site_map(name), SiteView::Devices, t::SITE_DEVICES)
+    } else {
+        (name.to_string(), SiteView::Map, t::SITE_MAP)
+    };
+    let entries = props.sites.iter().map(|site| {
         html! {
-            <Card class="page-head">
-                <CardBody>
-                    <div class="page-head-top">
-                        <div class="page-title">
-                            <Title level={Level::H1}>{title}</Title>
-                            <PopupMenu variant={MenuToggleVariant::Plain} icon={html!(Icon::AngleDown)}
-                                aria_label={t::OTHER_SITE}>
-                                <MenuGroup>{for entries}</MenuGroup>
-                            </PopupMenu>
-                        </div>
-                        <div class="page-actions">
-                            <RouteButton {to} label={other_label}/>
-                        </div>
-                    </div>
-                    if props.map {
-                        <div class="page-facts"><span>{map::INTRO}</span></div>
-                    }
-                </CardBody>
-            </Card>
+            <MenuLinkItem key={site.id} to={AppRoute::Site { id: site.id as u32, view: SiteView::Devices }}
+                selected={site.id as u32 == props.site}>
+                {site.name.clone()}
+            </MenuLinkItem>
         }
+    });
+    let to = AppRoute::Site {
+        id: props.site,
+        view: other,
+    };
+    let facts = match props.map {
+        true => html!(<span>{map::INTRO}</span>),
+        false => html!(),
+    };
+    html! {
+        <HeadCard {title}
+            switch={switch(t::OTHER_SITE.into(), html!(<MenuGroup>{for entries}</MenuGroup>))}
+            actions={html!(<RouteButton {to} label={other_label}/>)}
+            {facts}/>
     }
 }
 
@@ -133,141 +102,67 @@ struct RouteButtonProps {
 }
 
 /// A link button to `to` within the UI.
-struct RouteButton {
-    router: Option<RouterContext<AppRoute>>,
-}
-
-impl Component for RouteButton {
-    type Message = ();
-    type Properties = RouteButtonProps;
-
-    fn create(ctx: &Context<Self>) -> Self {
-        let router = ctx
-            .link()
-            .context::<RouterContext<AppRoute>>(Default::default())
-            .map(|(router, _)| router);
-        Self { router }
-    }
-
-    fn view(&self, ctx: &Context<Self>) -> Html {
-        let props = ctx.props();
-        let onclick = self
-            .router
-            .clone()
-            .map(|router| {
-                let to = props.to.clone();
-                yew::Callback::from(move |_| router.push(to.clone()))
-            })
-            .unwrap_or_default();
-        html! {
-            <Button variant={ButtonVariant::Secondary} label={props.label} {onclick}/>
-        }
+#[function_component]
+fn RouteButton(props: &RouteButtonProps) -> Html {
+    let router = use_context::<RouterContext<AppRoute>>();
+    let onclick = router
+        .map(|router| {
+            let to = props.to.clone();
+            Callback::from(move |_| router.push(to.clone()))
+        })
+        .unwrap_or_default();
+    html! {
+        <Button variant={ButtonVariant::Secondary} label={props.label} {onclick}/>
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Properties)]
 pub struct DeviceSwitchProps {
     pub device: u32,
+    pub sites: Sites,
 }
 
 /// ▾ beside a device's name: the other devices of its site, the site and its map.
-pub struct DeviceSwitch {
-    sites: Option<Result<Vec<Site>, FrontendError>>,
-}
-
-impl Component for DeviceSwitch {
-    type Message = SitesLoaded;
-    type Properties = DeviceSwitchProps;
-
-    fn create(ctx: &Context<Self>) -> Self {
-        ask_sites(ctx);
-        Self { sites: None }
-    }
-
-    fn update(&mut self, _ctx: &Context<Self>, SitesLoaded(sites): Self::Message) -> bool {
-        self.sites = Some(sites);
-        true
-    }
-
-    fn view(&self, ctx: &Context<Self>) -> Html {
-        let device = ctx.props().device;
-        let site = self
-            .sites
-            .as_ref()
-            .and_then(|sites| sites.as_ref().ok())
-            .and_then(|sites| {
-                sites
-                    .iter()
-                    .find(|site| site.devices.iter().any(|d| d.id as u32 == device))
-            });
-        let Some(site) = site else {
-            return html!();
-        };
-        let site_id = site.id as u32;
-        let devices = site.devices.iter().map(|entry| {
-            html! {
-                <MenuLinkItem key={entry.id} to={AppRoute::device(site_id, entry.id as u32)}
-                    selected={entry.id as u32 == device}>
-                    {entry.name.clone()}
-                </MenuLinkItem>
-            }
-        });
+#[function_component]
+pub fn DeviceSwitch(props: &DeviceSwitchProps) -> Html {
+    let device = props.device;
+    let Some(site) = site_of(&props.sites, device) else {
+        return html!();
+    };
+    let site_id = site.id as u32;
+    let devices = site.devices.iter().map(|entry| {
         html! {
-            <PopupMenu variant={MenuToggleVariant::Plain} icon={html!(Icon::AngleDown)}
-                aria_label={t::other_device(&site.name)}>
-                <MenuGroup title={site.name.clone()}>{for devices}</MenuGroup>
-                <MenuGroup divider=true>
-                    <MenuLinkItem to={AppRoute::Site { id: site_id, view: SiteView::Devices }}>
-                        {t::SITE_DEVICES}
-                    </MenuLinkItem>
-                    <MenuLinkItem to={AppRoute::Site { id: site_id, view: SiteView::Map }}>
-                        {t::SITE_MAP}
-                    </MenuLinkItem>
-                </MenuGroup>
-            </PopupMenu>
+            <MenuLinkItem key={entry.id} to={AppRoute::device(site_id, entry.id as u32)}
+                selected={entry.id as u32 == device}>
+                {entry.name.clone()}
+            </MenuLinkItem>
         }
-    }
+    });
+    let entries = html! {<>
+        <MenuGroup title={site.name.clone()}>{for devices}</MenuGroup>
+        <MenuGroup divider=true>
+            <MenuLinkItem to={AppRoute::Site { id: site_id, view: SiteView::Devices }}>
+                {t::SITE_DEVICES}
+            </MenuLinkItem>
+            <MenuLinkItem to={AppRoute::Site { id: site_id, view: SiteView::Map }}>
+                {t::SITE_MAP}
+            </MenuLinkItem>
+        </MenuGroup>
+    </>};
+    switch(t::other_device(&site.name), entries)
 }
 
 /// The site of a device, as a link to it (the head's facts).
-pub struct DeviceSite {
-    sites: Option<Result<Vec<Site>, FrontendError>>,
-}
-
-impl Component for DeviceSite {
-    type Message = SitesLoaded;
-    type Properties = DeviceSwitchProps;
-
-    fn create(ctx: &Context<Self>) -> Self {
-        ask_sites(ctx);
-        Self { sites: None }
-    }
-
-    fn update(&mut self, _ctx: &Context<Self>, SitesLoaded(sites): Self::Message) -> bool {
-        self.sites = Some(sites);
-        true
-    }
-
-    fn view(&self, ctx: &Context<Self>) -> Html {
-        let device = ctx.props().device;
-        let site = self
-            .sites
-            .as_ref()
-            .and_then(|sites| sites.as_ref().ok())
-            .and_then(|sites| {
-                sites
-                    .iter()
-                    .find(|site| site.devices.iter().any(|d| d.id as u32 == device))
-            });
-        let Some(site) = site else {
-            return html!();
-        };
-        let to = AppRoute::Site {
-            id: site.id as u32,
-            view: SiteView::Devices,
-        };
-        html!(<Link<AppRoute> {to}>{site.name.clone()}</Link<AppRoute>>)
-    }
+#[function_component]
+pub fn DeviceSite(props: &DeviceSwitchProps) -> Html {
+    let Some(site) = site_of(&props.sites, props.device) else {
+        return html!();
+    };
+    let to = AppRoute::Site {
+        id: site.id as u32,
+        view: SiteView::Devices,
+    };
+    html!(<Link<AppRoute> {to}>{site.name.clone()}</Link<AppRoute>>)
 }
 
 #[derive(Debug, Clone, PartialEq, Properties)]
@@ -278,7 +173,7 @@ pub struct ResidentHeadProps {
 }
 
 /// The head of the residents' support view: the resident's name with ▾ to the others, and that
-/// it is the support view.
+/// it is the support view. It reads the residents itself, as the page below does.
 pub struct ResidentHead {
     residents: Option<Result<Vec<Resident>, FrontendError>>,
 }
@@ -322,21 +217,10 @@ impl Component for ResidentHead {
             }
         });
         html! {
-            <Card class="page-head">
-                <CardBody>
-                    <div class="page-head-top">
-                        <div class="page-title">
-                            <Title level={Level::H1}>{title}</Title>
-                            <PopupMenu variant={MenuToggleVariant::Plain} icon={html!(Icon::AngleDown)}
-                                aria_label={resident::PICK_RESIDENT}>
-                                <MenuGroup>{for entries}</MenuGroup>
-                            </PopupMenu>
-                        </div>
-                        <Label label={resident::SUPPORT_LABEL} color={Color::Orange}/>
-                    </div>
-                    <div class="page-facts"><span>{resident::SUPPORT_HINT}</span></div>
-                </CardBody>
-            </Card>
+            <HeadCard {title}
+                switch={switch(resident::PICK_RESIDENT.into(), html!(<MenuGroup>{for entries}</MenuGroup>))}
+                label={Some((resident::SUPPORT_LABEL.into(), Color::Orange))}
+                facts={html!(<span>{resident::SUPPORT_HINT}</span>)}/>
         }
     }
 }
