@@ -11,6 +11,19 @@ pub enum Change {
     Target(u32),
     /// „Neu lesen“ of the page „Zustand“
     ReloadCondition,
+    /// a tool of the network map's head (`components::network_map::tools`)
+    Map(MapTool),
+}
+
+/// What the head of a network map asks of the map below it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MapTool {
+    ExportSvg,
+    ExportPng,
+    /// the browser's own arrangement taken back
+    Reset,
+    /// the arrangement as shown written to NetBox
+    Publish,
 }
 
 thread_local! {

@@ -13,6 +13,7 @@ use crate::{
             condition_head::ConditionHead,
             switch::{ResidentHead, SiteHead, Sites},
         },
+        network_map::tools::MapTools,
     },
     error::FrontendError,
     graphql::{
@@ -76,7 +77,8 @@ impl Component for PageHead {
         let head = match &ctx.props().route {
             AppRoute::Sites => html!(<HeadCard title={t::SITES}/>),
             AppRoute::NetworkMap => html! {
-                <HeadCard title={t::ALL_SITES_MAP} facts={html!(<span>{map::INTRO_ALL}</span>)}/>
+                <HeadCard title={t::ALL_SITES_MAP} actions={html!(<MapTools/>)}
+                    facts={html!(<span>{map::INTRO_ALL}</span>)}/>
             },
             AppRoute::Condition => html!(<ConditionHead/>),
             AppRoute::Rollout => html! {

@@ -11,6 +11,13 @@ pub struct MapVariables {
     pub site: Option<i32>,
 }
 
+/// Whether the map's arrangement may be written to NetBox (the tools in the map's head).
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "Query")]
+pub struct AllowNetboxWrite {
+    pub allow_netbox_write: bool,
+}
+
 #[derive(cynic::QueryFragment, Debug)]
 #[cynic(graphql_type = "Query", variables = "MapVariables")]
 pub struct NetworkMap {

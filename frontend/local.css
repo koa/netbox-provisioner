@@ -37,6 +37,11 @@ body {
 
 /* The head of a page (components/frame/switch.rs, device/head.rs): its name with ▾ to its
    siblings, its actions at the end; on a phone they wrap below the name. */
+/* the head's menus (⋮, ▾) open over the cards below it, which come later in the page */
+.page-head {
+    position: relative;
+    z-index: 1;
+}
 .page-head-top {
     display: flex;
     flex-wrap: wrap;

@@ -73,7 +73,8 @@ geschlüsselt).
   Verlauf & Log. Nebenfehler (eine nicht abrufbare Version) als kleine Zeile, nicht als Alert über
   der Seite.
 - **Netzwerkkarte:** die Karte über die ganze Fläche, ein Klick auf einen Knoten zeigt ihn in einem
-  Drawer mit dem Link zur Geräteseite, Export im ⋮.
+  Drawer mit dem Link zur Geräteseite; Export, Zurücksetzen und Veröffentlichen im ⋮ des Kopfs,
+  die der Karte über `page_change` gesagt werden (`components/network_map/tools.rs`).
 - **Zustand:** zuerst die Befunde, dann die Router als sortierbare Tabelle mit eigenen Spalten.
 - **Updates:** Auswahl, Plan als Tabelle in Update-Reihenfolge, Ausführen; die drei als
   Schritte oben (`widgets::steps`, auch die Schritte eines Helfers: PatternFlys horizontaler

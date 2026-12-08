@@ -4,8 +4,9 @@ Gebaut als C9 (2026-11-01 bis 2026-11-13), alle fünf Schritte der
 [Reihenfolge](#reihenfolge-der-umsetzung): LSA-Parser, Zustand der Kanten und Knoten,
 `Query.topology.networkState(siteId)`, SVG-Karte, Health und Ressourcen im Popup
 (`backend/src/network_state/`, `components::network_map`), PSE→PD-Pfeile mit Soll-gegen-Ist und
-die Last der PoE-Gruppen gegen ihre Grenzen, Drag, `localStorage`, `publishLayout`. Nicht
-gebaut: der Klick auf eine Kante (keine Seitenleiste, entschieden); die Idee eines
+die Last der PoE-Gruppen gegen ihre Grenzen, Drag, `localStorage`, `publishLayout`; seit
+2026-12-08 ein Knoten im Drawer und die Werkzeuge im Kopf ([Aufbau der Oberfläche](ui.md)). Nicht
+gebaut: der Klick auf eine Kante; die Idee eines
 Log-Aggregators steht im Konzept [Überwachung](concepts/monitoring.md#historie-über-syslog).
 
 Eine Seite pro Site, und eine über alle Sites (`/network-map`, „Netzwerkkarte“ in der Kopfleiste; die
@@ -20,9 +21,9 @@ unten): ein solcher Switch bleibt mit seinen Kabeln auf der Karte (`NodeState::N
 wenn keines ihrer Kabel für sich allein je `Up` sein kann (dafür bräuchte ein Port eine eigene
 OSPF-Adresse, die ein reiner Switch-Port nicht hat). Ein Gerät ohne jede OSPF-Verbindung
 dahinter (ein Kundendrucker) bleibt dagegen weg. Farben zeigen den Zustand, Health und
-Ressourcen stehen im Tooltip beim Überfahren (**Entschieden 2026-11-02**: keine Seitenleiste,
-der Klick bleibt die Navigation auf die Geräteseite, an deren eigener Site, nicht der der
-Karte).
+Ressourcen stehen im Tooltip beim Überfahren und, nach einem Klick, im Drawer neben der Karte
+mit dem Link auf die Geräteseite (an der eigenen Site des Geräts, nicht der der Karte;
+**Entschieden 2026-12-08** mit dem Entwurf der Oberfläche, vorher führte der Klick direkt dorthin).
 
 ## Gemessen (CHR und Lab, 2026-10-15, nur lesend)
 
@@ -217,11 +218,13 @@ keine Warnung. So leuchtet auch ein absichtlich nicht angeschlossenes Netzteil
   schrittweise vom letzten Ergebnis: zwischen zwei Renderings kommen mehrere `pointermove`, und
   schrittweise ging dabei Bewegung verloren. Festgehalten wird im Browser (`localStorage`,
   je Seite ein Schlüssel, Override gewinnt über das offizielle Layout), publiziert mit
-  „Anordnung veröffentlichen“ (sichtbar nur mit `allowNetboxWrite`) über die Mutation
+  „Anordnung veröffentlichen“ (nur mit `allowNetboxWrite`) über die Mutation
   `publishLayout(positions)` nach `map_position`; „Eigene Anordnung zurücksetzen“ verwirft die
-  Browser-Overrides wieder. Die Aktionsleiste und beide Buttons: `components::network_map`
-  (`Interaction`, `PublishState`); der gemeinsame `localStorage`-Zugriff liegt jetzt in
-  `local_storage.rs` (zuvor in `components::device::interfaces`, dort weiterverwendet).
+  Browser-Overrides wieder. Beide stehen mit dem Export im ⋮ des Seitenkopfs
+  (`components::network_map::tools`), der sie der Karte über `page_change::MapTool` sagt: sie hat
+  das gezeichnete SVG und die Anordnung (`arranged`, dieselbe Rechnung wie beim Zeichnen). Über
+  der Karte stehen der Hinweis zum Ziehen und wie das Veröffentlichen ausging (`PublishState`);
+  der gemeinsame `localStorage`-Zugriff liegt in `local_storage.rs`.
 - **Sites gruppiert:** über alle Sites zieht `clustered_layout` die Geräte jeder Site in einen
   eigenen, grau gestrichelten Kreis (benannt), die farbigen Kanten bleiben auf Geräte-Ebene.
   **Entschieden 2026-11-02**, nach einem ersten, unbefriedigenden Versuch ohne das: mit vielen
@@ -277,13 +280,13 @@ keine Warnung. So leuchtet auch ein absichtlich nicht angeschlossenes Netzteil
   Design-Tokens), darum wird eine Kopie mit dem berechneten Stil jedes Elements als Inline-Stil
   und einem Hintergrund gespeichert; PNG zeichnet dieses SVG in ein Canvas in der Grösse der
   Karte. **Umgesetzt** 2026-11-04.
-- **Klick auf einen Knoten:** navigiert auf die Geräteseite (an der eigenen Site des Knotens,
-  nicht der der Karte), wie bisher; keine Seitenleiste (**Entschieden 2026-11-02**). Health,
-  Ressourcen stehen in einem Popup beim Überfahren; bei einem PSE→PD-Pfeil dessen Leistung und,
-  bei Abweichung, welche.
+- **Klick auf einen Knoten:** zeigt ihn in PatternFlys Drawer neben der Karte (auf dem Handy
+  darüber): Zustand, Rollout, Ressourcen, PoE, Health wie im Popup beim Überfahren
+  (`node_facts`), dazu „Geräteseite öffnen“ (an der eigenen Site des Knotens). Ein Klick nach
+  einem Ziehen wählt nichts (`suppress_click`). Bei einem PSE→PD-Pfeil steht dessen Leistung und,
+  bei Abweichung, welche im Tooltip.
 - **Klick auf eine Kante:** beide Ports, OSPF-Zustand v2/v3, Fehlerzähler, bei PoE die Leistung.
-  **Nicht umgesetzt** (nur der Tooltip, kein Klick-Verhalten für Kanten, konsistent mit
-  „keine Seitenleiste“ oben).
+  **Nicht umgesetzt** (nur der Tooltip).
 - **Aktualisierung:** Die Seite fragt alle 5 s nach (wie die Job-Seite jede Sekunde). Die
   Subscriptions ([Gerätezustand](device-state.md)) wecken nur bei Änderungen des Caches, die
   Karte zeigt aber Zähler, die sich laufend ändern; Polling reicht hier. **Umgesetzt**

@@ -35,12 +35,16 @@ use crate::{
     },
     i18n::network_map as t,
     local_storage,
+    page_change::{self, Change, MapTool, Watching},
     routes::AppRoute,
     svg_export,
 };
 use cynic::{MutationBuilder, QueryBuilder};
 use layout::*;
-use patternfly_yew::prelude::{Button, ButtonVariant, Card, CardBody, Spinner, SpinnerSize};
+use patternfly_yew::prelude::{
+    Button, ButtonVariant, Card, CardBody, Drawer, DrawerActions, DrawerContent, DrawerContentBody,
+    DrawerHead, DrawerPanelContent, Icon, Level, Spinner, SpinnerSize, Title,
+};
 use std::{
     cell::Cell,
     collections::{HashMap, HashSet},
@@ -49,11 +53,11 @@ use std::{
 };
 use wasm_bindgen::JsCast;
 use yew::{
-    Callback, Component, Context, ContextHandle, Html, NodeRef, Properties, html,
+    Component, Context, Html, NodeRef, Properties, html,
     html::Scope,
     platform::{spawn_local, time::sleep},
 };
-use yew_nested_router::prelude::RouterContext;
+use yew_nested_router::components::Link;
 
 /// How often the map asks (the backend reads the LSDB at most this often too, `LSDB_AGE`).
 const POLL: Duration = Duration::from_secs(5);
@@ -74,11 +78,13 @@ pub struct NetworkMap {
     details: Option<DetailsState>,
     /// the device of the node under the pointer, for the popup
     hover: Option<i32>,
+    /// the device of the node clicked, shown in the drawer beside the map
+    selected: Option<i32>,
     error: Option<FrontendError>,
     alive: Rc<Cell<bool>>,
-    router: Option<RouterContext<AppRoute>>,
-    _router_handle: Option<ContextHandle<RouterContext<AppRoute>>>,
     allow_netbox_write: bool,
+    /// the tools in the head (`tools`, `page_change::MapTool`)
+    _watching: Watching,
     /// a node the user dragged in this browser (`localStorage`, key [`storage_key`]), on top of
     /// NetBox's published positions; cleared by `ResetOverrides`, written to `localStorage` once
     /// a drag ends. Dragging a whole site's circle writes every one of its members here too, by
@@ -107,8 +113,8 @@ pub struct NetworkMap {
     /// the pointer's own SVG-space position at the first `DragMove` after `DragStart`, the
     /// origin `drag_base`'s positions move from; `None` until that first move sets it
     drag_origin: Option<Point>,
-    /// set by `DragEnd` when the drag moved its target, consumed by the next `Open`: the pointer
-    /// up after a drag fires a click too, which must not also navigate away from the map
+    /// set by `DragEnd` when the drag moved its target, consumed by the next `Select`: the
+    /// pointer up after a drag fires a click too, which must not also pick the node
     suppress_click: bool,
     publish: PublishState,
     /// the rendered `<svg>` itself, for `svg_export` to read on an export click
@@ -135,10 +141,11 @@ pub enum NetworkMapMsg {
     Loaded(State),
     DetailsLoaded(DetailsState),
     Error(FrontendError),
-    Router(RouterContext<AppRoute>),
-    /// the device clicked, and its own site (it may be another one than `site`)
-    Open(i32, Option<i32>),
+    /// the device clicked, for the drawer; `None` closes it
+    Select(Option<i32>),
     Hover(Option<i32>),
+    /// a tool of the head, or another page's change
+    Changed(Change),
     AllowNetboxWrite(bool),
     /// the target, its affected devices' current positions (one, or every member of a site),
     /// and, dragging a site, its circle's current center: `drag_base`/`drag_base_site`, read
@@ -151,8 +158,6 @@ pub enum NetworkMapMsg {
     /// drag-specific state of its own (see `drag_base`'s own doc comment for why)
     DragMove(Point),
     DragEnd,
-    ResetOverrides,
-    Publish(Vec<(i32, Point)>),
     Published(Result<u32, FrontendError>),
 }
 
@@ -186,10 +191,6 @@ impl Component for NetworkMap {
     type Properties = NetworkMapProps;
 
     fn create(ctx: &Context<Self>) -> Self {
-        let (router, router_handle) = ctx
-            .link()
-            .context::<RouterContext<AppRoute>>(ctx.link().callback(NetworkMapMsg::Router))
-            .unzip();
         let alive = Rc::new(Cell::new(true));
         poll(ctx.link().clone(), ctx.props().site, alive.clone());
         poll_details(ctx.link().clone(), ctx.props().site, alive.clone());
@@ -201,11 +202,11 @@ impl Component for NetworkMap {
             state: None,
             details: None,
             hover: None,
+            selected: None,
             error: None,
             alive,
-            router,
-            _router_handle: router_handle,
             allow_netbox_write: false,
+            _watching: page_change::watch(ctx.link().callback(NetworkMapMsg::Changed)),
             overridden,
             site_overrides,
             dragging: None,
@@ -226,18 +227,15 @@ impl Component for NetworkMap {
             }
             NetworkMapMsg::DetailsLoaded(details) => self.details = Some(details),
             NetworkMapMsg::Error(error) => self.error = Some(error),
-            NetworkMapMsg::Router(router) => self.router = Some(router),
             NetworkMapMsg::AllowNetboxWrite(allowed) => self.allow_netbox_write = allowed,
-            NetworkMapMsg::Open(device, site) => {
-                if self.suppress_click {
-                    self.suppress_click = false;
+            NetworkMapMsg::Select(device) => {
+                if std::mem::take(&mut self.suppress_click) {
                     return false;
                 }
-                if let (Some(router), Some(site)) = (&self.router, site) {
-                    router.push(AppRoute::device(site as u32, device as u32));
-                }
-                return false;
+                self.selected = device;
             }
+            NetworkMapMsg::Changed(Change::Map(tool)) => return self.use_tool(ctx, tool),
+            NetworkMapMsg::Changed(_) => return false,
             NetworkMapMsg::DragStart(target, bases, site_base) => {
                 self.dragging = Some((target, false));
                 self.drag_base = bases.into_iter().collect();
@@ -299,31 +297,6 @@ impl Component for NetworkMap {
                     }
                 }
             }
-            NetworkMapMsg::ResetOverrides => {
-                self.overridden.clear();
-                self.site_overrides.clear();
-                local_storage::remove(&storage_key(ctx.props().site));
-            }
-            NetworkMapMsg::Publish(positions) => {
-                self.publish = PublishState::Publishing;
-                let scope = ctx.link().clone();
-                spawn_local(async move {
-                    let variables = PublishLayoutVariables {
-                        positions: positions
-                            .into_iter()
-                            .map(|(device_id, position)| DevicePositionInput {
-                                device_id,
-                                x: position.x.round() as i32,
-                                y: position.y.round() as i32,
-                            })
-                            .collect(),
-                    };
-                    let result = request(scope.clone(), PublishLayoutQuery::build(variables))
-                        .await
-                        .map(|data| data.publish_layout as u32);
-                    scope.send_message(NetworkMapMsg::Published(result));
-                });
-            }
             NetworkMapMsg::Published(Ok(count)) => {
                 self.publish = PublishState::Done(count);
                 self.overridden.clear();
@@ -365,12 +338,19 @@ impl Component for NetworkMap {
                     publish: &self.publish,
                     svg_ref: &self.svg_ref,
                 };
+                let selected = self
+                    .selected
+                    .and_then(|id| selected_panel(state, self.details.as_ref(), id, ctx.link()));
                 html! {
-                    <>
-                        <p>{source}</p>
-                        {map(state, &self.details, self.hover, &interaction, ctx.link())}
-                        {legend()}
-                    </>
+                    <Drawer expanded={selected.is_some()} inline=true>
+                        <DrawerContent panel_content={selected.unwrap_or_default()}>
+                            <DrawerContentBody>
+                                <p>{source}</p>
+                                {map(state, &self.details, self.hover, &interaction, ctx.link())}
+                                {legend()}
+                            </DrawerContentBody>
+                        </DrawerContent>
+                    </Drawer>
                 }
             }
         };
@@ -382,6 +362,61 @@ impl Component for NetworkMap {
                     {body}
                 </CardBody>
             </Card>
+        }
+    }
+}
+
+impl NetworkMap {
+    /// Does what the head's tool asks; whether to render again.
+    fn use_tool(&mut self, ctx: &Context<Self>, tool: MapTool) -> bool {
+        match tool {
+            MapTool::ExportSvg => {
+                svg_export::download_svg(&self.svg_ref, "netzwerkkarte.svg");
+                false
+            }
+            MapTool::ExportPng => {
+                let svg_ref = self.svg_ref.clone();
+                spawn_local(async move {
+                    svg_export::download_png(&svg_ref, "netzwerkkarte.png").await
+                });
+                false
+            }
+            MapTool::Reset => {
+                self.overridden.clear();
+                self.site_overrides.clear();
+                local_storage::remove(&storage_key(ctx.props().site));
+                true
+            }
+            MapTool::Publish => {
+                let Some(state) = &self.state else {
+                    return false;
+                };
+                // the positions as shown: the same layout the render computes
+                let Clustered { positions, .. } =
+                    arranged(state, &self.overridden, &self.site_overrides);
+                let positions = state
+                    .nodes
+                    .iter()
+                    .filter_map(|node| {
+                        let position = positions.get(&node.device.id)?;
+                        Some(DevicePositionInput {
+                            device_id: node.device.id,
+                            x: position.x.round() as i32,
+                            y: position.y.round() as i32,
+                        })
+                    })
+                    .collect();
+                self.publish = PublishState::Publishing;
+                let scope = ctx.link().clone();
+                spawn_local(async move {
+                    let variables = PublishLayoutVariables { positions };
+                    let result = request(scope.clone(), PublishLayoutQuery::build(variables))
+                        .await
+                        .map(|data| data.publish_layout as u32);
+                    scope.send_message(NetworkMapMsg::Published(result));
+                });
+                true
+            }
         }
     }
 }
@@ -445,28 +480,14 @@ fn poll_details(scope: Scope<NetworkMap>, site: Option<u32>, alive: Rc<Cell<bool
     });
 }
 
-/// The interaction state [`map`] needs beyond the polled graph itself: dragging, the browser's
-/// own overrides and publishing them (`docs/network-map.md`, "Positionen speichern").
-struct Interaction<'a> {
-    overridden: &'a HashMap<i32, Point>,
-    site_overrides: &'a HashMap<i32, Point>,
-    allow_netbox_write: bool,
-    publish: &'a PublishState,
-    svg_ref: &'a NodeRef,
-}
-
-fn map(
+/// Where every node and site circle goes: the layout, with NetBox's published positions and the
+/// browser's own (`overridden`, `site_overrides`) pinned. Deterministic, so the map's render and
+/// publishing it compute the same.
+fn arranged(
     state: &State,
-    details: &Option<DetailsState>,
-    hover: Option<i32>,
-    interaction: &Interaction,
-    scope: &Scope<NetworkMap>,
-) -> Html {
-    let overridden = interaction.overridden;
-    let site_overrides = interaction.site_overrides;
-    let allow_netbox_write = interaction.allow_netbox_write;
-    let publish = interaction.publish;
-    let svg_ref = interaction.svg_ref;
+    overridden: &HashMap<i32, Point>,
+    site_overrides: &HashMap<i32, Point>,
+) -> Clustered {
     // NetBox's published layout, overlaid by whatever the user dragged in this browser (wins
     // where both exist); fed into the layout below as pinned positions, so other nodes still
     // arrange themselves around a pinned one ([`force_layout`]'s own doc comment).
@@ -549,6 +570,32 @@ fn map(
             }
         }
     }
+    Clustered { positions, circles }
+}
+
+/// The interaction state [`map`] needs beyond the polled graph itself: dragging, the browser's
+/// own overrides and publishing them (`docs/network-map.md`, "Positionen speichern").
+struct Interaction<'a> {
+    overridden: &'a HashMap<i32, Point>,
+    site_overrides: &'a HashMap<i32, Point>,
+    allow_netbox_write: bool,
+    publish: &'a PublishState,
+    svg_ref: &'a NodeRef,
+}
+
+fn map(
+    state: &State,
+    details: &Option<DetailsState>,
+    hover: Option<i32>,
+    interaction: &Interaction,
+    scope: &Scope<NetworkMap>,
+) -> Html {
+    let overridden = interaction.overridden;
+    let site_overrides = interaction.site_overrides;
+    let allow_netbox_write = interaction.allow_netbox_write;
+    let publish = interaction.publish;
+    let svg_ref = interaction.svg_ref;
+    let Clustered { positions, circles } = arranged(state, overridden, site_overrides);
     let names = state
         .nodes
         .iter()
@@ -703,8 +750,7 @@ fn map(
             _ => "missing",
         };
         let id = node.device.id;
-        let site = node.device.site;
-        let onclick = scope.callback(move |_| NetworkMapMsg::Open(id, site));
+        let onclick = scope.callback(move |_| NetworkMapMsg::Select(Some(id)));
         let onmouseenter = scope.callback(move |_| NetworkMapMsg::Hover(Some(id)));
         let onmouseleave = scope.callback(move |_| NetworkMapMsg::Hover(None));
         let base = *p;
@@ -750,14 +796,6 @@ fn map(
     });
     let onpointerup = scope.callback(move |_: web_sys::PointerEvent| NetworkMapMsg::DragEnd);
     let onpointerleave = onpointerup.clone();
-    let publish_positions: Vec<(i32, Point)> = state
-        .nodes
-        .iter()
-        .filter_map(|n| positions.get(&n.device.id).map(|&p| (n.device.id, p)))
-        .collect();
-    let onclick_publish =
-        scope.callback(move |_| NetworkMapMsg::Publish(publish_positions.clone()));
-    let onclick_reset = scope.callback(|_| NetworkMapMsg::ResetOverrides);
     let publish_status = match publish {
         PublishState::Idle => None,
         PublishState::Publishing => Some(html!(<span>{t::PUBLISHING}</span>)),
@@ -766,86 +804,18 @@ fn map(
             Some(html!(<span class="pf-v6-u-color-danger">{t::publish_failed(error)}</span>))
         }
     };
-    let actions = allow_netbox_write.then(|| {
-        html! {
-            <div class="map-actions">
-                <p>{t::DRAG_HINT}</p>
-                <Button variant={ButtonVariant::Secondary} onclick={onclick_reset} disabled={overridden.is_empty() && site_overrides.is_empty()}>{t::RESET}</Button>
-                {" "}
-                <Button variant={ButtonVariant::Primary} onclick={onclick_publish} disabled={matches!(publish, PublishState::Publishing)}>{t::PUBLISH}</Button>
-                {" "}
-                {publish_status}
-            </div>
-        }
-    });
-    // reads the already-rendered `<svg>` (`svg_ref`) straight off the DOM, so this needs no
-    // state or message of its own, unlike the drag/publish actions above — just a side effect
-    // on click, same way a plain HTML page would wire a download button.
-    let onclick_export_svg = {
-        let svg_ref = svg_ref.clone();
-        Callback::from(move |_| svg_export::download_svg(&svg_ref, "netzwerkkarte.svg"))
-    };
-    let onclick_export_png = {
-        let svg_ref = svg_ref.clone();
-        Callback::from(move |_| {
-            let svg_ref = svg_ref.clone();
-            spawn_local(
-                async move { svg_export::download_png(&svg_ref, "netzwerkkarte.png").await },
-            );
-        })
-    };
-    let export_actions = html! {
-        <div class="map-actions">
-            <Button variant={ButtonVariant::Secondary} onclick={onclick_export_svg}>{t::EXPORT_SVG}</Button>
-            {" "}
-            <Button variant={ButtonVariant::Secondary} onclick={onclick_export_png}>{t::EXPORT_PNG}</Button>
-        </div>
-    };
+    // the tools are in the head (`tools`); here what dragging does and how publishing went
+    let actions = allow_netbox_write
+        .then(|| html!(<p class="map-actions">{t::DRAG_HINT}{" "}{publish_status}</p>));
     let popup = hover.and_then(|id| {
-        let node = state.nodes.iter().find(|n| n.device.id == id)?;
         let p = positions.get(&id)?;
-        let text = match node.state {
-            NodeState::Reached => t::NODE_REACHED,
-            NodeState::Isolated => t::NODE_ISOLATED,
-            NodeState::NotOspf => t::NODE_NOT_OSPF,
-            _ => t::NODE_MISSING,
-        };
-        let detail = match details {
-            None => return Some(html! {
-                <div class="map-popup" style={format!("left:{}px; top:{}px", p.x + 18.0, p.y - 10.0)}>
-                    <div>{format!("{}: {text}", node.device.name)}</div>
-                    <Spinner size={SpinnerSize::Sm} aria_label={t::LOADING.to_string()}/>
-                </div>
-            }),
-            Some(d) => d.nodes.iter().find(|n| n.device.id == id),
-        };
-        Some(html! {
-            <div class="map-popup" style={format!("left:{}px; top:{}px", p.x + 18.0, p.y - 10.0)}>
-                <div>{format!("{}: {text}", node.device.name)}</div>
-                if let Some(r) = state.rollout.iter().find(|r| r.device == id) {
-                    <div>{if r.offline { t::ROLLOUT_OFFLINE } else { rollout_text(&r.state) }}</div>
-                }
-                if let Some(detail) = detail {
-                    if let Some(r) = &detail.resources {
-                        <div>{t::resources(
-                            r.uptime / 1_000_000_000,
-                            r.cpu_load,
-                            r.free_memory.0,
-                            r.total_memory.0,
-                            r.free_hdd_space.0,
-                            &r.version,
-                        )}</div>
-                    }
-                    { for detail.poe_load.iter().map(|l| html!(<div>{t::poe_load(&l.first, &l.last, l.high_voltage, l.current, l.limit)}</div>)) }
-                    { for detail.health.iter().map(|h| html!(<div>{t::health_row(&h.name, &h.value, h.unit.as_deref())}</div>)) }
-                }
-            </div>
-        })
+        let facts = node_facts(state, details.as_ref(), id)?;
+        let style = format!("left:{}px; top:{}px", p.x + 18.0, p.y - 10.0);
+        Some(html!(<div class="map-popup" {style}>{facts}</div>))
     });
     html! {
         <div class="network-map">
             {actions}
-            {export_actions}
             <svg ref={svg_ref.clone()} viewBox={format!("0 0 {width} {height}")} width={width.to_string()} {onpointermove} {onpointerup} {onpointerleave}>
                 <defs>
                     <marker id="poe-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -864,6 +834,75 @@ fn map(
             {popup}
         </div>
     }
+}
+
+/// The drawer of the node clicked: what the map knows of it and the link to its page (its own
+/// site's, which over every site may be another one than the map's).
+fn selected_panel(
+    state: &State,
+    details: Option<&DetailsState>,
+    id: i32,
+    scope: &Scope<NetworkMap>,
+) -> Option<Html> {
+    let node = state.nodes.iter().find(|n| n.device.id == id)?;
+    let facts = node_facts(state, details, id)?;
+    let link = node.device.site.map(|site| {
+        let to = AppRoute::device(site as u32, id as u32);
+        html!(<Link<AppRoute> {to}>{t::OPEN_DEVICE}</Link<AppRoute>>)
+    });
+    Some(html! {<>
+        <DrawerHead>
+            <Title level={Level::H3}>{node.device.name.clone()}</Title>
+            <DrawerActions>
+                <Button variant={ButtonVariant::Plain} icon={Icon::Times} aria_label={t::CLOSE_NODE}
+                    onclick={scope.callback(|_| NetworkMapMsg::Select(None))}/>
+            </DrawerActions>
+        </DrawerHead>
+        <DrawerPanelContent>
+            <div class="map-node-facts">{facts}</div>
+            {link}
+        </DrawerPanelContent>
+    </>})
+}
+
+/// What the map knows of the node of device `id`: its state, where a rollout has it, its
+/// resources, PoE and health (a spinner until the details' first answer); the popup and the
+/// drawer show it.
+fn node_facts(state: &State, details: Option<&DetailsState>, id: i32) -> Option<Html> {
+    let node = state.nodes.iter().find(|n| n.device.id == id)?;
+    let text = match node.state {
+        NodeState::Reached => t::NODE_REACHED,
+        NodeState::Isolated => t::NODE_ISOLATED,
+        NodeState::NotOspf => t::NODE_NOT_OSPF,
+        _ => t::NODE_MISSING,
+    };
+    let Some(details) = details else {
+        return Some(html! {<>
+            <div>{format!("{}: {text}", node.device.name)}</div>
+            <Spinner size={SpinnerSize::Sm} aria_label={t::LOADING.to_string()}/>
+        </>});
+    };
+    let detail = details.nodes.iter().find(|n| n.device.id == id);
+    Some(html! {<>
+        <div>{format!("{}: {text}", node.device.name)}</div>
+        if let Some(r) = state.rollout.iter().find(|r| r.device == id) {
+            <div>{if r.offline { t::ROLLOUT_OFFLINE } else { rollout_text(&r.state) }}</div>
+        }
+        if let Some(detail) = detail {
+            if let Some(r) = &detail.resources {
+                <div>{t::resources(
+                    r.uptime / 1_000_000_000,
+                    r.cpu_load,
+                    r.free_memory.0,
+                    r.total_memory.0,
+                    r.free_hdd_space.0,
+                    &r.version,
+                )}</div>
+            }
+            { for detail.poe_load.iter().map(|l| html!(<div>{t::poe_load(&l.first, &l.last, l.high_voltage, l.current, l.limit)}</div>)) }
+            { for detail.health.iter().map(|h| html!(<div>{t::health_row(&h.name, &h.value, h.unit.as_deref())}</div>)) }
+        }
+    </>})
 }
 
 /// The class of a rollout state's ring (`local.css`).
@@ -950,3 +989,4 @@ fn legend() -> Html {
 mod layout;
 #[cfg(test)]
 mod test;
+pub mod tools;

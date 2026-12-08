@@ -9,6 +9,7 @@
 use crate::{
     components::{
         frame::page_head::{HeadCard, HeadLabel},
+        network_map::tools::MapTools,
         widgets::popup::{MenuGroup, MenuLinkItem, PopupMenu},
     },
     error::FrontendError,
@@ -90,7 +91,12 @@ pub fn SiteHead(props: &SiteHeadProps) -> Html {
     html! {
         <HeadCard {title}
             switch={switch(t::OTHER_SITE.into(), html!(<MenuGroup>{for entries}</MenuGroup>))}
-            actions={html!(<RouteButton {to} label={other_label}/>)}
+            actions={html! {<>
+                <RouteButton {to} label={other_label}/>
+                if props.map {
+                    <MapTools/>
+                }
+            </>}}
             {facts}/>
     }
 }

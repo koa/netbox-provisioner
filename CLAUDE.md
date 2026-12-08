@@ -641,8 +641,11 @@ started plus the total pointer movement, not a step onto the last result: severa
 `publishLayout` writes
 the browser's current layout to each device's `map_position` custom field directly via
 `NetboxRest` (`NetboxWritesAllowed`, no `NetboxPlan`/job: idempotent single-field writes need
-none of that machinery); the map's own "Publizieren"/"Zurücksetzen" buttons show only with
-`allowNetboxWrite`. A node's own site (`DeviceRef.site`, not the page's) opens its device page,
+none of that machinery); "veröffentlichen" and "zurücksetzen" are in the ⋮ of the map's head
+(`components::network_map::tools`, only with `allowNetboxWrite`, beside the export), which tells
+the map (`page_change::MapTool`): it has the SVG and the arrangement (`arranged`). A node clicked
+shows in a drawer beside the map, its link to the device page at the node's own site
+(`DeviceRef.site`, not the page's),
 since the all-sites map mixes devices of different sites. Over more than one site,
 `clustered_layout` groups each site's devices into its own named, dashed circle: a two-level
 `force_layout` (sites against each other, `radii`/`gap` keeping circles apart by construction;
@@ -688,8 +691,8 @@ The frontend shows health, resources and PoE in a popup on hovering a node
 (`i18n::network_map::resources`/`health_row`, not judged), built from whichever of the two
 queries' results are in, so it starts as a spinner (`details` not loaded yet) and fills in once
 the details poll answers; a node not in that answer (not a candidate, or it didn't answer) stays
-at its base state text, no spinner left spinning forever. Clicking a node still navigates to its
-device page, no sidebar. While a rollout runs, `NetworkState.rollout` gives each device it
+at its base state text, no spinner left spinning forever; the drawer of a node clicked shows the
+same (`node_facts`). While a rollout runs, `NetworkState.rollout` gives each device it
 updates its state (`device::rollout::status::nodes`, from the newest rollout's events: the
 last `RolloutDevice` per device, offline as the rollout page has it), drawn as a ring around
 the node, so the fill stays reachability (Z16).
