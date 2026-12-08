@@ -121,7 +121,8 @@ A radio's bridge port (`wlan<N>`, `wlan60-<N>`) leaves `hw` unset: RouterOS does
 Ports are renamed by `default-name`, so one carrying the generated name of another port of
 the board (`cfg::moved_ports`) means RouterOS changed its factory names since: generating fails
 with `PORTS_MOVED` (wng-926-sw1, CRS326 r2 on 7.24.6, every factory name shifted by 14, names,
-addresses and cables staying). The diff sees the device as it is after the renames of its ports and radios
+addresses and cables staying). A short name two ports of a board share (`s01`: `sfp1` and
+`sfp-sfpplus1` of a CCR1009-8G-1S-1S+) is each one's own, no moved port. The diff sees the device as it is after the renames of its ports and radios
 (`following_renames`): a bridge port, list member or bridge VLAN follows a rename on RouterOS
 (CHR 7.24.5). Paired by the old names, the bridge ports of relabeled ports each looked like
 another's, one was set onto an interface another port still held and the script stopped

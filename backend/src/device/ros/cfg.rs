@@ -905,7 +905,9 @@ pub(super) fn remote_address(remote: &str) -> Option<IpAddr> {
 /// renames by factory name (`default-name`), so a port so named was that port then: when
 /// RouterOS reports another factory name now, it changed them (wng-926-sw1, a CRS326-24G-2S+ r2
 /// on 7.24.6: every port's shifted by 14, its name, addresses and bridge port staying with the
-/// socket). Renaming by them would move all onto other sockets.
+/// socket). Renaming by them would move all onto other sockets. A short name two ports of the
+/// board share (`s01`: `sfp1` and `sfp-sfpplus1` of a CCR1009-8G-1S-1S+) is the port's own when
+/// one of them is it; the other was taken for it before (router-faesigrund-keller).
 pub(super) fn moved_ports(
     target: &BaseDeviceDataTarget,
     current: &BaseDeviceDataCurrent,
@@ -923,17 +925,24 @@ pub(super) fn moved_ports(
         .iter()
         .filter_map(|port| {
             let name = port.data.name.to_string();
-            let (_, named_for) = shorts
+            let matching = shorts
                 .iter()
                 .filter(|(short, _)| {
                     name.strip_prefix(short.as_str())
                         .is_some_and(|rest| rest.is_empty() || rest.starts_with('-'))
                 })
-                .max_by_key(|(short, _)| short.len())?;
-            (**named_for != port.default_name).then(|| MovedPort {
+                .collect::<Vec<_>>();
+            // the longest short name the name starts with, `e17` rather than `e1`
+            let longest = matching.iter().map(|(short, _)| short.len()).max()?;
+            let named_for = matching
+                .iter()
+                .filter(|(short, _)| short.len() == longest)
+                .map(|(_, default_name)| *default_name)
+                .collect::<Vec<_>>();
+            (!named_for.contains(&&port.default_name)).then(|| MovedPort {
                 name: port.data.name.clone(),
                 default_name: port.default_name.clone(),
-                named_for: (*named_for).clone(),
+                named_for: named_for[0].clone(),
             })
         })
         .collect()

@@ -74,3 +74,19 @@ fn a_name_of_another_port_is_moved() {
     assert_eq!(moved.len(), 1, "{moved:?}");
     assert_eq!(moved[0].named_for, AsciiString::from("ether4"));
 }
+
+/// router-faesigrund-keller (CCR1009-8G-1S-1S+, 7.24.6): `sfp1` and `sfp-sfpplus1` are both
+/// `s01`, so `sfp-sfpplus1` named `s01-…` by its own factory name is no moved port, nor `sfp1`.
+#[test]
+fn a_short_name_two_ports_share_is_each_ones_own() {
+    let target = BaseDeviceDataTarget::new(b"CCR1009-8G-1S-1S+").expect("a known board");
+    let mut current = empty_current(&target);
+    for port in current.ethernet.iter_mut() {
+        port.data.name = match port.default_name.to_string().as_str() {
+            "sfp-sfpplus1" => "s01-router-schmidrueti".into(),
+            "sfp1" => "s01".into(),
+            _ => port.default_name.clone(),
+        };
+    }
+    assert_eq!(moved_ports(&target, &current), Vec::new());
+}
