@@ -33,9 +33,10 @@ Richtung) ist schon `VlanWithSeveralGateways`.
 
 Noch offen:
 
-- FastTrack für `established` auf solchen Routern, um die Kosten zu mildern; dazu messen, was die
-  Regeln auf einem kleinen Router (hEX) kosten.
-- Prüfung im Lab mit je einem Testgerät in einem `guest`- und einem `protected`-Netz.
+- FastTrack für `established` auf solchen Routern, um die Kosten zu mildern: Auf lab-hex
+  verdoppelten die Regeln die CPU-Last bei etwa 230 Mbit/s (19 % auf 48 %), FastTrack brachte sie
+  auf 20 % zurück ([firewall.md](../firewall.md#interne-firewall)). Offen ist, ob der Generator
+  es schreibt: FastTrack führt auch an von Hand gebauten Regeln, Mangle und Queues vorbei.
 
 ## Reihenfolge
 

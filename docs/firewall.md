@@ -169,8 +169,20 @@ geschützte Netz; das Admin-Netz erreicht den Gast. Das geschützte Netz erreich
 (`protected_access` mit beiden Prefixen) und vom Internet her nur seine WebFig (Service mit
 `protected`); es selbst erreicht das Internet. Der Firewall-Diff nach dem Apply ist leer.
 
+**Im Lab** (2026-12-09, lab-hex, hEX RB750Gr3 auf 7.24.6, an `ether3` ein Kunden-Netz mit
+lab-sxt-a als Client): Als Gast erreichte der SXT das Internet (IPv4 und IPv6, Ping und HTTP),
+sein Gateway per Ping und DNS beim Server aus `dns_servers`, nicht aber die API und WebFig des
+Routers, die Loopbacks und Netze des Labs und das Netz des Uplinks; lab-np2 erreichte ihn. Als
+geschütztes Netz kam nur `protected_access` (das Transfernetz lab-np2–lab-hex) herein, ein
+fremder Absender (Loopback, WLAN-Netz) nicht, IPv6 nicht (kein Prefix in der Freigabe); der
+Service mit `protected` öffnete die WebFig des SXT auch dem WLAN-Netz, nicht seine API. Der SXT
+erreichte Internet und Lab. Der Diff nach jedem Apply des Rollouts war leer.
+
 **Leistung:** Regeln mit Verbindungszustand schalten auf dem Router Connection Tracking ein
 (`/ip firewall connection tracking` bleibt auf `auto`); nur Gateways solcher Netze haben sie.
 Der Kopf der Geräteseite nennt diese Netze („Interne Firewall“, `DeviceAccess.internalFirewall`,
 `DeviceAccess::gateway_firewalls`): ohne die an einem Interface mit `ospf`, die keine Regeln
-bekommen.
+bekommen. Gemessen auf lab-hex (Bandwidth-Test TCP von lab-np2 zum Gast, je etwa 230 Mbit/s,
+begrenzt durch die Endpunkte, nicht den hEX): ohne Regeln rund 19 % CPU, mit den Regeln des
+Gäste-Netzes rund 48 %, mit einer FastTrack-Regel für `established,related` davor rund 20 %
+(der Verkehr lief an den Regeln vorbei). FastTrack schreibt der Generator noch nicht.
