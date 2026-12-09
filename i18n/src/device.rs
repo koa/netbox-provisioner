@@ -12,6 +12,19 @@ pub fn connected(address: &str, neighbor: Option<&str>, identity: &str) -> Strin
         None => format!("„{identity}“ an {address}"),
     }
 }
+pub const INTERNAL_FIREWALL: &str = "Interne Firewall";
+/// why the head names it
+pub const INTERNAL_FIREWALL_COST: &str = "Für die Regeln dieser Netze verfolgt der Router \
+    Verbindungen (Connection Tracking): Das kostet ihn Leistung.";
+/// a network the device filters as its gateway, by the gateway's interface
+pub fn gateway_firewall(interface: &str, guest: bool, protected: bool) -> String {
+    let kind = match (guest, protected) {
+        (true, true) => "Gäste, geschützt",
+        (true, false) => "Gäste",
+        _ => "geschützt",
+    };
+    format!("{interface} ({kind})")
+}
 pub fn other_identity(identity: &str, name: &str) -> String {
     format!(
         "Das Gerät heisst „{identity}“, nicht „{name}“: vor dem Anwenden prüfen, ob es das \

@@ -9,7 +9,11 @@
 //! prefixes' `guest_access`, the services with `guest` and the device's DNS servers. A
 //! protected one is reached from inside only by the networks of its prefixes'
 //! `protected_access` and at the ports of the services with `protected` in it.
-use crate::topology::{IpPrefixId, ServicePort, Topology};
+use crate::topology::{
+    IpPrefixId, ServicePort, Topology,
+    access::{AccessTopology, device::DeviceAccess, ip_addresses::IpAddressAccess},
+    natural::naturalize_interface,
+};
 use ipnet::IpNet;
 use std::{collections::BTreeSet, net::IpAddr};
 
@@ -111,5 +115,45 @@ impl Topology {
             )
             .collect::<Vec<_>>();
         IpNet::aggregate(&nets).into()
+    }
+}
+
+/// A network whose gateway is an interface of the device and has an internal firewall there,
+/// as the device page's head shows it.
+#[derive(Debug, Clone, PartialEq, Eq, async_graphql::SimpleObject)]
+pub struct GatewayFirewall {
+    /// the gateway interface, its NetBox name
+    pub interface: Box<str>,
+    pub guest: bool,
+    pub protected: bool,
+}
+
+impl DeviceAccess {
+    /// The networks the device is the gateway of with an internal firewall, in NetBox's order
+    /// of its interfaces; none at an interface with `ospf`, which gets no rules
+    /// (`setup_internal_firewall`).
+    pub fn gateway_firewalls(&self) -> Vec<GatewayFirewall> {
+        let topology = self.topology();
+        let mut firewalls = self
+            .interfaces()
+            .iter()
+            .filter(|interface| !interface.use_ospf())
+            .filter_map(|interface| {
+                let prefixes = interface
+                    .ips()
+                    .iter()
+                    .filter_map(IpAddressAccess::prefix)
+                    .map(|prefix| prefix.id())
+                    .collect::<Vec<_>>();
+                let firewall = topology.network_firewall(&prefixes)?;
+                Some(GatewayFirewall {
+                    interface: interface.name().into(),
+                    guest: firewall.guest.is_some(),
+                    protected: firewall.protected.is_some(),
+                })
+            })
+            .collect::<Vec<_>>();
+        firewalls.sort_by_cached_key(|firewall| naturalize_interface(&firewall.interface));
+        firewalls
     }
 }

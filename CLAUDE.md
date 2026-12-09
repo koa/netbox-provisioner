@@ -1356,7 +1356,9 @@ service with `forward`, `guest` or `protected`) and DNS at `dns_servers`; the re
 `Topology::inside` (aggregates and prefixes, joined) is dropped, the internet routes. A protected
 network (`out-interface`) takes `protected_access` and the services tagged `protected` with an
 address in it, drops the rest. Never at an interface with `ospf` (`InternalFirewallOnOspf`, the
-network stays open); `InternalFirewallTagsDiffer`, `InternalFirewallWithoutGateway`. CHR test
+network stays open); `InternalFirewallTagsDiffer`, `InternalFirewallWithoutGateway`. The device
+page's head names the networks a device filters (`DeviceAccess.internalFirewall`,
+`gateway_firewalls`): connection tracking costs the router. CHR test
 `guests_reach_the_internet_and_what_is_let_through_only`.
 
 `/ip/service` (`setup_services`, in `generate_for`) starts from the device's services, so what

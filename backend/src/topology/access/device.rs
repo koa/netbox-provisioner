@@ -439,6 +439,11 @@ impl DeviceAccess {
     async fn power_supply(&self) -> Option<crate::device::power_cycle::PowerSupply> {
         crate::device::power_cycle::supply(self).map(|supplier| supplier.supply)
     }
+    /// The networks this device filters as their gateway (the internal firewall,
+    /// `docs/firewall.md#interne-firewall`): its connection tracking costs the router.
+    async fn internal_firewall(&self) -> Vec<crate::topology::internal_firewall::GatewayFirewall> {
+        self.gateway_firewalls()
+    }
     /// The neighbors this device stays reachable through when an update leaves it without
     /// OSPF (`device::update_fallback::neighbors`): its way back where it has no two
     /// partitions; without either, an update needs `updateRouteros(withoutFallback:)`.

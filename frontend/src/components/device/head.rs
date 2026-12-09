@@ -1,5 +1,6 @@
 //! Scope: The head of a device's page, from its route alone: its name with ▾ to its siblings,
-//! its state, the actions on it, its board, the device the connection reached, how it is reached
+//! its state, the actions on it, its board, the device the connection reached, the networks it
+//! filters as their gateway (the internal firewall), how it is reached
 //! (with the form for another address or credentials), and the tabs; nothing of a tab's content.
 //!
 //! It watches the device on its own (`DeviceHeadWatch`), apart from the page below it, through
@@ -81,6 +82,8 @@ struct Seen {
     /// `None` if it couldn't be reached
     board: Option<Board>,
     connected: Option<Connected>,
+    /// the networks it filters as their gateway, worded
+    internal_firewall: Box<[String]>,
 }
 
 #[derive(Debug, Clone, PartialEq, Properties)]
@@ -263,6 +266,11 @@ impl Component for DeviceHead {
                 <span>{t::CONNECTED}{" "}<b>{ t::connected(&connected.address, connected.neighbor.as_deref(), &connected.identity) }</b></span>
             }
             <span>{target::ACCESS}{" "}<b>{ target::describe(&target) }</b></span>
+            if let Some(seen) = seen.filter(|seen| !seen.internal_firewall.is_empty()) {
+                <span title={t::INTERNAL_FIREWALL_COST}>
+                    {t::INTERNAL_FIREWALL}{" "}<b>{ seen.internal_firewall.join(", ") }</b>
+                </span>
+            }
         </>};
         html! {
             <>
@@ -385,10 +393,16 @@ fn seen(response: Response<DeviceHeadWatch>) -> Option<Seen> {
             (state, Some(board), Some(access.connected))
         }
     };
+    let internal_firewall = device
+        .internal_firewall
+        .iter()
+        .map(|net| t::gateway_firewall(&net.interface, net.guest, net.protected))
+        .collect();
     Some(Seen {
         name: device.name.into(),
         state: if running { HeadState::Running } else { state },
         board,
         connected,
+        internal_firewall,
     })
 }

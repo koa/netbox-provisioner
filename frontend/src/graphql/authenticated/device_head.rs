@@ -2,7 +2,7 @@
 //! (`device`).
 //!
 //! The head (`components::device::head`) watches the device apart from the page below it: its
-//! name, whether a job runs on it, and through the chosen target the device it reached, its
+//! name, whether a job runs on it, the networks it filters as their gateway, and through the chosen target the device it reached, its
 //! board and whether applying would change anything.
 use super::{
     device::{Connected, DeviceStats, TargetVariablesFields, WwwCertificate},
@@ -28,8 +28,17 @@ pub struct HeadTopology {
 pub struct HeadDevice {
     pub name: String,
     pub jobs: Vec<HeadJob>,
+    pub internal_firewall: Vec<GatewayFirewall>,
     #[arguments(target: $target)]
     pub access: Option<HeadAccess>,
+}
+
+/// A network the device filters as its gateway (the internal firewall).
+#[derive(cynic::QueryFragment, Debug, PartialEq)]
+pub struct GatewayFirewall {
+    pub interface: String,
+    pub guest: bool,
+    pub protected: bool,
 }
 
 #[derive(cynic::QueryFragment, Debug)]

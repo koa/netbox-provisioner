@@ -299,3 +299,17 @@ async fn the_findings_name_what_doesnt_fit() {
         ]
     );
 }
+
+/// The device page's head names the networks with rules, by their gateway: not the one at
+/// `ether5`, which has `ospf` and gets none.
+#[tokio::test]
+async fn the_device_names_its_gateways_with_rules() {
+    let net = build();
+    let device = net.topology.devices_by_id(net.router).await.unwrap();
+    let named = device
+        .gateway_firewalls()
+        .iter()
+        .map(|net| format!("{} {} {}", net.interface, net.guest, net.protected))
+        .collect::<Vec<_>>();
+    assert_eq!(named, ["ether2 true false", "ether3 false true"]);
+}

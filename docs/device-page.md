@@ -26,8 +26,11 @@ Von oben nach unten (die Punkte 3 bis 8 sind die Tabs: 3 und 4 mit „Änderunge
    „Umbenennen“, „Zugang ändern“ und „Update, Neustart“ (zum Tab RouterOS). Darunter die Site,
    das Board (eine Warnung, wenn es nicht das `model` des Device Types in NetBox ist,
    `DeviceStats.boardMatches`, `hw_facts::same_board`), „Verbunden mit“ (Adresse, Nachbar,
-   Identity; eine Warnung, wenn die Identity nicht der Name in NetBox ist) und „Zugang“ (siehe
-   unten). Ein Teil, der sich nicht lesen liess (die neueste RouterOS-Version, das Log: ein
+   Identity; eine Warnung, wenn die Identity nicht der Name in NetBox ist), „Zugang“ (siehe
+   unten) und, wo das Gerät Gateway eines Netzes mit [interner Firewall](firewall.md#interne-firewall)
+   ist, „Interne Firewall“ mit dem Interface und der Art jedes Netzes („ether3 (Gäste)“,
+   `DeviceAccess.internalFirewall`, aus NetBox; der Tooltip sagt, dass Connection Tracking den
+   Router Leistung kostet). Ein Teil, der sich nicht lesen liess (die neueste RouterOS-Version, das Log: ein
    Fehler unter `access`), steht als Warnung oben im Tab RouterOS, nicht als Fehler über der
    Seite.
 3. **Liegengebliebenes:** eine Warnung, wenn ein Auftrag etwas auf dem Gerät zurückgelassen hat

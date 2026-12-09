@@ -171,3 +171,6 @@ geschützte Netz; das Admin-Netz erreicht den Gast. Das geschützte Netz erreich
 
 **Leistung:** Regeln mit Verbindungszustand schalten auf dem Router Connection Tracking ein
 (`/ip firewall connection tracking` bleibt auf `auto`); nur Gateways solcher Netze haben sie.
+Der Kopf der Geräteseite nennt diese Netze („Interne Firewall“, `DeviceAccess.internalFirewall`,
+`DeviceAccess::gateway_firewalls`): ohne die an einem Interface mit `ospf`, die keine Regeln
+bekommen.

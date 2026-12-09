@@ -33,8 +33,6 @@ Richtung) ist schon `VlanWithSeveralGateways`.
 
 Noch offen:
 
-- Die Geräteseite zeigt, dass auf dem Router eine interne Firewall läuft (sie kostet Leistung:
-  Connection Tracking auf einem Router, der sonst nur routet).
 - FastTrack für `established` auf solchen Routern, um die Kosten zu mildern; dazu messen, was die
   Regeln auf einem kleinen Router (hEX) kosten.
 - Prüfung im Lab mit je einem Testgerät in einem `guest`- und einem `protected`-Netz.
