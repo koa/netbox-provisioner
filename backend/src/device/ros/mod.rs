@@ -38,6 +38,7 @@ mod firewall;
 pub mod graphql;
 pub(crate) mod hw_facts;
 pub mod l2;
+pub(super) mod l3hw;
 mod maintenance;
 mod mtu;
 pub mod ospf;
@@ -222,6 +223,22 @@ mikrotik_model!(
             path = "interface/ethernet/switch/ingress-vlan-translation",
             keys(ports, customer_vid)
         )),
+    ),
+);
+
+mikrotik_model!(
+    name = L3HwData,
+    detect = new,
+    fields(
+        switch(by_key(
+            path = "interface/ethernet/listed-switch",
+            key = name
+        )),
+        switch_port(by_key(
+            path = "interface/ethernet/listed-switch/port",
+            key = name
+        )),
+        settings(single = "interface/ethernet/switch/l3hw-settings"),
     ),
 );
 

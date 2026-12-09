@@ -201,6 +201,12 @@ impl SwitchChip {
     pub fn vlans_in_switch_table(self) -> bool {
         matches!(self, SwitchChip::Crs1xx)
     }
+    /// Whether it routes in hardware (L3 hardware offloading, `l3hw`): a Prestera does, IPv6 too
+    /// (lab-np2, CRS318-16P-2S+ on 7.24.6). MikroTik lists others with fewer features; they
+    /// aren't checked.
+    pub fn routes(self) -> bool {
+        matches!(self, SwitchChip::Prestera)
+    }
     /// Whether a bridge with IGMP/MLD snooping stays in hardware.
     pub fn offloads_igmp_snooping(self) -> bool {
         matches!(
@@ -324,6 +330,10 @@ impl SwitchChips {
     /// ([`SwitchChip::vlans_in_switch_table`]): the device has those tables to read.
     pub fn have_switch_table_vlans(self) -> bool {
         self.0.iter().any(|(chip, _)| chip.vlans_in_switch_table())
+    }
+    /// Whether a chip routes in hardware (`l3hw`).
+    pub fn route_in_hardware(self) -> bool {
+        self.0.iter().any(|(chip, _)| chip.routes())
     }
     pub fn chip_of(self, port: PhysicalPortId) -> Option<SwitchChip> {
         self.0

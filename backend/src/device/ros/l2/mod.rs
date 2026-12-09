@@ -1050,6 +1050,7 @@ impl<G: NameGenerator> L2Setup<G> {
     pub fn logical_interfaces(&self) -> impl Iterator<Item = LogicalInterface<'_>> {
         let singles = self.single_ports.iter().map(|s| LogicalInterface {
             if_name: &s.name,
+            ports: Box::new([&s.name]),
             addresses: s.addresses.clone(),
             use_ospf: s.root.use_ospf(),
             enable_dhcp_client: s.root.is_enable_dhcp_client(),
@@ -1074,8 +1075,17 @@ impl<G: NameGenerator> L2Setup<G> {
                     _ => None,
                 })
                 .collect::<Vec<_>>();
+            let ports = b
+                .ports
+                .iter()
+                .filter_map(|p| match p {
+                    SimpleBridgePort::Ethernet { name, .. } => Some(name),
+                    _ => None,
+                })
+                .collect();
             LogicalInterface {
                 if_name: &b.name,
+                ports,
                 addresses,
                 use_ospf: roots.iter().any(|r| r.use_ospf()),
                 enable_dhcp_client: roots.iter().any(|r| r.is_enable_dhcp_client()),
@@ -1108,8 +1118,18 @@ impl<G: NameGenerator> L2Setup<G> {
                         _ => None,
                     })
                     .collect::<Vec<_>>();
+                let ports = entry
+                    .ports
+                    .iter()
+                    .filter_map(|p| match p {
+                        L2Port::TaggedEthernet { name, .. }
+                        | L2Port::UntaggedEthernet { name, .. } => Some(name),
+                        _ => None,
+                    })
+                    .collect();
                 LogicalInterface {
                     if_name: &entry.if_name,
+                    ports,
                     addresses,
                     use_ospf: roots.iter().any(|r| r.use_ospf()),
                     enable_dhcp_client: roots.iter().any(|r| r.is_enable_dhcp_client()),
@@ -1127,6 +1147,9 @@ impl<G: NameGenerator> L2Setup<G> {
 /// a tagged bridge), as seen by `L2Setup::logical_interfaces`.
 pub struct LogicalInterface<'a> {
     pub if_name: &'a AsciiString,
+    /// the Ethernet ports beneath it, by their generated names: the port itself, a flat
+    /// bridge's, or those carrying the VLAN (`l3hw::cpu_ports`)
+    pub ports: Box<[&'a AsciiString]>,
     pub addresses: Box<[IpAddressAccess]>,
     pub use_ospf: bool,
     pub enable_dhcp_client: bool,

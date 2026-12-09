@@ -916,6 +916,7 @@ impl FindingKind {
             FindingKind::NatWithoutInternet(f) => vec![f.interface.id],
             FindingKind::InternalFirewallOnOspf(f) => vec![f.interface.id],
             FindingKind::InternalFirewallTagsDiffer(f) => vec![f.interface.id],
+            FindingKind::RoutedByCpu(f) => vec![f.interface.id],
             FindingKind::VlanWithoutGroup(f) => vec![f.interface.id],
             FindingKind::MtuMismatch(f) => vec![f.interface.id, f.far_end.id],
             FindingKind::OspfOnOneEnd(f) => vec![f.interface.id, f.far_end.id],

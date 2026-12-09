@@ -8,7 +8,7 @@ use crate::{
     graphql::{
         authenticated::{
             findings::{
-                Finding, FindingKind as Kind, Findings, FindingsVariables, PrefixPool,
+                CpuRoute, Finding, FindingKind as Kind, Findings, FindingsVariables, PrefixPool,
                 RadioPathPart,
             },
             types::{
@@ -261,6 +261,10 @@ impl Links<'_> {
             Kind::InternalFirewallWithoutGateway(f) => {
                 t::internal_firewall_without_gateway(self.prefix(&f.prefix))
             }
+            Kind::RoutedByCpu(f) => t::routed_by_cpu(
+                self.interface(&f.interface),
+                matches!(f.reason, CpuRoute::Uplink),
+            ),
             Kind::NoWayToRoot(f) => t::no_way_to_root(self.device(&f.device)),
             Kind::WatchdogTargetInvalid(f) => {
                 t::watchdog_target_invalid(self.device(&f.device), &f.value)

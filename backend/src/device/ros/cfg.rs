@@ -5,8 +5,8 @@
 //! between them (`GeneratedCfg`).
 use crate::device::ros::l2::{EndpointNameGenerator, KeptNames, L2Setup, NameGenerator};
 use crate::device::ros::{
-    CapsManDeviceDataCurrent, CapsManDeviceDataTarget, SwitchTableDataCurrent,
-    SwitchTableDataTarget, WifiDeviceDataCurrent, WifiDeviceDataTarget,
+    CapsManDeviceDataCurrent, CapsManDeviceDataTarget, L3HwDataCurrent, L3HwDataTarget,
+    SwitchTableDataCurrent, SwitchTableDataTarget, WifiDeviceDataCurrent, WifiDeviceDataTarget,
 };
 use crate::{
     Error,
@@ -75,6 +75,9 @@ pub struct DeviceCfg {
     /// the VLAN tables of a CRS1xx/2xx switch (`switch_table`), on such a board only
     switch_table_current: Option<SwitchTableDataCurrent>,
     switch_table_target: Option<SwitchTableDataTarget>,
+    /// L3 hardware offloading of a Prestera switch (`l3hw`), on such a board only
+    l3hw_current: Option<L3HwDataCurrent>,
+    l3hw_target: Option<L3HwDataTarget>,
     /// the radios (default names) CAPsMAN has bound, which RouterOS flags dynamic and
     /// refuses to change
     bound_radios: Box<[AsciiString]>,
@@ -207,6 +210,10 @@ impl DeviceCfg {
         }
         self.base_target
             .setup_ports(device, &l2, self.radio_package)?;
+        if let (Some(target), Some(current)) = (self.l3hw_target.as_mut(), &self.l3hw_current) {
+            let renames = renames(&self.base_target, &self.base_current, &[]);
+            target.generate_from(current, &super::l3hw::cpu_ports(device, &l2), &renames);
+        }
         // radios are interfaces the provisioner manages as well
         let radios = self
             .wireless_current
@@ -317,6 +324,16 @@ impl DeviceCfg {
             (&self.switch_table_target, &self.switch_table_current)
         {
             mutations.extend(target.generate_mutations(current)?);
+        }
+        if let (Some(target), Some(current)) = (&self.l3hw_target, &self.l3hw_current) {
+            let renames = renames(&self.base_target, &self.base_current, &[]);
+            let current = super::l3hw::following_renames(current, &renames);
+            let owned = target
+                .generate_mutations(&current)?
+                .into_iter()
+                .map(ResourceMutation::into_owned)
+                .collect::<Vec<_>>();
+            mutations.extend(super::l3hw::switches_last(owned));
         }
         Ok(mutations.into())
     }
@@ -808,6 +825,15 @@ impl DeviceCfg {
             } else {
                 (None, None)
             };
+        // L3 hardware offloading only on a board whose switch routes
+        let (l3hw_current, l3hw_target) = if SwitchChips::of(model).route_in_hardware() {
+            (
+                Some(L3HwDataCurrent::fetch(client).await?),
+                Some(L3HwDataTarget::detect_device(client).await?),
+            )
+        } else {
+            (None, None)
+        };
         // A device in no Wireless LAN Group serves no WLAN where NetBox uses none of its radios:
         // the target switches a CAP of `/interface/wifi` off, one of `/interface/wireless`
         // stays as it is, off after the initial setup. On an AP missing from its group in
@@ -849,6 +875,8 @@ impl DeviceCfg {
             capsman_target,
             switch_table_current,
             switch_table_target,
+            l3hw_current,
+            l3hw_target,
             bound_radios,
             wifi_warnings: Box::default(),
             idle_radios,

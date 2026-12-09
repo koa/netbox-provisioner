@@ -195,6 +195,15 @@ pub fn internal_firewall_on_ospf(interface: Html, prefix: Html) -> Html {
 pub fn internal_firewall_tags_differ(interface: Html, prefix: Html, other: Html) -> Html {
     html!(<>{"Die Prefixe des Netzes an "}{interface}{" tragen verschiedene Tags: "}{prefix}{" und "}{other}{". Das Netz bekommt die Regeln jedes Tags, das eines davon hat; beide sollten dieselben haben."}</>)
 }
+/// `uplink`: the perimeter firewall, else an internal one
+pub fn routed_by_cpu(interface: Html, uplink: bool) -> Html {
+    let why = if uplink {
+        "ist ein Uplink, die Perimeter-Firewall und das Maskieren müssen sehen, was es routet"
+    } else {
+        "ist das Gateway eines Netzes mit interner Firewall, ihre Regeln müssen sehen, was es routet"
+    };
+    html!(<>{interface}{format!(" {why}: Seine Switch-Ports routet nicht der Chip, sondern die CPU (L3-Hardware-Offloading dort aus). Das kostet den Router; ein CRS318 brauchte bei 165 Mbit/s etwa ein Drittel seiner CPU statt 1 %.")}</>)
+}
 pub fn internal_firewall_without_gateway(prefix: Html) -> Html {
     html!(<>{prefix}{" hat guest oder protected, aber kein RouterOS-Gerät hat eine Adresse darin: Kein Gateway setzt Regeln dafür."}</>)
 }

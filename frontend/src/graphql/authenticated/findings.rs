@@ -76,6 +76,7 @@ pub enum FindingKind {
     InternalFirewallOnOspf(InternalFirewallOnOspf),
     InternalFirewallTagsDiffer(InternalFirewallTagsDiffer),
     InternalFirewallWithoutGateway(InternalFirewallWithoutGateway),
+    RoutedByCpu(RoutedByCpu),
     #[cynic(fallback)]
     Unknown,
 }
@@ -120,6 +121,7 @@ impl FindingKind {
             FindingKind::InternalFirewallOnOspf(_) => "InternalFirewallOnOspf",
             FindingKind::InternalFirewallTagsDiffer(_) => "InternalFirewallTagsDiffer",
             FindingKind::InternalFirewallWithoutGateway(_) => "InternalFirewallWithoutGateway",
+            FindingKind::RoutedByCpu(_) => "RoutedByCpu",
             FindingKind::Unknown => "Unknown",
         }
     }
@@ -340,6 +342,21 @@ pub struct ForwardPortTaken {
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
 pub struct ForwardIncomplete {
     pub service: ServiceRef,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct RoutedByCpu {
+    pub interface: InterfaceRef,
+    pub reason: CpuRoute,
+}
+
+/// Why the CPU routes an interface of a switch that routes in hardware (`CpuRoute`).
+#[derive(cynic::Enum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CpuRoute {
+    Uplink,
+    InternalFirewall,
+    #[cynic(fallback)]
+    Other,
 }
 
 /// The tag of a pool (`PrefixPool`).

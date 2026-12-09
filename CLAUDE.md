@@ -1345,6 +1345,15 @@ on every router with an uplink. `/ip/firewall/nat` is an ordered list like the f
 router at its site), `ForwardWithoutSite`, `ForwardPortTaken` (a port per router once, lower service id wins),
 `ForwardIncomplete`. Older exports lack `service_list` (`example_topology` adds it empty).
 
+A switch with a Prestera chip (CRS3xx/4xx/5xx/8xx, CCR2116/2216, `SwitchChip::routes`) routes
+in the chip (`device/ros/l3hw.rs`, `L3HwData`: the switch and its ports by name, mikrotik-model's
+`listed-switch`; `l3-hw-offloading=yes`, `ipv6-hw=yes`), and what the chip routes passes the
+firewall filter (lab-np2: a drop rule let every ping through). So the ports beneath an uplink
+and beneath the gateway of a network with an internal firewall (`l3hw::cpu_ports`,
+`LogicalInterface.ports`) get `l3-hw-offloading=no` and go through the CPU, finding
+`RoutedByCpu`. The ports come before the switch (`switches_last`); a port the apply renames is
+found after its rename (`finds`), so offloading still off stays off in such an apply.
+
 A prefix tagged `guest` or `protected` (C3, `topology/internal_firewall.rs`,
 `docs/firewall.md#interne-firewall`; `IpPrefixData.firewall`, custom fields `guest_access` and
 `protected_access`, ids of prefixes) puts rules at its gateway, the interface with an address in

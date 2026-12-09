@@ -502,6 +502,7 @@ pub fn finding_kind(kind: String) -> String {
         "InternalFirewallOnOspf" => "interne Firewall an ospf".into(),
         "InternalFirewallTagsDiffer" => "Tags des Netzes verschieden".into(),
         "InternalFirewallWithoutGateway" => "interne Firewall ohne Gateway".into(),
+        "RoutedByCpu" => "über die CPU geroutet".into(),
         "LoopbackWithoutOspf" => "Loopback ohne OSPF".into(),
         "VlanWithoutGroup" => "VLAN ohne Gruppe".into(),
         "MtuMismatch" => "MTU verschieden".into(),

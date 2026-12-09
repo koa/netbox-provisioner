@@ -8,7 +8,7 @@
 use crate::graphql::scalars::ScalarU64;
 use crate::topology::interfaces::RowOf;
 use crate::{
-    device::ros::{DEFAULT_MTU, dhcp_pool_v4},
+    device::ros::{DEFAULT_MTU, dhcp_pool_v4, hw_facts::SwitchChips},
     topology::{
         DeviceId, PortType, PrefixPool, ServiceId, SiteId, Topology, WatchdogTarget,
         access::{
@@ -18,6 +18,7 @@ use crate::{
         },
         interfaces::InterfaceTask,
         management::ManagementTree,
+        natural::naturalize_interface,
         vlan_domain,
     },
 };
@@ -82,6 +83,7 @@ pub enum FindingKind {
     InternalFirewallOnOspf(InternalFirewallOnOspf),
     InternalFirewallTagsDiffer(InternalFirewallTagsDiffer),
     InternalFirewallWithoutGateway(InternalFirewallWithoutGateway),
+    RoutedByCpu(RoutedByCpu),
 }
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Enum)]
@@ -289,6 +291,22 @@ pub struct InternalFirewallTagsDiffer {
 pub struct InternalFirewallWithoutGateway {
     pub prefix: PrefixRef,
 }
+/// Why an interface of a switch that routes in hardware is routed by the CPU.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Enum)]
+pub enum CpuRoute {
+    /// an uplink (`internet`, `nat`): the perimeter firewall and masquerade
+    Uplink,
+    /// the gateway of a network with an internal firewall
+    InternalFirewall,
+}
+/// `interface` is on a switch that routes in hardware (a Prestera: CRS3xx…), but a firewall must
+/// see what it routes, so its ports go through the CPU (`device::ros::l3hw`): that costs the
+/// router (lab-np2, CRS318: about a third of its CPU at 165 Mbit/s instead of 1 %).
+#[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+pub struct RoutedByCpu {
+    pub interface: InterfaceRef,
+    pub reason: CpuRoute,
+}
 /// An uplink with `nat` but without `internet`: the perimeter firewall guards it all the same
 /// (`nat` needs `internet`, Z2), but NetBox doesn't say it is one to the internet.
 #[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
@@ -467,6 +485,7 @@ fn collect(topo: &Arc<Topology>) -> Box<[Finding]> {
     }
     watchdogs(topo, &devices, &mut findings);
     internal_firewalls(topo, &devices, &mut findings);
+    routed_by_cpu(&devices, &mut findings);
     findings.sort_by_key(|finding| finding.severity);
     findings.into_boxed_slice()
 }
@@ -542,6 +561,36 @@ fn internal_firewalls(topo: &Arc<Topology>, devices: &[DeviceAccess], findings: 
                 prefix: prefix_ref(&prefix),
             }),
         });
+    }
+}
+
+/// The interfaces of `devices` whose switch routes in hardware but a firewall must see what they
+/// route (`RoutedByCpu`, `device::ros::l3hw`).
+fn routed_by_cpu(devices: &[DeviceAccess], findings: &mut Vec<Finding>) {
+    for device in devices {
+        if !SwitchChips::of(device.device_type().as_bytes()).route_in_hardware() {
+            continue;
+        }
+        let gateways = device.gateway_firewalls();
+        let mut interfaces = device.interfaces().into_vec();
+        interfaces.sort_by_cached_key(|interface| naturalize_interface(interface.name()));
+        for interface in interfaces {
+            let reason = if interface.is_nat() || interface.is_internet() {
+                CpuRoute::Uplink
+            } else if gateways.iter().any(|g| *g.interface == *interface.name()) {
+                CpuRoute::InternalFirewall
+            } else {
+                continue;
+            };
+            findings.push(Finding {
+                severity: Severity::Warning,
+                devices: Box::new([device.id()]),
+                kind: FindingKind::RoutedByCpu(RoutedByCpu {
+                    interface: interface_ref(&interface),
+                    reason,
+                }),
+            });
+        }
     }
 }
 

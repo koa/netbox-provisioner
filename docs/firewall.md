@@ -2,7 +2,8 @@
 
 Was der Generator an Firewall schreibt (`device/ros/firewall.rs`, auch `masquerade`
 und die Liste `uplink`): die Perimeter-Firewall zum Internet, die Freigaben von dort und die
-[interne Firewall](#interne-firewall) der Gäste- und geschützten Netze. Warum so:
+[interne Firewall](#interne-firewall) der Gäste- und geschützten Netze; dazu, welche Ports eines
+Switches, der im Chip routet, über die CPU gehen ([L3-Hardware-Offloading](#l3-hardware-offloading)). Warum so:
 [concepts/firewall.md](concepts/firewall.md).
 
 ## Eigene und fremde Regeln
@@ -197,3 +198,33 @@ Gäste-Netzes rund 48 %, mit einer FastTrack-Regel für `established,related` da
 durch ihn hindurch, zusammen etwa 165 Mbit/s: ohne Regeln rund 19 %, mit Connection Tracking
 rund 44 %, mit FastTrack rund 23 %. Einseitiger UDP-Verkehr wird nie `established` und läuft
 nie über FastTrack.
+
+## L3-Hardware-Offloading
+
+Ein Switch mit Prestera-Chip (CRS3xx/4xx/5xx/8xx, CCR2116, CCR2216; `hw_facts::SwitchChip::routes`)
+routet im Chip: Der Generator schaltet am Switch `l3-hw-offloading=yes` und unter
+`/interface/ethernet/switch/l3hw-settings` `ipv6-hw=yes` ein (`device/ros/l3hw.rs`). Was der
+Chip routet, läuft **am Firewall-Filter vorbei**: Auf lab-np2 (CRS318-16P-2S+, Marvell
+98DX226S, 7.24.6) liess eine Drop-Regel jeden Ping durch und zählte kein Paket. Deshalb bekommt
+jeder Switch-Port, dessen Verkehr eine Firewall sehen muss, `l3-hw-offloading=no`: die Ports
+unter einem Uplink (`internet`, `nat`: Perimeter-Firewall und Maskieren) und unter dem Gateway
+eines Netzes mit interner Firewall (bei einem VLAN-Interface jeder Port, der das VLAN trägt).
+Was zu oder von einem solchen Port geroutet wird, geht über die CPU, die Regeln greifen (auf
+lab-np2 geprüft: mit dem Port ohne Offloading wurde verworfen), alle anderen Routen bleiben im
+Chip. Der Befund `RoutedByCpu` (Warnung) nennt diese Interfaces. Im Lab (2026-12-09) brachte
+ein Gäste-Netz an lab-np2 `ether9` per Rollout `set [find name=e09] l3-hw-offloading=no`, die
+übrigen Ports blieben im Chip, der Diff danach war leer; ohne das Netz kam `e09` zurück. Der
+Port zur CPU (`switch1-cpu`) hat die Einstellung nicht.
+
+Gemessen auf lab-np2, UDP in beide Richtungen zusammen etwa 165 Mbit/s durch ihn hindurch: mit
+Offloading rund 1 % CPU (IPv6 mit `ipv6-hw` 0 %), ohne rund 19 %; ein Port über die CPU mit
+Connection Tracking rund 63 %, mit FastTrack rund 34 %. Der 98DX226S übernimmt FastTrack-
+Verbindungen nicht in den Chip (`hw-supports-fasttrack: no`), FastTrack läuft dort in Software.
+
+Die Ports stehen im Skript vor dem Einschalten am Switch (`l3hw::switches_last`). Benennt ein
+Apply einen Port um, der über die CPU gehen muss, setzt der Sortierer ihn erst nach der
+Umbenennung (der Port heisst wie sein Interface, `MutationOrdering::finds`); ist das Offloading
+am Switch dann noch aus, bleibt es in diesem Apply aus, damit der Chip den Port nie an der
+Firewall vorbei routet, und das nächste Apply schaltet es ein. Ein CRS1xx/2xx routet nicht im
+Chip; andere Chips, die MikroTik mit weniger Funktionen führt (88E6393X), sind nicht geprüft und
+bleiben, wie sie sind.

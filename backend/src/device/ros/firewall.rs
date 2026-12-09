@@ -18,7 +18,10 @@
 //! The internal firewall (`docs/firewall.md#interne-firewall`) at the gateway interface of a
 //! network tagged `guest` or `protected`: a guest network's packets in (`in-interface`), a
 //! protected network's out (`out-interface`), so the other networks route without a rule.
-use super::{BaseDeviceDataTarget, NameGenerator, firewall_comment, l2::L2Setup};
+use super::{
+    BaseDeviceDataTarget, NameGenerator, firewall_comment,
+    l2::{L2Setup, LogicalInterface},
+};
 use crate::topology::{
     ServicePort,
     access::{AccessTopology, device::DeviceAccess},
@@ -489,15 +492,7 @@ impl BaseDeviceDataTarget {
         let topology = device.topology();
         let mut inside = None;
         for logical in l2.logical_interfaces() {
-            if logical.use_ospf {
-                continue;
-            }
-            let prefixes = logical
-                .addresses
-                .iter()
-                .filter_map(|address| Some(address.prefix()?.id()))
-                .collect::<Vec<_>>();
-            let Some(firewall) = topology.network_firewall(&prefixes) else {
+            let Some(firewall) = gateway_firewall(device, &logical) else {
                 continue;
             };
             let inside = inside.get_or_insert_with(|| topology.inside());
@@ -556,6 +551,23 @@ impl BaseDeviceDataTarget {
             .keys()
             .any(|(_, list)| *list.0 == *UPLINK_LIST)
     }
+}
+
+/// The internal firewall `logical` is the gateway of, none at one with `ospf`: a router is
+/// reached there, which the rules would cut off (finding `InternalFirewallOnOspf`).
+pub(super) fn gateway_firewall(
+    device: &DeviceAccess,
+    logical: &LogicalInterface,
+) -> Option<NetworkFirewall> {
+    if logical.use_ospf {
+        return None;
+    }
+    let prefixes = logical
+        .addresses
+        .iter()
+        .filter_map(|address| Some(address.prefix()?.id()))
+        .collect::<Vec<_>>();
+    device.topology().network_firewall(&prefixes)
 }
 
 /// The interface list of the `nat` uplinks: firewall rules set up by hand refer to it
