@@ -189,6 +189,7 @@ fn v6(target: &BaseDeviceDataTarget) -> Vec<(String, &Ipv6FirewallFilterCfg)> {
 /// A guest network: the router's DHCP, DNS and ICMP, nothing else of it; inside the media
 /// network, the printer and the DNS server, nothing else; the rest (the internet) routes.
 /// A protected network: reached by the admin network and at its web server, nothing else.
+/// What is established goes past the rules (FastTrack), first of all.
 #[tokio::test]
 async fn guests_and_protected_networks_get_their_rules() {
     let net = build();
@@ -197,6 +198,7 @@ async fn guests_and_protected_networks_get_their_rules() {
     assert_eq!(
         comments,
         [
+            "forward fasttrack",
             "input guest ether2 established",
             "input guest ether2 dhcp",
             "input guest ether2 dns udp",
@@ -240,6 +242,13 @@ async fn guests_and_protected_networks_get_their_rules() {
         Some(b"10.0.40.5".as_slice())
     );
     assert_eq!(printer.dst_port.as_deref(), Some(b"631".as_slice()));
+    let fasttrack = rule("forward fasttrack");
+    assert_eq!(
+        fasttrack.action,
+        mikrotik_model::model::IpFirewallFilterAction::FasttrackConnection
+    );
+    assert_eq!(fasttrack.in_interface, None);
+    assert_eq!(fasttrack.in_interface_list, None);
     let admin = rule("forward protected ether3 10.0.40.0/24");
     assert_eq!(admin.out_interface.as_deref(), Some(b"ether3".as_slice()));
     assert_eq!(
@@ -254,6 +263,7 @@ async fn guests_and_protected_networks_get_their_rules() {
     assert_eq!(
         comments,
         [
+            "forward fasttrack",
             "input guest ether2 established",
             "input guest ether2 dns udp",
             "input guest ether2 dns tcp",

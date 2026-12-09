@@ -330,7 +330,15 @@ async fn guests_reach_the_internet_and_what_is_let_through_only() {
         left.is_empty(),
         "the firewall's diff after the apply: {left:#?}"
     );
-    eprintln!("rules: {:#?}", comments(&router_api).await);
+    let rules = comments(&router_api).await;
+    eprintln!("rules: {rules:#?}");
+    // what is established goes past the rules, first of all (FastTrack), in both families
+    let fasttrack = rules
+        .iter()
+        .filter(|comment| comment.starts_with("netbox-provisioner:"))
+        .filter(|comment| comment.ends_with("forward fasttrack"))
+        .count();
+    assert_eq!(fasttrack, 2, "a FastTrack rule in each family");
 
     // the guest: the internet, the router's ICMP and the printer's WebFig; not the router's
     // API, nor anything else inside

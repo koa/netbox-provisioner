@@ -23,7 +23,6 @@ Entscheidung erledigt, wandert sie nach [done.md](done.md#entscheidungen).
 
 | # | Frage | Entscheidung | betrifft |
 |---|---|---|---|
-| Z4 | Freigaben der internen Firewall: Custom Fields am Interface oder Prefix-Tags? | Custom Fields am Interface (2026-10-23); geändert (2026-11-23): Tags `guest`/`protected` und Custom Fields am Prefix, das Gateway findet der Generator, die strengere Seite von IPv4 und IPv6 gewinnt, nicht vererbt | C3 |
 | Z39 | Reiner L2-Switch (C18): Wie wird er in NetBox modelliert, und welche VLANs trägt sein Trunk? | Custom Field `l3_uplink` am Port des alten Switches zum L3-Switch, dessen L3-Funktionen dort umgesetzt werden; VLAN-IDs automatisch aus einem auf beiden Switches unbenutzten Bereich (2026-11-07) | C18 |
 | Z41 | Zertifikat eines OpenVPN-Servers (E26, nur wo OpenVPN nach C22 bleibt): Woher weiss der Provisioner, dass ein Gerät einen OpenVPN-Server hat (ein Service in NetBox, ein Custom Field am Gerät)? Stellt `www_ca` auch dieses Zertifikat aus, oder eine eigene CA für OpenVPN (die Clients sollten nur ihr trauen)? | **offen** | E26 |
 | Z59 | VPNs in NetBox (C22): das eigene VPN-Modell oder etwas anderes? | das eigene VPN-Modell, ein Tunnel pro Paar von Enden, Terminations an virtuellen Interfaces, Custom Field `endpoint` (DDNS-Name) an der Termination; IPv6/IPsec/GRE zwischen den Hubs (`gre` mit IPsec-Profil), IPv4/WireGuard vom Spoke zum Hub (2026-11-25) | C22 |
@@ -47,7 +46,6 @@ Entscheidung erledigt, wandert sie nach [done.md](done.md#entscheidungen).
 
 | # | Aufgabe | Konzept | Aufwand | Lab | Status |
 |---|---|---|---|---|---|
-| C3 | Interne Firewall, Rest: FastTrack für `established,related` auf einem Router mit internen Regeln (gemessen auf lab-hex bei etwa 230 Mbit/s: ohne Regeln 19 % CPU, mit 48 %, mit FastTrack 20 %); zu entscheiden, weil FastTrack auch an von Hand gebauten Regeln, Mangle und Queues des Routers vorbeiführt. Regeln, Befunde, Anzeige und die Prüfung im Lab sind erledigt (in done.md) | [Firewall](firewall.md#interne-firewall) | S | – | offen |
 | C18 | Reiner L2-Switch als „Extender“: Ein alter Switch ohne L3-Offload oder mit anderen Problemen (CRS2xx, CRS354) hängt an einem modernen Switch oder Router, der seine L3-Funktionen über einen Trunk übernimmt: Port oder Bridge, mit IP oder VLAN (Z39) | [Reiner L2-Switch](concepts/l2-extender.md) | M–L | ein Client an einem Port von lab-crs226 oder lab-crs125 (beide hängen an lab-np2, dem L3-Switch) | offen |
 | C22 | VPNs: OpenVPN- und IPsec-Verbindungen zwischen den Netzen (Routing über BGP), auch zu einem Netz ausserhalb NetBox, lesend erfassen, in NetBox dokumentieren und wo möglich auf WireGuard umstellen; sieben Standorte: alle IPv4 dynamisch, drei davon Mobilfunk hinter CGNAT, zwei mit statischem IPv6-/48 (Z59–Z63) | [VPNs](concepts/vpn.md) | L | ein Lab-Router mit eigenem Internet ausserhalb des Lab-Uplinks (etwa LTE hinter CGNAT) und ein von dort erreichbarer Hub; Exporte der heutigen VPN-Konfigurationen ohne Schlüssel, falls nicht schon da | offen |
 

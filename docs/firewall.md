@@ -124,6 +124,13 @@ Gateway hereinkommt (`guest`, `in-interface`) oder hinausgeht (`protected`, `out
 den eigenen der Perimeter-Firewall: Was ein Service mit `forward` vom Internet her öffnet, kommt
 auch in ein geschütztes Netz.
 
+**FastTrack:** Ein Gerät mit internen Regeln bekommt ganz vorne `forward fasttrack-connection
+connection-state=established,related` (Kommentar `forward fasttrack`, IPv4 und IPv6): Was
+aufgebaut ist, geht ab dem nächsten Paket an allen Regeln vorbei, die es ohnehin durchliessen.
+Das gilt auch für von Hand gebaute Regeln, Mangle und Queues auf dem Gerät (2026-12-09
+entschieden). RouterOS zeigt dazu eine dynamische Regel „special dummy rule to show fasttrack
+counters“.
+
 **Gäste-Netz** (`guest`), Kommentar `<kette> guest <interface> …`:
 
 | Kette | Regel | Kommentar (nach `guest <interface>`) |
@@ -185,4 +192,8 @@ Der Kopf der Geräteseite nennt diese Netze („Interne Firewall“, `DeviceAcce
 bekommen. Gemessen auf lab-hex (Bandwidth-Test TCP von lab-np2 zum Gast, je etwa 230 Mbit/s,
 begrenzt durch die Endpunkte, nicht den hEX): ohne Regeln rund 19 % CPU, mit den Regeln des
 Gäste-Netzes rund 48 %, mit einer FastTrack-Regel für `established,related` davor rund 20 %
-(der Verkehr lief an den Regeln vorbei). FastTrack schreibt der Generator noch nicht.
+(der Verkehr lief an den Regeln vorbei). Auf lab-np2 (CRS318-16P-2S+, Marvell 98DX226S mit
+`l3-hw-offloading=no`: er routet über seine zwei ARM-Kerne mit 800 MHz), UDP in beide Richtungen
+durch ihn hindurch, zusammen etwa 165 Mbit/s: ohne Regeln rund 19 %, mit Connection Tracking
+rund 44 %, mit FastTrack rund 23 %. Einseitiger UDP-Verkehr wird nie `established` und läuft
+nie über FastTrack.

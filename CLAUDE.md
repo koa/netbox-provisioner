@@ -1358,7 +1358,10 @@ network (`out-interface`) takes `protected_access` and the services tagged `prot
 address in it, drops the rest. Never at an interface with `ospf` (`InternalFirewallOnOspf`, the
 network stays open); `InternalFirewallTagsDiffer`, `InternalFirewallWithoutGateway`. The device
 page's head names the networks a device filters (`DeviceAccess.internalFirewall`,
-`gateway_firewalls`): connection tracking costs the router. CHR test
+`gateway_firewalls`): connection tracking costs the router, so such a device fasttracks what is
+established first of all (`forward fasttrack`, IPv4 and IPv6; lab-hex and lab-np2: the rules
+about double the load, FastTrack takes it back), past hand-made rules, mangle and queues too.
+CHR test
 `guests_reach_the_internet_and_what_is_let_through_only`.
 
 `/ip/service` (`setup_services`, in `generate_for`) starts from the device's services, so what

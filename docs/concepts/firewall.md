@@ -2,8 +2,7 @@
 
 Status: umgesetzt sind alle Schritte der [Reihenfolge](#reihenfolge), nur eigene Regeln
 verwalten (A1), die Perimeter-Firewall (C1), die Freigaben aus Services (C2) und die interne
-Firewall (C3), beschrieben in [firewall.md](../firewall.md). Offen ist der Rest von C3 in
-[todo.md](../todo.md).
+Firewall (C3) mit FastTrack, beschrieben in [firewall.md](../firewall.md).
 
 ## Zwei Arten
 
@@ -31,20 +30,16 @@ Tags, die Regeln am Gateway-Interface, das der Generator findet, nie an einem mi
 Befunde. Ein zweites Gateway im selben VLAN (asymmetrischer Weg, Connection Tracking sähe nur eine
 Richtung) ist schon `VlanWithSeveralGateways`.
 
-Noch offen:
-
-- FastTrack für `established` auf solchen Routern, um die Kosten zu mildern: Auf lab-hex
-  verdoppelten die Regeln die CPU-Last bei etwa 230 Mbit/s (19 % auf 48 %), FastTrack brachte sie
-  auf 20 % zurück ([firewall.md](../firewall.md#interne-firewall)). Offen ist, ob der Generator
-  es schreibt: FastTrack führt auch an von Hand gebauten Regeln, Mangle und Queues vorbei.
+FastTrack für `established` mildert die Kosten (gemessen auf lab-hex und lab-np2, siehe
+[firewall.md](../firewall.md#interne-firewall)); er läuft auch an von Hand gebauten Regeln,
+Mangle und Queues vorbei, so entschieden am 2026-12-09.
 
 ## Reihenfolge
 
 1. ~~Nur eigene Regeln verwalten~~ (A1, erledigt 2026-10-26).
 2. ~~Perimeter-Firewall~~ (C1, erledigt 2026-10-30).
 3. ~~Port-Forwarding IPv4 und IPv6-Freigaben aus Services~~ (C2, erledigt 2026-10-30).
-4. ~~Interne Firewall `guest`, dann `protected`, je mit CHR-Test~~ (C3, gebaut 2026-12-08; Rest
-   oben).
+4. ~~Interne Firewall `guest`, dann `protected`, je mit CHR-Test~~ (C3, erledigt 2026-12-09).
 
 ## Entschieden (2026-10-23)
 
