@@ -4,6 +4,7 @@ use crate::{
     components::widgets::confirm::Confirm, graphql::authenticated::device::Partitions as Parts,
     i18n::device as t,
 };
+use patternfly_yew::prelude::DescriptionGroup;
 use yew::{Callback, Component, Context, Html, Properties, html};
 
 #[derive(Debug, Clone, PartialEq, Properties)]
@@ -17,7 +18,7 @@ pub struct PartitionsProps {
     pub on_boot: Callback<String>,
 }
 
-/// The partitions as a `<dt>`/`<dd>` pair, each with a RouterOS to boot from.
+/// The partitions as a group of the device's facts (`DescriptionGroup`), each with a RouterOS to boot from.
 pub struct Partitions {
     /// „In zwei Partitionen aufteilen“ was clicked, waiting for the confirmation
     confirm_split: bool,
@@ -69,7 +70,7 @@ impl Component for Partitions {
             disabled: props.disabled,
         };
         html! {<>
-            <dt>{t::PARTITIONS}</dt><dd>
+            <DescriptionGroup term={t::PARTITIONS}>
                 { for props.partitions.partitions.iter().map(|p| {
                     // a RouterOS to boot, e.g. the one from before an update
                     let bootable = !p.running && !p.version.is_empty();
@@ -105,7 +106,7 @@ impl Component for Partitions {
                         ) }
                     </div>
                 }
-            </dd>
+            </DescriptionGroup>
         </>}
     }
 }

@@ -21,7 +21,7 @@ use crate::{
 use cynic::QueryBuilder;
 use patternfly_yew::prelude::{
     Alert, AlertType, Card, CardBody, CardHeader, CardTitle, Color, ComposableTable, Label, Order,
-    Spinner, SpinnerSize, TableBody, TableColumn, TableData, TableGridMode, TableHeader,
+    Spinner, SpinnerSize, Stack, TableBody, TableColumn, TableData, TableGridMode, TableHeader,
     TableHeaderSortBy, TableMode, TableRow, TextModifier,
 };
 use yew::{Component, Context, Html, html, html_nested, platform::spawn_local};
@@ -102,7 +102,7 @@ impl Component for ConditionPage {
             Some(Err(error)) => error.to_html(),
             Some(Ok(condition)) => self.view_condition(ctx, condition),
         };
-        html!(<div class="card-stack condition-page">{body}</div>)
+        html!(<Stack gutter=true>{body}</Stack>)
     }
 }
 
@@ -115,7 +115,7 @@ impl ConditionPage {
         let findings = match condition.findings.is_empty() {
             true => html!(<Alert inline=true r#type={AlertType::Success} title={t::NOTHING}/>),
             false => html! {
-                <ComposableTable mode={TableMode::Compact} grid={TableGridMode::Medium}>
+                <ComposableTable class="condition-table" mode={TableMode::Compact} grid={TableGridMode::Medium}>
                     <TableBody>{ for condition.findings.iter().map(view_finding) }</TableBody>
                 </ComposableTable>
             },
@@ -145,7 +145,7 @@ impl ConditionPage {
                 <Card>
                     <CardHeader><CardTitle>{t::DEVICES}</CardTitle></CardHeader>
                     <CardBody>
-                        <ComposableTable mode={TableMode::Compact} grid={TableGridMode::Medium}>
+                        <ComposableTable class="condition-table" mode={TableMode::Compact} grid={TableGridMode::Medium}>
                             <TableHeader<Column> hide_actions=true>
                                 {column(Column::Name, t::COL_ROUTER)}
                                 {column(Column::Version, t::COL_VERSION)}

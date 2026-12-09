@@ -11,7 +11,7 @@ use crate::{
     routes::{self, AppRoute},
 };
 use cynic::QueryBuilder;
-use patternfly_yew::prelude::{Content, Level, Spinner, Title};
+use patternfly_yew::prelude::{Content, Level, Spinner, Stack, Title};
 use yew::{Component, Context, Html, Properties, html, platform::spawn_local};
 
 #[derive(Debug, Clone, PartialEq, Properties)]
@@ -136,9 +136,11 @@ fn own(ctx: &Context<ResidentsPage>, residents: &[Resident]) -> Html {
     });
     html! {
         <div class="resident-page">
-            <Title level={Level::H1}>{t::MY_NETWORK}</Title>
-            <Content><p>{t::INTRO}</p></Content>
-            { for views }
+            <Stack gutter=true>
+                <Title level={Level::H1}>{t::MY_NETWORK}</Title>
+                <Content><p>{t::INTRO}</p></Content>
+                { for views }
+            </Stack>
         </div>
     }
 }

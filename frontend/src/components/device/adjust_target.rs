@@ -242,7 +242,7 @@ impl Component for AdjustTarget {
         let password = self.adhoc_password.to_string();
 
         html! {
-            <Form>
+            <Form limit_width=true>
                 <FormGroupValidated<TextInput>
                     label={t::ADDRESS}
                     required=true

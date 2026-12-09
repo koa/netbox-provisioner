@@ -7,6 +7,7 @@
 //! its finding without reading the device again. A click again reads the devices anew
 //! (`refreshNeighbors`). A missing cable whose two ends NetBox has can be taken over: the
 //! helper „Verbindung“ opens below it with those ends.
+use crate::components::widgets::facts::Facts;
 use crate::target::SelectedTarget;
 use crate::{
     components::{
@@ -28,10 +29,11 @@ use crate::{
 };
 use cynic::{MutationBuilder, SubscriptionBuilder};
 use patternfly_yew::prelude::{
-    Button, ButtonVariant, Card, CardBody, CardHeader, CardTitle, Spinner, SpinnerSize,
+    Button, ButtonVariant, Card, CardBody, CardHeader, CardTitle, DescriptionGroup, List, ListItem,
+    ListType, Spinner, SpinnerSize,
 };
 use std::collections::HashSet;
-use yew::{Component, Context, Html, Properties, html, platform::spawn_local};
+use yew::{Component, Context, Html, Properties, html, html_nested, platform::spawn_local};
 
 #[derive(Debug, Clone, PartialEq, Properties)]
 pub struct NeighborCheckProps {
@@ -162,14 +164,13 @@ impl Component for NeighborCheck {
         let onclick = ctx.link().callback(|_| NeighborCheckMsg::Start);
         let results = self.results.as_ref().map(|results| {
             html! {
-                <dl class="neighbor-results">
+                <Facts>
                     { for ctx.props().devices.iter().zip(results).enumerate().map(|(index, ((id, name), result))| html! {
                         <>
-                            <dt>{name.to_string()}</dt>
-                            <dd>{self.device_result(ctx, index, *id, result)}</dd>
+                            <DescriptionGroup term={name.to_string()}>{self.device_result(ctx, index, *id, result)}</DescriptionGroup>
                         </>
                     }) }
-                </dl>
+                </Facts>
             }
         });
         html! {
@@ -210,12 +211,12 @@ impl NeighborCheck {
                 html! {
                     <>
                     <div>{as_of(&local_time(*read_at))}</div>
-                    <ul class="finding-list">
+                    <List r#type={ListType::Bordered}>
                         { for findings.iter().enumerate().map(|(index, finding)| {
                             let preset = link_preset(&finding.kind);
                             let open = self.taking_over.contains(&(device, index));
-                            html! {
-                                <li>
+                            html_nested! {
+                                <ListItem><div class="finding">
                                     {severity_label(finding.severity)}
                                     <span>{neighbors::describe(netbox, &finding.kind)}</span>
                                     if let Some(preset) = preset {
@@ -229,10 +230,10 @@ impl NeighborCheck {
                                             >{t::TAKE_OVER}</Button>
                                         }
                                     }
-                                </li>
+                                </div></ListItem>
                             }
                         }) }
-                    </ul>
+                    </List>
                     </>
                 }
             }

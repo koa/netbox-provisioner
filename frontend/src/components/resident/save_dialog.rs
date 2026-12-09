@@ -20,8 +20,12 @@ use crate::{
 };
 use cynic::{MutationBuilder, QueryBuilder};
 use gloo::timers::future::TimeoutFuture;
-use patternfly_yew::prelude::{Alert, AlertType, Button, ButtonVariant, ModalVariant};
-use yew::{Callback, Component, Context, Html, Properties, html, platform::spawn_local};
+use patternfly_yew::prelude::{
+    Alert, AlertType, Button, ButtonVariant, List, ListItem, ListType, ModalVariant,
+};
+use yew::{
+    Callback, Component, Context, Html, Properties, html, html_nested, platform::spawn_local,
+};
 
 #[derive(Debug, Clone, PartialEq, Properties)]
 pub struct SaveDialogProps {
@@ -249,10 +253,10 @@ fn preview(props: &SaveDialogProps, plan: &ResidentPlan) -> Html {
         || html!(<Alert inline=true r#type={AlertType::Warning} title={t::cut_off(&cut_off)}/>),
     );
     html! {
-        <div class="resident-edit">
-            <ul class="resident-facts">
-                { for lines.into_iter().map(|line| html!(<li>{line}</li>)) }
-            </ul>
+        <div class="stack-sm">
+            <List r#type={ListType::Plain}>
+                { for lines.into_iter().map(|line| html_nested!(<ListItem>{line}</ListItem>)) }
+            </List>
             {cut_off}
             {devices_alert(plan, &hints(drafts, plan))}
         </div>

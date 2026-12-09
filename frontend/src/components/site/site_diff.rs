@@ -278,7 +278,7 @@ impl Component for SiteDiff {
                     if self.state == Some(JobState::Cancelled) { <p>{t::CANCELLED}</p> }
                     {self.job_error.as_ref().map(|problem| html!(<p>{problem.text()}</p>))}
                     {progress}
-                    <dl class="neighbor-results site-diff">
+                    <dl class="site-diff">
                         { for rows.into_iter().map(|(row, read)| {
                             let id = row.id;
                             let ondetails = link.callback(move |_| SiteDiffMsg::Details(Some(id)));

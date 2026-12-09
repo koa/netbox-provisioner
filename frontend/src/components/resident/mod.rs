@@ -259,7 +259,7 @@ impl Component for ResidentView {
                         title={t::unsaved_changes(self.drafts.len())}
                     >
                         <p>{t::UNSAVED_HINT}</p>
-                        <div class="resident-edit-actions">
+                        <div class="row-buttons">
                             <Button
                                 variant={ButtonVariant::Primary}
                                 label={t::PREVIEW_AND_SAVE}

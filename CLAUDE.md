@@ -812,8 +812,15 @@ tabs are routes, `DeviceView`) and reads what else it shows itself; no breadcrum
 from the cable-editor). Tables are patternfly-yew's `ComposableTable` with `TableRow`/`TableData`
 (`data_label` for the grid mode on a phone; `widgets::table::plain_head` for a head that doesn't
 sort, `TableHeader` with `onsort` for one that does), checkboxes its `Checkbox`, a dialog
-`widgets::dialog::Dialog` (its `Modal` in a portal into the body), no PatternFly
-markup by hand where patternfly-yew has the component. Selects use `widgets::popup::Select` on `PopupMenu`, not patternfly-yew's
+`widgets::dialog::Dialog` (its `Modal` in a portal into the body), a column of cards `Stack`
+(`gutter`), terms with their values `widgets::facts::Facts` (a fluid, compact
+`DescriptionList`), a list without bullets `List` (`Plain`, `Bordered`), a text's colour the
+`pf-v6-u-text-color-*` utilities; no PatternFly
+markup by hand where patternfly-yew has the component. `frontend/local.css` holds only what
+PatternFly lacks: its tokens for every spacing, size and colour (none hard-coded, no fallback),
+PatternFly's breakpoints in range syntax (`(width < 48rem)`), classes without an element in the
+selector, no `!important`, and three shared ones (`.stack-sm`, `.row-buttons`, `.plain-list`
+for a list whose items lay out themselves). Selects use `widgets::popup::Select` on `PopupMenu`, not patternfly-yew's
 `SimpleSelect`, whose fixed-position
 popper left the end of a long list out of reach. Devices are
 reached directly, or, with `management_proxy` set, all through one device's `/ip socks` (SOCKS5

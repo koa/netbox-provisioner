@@ -106,7 +106,7 @@ fn UserMenu() -> Html {
                 <MenuActionItem onclick={logout}>{t::LOGOUT}</MenuActionItem>
             </MenuGroup>
             if let Some(error) = &*error {
-                <p class="menu-error">{error.clone()}</p>
+                <p class="pf-v6-u-text-color-status-danger">{error.clone()}</p>
             }
         </PopupMenu>
     }

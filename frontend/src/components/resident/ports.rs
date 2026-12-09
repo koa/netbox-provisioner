@@ -377,7 +377,7 @@ impl PortsTab<'_> {
         html! {
             <Card size={CardSize::Compact}>
                 {card_header(heading, changed, reset, status.as_ref())}
-                <CardBody class="resident-edit">
+                <CardBody class="stack-sm">
                     <p><small>{sub}</small></p>
                     {network}
                     if vlan.is_some() || connect.is_some() {
@@ -539,7 +539,7 @@ impl PortsTab<'_> {
             .devices;
         (!devices.is_empty()).then(|| {
             html! {
-                <ul class="resident-facts sock-devices" aria-label={t::devices_at(&title(port))}>
+                <ul class="plain-list sock-devices" aria-label={t::devices_at(&title(port))}>
                     { for devices.iter().map(|device| html! {
                         <NetworkDeviceItem key={device.mac_address.clone()} device={device.clone()}/>
                     }) }
@@ -620,7 +620,7 @@ impl PortsTab<'_> {
         html! {
             <Card size={CardSize::Compact}>
                 {card_header(title, changed, reset, status.as_ref())}
-                <CardBody class="resident-edit">
+                <CardBody class="stack-sm">
                     {self.link_fields(device, draft, current)}
                     {text}
                 </CardBody>

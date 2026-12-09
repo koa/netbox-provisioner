@@ -237,7 +237,7 @@ fn entry_rows(entry: &EntryChange) -> Html {
             { for entry.fields.iter().map(|field| html! {
                 <TableRow>
                     <TableData>{field.field.clone()}</TableData>
-                    <TableData class="diff-before">{value(&field.before)}</TableData>
+                    <TableData class="pf-v6-u-text-color-subtle">{value(&field.before)}</TableData>
                     <TableData class="diff-after">{value(&field.after)}</TableData>
                 </TableRow>
             }) }

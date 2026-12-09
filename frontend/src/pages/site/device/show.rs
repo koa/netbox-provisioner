@@ -43,7 +43,7 @@ use crate::{
     target::{SelectedTarget, choose, chosen},
 };
 use cynic::{MutationBuilder, QueryBuilder, SubscriptionBuilder};
-use patternfly_yew::prelude::{Alert, AlertType, Spinner, SpinnerSize};
+use patternfly_yew::prelude::{Alert, AlertType, Spinner, SpinnerSize, Stack};
 use yew::{Component, Context, Html, Properties, html, html::Scope, platform::spawn_local};
 
 pub struct ShowDevice {
@@ -380,10 +380,10 @@ impl Component for ShowDevice {
             None => html! {<>{job}<Spinner size={SpinnerSize::Md}/></>},
         };
         html! {
-            <div class="device-page">
-            {error}
-            {content}
-            </div>
+            <Stack gutter=true>
+                {error}
+                {content}
+            </Stack>
         }
     }
 
@@ -546,8 +546,8 @@ impl ShowDevice {
         };
         let content = match ctx.props().view {
             DeviceView::Show => html! {
-                <div class="device-tab device-overview-tab">
-                    <div class="device-main">
+                <div class="device-overview-tab">
+                    <Stack gutter=true>
                         if let Some(left) = &data.leftovers {
                             <Leftovers
                                 left={left.clone()}
@@ -565,15 +565,15 @@ impl ShowDevice {
                             on_written={ctx.link().callback(|()| ShowDeviceMessage::JobFinished)}
                             on_changes={ctx.link().callback(|()| ShowDeviceMessage::ShowChanges)}
                         />
-                    </div>
-                    <div class="device-side">
+                    </Stack>
+                    <div>
                         <History id={self.id} refresh={self.jobs_finished} limit={3}
                             on_more={go(DeviceView::History)}/>
                     </div>
                 </div>
             },
             DeviceView::Interfaces => html! {
-                <div class="device-tab">
+                <Stack gutter=true>
                     <Interfaces
                         id={self.id}
                         refresh={self.jobs_finished}
@@ -582,21 +582,21 @@ impl ShowDevice {
                         on_written={ctx.link().callback(|()| ShowDeviceMessage::JobFinished)}
                         on_apply={ctx.link().callback(|()| ShowDeviceMessage::ShowChanges)}
                     />
-                </div>
+                </Stack>
             },
             DeviceView::Routeros => html! {
-                <div class="device-tab">
+                <Stack gutter=true>
                     { for data.side_problems.iter().map(|problem| html! {
                         <Alert inline=true plain=true r#type={AlertType::Warning} title={problem.to_string()}/>
                     })}
                     <StateCard {routeros} {device_mode} {partitions}/>
-                </div>
+                </Stack>
             },
             DeviceView::History => html! {
-                <div class="device-tab">
+                <Stack gutter=true>
                     <History id={self.id} refresh={self.jobs_finished}/>
                     <DeviceLog log={data.log.clone()}/>
-                </div>
+                </Stack>
             },
         };
         html! {<>

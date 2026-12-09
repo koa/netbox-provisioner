@@ -99,7 +99,7 @@ impl Component for History {
             None => html! {},
             Some(entries) if entries.is_empty() => html! {<p>{h::NONE}</p>},
             Some(entries) => html! {
-                <ul class="device-history">{ for entries.iter().take(shown).map(entry) }</ul>
+                <ul class="plain-list device-history">{ for entries.iter().take(shown).map(entry) }</ul>
             },
         };
         let more = (props.limit.is_some() && total > shown).then(|| {

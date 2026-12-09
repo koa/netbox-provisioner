@@ -1,6 +1,7 @@
 //! Scope: The tab of a resident's saved changes: each with how far it has reached its devices
 //! (the view reads them every 15 s), and taking one back (its parts go to the view as
 //! drafts); not saving them (`save_dialog`).
+use crate::components::widgets::facts::Facts;
 use crate::{
     error::FrontendError,
     graphql::{
@@ -14,7 +15,7 @@ use crate::{
 use cynic::QueryBuilder;
 use patternfly_yew::prelude::{
     Button, ButtonVariant, Card, CardBody, CardFooter, CardHeader, CardSize, CardTitle, Color,
-    Label,
+    DescriptionGroup, Label,
 };
 use yew::{Callback, Component, Context, Html, Properties, html, platform::spawn_local};
 
@@ -128,9 +129,9 @@ fn change(ctx: &Context<ChangesTab>, change: &ChangeState) -> Html {
         false => html! {
             <>
                 <p>{t::change_progress(done, change.devices.len())}</p>
-                <dl class="neighbor-results">
+                <Facts>
                     { for change.devices.iter().map(device) }
-                </dl>
+                </Facts>
             </>
         },
     };
@@ -172,11 +173,10 @@ fn device(device: &ChangeDevice) -> Html {
         .join("; ");
     html! {
         <>
-            <dt>{device.device.name.clone()}</dt>
-            <dd>
+            <DescriptionGroup term={device.device.name.clone()}>
                 <Label label={t::rollout_state(state)} {color} compact=true/>
                 { (!reasons.is_empty()).then(|| html!(<p>{reasons}</p>)) }
-            </dd>
+            </DescriptionGroup>
         </>
     }
 }

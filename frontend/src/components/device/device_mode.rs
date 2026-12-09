@@ -5,6 +5,7 @@ use crate::{
     graphql::authenticated::device::DeviceMode as Mode,
     i18n::{device as t, device_mode},
 };
+use patternfly_yew::prelude::DescriptionGroup;
 use yew::{Callback, Component, Context, Html, Properties, html};
 
 #[derive(Debug, Clone, PartialEq, Properties)]
@@ -16,7 +17,7 @@ pub struct DeviceModeProps {
     pub on_change: Callback<()>,
 }
 
-/// The device mode as a `<dt>`/`<dd>` pair, with the features the provisioner needs turned on
+/// The device mode as a group of the device's facts (`DescriptionGroup`), with the features the provisioner needs turned on
 /// where some are off.
 pub struct DeviceMode {
     /// „Device-Mode anpassen“ was clicked, waiting for the confirmation
@@ -59,7 +60,7 @@ impl Component for DeviceMode {
             disabled: ctx.props().disabled,
         };
         html! {<>
-            <dt>{t::DEVICE_MODE}</dt><dd>
+            <DescriptionGroup term={t::DEVICE_MODE}>
                 { device_mode::name(&mode.mode) }
                 if !missing.is_empty() {
                     { t::device_mode_missing(&missing) }
@@ -70,7 +71,7 @@ impl Component for DeviceMode {
                         ) }
                     </div>
                 }
-            </dd>
+            </DescriptionGroup>
         </>}
     }
 }

@@ -14,7 +14,8 @@ use crate::{
     },
     i18n::neighbors as t,
 };
-use yew::{Html, html};
+use patternfly_yew::prelude::{List, ListItem, ListType};
+use yew::{Html, html, html_nested};
 
 /// A neighbor finding in words.
 pub fn describe(netbox: &str, kind: &Kind) -> Html {
@@ -26,14 +27,16 @@ pub fn describe(netbox: &str, kind: &Kind) -> Html {
 pub fn neighbor_finding_list(netbox: &str, findings: &[Finding]) -> Html {
     let links = Links { netbox };
     html! {
-        <ul class="finding-list">
-            { for findings.iter().map(|finding| html! {
-                <li>
-                    {severity_label(finding.severity)}
-                    <span>{links.describe(&finding.kind)}</span>
-                </li>
+        <List r#type={ListType::Bordered}>
+            { for findings.iter().map(|finding| html_nested! {
+                <ListItem>
+                    <div class="finding">
+                        {severity_label(finding.severity)}
+                        <span>{links.describe(&finding.kind)}</span>
+                    </div>
+                </ListItem>
             }) }
-        </ul>
+        </List>
     }
 }
 

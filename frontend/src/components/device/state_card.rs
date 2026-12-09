@@ -1,5 +1,6 @@
 //! Scope: The device page's card „Gerät“ around RouterOS, the device mode and the partitions;
 //! not what it holds (`routeros`, `device_mode`, `partitions`).
+use crate::components::widgets::facts::Facts;
 use crate::i18n::device as t;
 use patternfly_yew::prelude::{Card, CardBody, CardHeader, CardTitle};
 use yew::{Html, Properties, function_component, html};
@@ -23,11 +24,11 @@ pub fn state_card(props: &StateCardProps) -> Html {
         <Card class="device-state">
             <CardHeader><CardTitle>{t::DEVICE}</CardTitle></CardHeader>
             <CardBody>
-                <dl class="device-overview">
+                <Facts stacked_on_phone=true>
                     { props.routeros.clone() }
                     { props.device_mode.clone() }
                     { props.partitions.clone() }
-                </dl>
+                </Facts>
             </CardBody>
         </Card>
     }

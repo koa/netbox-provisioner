@@ -35,8 +35,8 @@ use crate::{
 use cynic::{MutationBuilder, QueryBuilder, SubscriptionBuilder};
 use patternfly_yew::prelude::{
     Alert, AlertType, Button, ButtonVariant, Card, CardBody, CardHeader, CardTitle, Checkbox,
-    ComposableTable, Spinner, SpinnerSize, TableBody, TableData, TableGridMode, TableMode,
-    TableRow,
+    ComposableTable, List, ListItem, ListType, Spinner, SpinnerSize, Stack, TableBody, TableData,
+    TableGridMode, TableMode, TableRow,
 };
 use std::{
     cell::Cell,
@@ -47,6 +47,7 @@ use std::{
 use yew::{
     Component, Context, Html, html,
     html::Scope,
+    html_nested,
     platform::{spawn_local, time::sleep},
 };
 
@@ -268,18 +269,18 @@ impl Component for Rollout {
             None => html!(<Spinner/>),
             Some(Err(error)) => error.to_html(),
             Some(Ok(sites)) => html! {
-                <ul class="rollout-sites">
+                <List r#type={ListType::Plain}>
                     { for sites.iter().map(|site| {
                         let id = site.id;
-                        html! {
-                            <li>
+                        html_nested! {
+                            <ListItem>
                                 <Checkbox checked={self.chosen.contains(&id)}
                                     label={site.name.clone()}
                                     onchange={ctx.link().callback(move |_| RolloutMsg::Toggle(id))}/>
-                            </li>
+                            </ListItem>
                         }
                     }) }
-                </ul>
+                </List>
             },
         };
         let channels = [
@@ -309,11 +310,11 @@ impl Component for Rollout {
             (None, Plan::Done(plan)) => self.plan_view(ctx, plan),
         };
         // the title and what the page does are in its head (`PageHead`)
-        html! {<div class="card-stack">
+        html! {<Stack gutter=true>
             <Card><CardBody>{self.steps()}</CardBody></Card>
             <Card>
                 <CardHeader><CardTitle>{t::CHOICE}</CardTitle></CardHeader>
-                <CardBody>
+                <CardBody class="stack-sm">
                     <h3>{t::SITES}</h3>
                     {sites}
                     <h3>{t::CHANNEL}</h3>
@@ -338,7 +339,7 @@ impl Component for Rollout {
             if below != Html::default() {
                 <Card><CardBody>{below}</CardBody></Card>
             }
-        </div>}
+        </Stack>}
     }
 
     fn destroy(&mut self, _ctx: &Context<Self>) {

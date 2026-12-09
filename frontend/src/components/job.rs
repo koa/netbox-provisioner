@@ -157,7 +157,7 @@ impl Component for JobView {
                 {lost}
                 if let Some(error) = &job.error { <p>{ problem(error) }</p> }
                 if let Some(phase) = phase_line(job, running) { <p class="job-phase">{phase}</p> }
-                <ul class="job-events">
+                <ul class="plain-list job-events">
                     { for items(&job.events) }
                 </ul>
                 if running {

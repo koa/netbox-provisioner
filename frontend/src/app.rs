@@ -26,7 +26,7 @@ use crate::{
     routes::{AppRoute, DeviceView, SiteView},
 };
 use cynic::QueryBuilder;
-use patternfly_yew::prelude::{BackdropViewer, Bullseye, PageSection, Spinner, ToastViewer};
+use patternfly_yew::prelude::{BackdropViewer, Bullseye, PageSection, Spinner, Stack, ToastViewer};
 use yew::{Component, Context, Html, Properties, function_component, html, platform::spawn_local};
 use yew_nested_router::{Router, prelude::Switch as RouterSwitch};
 use yew_oauth2::{
@@ -212,7 +212,7 @@ fn content(route: AppRoute) -> Html {
             <div class="pf-v6-c-page__main-container">
                 <main class="pf-v6-c-page__main" id="main-content" tabindex="-1">
                     <PageSection class="pf-m-secondary">
-                        <div class="page-stack">{head}{content}</div>
+                        <Stack gutter=true>{head}{content}</Stack>
                     </PageSection>
                 </main>
             </div>

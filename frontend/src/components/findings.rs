@@ -22,9 +22,10 @@ use crate::{
 };
 use cynic::SubscriptionBuilder;
 use patternfly_yew::prelude::{
-    Card, CardBody, CardHeader, CardTitle, Color, ExpandableSection, Label, Spinner,
+    Card, CardBody, CardHeader, CardTitle, Color, ExpandableSection, Label, List, ListItem,
+    ListType, Spinner,
 };
-use yew::{Component, Context, Html, Properties, html};
+use yew::{Component, Context, Html, Properties, html, html_nested};
 
 #[derive(Debug, Clone, PartialEq, Properties)]
 pub struct FindingsProps {
@@ -138,14 +139,16 @@ fn grouped(netbox: &str, findings: &[Finding]) -> Html {
 pub fn finding_list(netbox: &str, findings: &[Finding]) -> Html {
     let links = Links { netbox };
     html! {
-        <ul class="finding-list">
-            { for findings.iter().map(|finding| html! {
-                <li>
-                    {severity_label(finding.severity)}
-                    <span>{links.describe(&finding.kind)}</span>
-                </li>
+        <List r#type={ListType::Bordered}>
+            { for findings.iter().map(|finding| html_nested! {
+                <ListItem>
+                    <div class="finding">
+                        {severity_label(finding.severity)}
+                        <span>{links.describe(&finding.kind)}</span>
+                    </div>
+                </ListItem>
             }) }
-        </ul>
+        </List>
     }
 }
 

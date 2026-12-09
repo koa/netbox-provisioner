@@ -102,7 +102,7 @@ impl Component for NetworkDevicesView {
                     html!(<p>{t::NO_DEVICES}</p>)
                 } else {
                     html! {
-                        <ul class="resident-facts">
+                        <ul class="plain-list">
                             { for read.devices.iter().map(|device| html! {
                                 <NetworkDeviceItem key={device.mac_address.clone()} device={device.clone()}/>
                             }) }
@@ -110,10 +110,10 @@ impl Component for NetworkDevicesView {
                     }
                 };
                 html! {
-                    <div class="resident-edit">
+                    <div class="stack-sm">
                         {unreachable}
                         {list}
-                        <div class="resident-edit-actions">
+                        <div class="row-buttons">
                             {again}
                             <Button
                                 variant={ButtonVariant::Link}

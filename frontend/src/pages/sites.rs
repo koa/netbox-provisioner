@@ -15,7 +15,7 @@ use crate::{
 };
 use cynic::SubscriptionBuilder;
 use patternfly_yew::prelude::{
-    Card, CardBody, CardHeader, CardTitle, ComposableTable, Spinner, TableBody, TableData,
+    Card, CardBody, CardHeader, CardTitle, ComposableTable, Spinner, Stack, TableBody, TableData,
     TableGridMode, TableMode, TableRow,
 };
 use yew::{Component, Context, Html, html};
@@ -84,14 +84,14 @@ impl Component for Sites {
             },
         };
         html! {
-            <div class="card-stack">
+            <Stack gutter=true>
                 <SavedJobs/>
                 <FindingsList site={None::<u32>}/>
                 <Card class="site-list">
                     <CardHeader><CardTitle>{t::SITES_TITLE}</CardTitle></CardHeader>
                     <CardBody>{content}</CardBody>
                 </Card>
-            </div>
+            </Stack>
         }
     }
 }

@@ -6,6 +6,7 @@
 //! brings them anew), with the time they were read; the neighbor findings are those of
 //! `neighborFindings`, so `components::neighbors` words them.
 use super::rows::{self, Action};
+use crate::components::widgets::facts::Facts;
 use crate::target::SelectedTarget;
 use crate::{
     components::neighbors::{neighbor_finding_list, seen_list},
@@ -27,7 +28,7 @@ use crate::{
     reading_time::read_at,
 };
 use cynic::{MutationBuilder, SubscriptionBuilder};
-use patternfly_yew::prelude::{Icon, Spinner, SpinnerSize};
+use patternfly_yew::prelude::{DescriptionGroup, Icon, Spinner, SpinnerSize};
 use std::{collections::HashMap, rc::Rc};
 use yew::{Component, Html, html, html::Scope, platform::spawn_local};
 
@@ -105,31 +106,31 @@ impl Live {
 pub fn details(netbox: &str, live: &RowLive, device: impl Fn(&Device) -> Html) -> Html {
     let row = match live {
         RowLive::Pending => {
-            return html!(<p class="live-pending"><Spinner size={SpinnerSize::Sm}/>{" "}{t::LIVE_PENDING}</p>);
+            return html!(<p class="pf-v6-u-text-color-subtle"><Spinner size={SpinnerSize::Sm}/>{" "}{t::LIVE_PENDING}</p>);
         }
-        RowLive::Unchecked => return html!(<p class="live-unchecked">{t::LIVE_UNCHECKED}</p>),
+        RowLive::Unchecked => {
+            return html!(<p class="pf-v6-u-text-color-subtle">{t::LIVE_UNCHECKED}</p>);
+        }
         RowLive::Checked(row) => row,
     };
     let ok = |good: bool| {
         if good {
-            html!(<span class="live-ok">{Icon::CheckCircle}</span>)
+            html!(<span class="pf-v6-u-text-color-status-success">{Icon::CheckCircle}</span>)
         } else {
-            html!(<span class="live-failed">{Icon::ExclamationCircle}</span>)
+            html!(<span class="pf-v6-u-text-color-status-danger">{Icon::ExclamationCircle}</span>)
         }
     };
     html! {<>
-        <dl class="interface-facts live-facts">
-            <dt>{t::SEES}</dt>
-            <dd>
+        <Facts>
+            <DescriptionGroup term={t::SEES}>
                 if row.seen.is_empty() {
                     {t::SEES_NOBODY}
                 } else {
                     {seen_list(netbox, &row.seen)}
                 }
-            </dd>
+            </DescriptionGroup>
             if !row.ospf.is_empty() || !row.ospf_missing.is_empty() {
-                <dt>{t::OSPF}</dt>
-                <dd>
+                <DescriptionGroup term={t::OSPF}>
                     { for row.ospf.iter().map(|n| html! {
                         <div>
                             {ok(n.adjacent)}{" "}
@@ -145,15 +146,14 @@ pub fn details(netbox: &str, live: &RowLive, device: impl Fn(&Device) -> Html) -
                     }) }
                     if row.ospf_untagged {
                         <div>
-                            <span class="live-failed">{Icon::ExclamationTriangle}</span>{" "}
+                            <span class="pf-v6-u-text-color-status-danger">{Icon::ExclamationTriangle}</span>{" "}
                             {t::OSPF_UNTAGGED}
                         </div>
                     }
-                </dd>
+                </DescriptionGroup>
             }
             if !row.bridges.is_empty() {
-                <dt>{t::BRIDGES}</dt>
-                <dd>
+                <DescriptionGroup term={t::BRIDGES}>
                     { for row.bridges.iter().map(|b| html! {
                         <div>
                             if let Some(address) = &b.address {
@@ -164,22 +164,19 @@ pub fn details(netbox: &str, live: &RowLive, device: impl Fn(&Device) -> Html) -
                             }
                         </div>
                     }) }
-                </dd>
+                </DescriptionGroup>
             }
             if !row.device_only.is_empty() {
-                <dt>{t::DEVICE_ONLY}</dt>
-                <dd>{device_only_list(&row.device_only, &device)}</dd>
+                <DescriptionGroup term={t::DEVICE_ONLY}>{device_only_list(&row.device_only, &device)}</DescriptionGroup>
             }
             if !row.device_only_leases.is_empty() {
-                <dt>{t::LEASES_DEVICE_ONLY}</dt>
-                <dd>{device_only_lease_list(&row.device_only_leases, &device)}</dd>
+                <DescriptionGroup term={t::LEASES_DEVICE_ONLY}>{device_only_lease_list(&row.device_only_leases, &device)}</DescriptionGroup>
             }
             if !row.poe.is_empty() {
-                <dt>{t::POE}</dt>
-                <dd>
+                <DescriptionGroup term={t::POE}>
                     { for row.poe.iter().map(|m| html! {
                         <div>
-                            <span class="live-failed">{Icon::ExclamationTriangle}</span>{" "}
+                            <span class="pf-v6-u-text-color-status-danger">{Icon::ExclamationTriangle}</span>{" "}
                             {t::poe_mismatch(
                                 &m.port.name,
                                 match m.problem {
@@ -196,20 +193,19 @@ pub fn details(netbox: &str, live: &RowLive, device: impl Fn(&Device) -> Html) -
                             )}
                         </div>
                     }) }
-                </dd>
+                </DescriptionGroup>
             }
             if !row.moved.is_empty() {
-                <dt>{t::MOVED}</dt>
-                <dd>
+                <DescriptionGroup term={t::MOVED}>
                     { for row.moved.iter().map(|moved| html! {
                         <div>
-                            <span class="live-failed">{Icon::ExclamationCircle}</span>{" "}
+                            <span class="pf-v6-u-text-color-status-danger">{Icon::ExclamationCircle}</span>{" "}
                             {t::moved_port(&moved.name, &moved.default_name)}
                         </div>
                     }) }
-                </dd>
+                </DescriptionGroup>
             }
-        </dl>
+        </Facts>
         if !row.findings.is_empty() {
             {neighbor_finding_list(netbox, &row.findings)}
         }
@@ -221,7 +217,7 @@ pub fn device_only_list(addresses: &[DeviceOnly], device: impl Fn(&Device) -> Ht
     html! {
         { for addresses.iter().map(|a| html! {
             <div>
-                <span class="live-failed">{Icon::ExclamationTriangle}</span>{" "}
+                <span class="pf-v6-u-text-color-status-danger">{Icon::ExclamationTriangle}</span>{" "}
                 {t::device_only(&a.address, &a.interface_name, a.disabled)}
                 if let Some(elsewhere) = &a.elsewhere {
                     {" "}{t::DEVICE_ONLY_ELSEWHERE}{" "}{device(elsewhere)}
@@ -242,7 +238,7 @@ pub fn device_only_lease_list(
     html! {
         { for leases.iter().map(|l| html! {
             <div>
-                <span class="live-failed">{Icon::ExclamationTriangle}</span>{" "}
+                <span class="pf-v6-u-text-color-status-danger">{Icon::ExclamationTriangle}</span>{" "}
                 {t::device_only_lease(
                     &l.address,
                     l.mac.as_deref().or(l.client_id.as_deref()).unwrap_or_default(),

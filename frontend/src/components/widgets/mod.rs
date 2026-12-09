@@ -3,6 +3,7 @@
 //! General building blocks without a subject of their own.
 pub mod confirm;
 pub mod dialog;
+pub mod facts;
 pub mod popup;
 pub mod steps;
 pub mod table;

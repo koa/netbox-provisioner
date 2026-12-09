@@ -5,6 +5,7 @@ use super::{
     live::{self, RowLive},
     rows::{Action, Kind, PortRow, Row, Task},
 };
+use crate::components::widgets::facts::Facts;
 use crate::{
     components::{
         device_link::DeviceLink,
@@ -19,8 +20,8 @@ use crate::{
     i18n::interfaces as t,
 };
 use patternfly_yew::prelude::{
-    Alert, AlertType, Button, ButtonVariant, Cell, CellContext, Color, Icon, Label,
-    MemoizedTableModel, MenuToggleVariant, Span, Spinner, SpinnerSize, Table, TableColumn,
+    Alert, AlertType, Button, ButtonVariant, Cell, CellContext, Color, DescriptionGroup, Icon,
+    Label, MemoizedTableModel, MenuToggleVariant, Span, Spinner, SpinnerSize, Table, TableColumn,
     TableEntryRenderer, TableGridMode, TableHeader, TableMode, UseTableData, use_table_data,
 };
 use std::rc::Rc;
@@ -207,8 +208,9 @@ impl Entry {
             })
         };
         html! {
-            <div class="row-actions">
-                <PopupMenu variant={MenuToggleVariant::Plain} icon={html!({Icon::EllipsisV})} aria_label={t::ACTIONS}>
+            <div>
+                <PopupMenu variant={MenuToggleVariant::Plain} icon={html!({Icon::EllipsisV})} aria_label={t::ACTIONS}
+                    align_end=true>
                     <MenuGroup>
                         { for self.actions().iter().map(|action| {
                             let on_action = self.on_action.clone();
@@ -316,12 +318,12 @@ impl TableEntryRenderer<Column> for Entry {
         let row = &self.row;
         if let Some(port) = &self.port {
             return vec![Span::max(html! {
-                <div class="interface-details">
+                <div class="stack-sm">
                     {live::details(&self.netbox, &self.live, device)}
-                    <dl class="interface-facts">
-                        <dt>{t::BRIDGE}</dt><dd>{&row.interface.name}</dd>
-                        <dt>{t::FAR_END}</dt><dd>{far_ends(&port.far_ends)}</dd>
-                    </dl>
+                    <Facts>
+                        <DescriptionGroup term={t::BRIDGE}>{&row.interface.name}</DescriptionGroup>
+                        <DescriptionGroup term={t::FAR_END}>{far_ends(&port.far_ends)}</DescriptionGroup>
+                    </Facts>
                     {action_buttons(&self.actions(), &self.on_action)}
                 </div>
             })];
@@ -352,29 +354,31 @@ impl TableEntryRenderer<Column> for Entry {
             }
         });
         vec![Span::max(html! {
-            <div class="interface-details">
+            <div class="stack-sm">
                 {changed}
                 {findings}
                 {live::details(&self.netbox, &self.live, device)}
-                <dl class="interface-facts">
+                <Facts>
                     if !row.ports.is_empty() {
-                        <dt>{t::PORTS}</dt>
-                        <dd>{ row.ports.iter().map(|p| p.name.as_str()).collect::<Vec<_>>().join(", ") }</dd>
+                        <DescriptionGroup term={t::PORTS}>
+                            { row.ports.iter().map(|p| p.name.as_str()).collect::<Vec<_>>().join(", ") }
+                        </DescriptionGroup>
                     }
                     if !row.addresses.is_empty() {
-                        <dt>{t::ADDRESSES}</dt><dd>{addresses(&row.addresses)}</dd>
+                        <DescriptionGroup term={t::ADDRESSES}>{addresses(&row.addresses)}</DescriptionGroup>
                     }
                     if !tags.is_empty() {
-                        <dt>{t::TAGS}</dt><dd>{tags}</dd>
+                        <DescriptionGroup term={t::TAGS}>{tags}</DescriptionGroup>
                     }
                     if let Some(label) = &row.label {
-                        <dt>{t::LABEL}</dt><dd>{label}</dd>
+                        <DescriptionGroup term={t::LABEL}>{label}</DescriptionGroup>
                     }
                     if !row.tagged_vlans.is_empty() {
-                        <dt>{t::VLAN}</dt>
-                        <dd>{ format!("{} {}", t::TAGGED, row.tagged_vlans.iter().map(|v| v.vid.to_string()).collect::<Vec<_>>().join(", ")) }</dd>
+                        <DescriptionGroup term={t::VLAN}>
+                            { format!("{} {}", t::TAGGED, row.tagged_vlans.iter().map(|v| v.vid.to_string()).collect::<Vec<_>>().join(", ")) }
+                        </DescriptionGroup>
                     }
-                </dl>
+                </Facts>
                 {action_buttons(&self.actions(), &self.on_action)}
                 if let Some(check) = self.on_link_check.clone() {
                     <div class="row-buttons">
@@ -522,16 +526,16 @@ fn far_ends(far_ends: &[InterfaceRef]) -> Html {
 fn path(path: &RadioPath) -> Html {
     let part = |interface: &Option<InterfaceRef>| match interface {
         Some(i) => html!(<span class="path-part">{self::interface(i)}</span>),
-        None => html!(<span class="path-part path-missing">{"?"}</span>),
+        None => html!(<span class="path-part pf-v6-u-text-color-status-danger">{"?"}</span>),
     };
     html! {
         <span class="radio-path">
             {part(&path.router_port)}
-            <span class="path-link">{"──"}</span>
+            <span class="pf-v6-u-text-color-subtle">{"──"}</span>
             {part(&path.bridge_port)}
-            <span class="path-link">{ format!("┄ {} ┄", path.ssid.as_deref().unwrap_or("?")) }</span>
+            <span class="pf-v6-u-text-color-subtle">{ format!("┄ {} ┄", path.ssid.as_deref().unwrap_or("?")) }</span>
             {part(&path.peer_bridge_port)}
-            <span class="path-link">{"──"}</span>
+            <span class="pf-v6-u-text-color-subtle">{"──"}</span>
             {part(&path.peer_router_port)}
         </span>
     }

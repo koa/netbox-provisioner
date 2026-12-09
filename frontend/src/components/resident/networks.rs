@@ -16,7 +16,7 @@ use crate::i18n::resident as t;
 use patternfly_yew::prelude::{
     Button, ButtonVariant, Card, CardBody, CardTitle, Content, DescriptionGroup, DescriptionList,
     Form, FormGroup, FormHelperText, HelperText, HelperTextItem, HelperTextItemVariant, InputState,
-    Switch, TextInput, TextInputType,
+    Stack, Switch, TextInput, TextInputType,
 };
 use yew::{Callback, Component, Context, Html, Properties, html, html_nested};
 
@@ -83,14 +83,16 @@ pub fn networks(
         html_nested! {
             <Card key={network.id}>
                 {super::card_header(heading, changed, reset, status.as_ref())}
-                <CardBody class="resident-network">
-                    <div class="resident-wlan">
-                        {text}
-                        {internet(state, network.id)}
-                        {wlans}
-                        {cabled(resident, network)}
-                    </div>
-                    <NetworkDevicesView resident={resident.id} vlan={network.id}/>
+                <CardBody>
+                    <Stack gutter=true>
+                        <div class="stack-sm">
+                            {text}
+                            {internet(state, network.id)}
+                            {wlans}
+                            {cabled(resident, network)}
+                        </div>
+                        <NetworkDevicesView resident={resident.id} vlan={network.id}/>
+                    </Stack>
                 </CardBody>
             </Card>
         }
@@ -425,7 +427,7 @@ impl WlanFields {
             }
         });
         html! {
-            <div class="resident-edit">
+            <div class="stack-sm">
                 <TextInput
                     value={text.clone()}
                     placeholder={label}
@@ -434,7 +436,7 @@ impl WlanFields {
                     autocomplete="off"
                     onchange={link.callback(WlanFieldsMsg::Text)}
                 />
-                <div class="resident-edit-actions">
+                <div class="row-buttons">
                     <Button
                         variant={ButtonVariant::Primary}
                         label={t::APPLY}

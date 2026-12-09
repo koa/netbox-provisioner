@@ -819,10 +819,10 @@ fn map(
             <svg ref={svg_ref.clone()} viewBox={format!("0 0 {width} {height}")} width={width.to_string()} {onpointermove} {onpointerup} {onpointerleave}>
                 <defs>
                     <marker id="poe-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                        <path d="M0,0 L10,5 L0,10 z" style="fill: var(--pf-t--global--color--status--info--default)"/>
+                        <path class="map-arrow" d="M0,0 L10,5 L0,10 z"/>
                     </marker>
                     <marker id="poe-arrow-problem" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                        <path d="M0,0 L10,5 L0,10 z" style="fill: var(--pf-t--global--color--status--warning--default)"/>
+                        <path class="map-arrow problem" d="M0,0 L10,5 L0,10 z"/>
                     </marker>
                 </defs>
                 {for site_circles}
@@ -962,9 +962,9 @@ fn legend() -> Html {
         }
     };
     html! {
-        <details class="network-map-legend">
+        <details>
             <summary>{t::LEGEND}</summary>
-            <ul>
+            <ul class="plain-list">
                 {node("reached", t::NODE_REACHED)}
                 {node("isolated", t::NODE_ISOLATED)}
                 {node("missing", t::NODE_MISSING)}

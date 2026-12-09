@@ -242,7 +242,7 @@ impl Component for Interfaces {
         });
         let as_of = match &self.live {
             Live::Checked(checked) => {
-                html!(<span class="interfaces-as-of">{as_of(&local_time(checked.read_at))}</span>)
+                html!(<span class="pf-v6-u-text-color-subtle">{as_of(&local_time(checked.read_at))}</span>)
             }
             _ => html!(),
         };
@@ -257,7 +257,7 @@ impl Component for Interfaces {
         };
         html! {<>
             <Card class="interfaces">
-                <CardHeader actions={CardHeaderActionsObject { actions: html!(<div class="interfaces-actions">{as_of}{check_live}</div>), has_no_offset: false, class: Default::default() }}>
+                <CardHeader actions={CardHeaderActionsObject { actions: html!(<div class="row-buttons">{as_of}{check_live}</div>), has_no_offset: false, class: Default::default() }}>
                     <CardTitle>{t::TITLE}</CardTitle>
                 </CardHeader>
                 <CardBody>{body}</CardBody>

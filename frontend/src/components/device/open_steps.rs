@@ -280,16 +280,16 @@ impl OpenSteps {
             }
         };
         html! {
-            <ol class="open-steps-stages">
-                <li class="open-steps-stage">
+            <ol class="plain-list open-steps-stages">
+                <li>
                     {stage_head(netbox, t::NETBOX, html!({netbox_state}))}
                     if !steps.steps.is_empty() {
-                        <ul class="open-steps-list">
+                        <ul class="plain-list open-steps-list">
                             { for steps.steps.iter().map(|step| step_view(steps, step, &on_open)) }
                         </ul>
                     }
                 </li>
-                <li class="open-steps-stage">
+                <li>
                     {stage_head(reachable, t::REACHABLE, html!({
                         if props.reachable { t::REACHABLE_DONE } else { t::UNREACHABLE }
                     }))}
@@ -297,7 +297,7 @@ impl OpenSteps {
                         <div class="row-buttons">{to_changes(t::TO_SETUP)}</div>
                     }
                 </li>
-                <li class="open-steps-stage">
+                <li>
                     {stage_head(applied, t::APPLIED, html!({ match props.applied {
                         Applied::InLine => t::APPLIED_DONE,
                         Applied::Pending => t::APPLY_PENDING,
@@ -308,10 +308,10 @@ impl OpenSteps {
                         <div class="row-buttons">{to_changes(t::TO_CHANGES)}</div>
                     }
                 </li>
-                <li class="open-steps-stage">
+                <li>
                     {stage_head(live, t::LIVE, live_state)}
                     if !failing.is_empty() {
-                        <ul class="open-steps-list">
+                        <ul class="plain-list open-steps-list">
                             { for failing.iter().map(|(name, row)| {
                                 let suggestions = row
                                     .actions
@@ -396,7 +396,7 @@ impl Steps {
 /// A stage's line: its state as an icon, its title and what it says.
 fn stage_head(stage: Stage, title: &str, state: Html) -> Html {
     html! {
-        <div class="open-steps-head">
+        <div>
             {icon(stage)}{" "}<strong>{title}</strong>{": "}{state}
         </div>
     }
@@ -404,10 +404,13 @@ fn stage_head(stage: Stage, title: &str, state: Html) -> Html {
 
 fn icon(stage: Stage) -> Html {
     let (icon, class) = match stage {
-        Stage::Done => (Icon::CheckCircle, "open-steps-done"),
-        Stage::Open => (Icon::ExclamationTriangle, "open-steps-open"),
-        Stage::Failed => (Icon::ExclamationCircle, "open-steps-failed"),
-        Stage::Waiting => (Icon::InProgress, "open-steps-waiting"),
+        Stage::Done => (Icon::CheckCircle, "pf-v6-u-text-color-status-success"),
+        Stage::Open => (
+            Icon::ExclamationTriangle,
+            "pf-v6-u-text-color-status-warning",
+        ),
+        Stage::Failed => (Icon::ExclamationCircle, "pf-v6-u-text-color-status-danger"),
+        Stage::Waiting => (Icon::InProgress, "pf-v6-u-text-color-subtle"),
     };
     html!(<span class={class}>{icon}</span>)
 }

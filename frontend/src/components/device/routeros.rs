@@ -12,7 +12,9 @@ use crate::{
     },
     i18n::{common::CANCEL, device as t},
 };
-use patternfly_yew::prelude::{Alert, AlertType, Button, ButtonVariant, Checkbox, TextInput};
+use patternfly_yew::prelude::{
+    Alert, AlertType, Button, ButtonVariant, Checkbox, DescriptionGroup, TextInput,
+};
 use yew::{Callback, Component, Context, Html, Properties, html};
 
 /// An update or a downgrade asked for, with the choices about its way back.
@@ -50,7 +52,7 @@ pub struct RouterosProps {
     pub on_power_cycle: Callback<()>,
 }
 
-/// RouterOS as a `<dt>`/`<dd>` pair.
+/// RouterOS as a group of the device's facts (`DescriptionGroup`).
 pub struct Routeros {
     /// the RouterOS channel to update in; `None` until the device's default is known
     channel: Option<Channel>,
@@ -172,7 +174,7 @@ impl Component for Routeros {
             ctx.link().callback(RouterosMsg::ConfirmReboot),
         );
         html! {<>
-            <dt>{t::ROUTEROS}</dt><dd>
+            <DescriptionGroup term={t::ROUTEROS}>
                 { routeros.version.clone() }
                 {t::packages(&routeros.packages, &routeros.wanted)}
                 <div class="routeros-update">
@@ -221,7 +223,7 @@ impl Component for Routeros {
                         />
                     }
                 </div>
-            </dd>
+            </DescriptionGroup>
         </>}
     }
 }

@@ -17,8 +17,8 @@ use crate::{
 };
 use cynic::SubscriptionBuilder;
 use patternfly_yew::prelude::{
-    Card, CardBody, CardHeader, CardTitle, ComposableTable, Spinner, TableBody, TableGridMode,
-    TableMode,
+    Card, CardBody, CardHeader, CardTitle, ComposableTable, Spinner, Stack, TableBody,
+    TableGridMode, TableMode,
 };
 use std::{net::IpAddr, str::FromStr};
 use yew::{Component, Context, Html, Properties, html};
@@ -124,7 +124,7 @@ impl Component for Devices {
             },
         };
         html! {
-            <div class="card-stack">
+            <Stack gutter=true>
                 <FindingsList site={Some(site)}/>
                 <Card class="device-list">
                     <CardHeader><CardTitle>{t::TITLE}</CardTitle></CardHeader>
@@ -133,7 +133,7 @@ impl Component for Devices {
                 <AutoRollout {site}/>
                 <SiteDiff {site}/>
                 {check}
-            </div>
+            </Stack>
         }
     }
 }

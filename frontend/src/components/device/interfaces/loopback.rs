@@ -5,11 +5,12 @@ use super::{
     rows::{Action, Row},
     table::{action_buttons, changed_label, state},
 };
+use crate::components::widgets::facts::Facts;
 use crate::{
     components::findings::finding_list, graphql::authenticated::findings::Finding,
     i18n::interfaces as t,
 };
-use patternfly_yew::prelude::{EmptyState, Size};
+use patternfly_yew::prelude::{DescriptionGroup, EmptyState, Size};
 use yew::{Callback, Html, html};
 
 /// `lo` if NetBox has it, the findings about the device and what the helpers can do: the
@@ -55,24 +56,22 @@ pub fn view(
         }
     };
     html! {<>
-        <dl class="interface-facts">
-            <dt>{t::PORT}</dt>
-            <dd>
+        <Facts>
+            <DescriptionGroup term={t::PORT}>
                 <a href={format!("{netbox}dcim/interfaces/{}/", row.interface.id)} target="_blank" rel="noopener">
                     {&row.interface.name}
                 </a>
-            </dd>
-            <dt>{t::IPV4}</dt><dd>{family(false)}</dd>
-            <dt>{t::IPV6}</dt><dd>{family(true)}</dd>
-            <dt>{t::STATE}</dt>
-            <dd>
+            </DescriptionGroup>
+            <DescriptionGroup term={t::IPV4}>{family(false)}</DescriptionGroup>
+            <DescriptionGroup term={t::IPV6}>{family(true)}</DescriptionGroup>
+            <DescriptionGroup term={t::STATE}>
                 if changed {
                     {changed_label()}
                 } else {
                     {state(findings.iter().map(|f| &f.severity))}
                 }
-            </dd>
-        </dl>
+            </DescriptionGroup>
+        </Facts>
         {list}
         {action_buttons(actions, on_action)}
     </>}

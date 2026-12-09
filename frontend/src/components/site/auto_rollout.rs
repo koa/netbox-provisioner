@@ -5,6 +5,7 @@
 //! Shown for a site with the custom field `auto_rollout` only, subscribed: a round, a cleared
 //! error or a release shows at once. Clearing and releasing need `allowApply`, like applying.
 use super::site_diff::SiteDiff;
+use crate::components::widgets::facts::Facts;
 use crate::{
     components::widgets::dialog::Dialog,
     error::FrontendError,
@@ -22,7 +23,8 @@ use crate::{
 };
 use cynic::{MutationBuilder, SubscriptionBuilder};
 use patternfly_yew::prelude::{
-    Alert, AlertType, Button, ButtonVariant, Card, CardBody, CardHeader, CardTitle, ModalVariant,
+    Alert, AlertType, Button, ButtonVariant, Card, CardBody, CardHeader, CardTitle,
+    DescriptionGroup, ModalVariant,
 };
 use yew::{Component, Context, Html, Properties, html, platform::spawn_local};
 
@@ -169,14 +171,13 @@ impl Component for AutoRollout {
         let unmet = (!state.unmet.is_empty()).then(|| {
             html! {
                 <Alert inline=true r#type={AlertType::Danger} title={t::UNMET}>
-                    <dl class="neighbor-results">
+                    <Facts>
                         { for state.unmet.iter().map(|unmet| html! {
                             <>
-                                <dt>{unmet.device.name.clone()}</dt>
-                                <dd>{joined(&unmet.lacks, change_rollout::lack, ", ")}</dd>
+                                <DescriptionGroup term={unmet.device.name.clone()}>{joined(&unmet.lacks, change_rollout::lack, ", ")}</DescriptionGroup>
                             </>
                         }) }
-                    </dl>
+                    </Facts>
                 </Alert>
             }
         });
@@ -201,15 +202,14 @@ impl Component for AutoRollout {
             html! {
                 <>
                     <p>{t::OPEN_CHANGES}</p>
-                    <dl class="neighbor-results">
+                    <Facts>
                         { for open.iter().map(|change| html! {
                             <>
-                                <dt>{t::change_head(&t::ago(change.age.into()), &change.by,
-                                    change.for_resident.as_deref())}</dt>
-                                <dd>{joined(&change.devices, change_rollout::site_device, "; ")}</dd>
+                                <DescriptionGroup term={t::change_head(&t::ago(change.age.into()), &change.by,
+                                    change.for_resident.as_deref())}>{joined(&change.devices, change_rollout::site_device, "; ")}</DescriptionGroup>
                             </>
                         }) }
-                    </dl>
+                    </Facts>
                 </>
             }
         });
@@ -277,31 +277,29 @@ impl AutoRollout {
         let held_by = (!last.held_by.is_empty()).then(|| {
             html! {
                 <Alert inline=true r#type={AlertType::Warning} title={t::HELD_BY}>
-                    <dl class="neighbor-results">
+                    <Facts>
                         { for last.held_by.iter().map(|device| html! {
                             <>
-                                <dt>{device.name.clone()}</dt>
-                                <dd>{self.held_device(ctx, device, state)}</dd>
+                                <DescriptionGroup term={device.name.clone()}>{self.held_device(ctx, device, state)}</DescriptionGroup>
                             </>
                         }) }
-                    </dl>
+                    </Facts>
                 </Alert>
             }
         });
         let held = (!last.held.is_empty()).then(|| {
             html! {
                 <Alert inline=true r#type={AlertType::Warning} title={t::HELD}>
-                    <dl class="neighbor-results">
+                    <Facts>
                         { for last.held.iter().map(|held| html! {
                             <>
-                                <dt>{held.device.name.clone()}</dt>
-                                <dd>
+                                <DescriptionGroup term={held.device.name.clone()}>
                                     <p>{joined(&held.reasons, change_rollout::site_hold_reason, "; ")}</p>
                                     {self.release_only(ctx, &held.device, state)}
-                                </dd>
+                                </DescriptionGroup>
                             </>
                         }) }
-                    </dl>
+                    </Facts>
                 </Alert>
             }
         });

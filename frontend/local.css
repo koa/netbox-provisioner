@@ -1,3 +1,7 @@
+/* What PatternFly's components don't cover; everything they do comes from them (`Stack`,
+   `DescriptionList` through `widgets::facts::Facts`, `List`, the `pf-v6-u-text-color-*`
+   utilities). Breakpoints are PatternFly's: sm 36rem, md 48rem, lg 62rem. */
+
 /* Page layout taken from cable-editor (pages/routes.rs, components/menu/).
    PatternFly's page layout without Page's inner scrolling: the page grows with its content and
    the document scrolls. */
@@ -27,21 +31,81 @@ body {
     & .pf-v6-c-page__main {
         overflow: visible;
     }
-}
 
-@media screen and (min-width: 48rem) {
-    .app-page > .pf-v6-c-page__main-container {
-        margin-block: var(--pf-v6-c-page--inset);
+    @media (width >= 48rem) {
+        & > .pf-v6-c-page__main-container {
+            margin-block: var(--pf-v6-c-page--inset);
+        }
     }
 }
 
+/* PatternFly's stack is as high as what holds it, but here the page grows with its content: as
+   high as the screen, it cut the head of a device's page off on a phone and left the page longer
+   than its content */
+.app-page .pf-v6-l-stack {
+    height: auto;
+}
+
+/* What several pages share: a column with small gaps (`Stack` has the medium one), a row of
+   buttons that wraps, and a list without bullets whose items lay out themselves. */
+.stack-sm {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pf-t--global--spacer--sm);
+}
+
+.row-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pf-t--global--spacer--sm);
+}
+
+.plain-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+/* terms with their values (`widgets::facts::Facts`): rows closer than PatternFly's compact ones,
+   apart from a button right before them */
+.facts > .pf-v6-c-description-list.pf-m-compact {
+    --pf-v6-c-description-list--RowGap: var(--pf-t--global--spacer--sm);
+}
+.pf-v6-c-button + .facts {
+    margin-block-start: var(--pf-t--global--spacer--md);
+}
+
+/* a script or a long line scrolls in its block, never the page or a modal */
+.pf-v6-c-code-block {
+    max-width: 100%;
+}
+.pf-v6-c-code-block__content {
+    overflow-x: auto;
+}
+.pf-v6-c-code-block__pre {
+    white-space: pre;
+}
+
 /* The head of a page (components/frame/switch.rs, device/head.rs): its name with ▾ to its
-   siblings, its actions at the end; on a phone they wrap below the name. */
-/* the head's menus (⋮, ▾) open over the cards below it, which come later in the page */
+   siblings, its actions at the end; on a phone they wrap below the name. Its menus (⋮, ▾) open
+   over the cards below it, which come later in the page. */
 .page-head {
     position: relative;
     z-index: 1;
+
+    & .pf-v6-c-alert,
+    & .pf-v6-c-helper-text {
+        margin-block-start: var(--pf-t--global--spacer--sm);
+    }
+
+    /* a part that couldn't be read names its URL: it wraps anywhere, in the body's weight */
+    & .pf-v6-c-helper-text {
+        overflow-wrap: anywhere;
+        font-weight: var(--pf-t--global--font--weight--body--default);
+    }
 }
+
 .page-head-top {
     display: flex;
     flex-wrap: wrap;
@@ -62,6 +126,18 @@ body {
     display: flex;
     flex-wrap: wrap;
     gap: var(--pf-t--global--spacer--sm);
+
+    @media (width < 48rem) {
+        width: 100%;
+        margin-inline-start: 0;
+
+        & > .pf-v6-c-button.pf-m-primary {
+            flex: 1;
+        }
+        & > .page-action-wide {
+            display: none;
+        }
+    }
 }
 
 /* a page's facts below its name: label and value pairs in a row that wraps, one per line on
@@ -78,34 +154,9 @@ body {
         color: var(--pf-t--global--text--color--regular);
         font-weight: var(--pf-t--global--font--weight--body--default);
     }
-}
 
-.page-head .pf-v6-c-alert,
-.page-head .pf-v6-c-helper-text {
-    margin-block-start: var(--pf-t--global--spacer--sm);
-}
-
-/* a part that couldn't be read names its URL: it wraps anywhere, in the body's weight */
-.page-head .pf-v6-c-helper-text {
-    overflow-wrap: anywhere;
-    font-weight: var(--pf-t--global--font--weight--body--default);
-}
-
-@media screen and (max-width: 47.99rem) {
-    .page-facts {
+    @media (width < 48rem) {
         flex-direction: column;
-    }
-
-    .page-actions {
-        width: 100%;
-        margin-inline-start: 0;
-
-        & > .pf-v6-c-button.pf-m-primary {
-            flex: 1;
-        }
-        & > .page-action-wide {
-            display: none;
-        }
     }
 }
 
@@ -119,17 +170,13 @@ body {
     text-decoration: none;
 }
 
-@media screen and (max-width: 47.99rem) {
+@media (width < 48rem) {
     .app-user-name {
         display: none;
     }
 }
 
-.menu-error {
-    color: var(--pf-t--global--text--color--status--danger--default);
-}
-
-/* Dropdown menu (components/menu/popup.rs); always opens downwards, so no popper */
+/* Dropdown menu (components/widgets/popup.rs); always opens downwards, so no popper */
 .popup-menu {
     position: relative;
     display: inline-block;
@@ -164,7 +211,7 @@ body {
 /* On phones a menu as wide as its content would often reach past the screen edge. There it keeps
    its place below the toggle but takes the width of the page section around it, and long
    entries (a port with its cable and addresses) wrap instead of being cut off. */
-@media screen and (max-width: calc(48rem - 1px)) {
+@media (width < 48rem) {
     .app-page .pf-v6-c-masthead,
     .app-page .pf-v6-c-page__main-section {
         position: relative;
@@ -186,8 +233,7 @@ body {
     }
 }
 
-/* the site's devices and the sites as tables (pages/site/mod.rs, pages/sites.rs), and the
-   counts beside a card's title (the findings) */
+/* the counts beside a card's title (the findings) */
 .card-title-aside {
     margin-inline-start: var(--pf-t--global--spacer--md);
     font-weight: var(--pf-t--global--font--weight--body--default);
@@ -195,188 +241,126 @@ body {
     color: var(--pf-t--global--text--color--subtle);
 }
 
-table.bootstrap-candidates {
-    margin: 0.5em 0;
-}
-
-div.bootstrap-manual {
+/* a finding: its label, then what it says (components/findings.rs, in PatternFly's bordered
+   list) */
+.finding {
     display: flex;
-    gap: 0.5em;
-    max-width: 40em;
-    margin: 0.5em 0;
+    gap: var(--pf-t--global--spacer--sm);
+    align-items: baseline;
+
+    & > .pf-v6-c-label {
+        flex: none;
+    }
 }
 
-ul.job-events {
-    margin: 0.5em 0;
-    list-style: none;
-    padding: 0;
+/* the initial setup (components/device/setup.rs) */
+.bootstrap-candidates {
+    margin-block: var(--pf-t--global--spacer--sm);
+}
+.bootstrap-manual {
+    display: flex;
+    gap: var(--pf-t--global--spacer--sm);
+    max-width: 40em;
+    margin-block: var(--pf-t--global--spacer--sm);
+}
 
-    /* the time, then the entry in a column of its own: a long console line wraps there
-       instead of running past the card */
+/* a job's events (components/job.rs): the time, then the entry in a column of its own, so a
+   long console line wraps there instead of running past the card */
+.job-events {
+    margin-block: var(--pf-t--global--spacer--sm);
+
     & > li {
         display: grid;
         grid-template-columns: 3.5em minmax(0, 1fr);
     }
-    & span.job-time {
-        color: var(--pf-t--global--text--color--subtle, #6a6e73);
+    & .job-time {
+        color: var(--pf-t--global--text--color--subtle);
         font-variant-numeric: tabular-nums;
     }
     /* reversed, the box starts scrolled to the end and stays there as output comes */
-    & div.job-console {
+    & .job-console {
         display: flex;
         flex-direction: column-reverse;
         max-height: 30em;
         overflow-y: auto;
     }
-    & div.job-console > pre {
+    & .job-console > pre {
         margin: 0;
         white-space: pre-wrap;
         overflow-wrap: anywhere;
     }
 }
 
-/* Device page (pages/site/device/show.rs): head, job, then the tabs. */
-div.device-page {
-    display: flex;
-    flex-direction: column;
-    gap: var(--pf-t--global--spacer--md);
-
-    & dl.device-overview {
-        display: grid;
-        grid-template-columns: max-content minmax(0, 1fr);
-        column-gap: var(--pf-t--global--spacer--md);
-        row-gap: var(--pf-t--global--spacer--sm);
-        margin: 0;
-
-        & > dt {
-            font-weight: var(--pf-t--global--font--weight--body--bold);
-        }
-        & > dd {
-            margin: 0;
-            min-width: 0;
-            overflow-wrap: anywhere;
-        }
-    }
-
-    /* the script scrolls in its box, never the page */
-    & .pf-v6-c-code-block__content {
-        overflow-x: auto;
-    }
-    & .pf-v6-c-code-block__pre {
-        white-space: pre;
-    }
-    & .device-cfg .pf-v6-c-card__body > .pf-v6-c-button {
-        margin-block-start: var(--pf-t--global--spacer--md);
-    }
-    /* the form for another address or other credentials (components/adjust_target.rs) */
-    & .pf-v6-c-form {
-        max-width: 40rem;
-        margin-block-start: var(--pf-t--global--spacer--md);
-    }
+/* the button below a device's changes (components/device/changes.rs) */
+.device-cfg .pf-v6-c-card__body > .pf-v6-c-button {
+    margin-block-start: var(--pf-t--global--spacer--md);
 }
 
 /* the jobs of a batch (components/batch_apply.rs): equal, side by side where there is room */
-div.batch-jobs {
+.batch-jobs {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 32rem), 1fr));
     gap: var(--pf-t--global--spacer--md);
     align-items: start;
 
-    & > div.batch-job {
+    & > .batch-job {
         min-width: 0;
     }
-    & > div.batch-job > h3 {
+    & > .batch-job > h3 {
         margin-block-end: var(--pf-t--global--spacer--sm);
         font-weight: var(--pf-t--global--font--weight--heading--default);
     }
 }
 
-/* the tabs of the device page (pages/site/device/show.rs): each its cards one below the other;
-   the overview with „Zuletzt“ beside them where there is room */
-div.device-tab {
-    display: flex;
-    flex-direction: column;
-    gap: var(--pf-t--global--spacer--md);
-}
-
-div.device-overview-tab {
+/* the device's overview (pages/site/device/show.rs): its cards, „Zuletzt“ beside them where
+   there is room */
+.device-overview-tab {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+    gap: var(--pf-t--global--spacer--md);
 
-    & > div.device-main {
-        display: flex;
-        flex-direction: column;
-        gap: var(--pf-t--global--spacer--md);
-        min-width: 0;
-    }
-}
-
-@media screen and (min-width: 62rem) {
-    div.device-overview-tab {
+    @media (width >= 62rem) {
         grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
         align-items: start;
     }
 }
 
-/* phones: a term above its value */
-@media screen and (max-width: calc(36rem - 1px)) {
-    div.device-page dl.device-overview {
-        grid-template-columns: minmax(0, 1fr);
-        row-gap: 0;
-
-        & > dd {
-            margin-block-end: var(--pf-t--global--spacer--sm);
-        }
-    }
-}
-
-/* the head of every page (components/frame/page_head.rs) and the page below it, one below the
-   other; a device's tabs between them */
-div.page-stack {
-    display: flex;
-    flex-direction: column;
-    gap: var(--pf-t--global--spacer--md);
-}
-
-/* the cards of the sites and a site's page, one below the other */
-div.card-stack {
-    display: flex;
-    flex-direction: column;
-    gap: var(--pf-t--global--spacer--md);
-}
-ul.finding-list {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-
-    & > li {
-        display: flex;
-        gap: 0.5em;
-        align-items: baseline;
-        padding: 0.25em 0;
-    }
-    & > li + li {
-        border-top: 1px solid var(--pf-t--global--border--color--default, #d2d2d2);
-    }
-    & > li > span.pf-v6-c-label {
-        flex: none;
-    }
-}
-dl.neighbor-results {
+/* each device of „Abweichung von NetBox“ (components/site/site_diff.rs), its name beside its
+   line, one line high while read too (the spinner), so nothing moves as rows come in */
+.site-diff {
     display: grid;
     grid-template-columns: max-content 1fr;
-    gap: 0.5em 1em;
-    margin-top: 1em;
+    gap: var(--pf-t--global--spacer--sm) var(--pf-t--global--spacer--md);
+    margin-block-start: var(--pf-t--global--spacer--md);
 
     & > dt {
-        font-weight: var(--pf-t--global--font--weight--body--bold, bold);
+        font-weight: var(--pf-t--global--font--weight--body--bold);
     }
+    & > dd {
+        display: flex;
+        align-items: center;
+        gap: var(--pf-t--global--spacer--sm);
+        min-width: 0;
+        min-height: calc(1em * var(--pf-t--global--font--line-height--body));
+        margin: 0;
+    }
+    & > dd > .pf-v6-c-button {
+        flex: none;
+    }
+    & .diff-line {
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
     @media (width < 36rem) {
         grid-template-columns: 1fr;
     }
 }
-/* „Flags“ in „NetBox ergänzen“ (components/netbox_helper.rs): a switch per interface and tag,
-   one changed from NetBox marked; the second line of an interface says what it has. */
+
+/* „Flags“ in „NetBox ergänzen“ (components/netbox_helper/flags.rs): a switch per interface and
+   tag, one changed from NetBox marked; the second line of an interface says what it has. */
 .flag-table {
     overflow-x: auto;
     margin-block: var(--pf-t--global--spacer--md);
@@ -389,9 +373,9 @@ dl.neighbor-results {
         color: var(--pf-t--global--text--color--subtle);
         overflow-wrap: anywhere;
     }
-    & td.flag-changed {
+    & .flag-changed {
         background-color: var(--pf-t--global--background--color--secondary--default);
-        box-shadow: inset 3px 0 var(--pf-t--global--border--color--status--info--default, #2b9af3);
+        box-shadow: inset 3px 0 var(--pf-t--global--border--color--status--info--default);
     }
 }
 .helper-findings {
@@ -399,125 +383,53 @@ dl.neighbor-results {
 }
 
 /* what the device still lacks, stage by stage (components/device/open_steps.rs) */
-div.pf-v6-c-card.open-steps {
-    & ol.open-steps-stages {
-        list-style: none;
-        padding: 0;
-        margin: 0;
+.open-steps {
+    & .open-steps-stages {
         display: flex;
         flex-direction: column;
         gap: var(--pf-t--global--spacer--md);
     }
-    & ul.open-steps-list {
-        list-style: none;
+    & .open-steps-list {
         padding-inline-start: var(--pf-t--global--spacer--lg);
         margin-block-start: var(--pf-t--global--spacer--sm);
         display: flex;
         flex-direction: column;
         gap: var(--pf-t--global--spacer--sm);
     }
-    & span.open-steps-where {
+    & .open-steps-where {
         font-weight: var(--pf-t--global--font--weight--body--bold);
         overflow-wrap: anywhere;
     }
-    & div.row-buttons {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--pf-t--global--spacer--sm);
+    & .row-buttons {
         margin-block-start: var(--pf-t--global--spacer--xs);
-    }
-    & span.open-steps-done {
-        color: var(--pf-t--global--icon--color--status--success--default);
-    }
-    & span.open-steps-open {
-        color: var(--pf-t--global--icon--color--status--warning--default);
-    }
-    & span.open-steps-failed {
-        color: var(--pf-t--global--icon--color--status--danger--default);
-    }
-    & span.open-steps-waiting {
-        color: var(--pf-t--global--text--color--subtle);
     }
 }
 
-/* the device's interfaces by task (components/interfaces/) */
-div.pf-v6-c-card.interfaces {
-    & div.interfaces-filter {
+/* the device's interfaces by task (components/device/interfaces/) */
+.interfaces {
+    & .interfaces-filter {
         display: flex;
         flex-wrap: wrap;
         gap: var(--pf-t--global--spacer--sm) var(--pf-t--global--spacer--lg);
         align-items: center;
         margin-block-end: var(--pf-t--global--spacer--md);
     }
-    & section.interfaces-section {
+    & .interfaces-section {
         margin-block-start: var(--pf-t--global--spacer--lg);
 
         & > h3 {
             margin-block-end: var(--pf-t--global--spacer--sm);
         }
     }
-    & div.interface-ports {
+    & .interface-ports {
         color: var(--pf-t--global--text--color--subtle);
         font-size: var(--pf-t--global--font--size--sm);
     }
-    & span.radio-path {
+    & .radio-path {
         display: inline-flex;
         flex-wrap: wrap;
-        gap: 0 0.4em;
+        gap: 0 var(--pf-t--global--spacer--xs);
         align-items: baseline;
-
-        & > span.path-link {
-            color: var(--pf-t--global--text--color--subtle);
-        }
-        & > span.path-missing {
-            color: var(--pf-t--global--text--color--status--danger--default);
-        }
-    }
-    & div.interface-details {
-        display: flex;
-        flex-direction: column;
-        gap: var(--pf-t--global--spacer--sm);
-    }
-    & dl.interface-facts {
-        display: grid;
-        grid-template-columns: max-content minmax(0, 1fr);
-        gap: var(--pf-t--global--spacer--xs) var(--pf-t--global--spacer--md);
-        margin-block-end: var(--pf-t--global--spacer--sm);
-
-        & > dt {
-            font-weight: var(--pf-t--global--font--weight--body--bold);
-        }
-        & > dd {
-            margin: 0;
-        }
-    }
-    & div.interfaces-actions {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--pf-t--global--spacer--sm);
-    }
-    & span.interfaces-as-of {
-        color: var(--pf-t--global--text--color--subtle);
-    }
-    & span.live-ok {
-        color: var(--pf-t--global--icon--color--status--success--default);
-    }
-    & span.live-failed {
-        color: var(--pf-t--global--icon--color--status--danger--default);
-    }
-    & p.live-pending, & p.live-unchecked {
-        color: var(--pf-t--global--text--color--subtle);
-    }
-    & div.row-buttons {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--pf-t--global--spacer--sm);
-    }
-    /* the kebab menu opens to the left, the column is at the right edge */
-    & div.row-actions .popup-menu > .pf-v6-c-menu {
-        inset-inline-start: auto;
-        inset-inline-end: 0;
     }
     & .pf-v6-c-table {
         overflow: visible;
@@ -525,14 +437,12 @@ div.pf-v6-c-card.interfaces {
 }
 
 /* a dialog above the page (`components::widgets::dialog`); on a phone full width */
-div.pf-v6-c-backdrop.dialog {
+.pf-v6-c-backdrop.dialog {
     position: fixed;
     inset: 0;
 
     & .pf-v6-c-modal-box {
         max-height: calc(100vh - 2 * var(--pf-t--global--spacer--md));
-    }
-    & .pf-v6-c-modal-box {
         max-width: calc(100vw - 2 * var(--pf-t--global--spacer--md));
         /* a flex item of the bullseye: else it grows to its widest content */
         min-width: 0;
@@ -540,11 +450,6 @@ div.pf-v6-c-backdrop.dialog {
     & .pf-v6-c-modal-box__body {
         overflow-y: auto;
         min-width: 0;
-    }
-    /* a long script line scrolls in its block, not the modal */
-    & .pf-v6-c-code-block {
-        max-width: 100%;
-        overflow-x: auto;
     }
     & .popup-menu, & .pf-v6-c-menu-toggle {
         max-width: 100%;
@@ -565,284 +470,233 @@ div.pf-v6-c-backdrop.dialog {
     & .pf-v6-c-modal-box__footer {
         gap: var(--pf-t--global--spacer--sm);
     }
-}
 
-@media (max-width: 576px) {
-    div.pf-v6-c-backdrop.dialog .pf-v6-c-modal-box {
-        width: 100vw;
-        max-width: 100vw;
-        max-height: 100vh;
-        border-radius: 0;
+    @media (width < 36rem) {
+        & .pf-v6-c-modal-box {
+            width: 100vw;
+            max-width: 100vw;
+            max-height: 100vh;
+            border-radius: 0;
+        }
     }
 }
 
 /* the device page's „Verlauf“: a line per journal entry, its border by how the job ended */
-ul.device-history {
-    list-style: none;
-    padding: 0;
-    & > li {
-        border-inline-start: 3px solid var(--pf-t--global--border--color--default, #d2d2d2);
-        padding-inline-start: var(--pf-t--global--spacer--sm);
-        margin-block-end: var(--pf-t--global--spacer--sm);
-        &.done { border-color: var(--pf-t--global--color--status--success--default); }
-        &.warning { border-color: var(--pf-t--global--color--status--warning--default); }
-        &.failed { border-color: var(--pf-t--global--color--status--danger--default); }
-        &.running { border-color: var(--pf-t--global--color--status--info--default); }
+.device-history > li {
+    border-inline-start: 3px solid var(--pf-t--global--border--color--default);
+    padding-inline-start: var(--pf-t--global--spacer--sm);
+    margin-block-end: var(--pf-t--global--spacer--sm);
+
+    &.done { border-color: var(--pf-t--global--color--status--success--default); }
+    &.warning { border-color: var(--pf-t--global--color--status--warning--default); }
+    &.failed { border-color: var(--pf-t--global--color--status--danger--default); }
+    &.running { border-color: var(--pf-t--global--color--status--info--default); }
+}
+
+/* the network map (`components::network_map`): wider than a phone, it scrolls sideways. Sizes
+   inside the SVG are in its own units, which the map scales, so they stay numbers. */
+.network-map {
+    position: relative;
+    overflow-x: auto;
+
+    & svg {
+        max-width: none;
+    }
+}
+.map-popup {
+    position: absolute;
+    z-index: 1;
+    padding: var(--pf-t--global--spacer--sm) var(--pf-t--global--spacer--md);
+    background: var(--pf-t--global--background--color--primary--default);
+    border: 1px solid var(--pf-t--global--border--color--default);
+    border-radius: var(--pf-t--global--border--radius--small);
+    box-shadow: var(--pf-t--global--box-shadow--md);
+    font-size: var(--pf-t--global--font--size--xs);
+    white-space: nowrap;
+    pointer-events: none;
+}
+.map-actions {
+    margin-block-end: var(--pf-t--global--spacer--sm);
+}
+.map-edge {
+    stroke-width: 3;
+    stroke: var(--pf-t--global--border--color--default);
+
+    &.up { stroke: var(--pf-t--global--color--status--success--default); }
+    &.v3-down { stroke: var(--pf-t--global--color--status--warning--default); }
+    &.down { stroke: var(--pf-t--global--color--status--danger--default); }
+    &.not-ospf { stroke-dasharray: 2 4; }
+    &.radio { stroke-dasharray: 8 4; }
+    &.outside {
+        stroke-width: 1;
+        stroke-dasharray: 1 3;
+    }
+    &.poe {
+        stroke-width: 2;
+        stroke-dasharray: 4 3;
+        stroke: var(--pf-t--global--color--status--info--default);
+    }
+    &.poe.problem { stroke: var(--pf-t--global--color--status--warning--default); }
+}
+/* the arrowheads of the PoE edges */
+.map-arrow {
+    fill: var(--pf-t--global--color--status--info--default);
+
+    &.problem { fill: var(--pf-t--global--color--status--warning--default); }
+}
+.map-node {
+    cursor: pointer;
+    touch-action: none;
+
+    & circle,
+    & rect {
+        stroke: var(--pf-t--global--text--color--regular);
+        stroke-width: 1.5;
+        fill: var(--pf-t--global--background--color--primary--default);
+    }
+    &.reached circle { fill: var(--pf-t--global--color--status--success--default); }
+    &.isolated circle { fill: var(--pf-t--global--color--status--warning--default); }
+    &.missing circle { fill: var(--pf-t--global--color--status--danger--default); }
+    &.outside { cursor: default; }
+    &.outside circle { stroke-dasharray: 3 2; }
+
+    & circle.map-rollout {
+        fill: none;
+        stroke-width: 3;
+
+        &.pending {
+            stroke: var(--pf-t--global--text--color--regular);
+            stroke-dasharray: 4 3;
+        }
+        &.updating { stroke: var(--pf-t--global--color--status--info--default); }
+        &.offline { stroke-dasharray: 4 3; }
+        &.done { stroke: var(--pf-t--global--color--status--success--default); }
+        &.failed { stroke: var(--pf-t--global--color--status--danger--default); }
+        &.left { stroke: var(--pf-t--global--text--color--regular); }
+    }
+
+    & text {
+        text-anchor: middle;
+        font-size: 12px;
+        fill: var(--pf-t--global--text--color--regular);
+    }
+}
+.map-site {
+    cursor: grab;
+    touch-action: none;
+
+    & circle {
+        fill: none;
+        /* grabbable over the whole circle, not just its dashed line (which "fill: none" would
+           otherwise limit pointer events to) */
+        pointer-events: all;
+        stroke: var(--pf-t--global--border--color--default);
+        stroke-width: 1.5;
+        stroke-dasharray: 6 5;
+    }
+    & text {
+        text-anchor: middle;
+        font-size: 11px;
+        fill: var(--pf-t--global--text--color--subtle);
     }
 }
 
-/* the network map (`components::network_map`): wider than a phone, it scrolls sideways */
-.network-map {
-  position: relative;
-  overflow-x: auto;
-}
-.network-map svg {
-  max-width: none;
-}
-.map-popup {
-  position: absolute;
-  z-index: 1;
-  padding: 0.5rem 0.75rem;
-  background: var(--pf-t--global--background--color--primary--default);
-  border: 1px solid var(--pf-t--global--border--color--default);
-  border-radius: 4px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-  font-size: 12px;
-  white-space: nowrap;
-  pointer-events: none;
-}
-.map-edge {
-  stroke-width: 3;
-  stroke: var(--pf-t--global--border--color--default);
-}
-.map-edge.up {
-  stroke: var(--pf-t--global--color--status--success--default);
-}
-.map-edge.v3-down {
-  stroke: var(--pf-t--global--color--status--warning--default);
-}
-.map-edge.down {
-  stroke: var(--pf-t--global--color--status--danger--default);
-}
-.map-edge.not-ospf {
-  stroke-dasharray: 2 4;
-}
-.map-edge.radio {
-  stroke-dasharray: 8 4;
-}
-.map-edge.outside {
-  stroke-width: 1;
-  stroke-dasharray: 1 3;
-}
-.map-edge.poe {
-  stroke-width: 2;
-  stroke-dasharray: 4 3;
-  stroke: var(--pf-t--global--color--status--info--default);
-}
-.map-edge.poe.problem {
-  stroke: var(--pf-t--global--color--status--warning--default);
-}
-.map-edge-label {
-  font-size: 10px;
-  fill: var(--pf-t--global--text--color--regular);
-}
-.map-node {
-  cursor: pointer;
-  touch-action: none;
-}
-.map-actions {
-  margin-bottom: 0.5rem;
-}
-.map-node circle,
-.map-node rect {
-  stroke: var(--pf-t--global--text--color--regular);
-  stroke-width: 1.5;
-  fill: var(--pf-t--global--background--color--primary--default);
-}
-.map-node.reached circle {
-  fill: var(--pf-t--global--color--status--success--default);
-}
-.map-node.isolated circle {
-  fill: var(--pf-t--global--color--status--warning--default);
-}
-.map-node.missing circle {
-  fill: var(--pf-t--global--color--status--danger--default);
-}
-.map-node.outside {
-  cursor: default;
-}
-.map-node.outside circle {
-  stroke-dasharray: 3 2;
-}
-.map-node circle.map-rollout {
-  fill: none;
-  stroke-width: 3;
-}
-.map-node circle.map-rollout.pending {
-  stroke: var(--pf-t--global--text--color--regular);
-  stroke-dasharray: 4 3;
-}
-.map-node circle.map-rollout.updating {
-  stroke: var(--pf-t--global--color--status--info--default);
-}
-.map-node circle.map-rollout.offline {
-  stroke-dasharray: 4 3;
-}
-.map-node circle.map-rollout.done {
-  stroke: var(--pf-t--global--color--status--success--default);
-}
-.map-node circle.map-rollout.failed {
-  stroke: var(--pf-t--global--color--status--danger--default);
-}
-.map-node circle.map-rollout.left {
-  stroke: var(--pf-t--global--text--color--regular);
-}
-.map-node text {
-  text-anchor: middle;
-  font-size: 12px;
-  fill: var(--pf-t--global--text--color--regular);
-}
-.network-map-legend ul {
-  list-style: none;
-  padding: 0;
-}
-.map-site {
-  cursor: grab;
-  touch-action: none;
-}
-.map-site circle {
-  fill: none;
-  /* grabbable over the whole circle, not just its dashed line (which "fill: none" would
-     otherwise limit pointer events to) */
-  pointer-events: all;
-  stroke: var(--pf-t--global--border--color--default);
-  stroke-width: 1.5;
-  stroke-dasharray: 6 5;
-}
-.map-site text {
-  text-anchor: middle;
-  font-size: 11px;
-  fill: var(--pf-t--global--text--color--subtle);
-}
-
-/* The note once the server refuses the token (components/login_expired.rs): above the page and
-   kept in sight while it scrolls. */
+/* The note once the server refuses the token (components/frame/login_expired.rs): above the
+   page and kept in sight while it scrolls. */
 .login-expired {
     position: sticky;
     top: 0;
-    z-index: var(--pf-t--global--z-index--md, 300);
+    z-index: var(--pf-t--global--z-index--md);
     padding: var(--pf-t--global--spacer--sm);
     background-color: var(--pf-t--global--background--color--secondary--default);
 }
 
-/* Netz aktualisieren (`pages::rollout`) */
-ul.rollout-sites {
-    list-style: none;
-    padding: 0;
-    margin-bottom: 1em;
+/* Updates (`pages::rollout`) */
+.rollout-plan {
+    margin-block-start: var(--pf-t--global--spacer--md);
+
+    & td {
+        vertical-align: top;
+    }
+    & .pf-v6-c-button.pf-m-link {
+        padding: 0;
+    }
 }
-table.rollout-plan {
-    margin-top: 1em;
+.rollout-pilot td:first-child {
+    font-weight: var(--pf-t--global--font--weight--body--bold);
 }
-table.rollout-plan td {
-    vertical-align: top;
-}
-table.rollout-plan .pf-v6-c-button.pf-m-link {
-    padding: 0;
-}
-tr.rollout-pilot td:first-child {
-    font-weight: bold;
-}
-tr.rollout-left-out td {
+.rollout-left-out td {
     color: var(--pf-t--global--text--color--subtle);
 }
-div.rollout-error {
-    font-size: smaller;
+.rollout-error {
+    font-size: var(--pf-t--global--font--size--sm);
 }
-div.rollout-offline {
-    font-weight: bold;
+.rollout-offline {
+    font-weight: var(--pf-t--global--font--weight--body--bold);
     color: var(--pf-t--global--text--color--status--warning--default);
 }
-div.diff-view > .pf-v6-c-tabs {
-    margin-bottom: 0.5em;
-    /* all four tabs fit a phone's width */
+
+/* a diff (components/diff_view.rs): all four tabs fit a phone's width; the changes in words,
+   those needing a closer look first; the fields, each entry's head above them */
+.diff-view > .pf-v6-c-tabs {
+    margin-block-end: var(--pf-t--global--spacer--sm);
     --pf-v6-c-tabs__link--PaddingInlineStart: var(--pf-t--global--spacer--sm);
     --pf-v6-c-tabs__link--PaddingInlineEnd: var(--pf-t--global--spacer--sm);
     --pf-v6-c-tabs__item--PaddingInlineStart: 0;
     --pf-v6-c-tabs__item--PaddingInlineEnd: 0;
 }
-/* the changes in words, those needing a closer look first (components/diff_view.rs) */
-div.diff-summary h4.diff-in-words-title {
-    margin-block: var(--pf-t--global--spacer--md) var(--pf-t--global--spacer--xs);
-    font-size: var(--pf-t--global--font--size--body--default);
+.diff-summary {
+    & .diff-in-words-title {
+        margin-block: var(--pf-t--global--spacer--md) var(--pf-t--global--spacer--xs);
+        font-size: var(--pf-t--global--font--size--body--default);
+    }
+    & .diff-in-words {
+        margin: 0;
+        padding-inline-start: var(--pf-t--global--spacer--lg);
+        overflow-wrap: anywhere;
+    }
 }
-div.diff-summary ul.diff-in-words {
-    margin: 0;
-    padding-inline-start: var(--pf-t--global--spacer--lg);
-    overflow-wrap: anywhere;
+.diff-hint {
+    font-size: var(--pf-t--global--font--size--sm);
+    color: var(--pf-t--global--text--color--subtle);
 }
+.diff-fields {
+    overflow-x: auto;
+
+    & table {
+        margin-block-end: var(--pf-t--global--spacer--md);
+    }
+    & .diff-entry td {
+        padding-block-start: var(--pf-t--global--spacer--md);
+    }
+    & td code {
+        overflow-wrap: anywhere;
+    }
+}
+
 /* „Strecke prüfen“: its tables scroll on a phone, not the page (components/device/link_check.rs) */
-div.link-check-table {
+.link-check-table {
     overflow-x: auto;
     margin-block-end: var(--pf-t--global--spacer--md);
 }
-p.diff-hint {
-    font-size: smaller;
-    color: var(--pf-t--global--text--color--subtle);
-}
-div.diff-fields {
-    overflow-x: auto;
-}
-div.diff-fields table {
-    margin-bottom: 1em;
-}
-/* an entry's head above its fields */
-div.diff-fields tr.diff-entry td {
-    padding-top: var(--pf-t--global--spacer--md);
-}
-div.diff-fields td code {
-    overflow-wrap: anywhere;
-}
-div.diff-fields td.diff-before {
-    color: var(--pf-t--global--text--color--subtle);
-}
+
 /* a long label wraps on a phone rather than leaving the card */
-div.batch-apply-open .pf-v6-c-button {
+.batch-apply-open .pf-v6-c-button {
     max-width: 100%;
     white-space: normal;
     text-align: center;
 }
-/* each device one line high, while read too (the spinner), so nothing moves as rows come in */
-dl.site-diff > dd {
-    display: flex;
-    align-items: center;
-    gap: var(--pf-t--global--spacer--sm);
-    min-width: 0;
-    min-height: calc(1em * var(--pf-t--global--font--line-height--body, 1.5));
-    margin: 0;
-}
-dl.site-diff span.diff-line {
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
-dl.site-diff > dd > .pf-v6-c-button {
-    flex: none;
-}
 
 /* a notice alone on the page (no role, an error): off the screen's edge on a phone */
 .app-notice {
-    padding: 0 16px;
+    padding-inline: var(--pf-t--global--spacer--md);
 }
 
 /* The residents' view (components::resident), after the prototype
    (docs/concepts/self-service-ui.dc.html): a socket row is the port's card, a cable and what
-   is at its other end or the port's network; on a phone stacked, the cable upright. */
+   is at its other end or the port's network; on a phone stacked, the cable upright. Its sizes
+   in pixels draw the cable between the cards. */
 .resident-page {
-    display: flex;
-    flex-direction: column;
-    gap: var(--pf-t--global--spacer--md);
     max-width: 1240px;
 }
 .resident-site {
@@ -850,6 +704,10 @@ dl.site-diff > dd > .pf-v6-c-button {
     flex-direction: column;
     gap: var(--pf-t--global--spacer--sm);
     margin-block: var(--pf-t--global--spacer--md);
+
+    @media (width < 48rem) {
+        gap: var(--pf-t--global--spacer--xl);
+    }
 }
 /* a room's frame and its rows */
 .resident-rows {
@@ -861,12 +719,13 @@ dl.site-diff > dd > .pf-v6-c-button {
 .resident-drafts {
     position: sticky;
     top: 0;
-    z-index: 10;
-    margin-bottom: var(--pf-t--global--spacer--md);
-}
-/* an inline alert lets the page through: over the rooms it needs ground */
-.resident-drafts .pf-v6-c-alert {
-    background-color: var(--pf-t--global--background--color--primary--default);
+    z-index: var(--pf-t--global--z-index--xs);
+    margin-block-end: var(--pf-t--global--spacer--md);
+
+    /* an inline alert lets the page through: over the rooms it needs ground */
+    & .pf-v6-c-alert {
+        background-color: var(--pf-t--global--background--color--primary--default);
+    }
 }
 /* a card's title with an action behind it (a device's room) */
 .resident-card-title {
@@ -892,25 +751,29 @@ dl.site-diff > dd > .pf-v6-c-button {
         align-self: stretch;
     }
 }
-
 .resident-qr {
     background: #ffffff;
 }
-.resident-network {
-    display: flex;
-    flex-direction: column;
+.resident-networks {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
     gap: var(--pf-t--global--spacer--md);
+    margin-block-start: var(--pf-t--global--spacer--md);
 }
-.resident-wlan {
-    display: flex;
-    flex-direction: column;
-    gap: var(--pf-t--global--spacer--sm);
+.resident-summary {
+    &:not(:empty) {
+        margin-block-end: var(--pf-t--global--spacer--md);
+    }
+    & ul {
+        margin: 0;
+        padding-inline-start: var(--pf-t--global--spacer--lg);
+    }
 }
 .sock-row {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
-    row-gap: 12px;
+    row-gap: var(--pf-t--global--spacer--sm);
 }
 .sock-side {
     flex: 1 1 240px;
@@ -921,14 +784,14 @@ dl.site-diff > dd > .pf-v6-c-button {
 .sock-conn {
     flex: 0 0 72px;
     align-self: stretch;
-    padding-top: 34px;
+    padding-block-start: 34px;
 }
 .sock-line {
-    border-top: 2px solid var(--pf-t--global--border--color--default);
+    border-block-start: 2px solid var(--pf-t--global--border--color--default);
 }
 .sock-text {
     text-align: center;
-    padding-top: 4px;
+    padding-block-start: var(--pf-t--global--spacer--xs);
 }
 .sock-net {
     padding: var(--pf-t--global--spacer--md);
@@ -939,84 +802,51 @@ dl.site-diff > dd > .pf-v6-c-button {
     border-style: dashed;
 }
 .sock-devices {
-    margin-top: var(--pf-t--global--spacer--sm);
+    margin-block-start: var(--pf-t--global--spacer--sm);
 }
 .sock-address {
     cursor: help;
 }
-.resident-networks {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-    gap: var(--pf-t--global--spacer--md);
-      margin-top: var(--pf-t--global--spacer--md);
-}
-.resident-facts {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-}
-/* a draft's form and the preview (components::resident) */
-.resident-edit {
-    display: flex;
-    flex-direction: column;
-    gap: var(--pf-t--global--spacer--sm);
-}
-.resident-edit-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--pf-t--global--spacer--sm);
-}
-@media (max-width: 767px) {
-    .resident-site {
-        gap: var(--pf-t--global--spacer--xl);
-    }
+@media (width < 48rem) {
     .sock-row {
         row-gap: 0;
     }
     .sock-side {
         flex: 1 1 100%;
     }
-    /* a port without cable: its network right below it */
-    .sock-conn:empty {
-        min-height: 4px;
-    }
     .sock-conn {
         flex: 1 1 100%;
         padding: 0 0 0 32px;
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: var(--pf-t--global--spacer--sm);
         min-height: 12px;
+
+        /* a port without cable: its network right below it */
+        &:empty {
+            min-height: 4px;
+        }
     }
     .sock-line {
-        border-top: 0;
-        border-left: 2px solid var(--pf-t--global--border--color--default);
+        border-block-start: 0;
+        border-inline-start: 2px solid var(--pf-t--global--border--color--default);
         height: 32px;
     }
     .sock-text {
         padding: 0;
     }
 }
-.resident-summary:not(:empty) {
-    margin-bottom: var(--pf-t--global--spacer--md);
-}
-.resident-summary ul {
-    margin: 0;
-    padding-left: var(--pf-t--global--spacer--lg);
-}
 
-/* Zustand (`pages::condition`) */
-.condition-page > * + * {
-    margin-top: var(--pf-t--global--spacer--md);
-}
-.condition-page td:first-child {
+/* Zustand (`pages::condition`): the device's column as narrow as it goes, each row's border by
+   how bad it is */
+.condition-table td:first-child {
     white-space: nowrap;
     width: 1%;
 }
 .condition-danger,
 .condition-warning,
 .condition-info {
-    border-left: 4px solid var(--condition-status);
+    border-inline-start: 4px solid var(--condition-status);
 }
 .condition-danger {
     --condition-status: var(--pf-t--global--color--status--danger--default);
