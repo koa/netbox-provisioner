@@ -203,7 +203,11 @@ nie über FastTrack.
 
 Ein Switch mit Prestera-Chip (CRS3xx/4xx/5xx/8xx, CCR2116, CCR2216; `hw_facts::SwitchChip::routes`)
 routet im Chip: Der Generator schaltet am Switch `l3-hw-offloading=yes` und unter
-`/interface/ethernet/switch/l3hw-settings` `ipv6-hw=yes` ein (`device/ros/l3hw.rs`). Was der
+`/interface/ethernet/switch/l3hw-settings` `ipv6-hw=yes` ein (`device/ros/l3hw.rs`). Das nur an
+einem Switch, dessen Chip ein Prestera ist (`type` `Marvell-98DX…`, `l3hw::routing_switches`);
+jeder andere behält, was er hat. Ein CRS354-48G-4S+2Q+ hat neben dem `Marvell-98DX3257` einen
+zweiten Switch, einen `Atheros-8227` nur mit dem Management-Port `ether49`, der L3HW ablehnt
+(„L3HW Offloading not supported“, klr-sw-1: das Skript blieb dort stehen). Was der
 Chip routet, läuft **am Firewall-Filter vorbei**: Auf lab-np2 (CRS318-16P-2S+, Marvell
 98DX226S, 7.24.6) liess eine Drop-Regel jeden Ping durch und zählte kein Paket. Deshalb bekommt
 jeder Switch-Port, dessen Verkehr eine Firewall sehen muss, `l3-hw-offloading=no`: die Ports

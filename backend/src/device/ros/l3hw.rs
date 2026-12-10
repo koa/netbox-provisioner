@@ -11,9 +11,16 @@
 //! in the chip. A 98DX226S doesn't take fasttracked connections into the chip
 //! (`hw-supports-fasttrack=no`): such a network costs CPU (lab-np2: 63 % with connection
 //! tracking, 34 % with FastTrack at the same rate).
+//!
+//! Only a switch whose chip is a Prestera (`type` `Marvell-98DX…`, [`routing_switches`]) gets
+//! offloading; any other keeps what it has. A CRS354-48G-4S+2Q+ (klr-sw-1) has a second switch,
+//! an `Atheros-8227` with only the management port `ether49`, which refuses it ("L3HW
+//! Offloading not supported"), and the apply stopped there.
 use super::{L3HwDataCurrent, L3HwDataTarget, NameGenerator, firewall, l2::L2Setup};
 use crate::topology::access::device::DeviceAccess;
-use mikrotik_model::{ascii::AsciiString, resource::ResourceMutation};
+use mikrotik_model::{
+    ascii::AsciiString, model::InterfaceEthernetListedSwitch, resource::ResourceMutation,
+};
 use std::collections::{BTreeSet, HashMap};
 
 /// The Ethernet ports whose routed traffic a firewall must see, by their generated names: those
@@ -30,6 +37,30 @@ pub(super) fn cpu_ports<'a, N: NameGenerator>(
         .collect()
 }
 
+/// Whether a switch chip of `chip_type`, as `/interface/ethernet/switch` reports it, routes in
+/// hardware: a Prestera (`Marvell-98DX226S` of a CRS318, `Marvell-98DX3257` of a CRS354), not the
+/// `Atheros-8227` beside it nor a `Marvell-98PX1012`.
+pub(super) fn chip_routes(chip_type: &str) -> bool {
+    chip_type.starts_with("Marvell-98DX")
+}
+
+/// The switches of `switches` whose chip routes in hardware, by name.
+pub(super) fn routing_switches(
+    switches: &[InterfaceEthernetListedSwitch],
+) -> BTreeSet<AsciiString> {
+    switches
+        .iter()
+        .filter(|switch| {
+            switch
+                .status
+                ._type
+                .as_ref()
+                .is_some_and(|chip| chip_routes(&chip.to_string()))
+        })
+        .map(|switch| switch.status.name.clone())
+        .collect()
+}
+
 impl L3HwDataTarget {
     pub(in crate::device::ros) fn new(_model: &[u8]) -> Self {
         Self {
@@ -38,7 +69,8 @@ impl L3HwDataTarget {
             settings: Default::default(),
         }
     }
-    /// Offloading on, IPv6 too, every switch port in the chip but `cpu_ports`; the ports keep
+    /// Offloading on at the switches of `routing` (the others keep what they have), IPv6 too,
+    /// every switch port in the chip but `cpu_ports`; the ports keep
     /// the rest as `current` has it, under the names the apply gives them (`renames`, old to
     /// new). Where offloading is off still and the apply renames a port of `cpu_ports`, it stays
     /// off this time: the sort may set that port only after the rename, and the chip would route
@@ -46,13 +78,16 @@ impl L3HwDataTarget {
     pub(super) fn generate_from(
         &mut self,
         current: &L3HwDataCurrent,
+        routing: &BTreeSet<AsciiString>,
         cpu_ports: &BTreeSet<&AsciiString>,
         renames: &HashMap<&AsciiString, &AsciiString>,
     ) {
         let renamed_cpu_port = renames.values().any(|new| cpu_ports.contains(*new));
         for switch in current.switch.iter() {
             let mut cfg = switch.data.clone();
-            cfg.l_3_hw_offloading |= !renamed_cpu_port;
+            if routing.contains(&switch.name) {
+                cfg.l_3_hw_offloading |= !renamed_cpu_port;
+            }
             self.switch.insert(switch.name.clone(), cfg);
         }
         for port in current.switch_port.iter() {

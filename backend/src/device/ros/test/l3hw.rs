@@ -4,7 +4,7 @@ use crate::{
     device::ros::{
         BaseDeviceDataTarget, L3HwDataCurrent, L3HwDataTarget,
         l2::KeepNameGenerator,
-        l3hw::{cpu_ports, following_renames, switches_last},
+        l3hw::{chip_routes, cpu_ports, following_renames, switches_last},
     },
     topology::{
         Device, Interface, IpAddressData, IpPrefixData, PhysicalPortId, PrefixFirewall,
@@ -130,6 +130,11 @@ fn factory() -> L3HwDataCurrent {
     }
 }
 
+/// The switch of `factory` routes in hardware.
+fn switch1() -> BTreeSet<AsciiString> {
+    BTreeSet::from([AsciiString::from("switch1")])
+}
+
 fn changes(mutations: &[ResourceMutation]) -> Vec<String> {
     mutations
         .iter()
@@ -174,7 +179,7 @@ async fn the_ports_a_firewall_must_see_go_through_the_cpu() {
     );
     let current = factory();
     let mut target = L3HwDataTarget::new(b"CRS318-16P-2S+");
-    target.generate_from(&current, &cpu, &HashMap::new());
+    target.generate_from(&current, &switch1(), &cpu, &HashMap::new());
     let mutations = switches_last(
         target
             .generate_mutations(&current)
@@ -208,7 +213,7 @@ fn a_renamed_port_is_set_after_its_rename() {
     let renames = HashMap::from([(&old, &new)]);
     let cpu = BTreeSet::from([&new]);
     let mut target = L3HwDataTarget::new(b"CRS318-16P-2S+");
-    target.generate_from(&current, &cpu, &renames);
+    target.generate_from(&current, &switch1(), &cpu, &renames);
     let renamed = following_renames(&current, &renames);
     let mutations = target.generate_mutations(&renamed).unwrap();
     let port = mutations
@@ -233,6 +238,38 @@ fn a_renamed_port_is_set_after_its_rename() {
             .any(|(kind, name)| *kind == ReferenceType::Interface && name.as_ref() == b"e02-guest"),
         "finds the interface by its new name: {:?}",
         port.ordering.finds
+    );
+}
+
+/// A CRS354's second switch, the `Atheros-8227` of its management port, keeps offloading off:
+/// RouterOS refuses it there (klr-sw-1); only the Prestera's goes on. The chip types as
+/// klr-sw-1 reports them.
+#[test]
+fn a_switch_whose_chip_doesnt_route_keeps_its_offloading() {
+    assert!(chip_routes("Marvell-98DX3257"));
+    assert!(chip_routes("Marvell-98DX226S"));
+    assert!(!chip_routes("Atheros-8227"));
+    assert!(!chip_routes("Marvell-98PX1012"));
+    let mut current = factory();
+    current.switch = [("switch1", true), ("switch2", false)]
+        .into_iter()
+        .map(|(name, on)| InterfaceEthernetListedSwitchByName {
+            name: name.into(),
+            data: InterfaceEthernetListedSwitchCfg {
+                l_3_hw_offloading: on,
+                qos_hw_offloading: Some(false),
+            },
+        })
+        .collect();
+    let mut target = L3HwDataTarget::new(b"CRS354-48G-4S+2Q+");
+    target.generate_from(&current, &switch1(), &BTreeSet::new(), &HashMap::new());
+    let mutations = target.generate_mutations(&current).unwrap();
+    assert!(
+        !changes(&mutations)
+            .iter()
+            .any(|change| change.starts_with("interface/ethernet/switch ")),
+        "{:?}",
+        changes(&mutations)
     );
 }
 

@@ -1378,7 +1378,9 @@ router at its site), `ForwardWithoutSite`, `ForwardPortTaken` (a port per router
 A switch with a Prestera chip (CRS3xx/4xx/5xx/8xx, CCR2116/2216, `SwitchChip::routes`) routes
 in the chip (`device/ros/l3hw.rs`, `L3HwData`: the switch and its ports by name, mikrotik-model's
 `listed-switch`; `l3-hw-offloading=yes`, `ipv6-hw=yes`), and what the chip routes passes the
-firewall filter (lab-np2: a drop rule let every ping through). So the ports beneath an uplink
+firewall filter (lab-np2: a drop rule let every ping through). Only a switch whose chip is a
+Prestera (`type` `Marvell-98DX…`, `l3hw::routing_switches`) gets it: a CRS354's second switch,
+the `Atheros-8227` of its management port, refuses it (klr-sw-1, the apply stopped). So the ports beneath an uplink
 and beneath the gateway of a network with an internal firewall (`l3hw::cpu_ports`,
 `LogicalInterface.ports`) get `l3-hw-offloading=no` and go through the CPU, finding
 `RoutedByCpu`. The ports come before the switch (`switches_last`); a port the apply renames is

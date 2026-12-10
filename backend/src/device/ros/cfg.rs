@@ -40,8 +40,9 @@ use mikrotik_model::{
     ascii::AsciiString,
     command::Reads,
     model::{
-        CertificateCfg, InterfaceWifiCapCfg, InterfaceWifiCapsmanCfg, InterfaceWifiCapsmanState,
-        InterfaceWifiState, InterfaceWirelessCapCfg, IpService, ReferenceType, SystemPackageState,
+        CertificateCfg, InterfaceEthernetListedSwitch, InterfaceWifiCapCfg,
+        InterfaceWifiCapsmanCfg, InterfaceWifiCapsmanState, InterfaceWifiState,
+        InterfaceWirelessCapCfg, IpService, ReferenceType, SystemPackageState,
         SystemRouterboardState, YesNo,
     },
     resource::{ResourceMutation, ResourceMutationOperation, SingleResource, collect_resource},
@@ -78,6 +79,8 @@ pub struct DeviceCfg {
     /// L3 hardware offloading of a Prestera switch (`l3hw`), on such a board only
     l3hw_current: Option<L3HwDataCurrent>,
     l3hw_target: Option<L3HwDataTarget>,
+    /// the switches whose chip routes in hardware (`l3hw::routing_switches`)
+    l3hw_routing: BTreeSet<AsciiString>,
     /// the radios (default names) CAPsMAN has bound, which RouterOS flags dynamic and
     /// refuses to change
     bound_radios: Box<[AsciiString]>,
@@ -212,7 +215,12 @@ impl DeviceCfg {
             .setup_ports(device, &l2, self.radio_package)?;
         if let (Some(target), Some(current)) = (self.l3hw_target.as_mut(), &self.l3hw_current) {
             let renames = renames(&self.base_target, &self.base_current, &[]);
-            target.generate_from(current, &super::l3hw::cpu_ports(device, &l2), &renames);
+            target.generate_from(
+                current,
+                &self.l3hw_routing,
+                &super::l3hw::cpu_ports(device, &l2),
+                &renames,
+            );
         }
         // radios are interfaces the provisioner manages as well
         let radios = self
@@ -835,14 +843,18 @@ impl DeviceCfg {
                 (None, None)
             };
         // L3 hardware offloading only on a board whose switch routes
-        let (l3hw_current, l3hw_target) = if SwitchChips::of(model).route_in_hardware() {
-            (
-                Some(L3HwDataCurrent::fetch(client).await?),
-                Some(L3HwDataTarget::detect_device(client).await?),
-            )
-        } else {
-            (None, None)
-        };
+        let (l3hw_current, l3hw_target, l3hw_routing) =
+            if SwitchChips::of(model).route_in_hardware() {
+                (
+                    Some(L3HwDataCurrent::fetch(client).await?),
+                    Some(L3HwDataTarget::detect_device(client).await?),
+                    super::l3hw::routing_switches(
+                        &collect_resource::<InterfaceEthernetListedSwitch>(client).await?,
+                    ),
+                )
+            } else {
+                (None, None, BTreeSet::new())
+            };
         // A device in no Wireless LAN Group serves no WLAN where NetBox uses none of its radios:
         // the target switches a CAP of `/interface/wifi` off, one of `/interface/wireless`
         // stays as it is, off after the initial setup. On an AP missing from its group in
@@ -886,6 +898,7 @@ impl DeviceCfg {
             switch_table_target,
             l3hw_current,
             l3hw_target,
+            l3hw_routing,
             bound_radios,
             wifi_warnings: Box::default(),
             idle_radios,
