@@ -39,6 +39,10 @@ pub struct Settings {
     /// OSPF authentication of the segments (A10, `docs/ospf-auth.md`); without, no
     /// credentials on a device are touched.
     pub ospf_auth: Option<OspfAuth>,
+    /// The secret every WireGuard key of NetBox' tunnels is derived from
+    /// (`device::ros::wireguard`, `docs/vpn.md`); without, no WireGuard is generated and the
+    /// devices' stays as it is.
+    pub wireguard_secret: Option<Box<str>>,
 
     /// The device every other device is reached through, e.g. the entry router of a network
     /// not routed to the provisioner.

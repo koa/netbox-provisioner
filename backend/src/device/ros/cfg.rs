@@ -8,6 +8,7 @@ use crate::device::ros::script::Script;
 use crate::device::ros::{
     CapsManDeviceDataCurrent, CapsManDeviceDataTarget, L3HwDataCurrent, L3HwDataTarget,
     SwitchTableDataCurrent, SwitchTableDataTarget, WifiDeviceDataCurrent, WifiDeviceDataTarget,
+    WireguardDataCurrent, WireguardDataTarget,
 };
 use crate::{
     Error,
@@ -81,6 +82,11 @@ pub struct DeviceCfg {
     l3hw_target: Option<L3HwDataTarget>,
     /// the switches whose chip routes in hardware (`l3hw::routing_switches`)
     l3hw_routing: BTreeSet<AsciiString>,
+    /// WireGuard (`wireguard`), where the device has it (RouterOS 7)
+    wireguard_current: Option<WireguardDataCurrent>,
+    wireguard_target: Option<WireguardDataTarget>,
+    /// the secret of the WireGuard keys (`wireguard_secret`), which `generate_for` sets
+    wireguard_secret: Option<Box<str>>,
     /// the radios (default names) CAPsMAN has bound, which RouterOS flags dynamic and
     /// refuses to change
     bound_radios: Box<[AsciiString]>,
@@ -222,7 +228,25 @@ impl DeviceCfg {
                 &renames,
             );
         }
-        // radios are interfaces the provisioner manages as well
+        let wireguard = super::wireguard::ends_at(device);
+        if let Some(end) = wireguard.first() {
+            let (Some(secret), Some(target), Some(current)) = (
+                self.wireguard_secret.as_deref(),
+                self.wireguard_target.as_mut(),
+                self.wireguard_current.as_ref(),
+            ) else {
+                return Err(SetupError::NoWireguardSecret {
+                    interface: end.name.to_string().into(),
+                });
+            };
+            target.generate_from(current, &wireguard, secret)?;
+        } else if let (Some(target), Some(current)) = (
+            self.wireguard_target.as_mut(),
+            self.wireguard_current.as_ref(),
+        ) {
+            target.generate_from(current, &[], "")?;
+        }
+        // radios and NetBox' tunnels are interfaces the provisioner manages as well
         let radios = self
             .wireless_current
             .iter()
@@ -237,6 +261,7 @@ impl DeviceCfg {
                     .iter()
                     .flat_map(|current| current.radio.iter().map(|radio| radio.0.name.clone())),
             )
+            .chain(l2.tunnels.iter().map(|tunnel| tunnel.name.clone()))
             .collect::<Vec<_>>();
         self.base_target
             .keep_hand_made_addresses(&self.base_current, &radios);
@@ -267,6 +292,7 @@ impl DeviceCfg {
     /// their way to it too.
     pub fn generate_for(&mut self, device: &DeviceAccess) -> Result<(), SetupError> {
         let _timer = COMPUTE.with_label_values(&["generate"]).start_timer();
+        self.wireguard_secret = CONFIG.wireguard_secret.clone();
         self.generate_from(device, EndpointNameGenerator)?;
         self.base_target.setup_watchdog(
             device,
@@ -289,6 +315,11 @@ impl DeviceCfg {
         self.setup_services(CONFIG.api_networks.as_deref());
         self.allow_provisioner(CONFIG.api_networks.as_deref().unwrap_or_default());
         Ok(())
+    }
+    /// The secret of the WireGuard keys, as `generate_for` takes it from `wireguard_secret`
+    /// (tests, the CHR harness).
+    pub fn set_wireguard_secret(&mut self, secret: &str) {
+        self.wireguard_secret = Some(secret.into());
     }
     /// `/ip/service` from the device's, the API and www only from `api_networks`
     /// (`BaseDeviceDataTarget::setup_services`).
@@ -331,6 +362,9 @@ impl DeviceCfg {
         if let (Some(target), Some(current)) =
             (&self.switch_table_target, &self.switch_table_current)
         {
+            mutations.extend(target.generate_mutations(current)?);
+        }
+        if let (Some(target), Some(current)) = (&self.wireguard_target, &self.wireguard_current) {
             mutations.extend(target.generate_mutations(current)?);
         }
         if let (Some(target), Some(current)) = (&self.l3hw_target, &self.l3hw_current) {
@@ -855,6 +889,17 @@ impl DeviceCfg {
             } else {
                 (None, None, BTreeSet::new())
             };
+        // WireGuard is RouterOS 7's: a device without the table has none to keep or remove
+        let (wireguard_current, wireguard_target) = match WireguardDataCurrent::fetch(client).await
+        {
+            Ok(current) => (Some(current), Some(WireguardDataTarget::new(model))),
+            Err(mikrotik_model::resource::Error::Trap(trap))
+                if crate::device::access::is_missing_table(trap.category, &trap.message) =>
+            {
+                (None, None)
+            }
+            Err(error) => return Err(error.into()),
+        };
         // A device in no Wireless LAN Group serves no WLAN where NetBox uses none of its radios:
         // the target switches a CAP of `/interface/wifi` off, one of `/interface/wireless`
         // stays as it is, off after the initial setup. On an AP missing from its group in
@@ -900,6 +945,9 @@ impl DeviceCfg {
             l3hw_target,
             l3hw_routing,
             bound_radios,
+            wireguard_current,
+            wireguard_target,
+            wireguard_secret: None,
             wifi_warnings: Box::default(),
             idle_radios,
             live_warnings: Vec::new(),

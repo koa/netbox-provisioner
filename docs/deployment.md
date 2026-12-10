@@ -67,6 +67,12 @@ CD, Secrets, Gateway) macht der Betreiber von Hand.
   Version, im Chart jedes ein `value` oder `secretKeyRef`, als
   `APP_SETTINGS__OSPF_AUTH__SECRETS__<Version>`). Ohne `current` fasst der Provisioner keine
   Credentials an. Ein altes Geheimnis bleibt, solange Segmente seine Version haben.
+- **WireGuard** ([VPNs](vpn.md#wireguard-aus-netbox)): `wireguard_secret` (ein Secret im
+  Chart, `value` oder `secretKeyRef`, als `APP_SETTINGS__WIREGUARD_SECRET`), aus dem jeder
+  WireGuard-Schlüssel der Tunnel in NetBox abgeleitet wird. Ohne erzeugt der Provisioner kein
+  WireGuard: ein Gerät mit einem WireGuard-Tunnel in NetBox erzeugt dann nicht
+  (`NO_WIREGUARD_SECRET`). Ein neues Geheimnis gibt jedem Ende einen neuen Schlüssel, die
+  beiden Enden eines Tunnels müssen also zusammen angewendet werden.
 - **Webhook aus NetBox** (das [automatische Rollout](auto-rollout.md)):
   `netbox_webhook_secret` (ein Secret im Chart, `value` oder `secretKeyRef`). Ohne antwortet
   `/netbox-webhook` mit 404, mit falscher Signatur 403. In NetBox ein Webhook auf

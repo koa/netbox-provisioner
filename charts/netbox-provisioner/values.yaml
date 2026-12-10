@@ -111,6 +111,12 @@ settings:
     secrets: {}
     #   "1":
     #     secretKeyRef: {name: ospf-auth, key: v1}
+  # the secret the WireGuard keys of NetBox' tunnels come from (docs/vpn.md); empty: the
+  # provisioner generates no WireGuard and leaves the devices' as they are. A new one gives
+  # every tunnel end a new key, so the ends of a tunnel go together
+  wireguard_secret:
+    value: ""
+    secretKeyRef: {}
   # the syslog server every device logs to, in CEF (for Loki); empty `remote`: the devices log
   # only locally
   device_syslog:

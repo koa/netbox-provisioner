@@ -38,6 +38,7 @@ mod chr_network {
     pub mod wait;
     pub mod watchdog;
     pub mod wifi_country;
+    pub mod wireguard;
     pub mod www_ssl;
 }
 

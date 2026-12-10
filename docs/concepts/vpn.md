@@ -19,7 +19,11 @@ und sie, wo möglich, auf ein schlankeres VPN wie WireGuard umstellen.
   NetBox“). Das Plugin netbox-bgp ist laut seiner Tabelle nur bis NetBox 4.5 bestätigt und müsste
   in die produktive NetBox.
 - **WireGuard erzeugen** (Z62, 2026-12-10): Interface und Peers aus NetBox, die Schlüssel
-  abgeleitet wie `ospf_auth`, NetBox hält keinen.
+  abgeleitet wie `ospf_auth`, NetBox hält keinen. Gebaut ([VPNs](../vpn.md#wireguard-aus-netbox)).
+- **Prefixe in Gruppen** (2026-12-10): Ein Tunnel trägt bestimmte Prefixe, andere nicht, und
+  beide Enden filtern danach, hinein wie hinaus.
+- **ASN neu geregelt** (2026-12-10): Die ASN darf eine neue Logik bekommen. Beim Umstellen muss
+  die Änderung zurückgehen, wenn die Verbindung danach nicht wieder steht.
 
 ## Was bekannt ist
 
@@ -208,30 +212,43 @@ Abgeleitet wie `ospf` (Z61), kein Plugin, kein Modell für Sitzungen:
   des Tunnels, über die inneren Adressen. Hat der Tunnel nur eine Termination (Z60), nennt ein
   Custom Field `bgp_remote_asn` an der Termination die ASN der Gegenstelle, die entfernte Adresse
   ist die andere des inneren `/31`.
-- **Ankündigen:** die Prefixe der eigenen Site (Scope Site), zusammengefasst wo sie sich berühren;
-  ein Hub gibt dazu weiter, was er von den anderen gelernt hat.
-- **Annehmen:** von einem Ende in NetBox die Prefixe seiner Site (und an einem Hub, was dieser
-  weitergibt); von einer Gegenstelle ausserhalb, was die Termination erlaubt (Custom Field, zu
-  bestimmen). Nie einen Default, nie die eigenen Prefixe.
+- **Prefix-Gruppen** (entschieden: gruppierbar, Filter an beiden Enden): Vorschlag, die Gruppen
+  als NetBox-eigene Route Targets (IPAM, `Route Target`: benannte Objekte, BGPs eigener Begriff
+  für „welche Routen wohin“), zugewiesen über ein Custom Field `bgp_groups` (Mehrfach-Objekt auf
+  Route Targets) an Prefix und Tunnel. Ein Prefix in einer Gruppe nimmt seine Kinder mit; ein
+  Tunnel trägt, was in einer seiner Gruppen liegt. Der Filter ist an beiden Enden derselbe:
+  hinaus und hinein nur Prefixe der Gruppen des Tunnels (und deren Kinder), nie ein Default.
+  So gilt er auch für eine Gegenstelle ausserhalb NetBox, ohne Feld an der Termination.
+- **Ankündigen:** die Prefixe der eigenen Site (Scope Site) in einer Gruppe des Tunnels,
+  zusammengefasst wo sie sich berühren; ein Hub gibt dazu weiter, was er gelernt hat und in den
+  Gruppen des anderen Tunnels liegt.
+- **Annehmen:** was in den Gruppen des Tunnels liegt, nie die eigenen Prefixe.
 - **Vorzug:** Der stärkere Hub (Circuit mit `commit_rate`, siehe oben) bekommt die höhere Local
   Preference; zu bestimmen, wie das in NetBox steht.
 - **Neben OSPF:** OSPF bleibt innerhalb eines Standorts; der BGP-Router verteilt die gelernten
   Routen in OSPF (`ospf_redistribute` tut das heute schon) und kündigt die Prefixe der Site aus
   NetBox an, nicht aus OSPF.
 
-Offen darin: die Custom Fields einer Gegenstelle ausserhalb (ASN, angenommene Prefixe), wie der
-Vorzug eines Hubs in NetBox steht, und wie die heutigen drei BGP-Instanzen von
-router-faesigrund-keller auf eine ASN pro Site umziehen.
+- **Umstellen der ASN** (entschieden: zurück, wenn die Verbindung nicht wieder steht): Das Apply
+  liest vorher die verbundenen BGP-Sitzungen; jede, die das Ziel behält, muss danach wieder
+  verbunden sein, sonst nimmt die Fallback-Sicherung alles zurück, wie bei OSPF die Nachbarn
+  (`Watched::ospf_back`). Eine Sitzung zwischen zwei Geräten in NetBox wechselt nur mit beiden
+  Enden im selben Apply (das automatische Rollout nimmt beide in seine Runde, wie die Enden eines
+  gespaltenen OSPF-Segments); zu einer Gegenstelle ausserhalb muss diese zuerst umgestellt sein,
+  sonst geht die Änderung zurück. Die drei Instanzen von router-faesigrund-keller ziehen so
+  Sitzung für Sitzung auf die eine ASN der Site.
+
+Offen darin: wie der Vorzug eines Hubs in NetBox steht (Vorschlag: ein Custom Field an der
+Termination für die Local Preference, oder abgeleitet aus dem `commit_rate` des Anschlusses), und
+ob die Route Targets als Gruppen passen.
 
 ### 3. WireGuard erzeugen
 
-Erst wenn die Dokumentation steht, und Tunnel für Tunnel:
+Gebaut: Interface und Peer aus dem Tunnel in NetBox, die Schlüssel abgeleitet
+([VPNs](../vpn.md#wireguard-aus-netbox)). Offen:
 
-- Der Provisioner erzeugt das WireGuard-Interface und die Peers aus dem Tunnel in NetBox.
-- **Schlüssel ohne Ablage:** Der private Schlüssel eines Endes wird aus einem Geheimnis der
-  Konfiguration und Gerät und Tunnel abgeleitet, wie die OSPF-Schlüssel (`ospf_auth`); der
-  öffentliche folgt daraus. NetBox hält keinen Schlüssel. Für eine Gegenstelle, die der
-  Provisioner nicht konfiguriert, zeigt er den öffentlichen Schlüssel und die Peer-Angaben an.
+- Für eine Gegenstelle, die der Provisioner nicht konfiguriert, den öffentlichen Schlüssel und
+  die Peer-Angaben auf der Seite „VPNs“ zeigen.
 - **Umstellen:** WireGuard neben dem alten Tunnel aufbauen, BGP über beide, dann den alten
   abschalten; so fällt die Verbindung nie aus. Die alten Tunnel bleiben bis dahin von Hand.
 - BGP über den Tunnel aus NetBox (Abschnitt „BGP aus NetBox“).

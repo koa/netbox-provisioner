@@ -28,8 +28,8 @@ use mikrotik_model::{
     command::Reads,
     model::{
         InterfaceEoipState, InterfaceGre6State, InterfaceGreState, InterfaceIpipState,
-        InterfaceOvpnClientState, InterfaceOvpnServerState, InterfaceWireguardPeersState,
-        InterfaceWireguardState, IpIpsecPeerState, IpIpsecPolicyState, RoutingBgpSessionState,
+        InterfaceOvpnClientState, InterfaceOvpnServerState, InterfaceWireguardSeenPeersState,
+        InterfaceWireguardSeenState, IpIpsecPeerState, IpIpsecPolicyState, RoutingBgpSessionState,
     },
 };
 use std::time::Duration;
@@ -175,8 +175,8 @@ pub struct BgpSessionSeen {
 /// The tables the inventory is made of, as a device answered them.
 #[derive(Default)]
 pub struct VpnTables {
-    pub wireguard: Box<[InterfaceWireguardState]>,
-    pub wireguard_peers: Box<[InterfaceWireguardPeersState]>,
+    pub wireguard: Box<[InterfaceWireguardSeenState]>,
+    pub wireguard_peers: Box<[InterfaceWireguardSeenPeersState]>,
     pub gre: Box<[InterfaceGreState]>,
     pub gre6: Box<[InterfaceGre6State]>,
     pub ipip: Box<[InterfaceIpipState]>,
@@ -492,7 +492,7 @@ pub fn netbox_ends(device: &DeviceAccess) -> Vec<TunnelInNetbox> {
     ends
 }
 
-fn peer_seen(peer: &InterfaceWireguardPeersState) -> WireguardPeerSeen {
+fn peer_seen(peer: &InterfaceWireguardSeenPeersState) -> WireguardPeerSeen {
     let endpoint = given(&peer.endpoint_address).map(|address| match peer.endpoint_port {
         Some(port) if port != 0 => format!("{address}:{port}").into(),
         _ => address,

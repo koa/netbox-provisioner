@@ -289,6 +289,10 @@ impl Topology {
             .filter(|host| net.contains(host))
             .collect()
     }
+    /// The IP address NetBox has under `id`.
+    pub(crate) fn ip_address(&self, id: IpAddressId) -> Option<&IpAddressData> {
+        self.ip_addresses.get(&id)
+    }
     /// The IP address NetBox has with the host `host`, of any length.
     pub(crate) fn ip_address_with_host(&self, host: std::net::IpAddr) -> Option<&IpAddressData> {
         self.ip_addresses

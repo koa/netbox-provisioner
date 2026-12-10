@@ -34,6 +34,10 @@ time = "0.3"
 # the automatic rollout: a diff's fingerprint, the NetBox webhook's signature (HMAC-SHA512)
 sha2 = "0.11.1"
 hmac = "0.13"
+# the WireGuard keys of NetBox' tunnels (`device::ros::wireguard`): X25519, base64 as RouterOS
+# writes them
+curve25519-dalek = "5.0"
+base64 = "0.22"
 
 [build-dependencies]
 cynic-codegen = { version = "3.14", default-features = false }

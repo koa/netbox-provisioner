@@ -48,7 +48,7 @@ always build the pushed revisions in `Cargo.lock`. A change of
 it). The Helm chart is `charts/netbox-provisioner`: every setting of `config.yaml` is a value
 of its own (`settings`), the chart writes them to a ConfigMap without the secrets; a secret
 (`netbox_token`, `netbox_write_token`, a credential's or the proxy's `password`, each
-`ospf_auth` secret) is a `value` or
+`ospf_auth` secret, `wireguard_secret`) is a `value` or
 a `secretKeyRef` and reaches the binary as `APP_SETTINGS__…` variable; so do both parts of
 `www_ca`, the certificate too, as it comes from the same Secret as its key (cert-manager's
 `tls.crt`, `tls.key`). A new setting in
@@ -737,8 +737,19 @@ peer's `endpoint-address` name anew once the address behind it stops answering (
 (`netbox_ends`: `Topology::tunnels` from `tunnel_list`, a termination at a device's interface by
 `termination_type` `dcim.interface`, the custom field `endpoint`), matched by the interface's
 name (`compare`), with `kind_differs` (`fits`) and `netbox_only`; an older export lacks
-`tunnel_list` (`topology::test::example_response`). BGP from NetBox and generating WireGuard
-are still to do (`docs/concepts/vpn.md`).
+`tunnel_list` (`topology::test::example_response`). A NetBox tunnel `wireguard` (not
+`planned`) is generated (`device::ros::wireguard`, `WireguardData`, read where the table is,
+RouterOS 7): its interface is one of its own in `L2Setup::tunnels`, never a bridge, named as in
+NetBox, `listen-port` its `tunnel_id` (`WIREGUARD_WITHOUT_PORT` without), a peer with the other
+termination's public key, `0.0.0.0/0,::/0`, its `outside_ip` or `endpoint` with the port, a
+keepalive at a `spoke` (`endpoint-port=0` without endpoint, as RouterOS reports it). Keys are
+`HMAC-SHA256(wireguard_secret, "wireguard <tunnel> <interface>")`, clamped, the public one by
+curve25519-dalek; without the setting such a device fails (`NO_WIREGUARD_SECRET`;
+`generate_for` takes it from `CONFIG`, tests `set_wireguard_secret`). Entries commented
+`netbox-provisioner: tunnel <id>` go with the tunnel, other WireGuard interfaces stay with
+their peers, as do the peers of a tunnel with one termination; CHR test
+`a_wireguard_tunnel_from_netbox_comes_up`. The VPN page reads the tables as
+`InterfaceWireguardSeen*`. BGP from NetBox is still to do (`docs/concepts/vpn.md`).
 
 ## Device access, setup and updates
 

@@ -55,6 +55,7 @@ pub(crate) mod syslog;
 mod test;
 pub mod warning;
 pub mod watchdog;
+pub mod wireguard;
 
 pub(crate) use dhcp::dhcp_pool_v4;
 pub(crate) use mtu::DEFAULT_MTU;
@@ -227,6 +228,19 @@ mikrotik_model!(
     ),
 );
 
+// WireGuard of NetBox' tunnels (`wireguard`): RouterOS 7 only, read where the device has it
+mikrotik_model!(
+    name = WireguardData,
+    detect = new,
+    fields(
+        wireguard(by_key(path = "interface/wireguard", key = name)),
+        peers(by_id(
+            path = "interface/wireguard/peers",
+            keys(interface, public_key)
+        )),
+    ),
+);
+
 mikrotik_model!(
     name = L3HwData,
     detect = new,
@@ -345,6 +359,10 @@ pub enum SetupError {
     MissingPackage(&'static str),
     #[error("{0} is an AP of a Wireless LAN Group whose controller has no loopback address")]
     MissingController(Box<str>),
+    #[error("the WireGuard tunnel at {interface} has no tunnel ID in NetBox, its port")]
+    WireguardWithoutPort { interface: Box<str> },
+    #[error("NetBox has a WireGuard tunnel at {interface}, but no wireguard_secret is set")]
+    NoWireguardSecret { interface: Box<str> },
     #[error(
         "the WLANs of {0}'s Wireless LAN Group have different VLANs, which its 802.11ac radios \
          (wifi-qcom-ac) can't tag: give it the radios of the legacy CAPsMAN in NetBox (wlan1, \

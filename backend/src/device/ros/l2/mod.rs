@@ -73,6 +73,9 @@ pub struct L2Setup<N: NameGenerator> {
     pub single_ports: Box<[SingleInterfaceEntry]>,
     pub simple_bridges: Box<[SimpleBridge]>,
     pub tagged_bridges: Box<[TaggedBridge]>,
+    /// the ends of NetBox' WireGuard tunnels: interfaces of their own, never in a bridge
+    /// (`super::wireguard`)
+    pub tunnels: Box<[TunnelInterface]>,
     /// the board's switch chips (`for_switch_chips`), none if unknown
     pub switch_chips: SwitchChips,
 }
@@ -84,6 +87,13 @@ pub struct SingleInterfaceEntry {
     pub name: AsciiString,
     pub port: PhysicalPortId,
     pub root: InterfaceAccess,
+    pub addresses: Box<[IpAddressAccess]>,
+}
+/// A tunnel's interface with its addresses, named as in NetBox.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TunnelInterface {
+    pub name: AsciiString,
+    pub interface: InterfaceAccess,
     pub addresses: Box<[IpAddressAccess]>,
 }
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -429,7 +439,20 @@ impl<G: NameGenerator> L2Setup<G> {
             .iter()
             .filter_map(|interface| interface.bridge().map(|bridge| bridge.id()))
             .collect::<HashSet<_>>();
+        let wireguard = super::wireguard::ends_at(device)
+            .into_iter()
+            .map(|end| end.interface)
+            .collect::<HashSet<_>>();
+        let mut tunnels = Vec::new();
         for interface in device.interfaces() {
+            if wireguard.contains(&interface.id()) {
+                tunnels.push(TunnelInterface {
+                    name: AsciiString::from(interface.name()),
+                    addresses: interface.ips(),
+                    interface: interface.clone(),
+                });
+                continue;
+            }
             let root_device = interface.bridge().unwrap_or(interface.clone());
             // An interface that carries a VLAN but names no bridge (and isn't one
             // itself) joins the device's default bridge - the root-less group, the
@@ -799,6 +822,7 @@ impl<G: NameGenerator> L2Setup<G> {
         }
 
         Ok(L2Setup {
+            tunnels: tunnels.into(),
             name_generator,
             single_ports: single_ports.into_boxed_slice(),
             simple_bridges: simple_bridges.into_boxed_slice(),
@@ -1139,7 +1163,17 @@ impl<G: NameGenerator> L2Setup<G> {
                 }
             })
         });
-        singles.chain(simple).chain(tagged)
+        let tunnels = self.tunnels.iter().map(|t| LogicalInterface {
+            if_name: &t.name,
+            ports: Box::new([]),
+            addresses: t.addresses.clone(),
+            use_ospf: t.interface.use_ospf(),
+            enable_dhcp_client: false,
+            enable_dhcp_server: false,
+            nat: false,
+            internet: false,
+        });
+        singles.chain(simple).chain(tagged).chain(tunnels)
     }
 }
 

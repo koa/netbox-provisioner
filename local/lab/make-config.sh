@@ -17,6 +17,10 @@ if [ ! -s "$root/.lab-netbox/webhook-secret" ]; then
   head -c 18 /dev/urandom | base64 | tr -d "/+=" >"$root/.lab-netbox/webhook-secret"
 fi
 webhook_secret="$(cat "$root/.lab-netbox/webhook-secret")"
+# the secret of the WireGuard keys (C22), made once
+if [ ! -s "$root/.lab-netbox/wireguard-secret" ]; then
+  head -c 24 /dev/urandom | base64 | tr -d "/+=" >"$root/.lab-netbox/wireguard-secret"
+fi
 # the admin password of the lab devices stays out of the repository
 if [ ! -s "$root/.lab-netbox/device-password" ]; then
   echo "put the lab devices' admin password into .lab-netbox/device-password" >&2
@@ -103,6 +107,7 @@ $(pem "$root/.lab-netbox/www-ca.pem")
 $(pem "$root/.lab-netbox/www-ca.key")
     root: |
 $(pem "$root/.lab-netbox/www-root.pem")
+  wireguard_secret: "$(cat "$root/.lab-netbox/wireguard-secret")"
   ospf_auth:
     current: $ospf_auth_current
     secrets:

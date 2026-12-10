@@ -716,8 +716,14 @@ Termination: `peer` an beiden Enden, `hub` und `spoke` für Spokes, die zu einem
 der Name eines Endes mit dynamischer Adresse. Liegt die Gegenstelle ausserhalb NetBox, hat der
 Tunnel nur die eigene Termination, die Gegenstelle steht in seiner Beschreibung (Z60).
 
-Heute nur gelesen und auf der Seite „VPNs“ neben dem Gerät gezeigt; erzeugt wird noch nichts
-(WireGuard und BGP: [Konzept](concepts/vpn.md)).
+Ein Tunnel mit `encapsulation` `wireguard` wird erzeugt ([VPNs](vpn.md#wireguard-aus-netbox)),
+ausser im Status `planned` (`disabled`: das Interface aus). Er braucht die `tunnel_id`, den Port,
+an dem beide Enden lauschen (jeder Tunnel eines Geräts einen eigenen). Das Interface ist eines
+für sich, nie in einer Bridge: Seine Adressen (ein `/31` aus dem Transfer-Pool), `ospf` und die
+`mtu` (sonst 1420) gelten wie an jedem anderen. Die Rolle `spoke` baut auf und hält das NAT mit
+einem Keepalive offen; ein Ende mit `outside_ip` oder `endpoint` wird von der Gegenseite
+angewählt. Die übrigen Arten werden nur gelesen und auf der Seite „VPNs“ gezeigt (BGP:
+[Konzept](concepts/vpn.md)).
 
 ## Was nicht ausgewertet wird
 

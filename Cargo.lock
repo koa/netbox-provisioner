@@ -747,7 +747,9 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "async-graphql",
+ "base64 0.22.1",
  "config",
+ "curve25519-dalek",
  "cynic",
  "cynic-codegen",
  "encoding_rs",
@@ -3343,7 +3345,7 @@ dependencies = [
 [[package]]
 name = "mikrotik-model"
 version = "0.1.0"
-source = "git+https://github.com/koa/mikrotik-model?branch=master#b8a5708153d5992e583acb38e747a7e0c0346f39"
+source = "git+https://github.com/koa/mikrotik-model?branch=master#27aed8331c63da37d149bafdae729e5768be1fd1"
 dependencies = [
  "encoding_rs",
  "enum-iterator",
@@ -3365,7 +3367,7 @@ dependencies = [
 [[package]]
 name = "mikrotik-model-generator"
 version = "0.1.0"
-source = "git+https://github.com/koa/mikrotik-model?branch=master#b8a5708153d5992e583acb38e747a7e0c0346f39"
+source = "git+https://github.com/koa/mikrotik-model?branch=master#27aed8331c63da37d149bafdae729e5768be1fd1"
 dependencies = [
  "convert_case 0.12.0",
  "darling 0.24.1",
@@ -3379,7 +3381,7 @@ dependencies = [
 [[package]]
 name = "mikrotik-model-generator-macro"
 version = "0.1.0"
-source = "git+https://github.com/koa/mikrotik-model?branch=master#b8a5708153d5992e583acb38e747a7e0c0346f39"
+source = "git+https://github.com/koa/mikrotik-model?branch=master#27aed8331c63da37d149bafdae729e5768be1fd1"
 dependencies = [
  "mikrotik-model-generator",
 ]

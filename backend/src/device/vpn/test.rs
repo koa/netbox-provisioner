@@ -3,7 +3,7 @@ use super::*;
 use mikrotik_model::{
     model::{
         InterfaceGre6StateBuilder, InterfaceOvpnClientStateBuilder,
-        InterfaceWireguardPeersStateBuilder, InterfaceWireguardStateBuilder,
+        InterfaceWireguardSeenPeersStateBuilder, InterfaceWireguardSeenStateBuilder,
         IpIpsecPeerStateBuilder, IpIpsecPolicyStateBuilder, RoutingBgpSessionStateBuilder,
     },
     resource::{DeserializeRosBuilder, DeserializeRosResource},
@@ -28,7 +28,7 @@ where
 /// waiting, and an eBGP session (rows as a CHR 7.24.6 answered).
 fn tables() -> VpnTables {
     VpnTables {
-        wireguard: Box::new([row::<InterfaceWireguardStateBuilder, _>(&[
+        wireguard: Box::new([row::<InterfaceWireguardSeenStateBuilder, _>(&[
             (".id", "*3"),
             ("name", "wg-spokes"),
             ("listen-port", "13231"),
@@ -39,7 +39,7 @@ fn tables() -> VpnTables {
             ("public-key", "R1fpA1QffzUDevIECFy9k/nJmJNcJLbXiX7Ptl0ouVw="),
         ])]),
         wireguard_peers: Box::new([
-            row::<InterfaceWireguardPeersStateBuilder, _>(&[
+            row::<InterfaceWireguardSeenPeersStateBuilder, _>(&[
                 (".id", "*1"),
                 ("interface", "wg-spokes"),
                 ("name", "peer1"),
@@ -51,7 +51,7 @@ fn tables() -> VpnTables {
                 ("allowed-address", "0.0.0.0/0,::/0"),
                 ("disabled", "false"),
             ]),
-            row::<InterfaceWireguardPeersStateBuilder, _>(&[
+            row::<InterfaceWireguardSeenPeersStateBuilder, _>(&[
                 (".id", "*2"),
                 ("interface", "wg-spokes"),
                 ("name", "peer2"),

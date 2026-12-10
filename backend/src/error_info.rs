@@ -499,6 +499,12 @@ impl From<&SetupError> for ErrorInfo {
             SetupError::InvalidFrequencyMode(mode) => ("FREQUENCY_MODE", one("mode", mode)),
             SetupError::MissingPackage(package) => ("MISSING_PACKAGE", one("package", package)),
             SetupError::MissingController(device) => ("NO_CONTROLLER", one("device", device)),
+            SetupError::WireguardWithoutPort { interface } => {
+                ("WIREGUARD_WITHOUT_PORT", one("interface", interface))
+            }
+            SetupError::NoWireguardSecret { interface } => {
+                ("NO_WIREGUARD_SECRET", one("interface", interface))
+            }
             SetupError::WlanVlansNotTagged(device) => {
                 ("WLAN_VLANS_UNTAGGED", one("device", device))
             }

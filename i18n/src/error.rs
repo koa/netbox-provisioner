@@ -479,6 +479,15 @@ pub fn server(problem: &impl Problem) -> String {
             "{} ist AP einer Wireless LAN Group, deren Controller keine Loopback-Adresse hat",
             p("device")
         ),
+        "WIREGUARD_WITHOUT_PORT" => format!(
+            "Der WireGuard-Tunnel an {} hat in NetBox keine Tunnel-ID, seinen Port",
+            p("interface")
+        ),
+        "NO_WIREGUARD_SECRET" => format!(
+            "NetBox hat einen WireGuard-Tunnel an {}, aber die Einstellung wireguard_secret \
+             fehlt: ohne sie erzeugt der Provisioner keine Schlüssel",
+            p("interface")
+        ),
         "PORT_IN_BRIDGES" => port_in_bridges(problem),
         "NO_ADDRESS_ON_PREFIX" => format!("Prefix {} hat in NetBox kein Netz", p("prefix")),
         "NO_AP_MGMT_INTERFACE" => "Kein Management-Interface für den AP festgelegt".into(),
