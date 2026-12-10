@@ -31,7 +31,6 @@ pub enum OspfAuthDoubt {
     EndNotOspf(OspfEndNotOspf),
     ForeignNeighbor(OspfForeignNeighbor),
     NeighborMissing(OspfNeighborMissing),
-    CredentialsDiffer(OspfCredentialsDiffer),
 }
 
 /// Ends of the segment that aren't in the apply.
@@ -62,12 +61,6 @@ pub struct OspfForeignNeighbor {
 pub struct OspfNeighborMissing {
     pub device: Box<str>,
     pub missing: Box<str>,
-}
-
-/// The ends have different credentials now: they aren't in line with each other.
-#[derive(Clone, Debug, PartialEq, SimpleObject)]
-pub struct OspfCredentialsDiffer {
-    pub devices: Box<[Box<str>]>,
 }
 
 /// Clients connected to the plain API right now (the provisioner among them) whose address

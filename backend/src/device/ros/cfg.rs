@@ -453,20 +453,22 @@ impl DeviceCfg {
             .collect();
     }
     /// What the decision on the OSPF segments needs of this device, read over `raw` after a
-    /// generate; none without `ospf_auth` (nothing is decided then, nothing read).
+    /// generate: its ports with their credentials, and its neighbors with `ospf_auth` only
+    /// (without, only a split segment moves, which needs none).
     pub(crate) async fn read_ospf(
         &self,
         device: &DeviceAccess,
         raw: &impl Reads,
-    ) -> Result<Option<MemberRead>, Error> {
-        if CONFIG.ospf_auth.is_none() {
-            return Ok(None);
-        }
-        Ok(Some(MemberRead {
+    ) -> Result<MemberRead, Error> {
+        let neighbors = match CONFIG.ospf_auth {
+            Some(_) => ospf_auth::read_neighbors(raw).await?,
+            None => Box::new([]),
+        };
+        Ok(MemberRead {
             device: device.clone(),
             ports: self.ospf_ports(),
-            neighbors: ospf_auth::read_neighbors(raw).await?,
-        }))
+            neighbors,
+        })
     }
     /// Each OSPF port with a segment and the credentials it has on the device, after a
     /// generate: what `device::ospf_auth::decide` decides on.
@@ -633,6 +635,10 @@ pub struct GeneratedCfg {
     /// it changes what the device announces outward (`outward`)
     #[graphql(skip)]
     pub(super) announces_outward: bool,
+    /// its OSPF ports with the credentials they have: the automatic rollout finds split
+    /// segments by them (`ospf_auth::split_ends`)
+    #[graphql(skip)]
+    pub(super) ospf_ports: Box<[super::ospf::OspfPort]>,
     /// when the device was read for it
     #[graphql(skip)]
     pub(super) as_of: tokio::time::Instant,
@@ -663,6 +669,10 @@ impl GeneratedCfg {
     /// Whether it changes what the device announces outward (`outward`).
     pub fn announces_outward(&self) -> bool {
         self.announces_outward
+    }
+    /// Its OSPF ports with the credentials they have (`ospf_auth::split_ends`).
+    pub fn ospf_ports(&self) -> &[super::ospf::OspfPort] {
+        &self.ospf_ports
     }
     /// Whether the script changes a radio (`/interface/wireless…`, `/interface/wifi…`,
     /// `/interface/w60g…`), which may stay off a while after (`apply::RADIO_RESTART`).

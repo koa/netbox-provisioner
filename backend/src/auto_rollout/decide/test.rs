@@ -10,6 +10,7 @@ fn auto(device: u32, diff: Diff) -> Seen {
         diff,
         partners: Box::new([]),
         hold: Box::new([]),
+        split: false,
     }
 }
 
@@ -216,4 +217,25 @@ fn a_reason_without_changes_holds_nothing() {
     ]);
     assert_eq!(decision.members, ids(&[1]));
     assert!(decision.held.is_empty());
+}
+
+/// The ends of a split OSPF segment are applied together, with changes or without: the batch
+/// repairs the segment (`device::ospf_auth`).
+#[test]
+fn the_ends_of_a_split_segment_are_applied_together() {
+    let split = |seen: Seen| Seen {
+        split: true,
+        ..seen
+    };
+    let decision = decide(
+        &[
+            split(auto(1, Diff::InLine)),
+            split(auto(2, changes("a"))),
+            auto(3, Diff::InLine),
+        ],
+        &BTreeMap::new(),
+        &BTreeMap::new(),
+        &BTreeSet::new(),
+    );
+    assert_eq!(decision.members, [DeviceId(1), DeviceId(2)].into());
 }

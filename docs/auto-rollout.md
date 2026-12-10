@@ -70,6 +70,10 @@ Wann eine Runde läuft:
 Entschieden wird ohne Gerät (`auto_rollout::decide`, getestet in `decide/test.rs`):
 
 - Jedes automatische Gerät mit Diff geht in die Transaktion.
+- **Gespaltenes OSPF-Segment:** Haben die Enden eines Segments verschiedene Schlüssel
+  (`ospf_auth::split_ends`, aus den OSPF-Ports, die jede Runde mit dem Diff liest), geht jedes
+  automatische Ende in die Transaktion, auch ohne Diff: gemeinsam angewendet bekommen alle den
+  Schlüssel des Provisioners, und das Segment läuft wieder ([OSPF-Authentisierung](ospf-auth.md#gespaltenes-segment)).
 - **Nicht erreichbar:** Ein Gerät, dessen Diff sich nicht lesen liess, wird zurückgestellt,
   ebenso das andere Ende jeder seiner Funkstrecken, auch über eine Kette von Strecken: eine
   Änderung an nur einer Seite kann die Strecke trennen. Die übrigen gehen ohne sie.

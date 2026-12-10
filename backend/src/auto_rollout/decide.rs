@@ -12,7 +12,9 @@
 //! - so does an automatic device with a reason to wait for an admin (`hold`), until that diff
 //!   is released;
 //! - a release counts for the diff it was given for (its fingerprint) only;
-//! - every other automatic device with changes is applied, all together.
+//! - every other automatic device with changes is applied, all together, and so is every
+//!   automatic device at a split OSPF segment (its ends with different credentials), with
+//!   changes or not: applied together, the ends repair it (`device::ospf_auth`).
 use super::hold::HoldReason;
 use crate::topology::{DeviceId, SiteId};
 use std::collections::{BTreeMap, BTreeSet};
@@ -43,6 +45,8 @@ pub struct Seen {
     pub partners: Box<[DeviceId]>,
     /// why its changes wait for an admin (an automatic device)
     pub hold: Box<[HoldReason]>,
+    /// it is an end of a split OSPF segment (`ospf_auth::split_ends`)
+    pub split: bool,
 }
 
 /// What the round does.
@@ -112,6 +116,14 @@ pub fn decide(
             }
             (Some(_), Diff::Unreached) => {
                 decision.deferred.insert(seen.device);
+            }
+            // nothing else to apply: with the segment's other ends, an apply repairs it
+            (Some(_), Diff::InLine) if seen.split => {
+                if seen.partners.iter().any(|p| unreached.contains(p)) {
+                    decision.deferred.insert(seen.device);
+                } else {
+                    decision.members.insert(seen.device);
+                }
             }
             (Some(_), Diff::InLine) => {}
         }

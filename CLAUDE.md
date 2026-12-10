@@ -922,7 +922,12 @@ a segment is an IPv4 network of `ospf` interfaces (`ospf_segments`, a port with 
 and `device::ospf_auth::decide` moves it only with every NetBox end (an `ospf` interface of a
 RouterOS device with a primary IPv4, same prefix length) a member of the apply, each seeing
 exactly the others at that port (router id, `Full`/`TwoWay`, v2 and v3; a neighbor without
-interface counts at every port) and all with the same credentials today; else the device's
+interface counts at every port) and all with the same credentials today. A segment whose ends
+have different credentials is split (down anyway): with every end in the apply it moves without
+the neighbor check, to the target, or without the setting to no credentials (`Proven.split`;
+`read_ospf` reads the ports always, the neighbors with the setting only), and the automatic
+rollout takes every automatic end of one into its round, changes or not
+(`ospf_auth::split_ends` over `GeneratedCfg.ospf_ports`, `Seen.split`); else the device's
 credentials stay (`current_credentials`: the own template of the port's segment, else the
 template the port is in, its name after the renames, `ospf_ports_renamed`, so a link renumbered
 in NetBox keeps them) with the warning `OspfAuthKept` naming the doubt. The

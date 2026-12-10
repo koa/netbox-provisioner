@@ -1,16 +1,16 @@
 //! Scope: Tests of `device::ospf_auth`; nothing else.
-use super::{MemberRead, decide, segment_key, target_credentials};
+use super::{MemberRead, decide, segment_key, split_ends, target_credentials};
 use crate::config::OspfAuth;
 use crate::device::ros::ospf::{OspfCredentials, OspfPort};
 use crate::device::ros::warning::{
-    OspfAuthDoubt, OspfCredentialsDiffer, OspfEndNotOspf, OspfEndsOutside, OspfForeignNeighbor,
-    OspfNeighborMissing,
+    OspfAuthDoubt, OspfEndNotOspf, OspfEndsOutside, OspfForeignNeighbor, OspfNeighborMissing,
 };
 use crate::topology::builder::TopologyBuilder;
 use crate::topology::{Device, DeviceId, Interface, IpAddressData, IpAddressId, Topology};
 use ipnet::Ipv4Net;
 use mikrotik_model::model::{OspfNeighborState, RoutingOspfNeighborState};
 use mikrotik_model::value::Id;
+use std::collections::BTreeMap;
 use std::net::Ipv4Addr;
 use std::sync::Arc;
 
@@ -256,25 +256,99 @@ fn a_missing_neighbor_keeps_the_segment() {
     }
 }
 
-/// Ends with different credentials aren't in line with each other: the segment stays.
-#[test]
-fn ends_with_different_credentials_keep_the_segment() {
-    let net = build(false, false);
-    let other = OspfCredentials {
+/// Credentials of the other version on one end: the segment is split, its ends don't see
+/// each other.
+fn other_credentials() -> OspfCredentials {
+    OspfCredentials {
         id: Some(9),
         key: Some("other".into()),
         ..target_credentials(&settings(), link())
-    };
+    }
+}
+
+/// A split segment (lab-hex's `e03` without credentials after its address came back, the
+/// other ends with): with both ends in the apply it goes to the provisioner's credentials on
+/// both, though neither sees the other, and each expects the other back.
+#[test]
+fn a_split_segment_is_repaired() {
+    let net = build(false, false);
     let members = [
-        member(&net, net.a, OspfCredentials::default(), full(B_ID)),
-        member(&net, net.b, other, full(A_ID)),
+        member(&net, net.a, OspfCredentials::default(), Vec::new()),
+        member(&net, net.b, other_credentials(), Vec::new()),
     ];
+    let decisions = decide(Some(&settings()), &members.iter().collect::<Vec<_>>());
+    let target = target_credentials(&settings(), link());
+    for (device, other) in [(net.a, B_ID), (net.b, A_ID)] {
+        let decision = &decisions[&device];
+        assert_eq!(decision.switch.get(&link()), Some(&target));
+        assert!(decision.kept.is_empty());
+        assert_eq!(
+            decision.expected[0].router_ids.iter().collect::<Vec<_>>(),
+            [&other.parse::<Ipv4Addr>().unwrap()]
+        );
+    }
+}
+
+/// Without the setting a split segment loses its credentials on every end: its ends talk
+/// again, unguarded until the setting comes.
+#[test]
+fn without_the_setting_a_split_segment_loses_its_credentials() {
+    let net = build(false, false);
+    let members = [
+        member(&net, net.a, OspfCredentials::default(), Vec::new()),
+        member(&net, net.b, other_credentials(), Vec::new()),
+    ];
+    let decisions = decide(None, &members.iter().collect::<Vec<_>>());
+    for device in [net.a, net.b] {
+        assert_eq!(
+            decisions[&device].switch.get(&link()),
+            Some(&OspfCredentials::default())
+        );
+    }
+}
+
+/// A split segment with an end outside the apply stays: that end can't be set.
+#[test]
+fn a_split_segment_with_an_end_outside_stays() {
+    let net = build(false, false);
+    let members = [member(&net, net.a, other_credentials(), Vec::new())];
     let decisions = decide(Some(&settings()), &members.iter().collect::<Vec<_>>());
     assert_eq!(
         doubt(&decisions, net.a),
-        Some(OspfAuthDoubt::CredentialsDiffer(OspfCredentialsDiffer {
-            devices: ["a".into(), "b".into()].into()
+        Some(OspfAuthDoubt::EndsOutside(OspfEndsOutside {
+            devices: ["b".into()].into()
         }))
+    );
+}
+
+/// The ends of a segment whose credentials differ are found among what a round read; a
+/// segment whose ends agree has none.
+#[test]
+fn split_ends_are_those_with_different_credentials() {
+    let port = |network: &str, credentials: OspfCredentials| OspfPort {
+        port: "e01".into(),
+        network: network.parse().unwrap(),
+        v2: credentials.clone(),
+        v3: credentials,
+    };
+    let target = target_credentials(&settings(), link());
+    let ports = BTreeMap::from([
+        (
+            DeviceId(1),
+            Box::from([
+                port("10.0.1.0/31", OspfCredentials::default()),
+                port("10.0.2.0/31", target.clone()),
+            ]),
+        ),
+        (
+            DeviceId(2),
+            Box::from([port("10.0.1.0/31", target.clone())]),
+        ),
+        (DeviceId(3), Box::from([port("10.0.2.0/31", target)])),
+    ]);
+    assert_eq!(
+        split_ends(&ports).into_iter().collect::<Vec<_>>(),
+        [DeviceId(1), DeviceId(2)]
     );
 }
 

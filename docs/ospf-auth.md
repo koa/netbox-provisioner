@@ -13,8 +13,9 @@ nur der Provisioner, er steht nicht in NetBox. Code: `device::ospf_auth` (die En
 L2-Segments im selben Anwenden sind. Im Zweifel: nicht anfassen.** Ohne diese Freigabe
 übernimmt der Generator `auth`, `auth-id` und `auth-key` jedes Ports so, wie das Gerät sie hat
 (`OspfCredentials`, `current_credentials`); es gibt keinen Weg, auf dem er von sich aus einen
-Schlüssel setzt, ändert oder entfernt. Ohne die Einstellung `ospf_auth` wird nichts gelesen
-und nichts entschieden.
+Schlüssel setzt, ändert oder entfernt. Ohne die Einstellung `ospf_auth` werden nur die Ports
+gelesen (keine Nachbarn), und nur ein [gespaltenes Segment](#gespaltenes-segment) wird
+entschieden.
 
 ## Was RouterOS tut (CHR 7.24.6, gemessen)
 
@@ -82,6 +83,7 @@ Jedes andere wird freigegeben, wenn **jede** Bedingung gilt:
    fehlender Nachbar ist Zweifel: ein Segment, das unten ist, wird nicht angefasst. Ein
    Nachbar ohne Interface zählt an jedem Port.
 4. **Alle Enden haben heute dasselbe:** gleiche `auth`, `auth-id` und `auth-key` in v2 und v3.
+   Haben sie es nicht, ist das Segment gespalten und wird repariert (unten), ohne Bedingung 3.
 
 Freigegeben wird das Segment auf allen Enden auf die Zielversion gesetzt
 (`DeviceCfg::take_ospf_decision`). Ein Segment, dessen einziges Ende das Gerät ist (der Port
@@ -94,6 +96,34 @@ dazu gelesen; eines, das nicht antwortet, fehlt, und seine Segmente bleiben). �
 anwenden“ fragt so für jedes Gerät der Auswahl, das eigene eingeschlossen, und fragt alle neu,
 wenn die Auswahl sich ändert. Die Prüfung nach dem Skript rechnet mit der Entscheidung des
 Plans (`AccessibleDevice.ospf_decision`), sonst sähe sie den Wechsel als Abweichung.
+
+## Gespaltenes Segment
+
+Haben die Enden eines Segments verschiedene Credentials, reden sie über das Segment kein OSPF
+miteinander: Das Segment ist ohnehin unten, Bedingung 3 kann nicht gelten. So entstand es im Lab
+(2026-12-09): Die Adresse an lab-hex `ether3` war für einen Test entfernt, das eigene Template
+des Segments ging mit; wieder eingetragen, kam der Port ins gemeinsame Template ohne Schlüssel,
+die drei anderen Enden behielten ihren. Bisher war das der Zweifel „verschiedene Credentials“,
+und nichts heilte es.
+
+Sind alle Enden im Anwenden (Bedingungen 1 und 2), bekommen sie nun gemeinsam den Schlüssel
+des Provisioners, ohne dass die Nachbarn geprüft werden (`proven`, `Proven.split`); danach
+müssen sie wie bei jedem Wechsel wieder `Full` sein, sonst nehmen die Fallbacks alles zurück.
+Ohne die Einstellung `ospf_auth` gibt es keinen Schlüssel: Dann verlieren alle Enden ihren
+(`auth` leer), damit sie wieder miteinander reden; ungeschützt, bis die Einstellung kommt und
+das Segment wie jedes andere wechselt.
+
+Damit alle Enden ins selbe Anwenden kommen, nimmt die Automatik (C20) jedes automatische Ende
+eines gespaltenen Segments in ihre Runde, auch ohne Diff (`ospf_auth::split_ends` über die
+OSPF-Ports, die sie mit jedem Diff liest, `GeneratedCfg.ospf_ports`; `decide`, `Seen.split`).
+Von Hand ist es „Gemeinsam anwenden“ mit allen Enden; allein angewendet bleibt das Segment, und
+der Hinweis nennt die fehlenden Enden.
+
+Im Lab geprüft (2026-12-10): lab-hex `e03` von Hand ins gemeinsame Template ohne Schlüssel
+gelegt, keine Nachbarn mehr. Die erste Runde nach dem Start nahm lab-np2, lab-hex, lab-sxt-a
+und lab-sxt-b zusammen; nur lab-hex bekam ein Skript (das eigene Template mit dem Schlüssel des
+Segments), das Batch nahm die Fallbacks nach 45 s weg, alle sechs Nachbarschaften an `e03`
+waren `Full`, alle Geräte danach wie NetBox.
 
 ## Nach dem Skript
 
@@ -115,8 +145,7 @@ an die Loopback von c geht jede Sekunde durch.
 Ein Segment, das nicht die Zielversion hat und nicht wechselt, ist der Hinweis
 `OspfAuthKept` beim Anwenden (`ApplyWarning`), mit dem Grund (`OspfAuthDoubt`): nicht alle
 Enden im Anwenden (welche fehlen), eine Adresse an einem Gerät ohne RouterOS oder ohne `ospf`,
-ein fremder Nachbar (Router-ID), ein erwarteter Nachbar fehlt, die Enden haben verschiedene
-Credentials.
+ein fremder Nachbar (Router-ID), ein erwarteter Nachbar fehlt.
 
 ## Ports der Anwohner
 
@@ -134,7 +163,7 @@ Entschieden am 2026-11-18, zu viel Aufwand für den Nutzen:
 
 - Die Automatik (C20) nimmt die anderen Enden eines ausstehenden Segments nicht in ihre
   Runde. Ein Segment wechselt, wenn der Operator alle Enden zusammen anwendet; bis dahin
-  bleibt es, mit dem Hinweis.
+  bleibt es, mit dem Hinweis. Ausnahme ist ein gespaltenes Segment (oben), das unten ist.
 - „Gemeinsam anwenden“ wählt die fehlenden Enden eines Segments nicht vor (nur die Partner
   der Funkstrecken); der Hinweis nennt sie.
 - Ein Batch, der nach einem Neustart weiterläuft, hat keine Entscheidung: die Prüfung behält

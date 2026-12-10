@@ -340,7 +340,6 @@ pub mod warning {
             device: &'a str,
             missing: &'a str,
         },
-        CredentialsDiffer(&'a [String]),
         Unknown,
     }
 
@@ -366,16 +365,13 @@ pub mod warning {
             OspfDoubt::NeighborMissing { device, missing } => {
                 format!("{device} sieht {missing} dort nicht als OSPF-Nachbarn")
             }
-            OspfDoubt::CredentialsDiffer(devices) => format!(
-                "die Enden haben verschiedene Schlüssel ({})",
-                devices.join(", ")
-            ),
             OspfDoubt::Unknown => "unbekannter Grund".into(),
         };
         format!(
             "Der OSPF-Schlüssel an {port} ({network}) bleibt, wie er ist: {doubt}. Er wechselt \
              nur, wenn alle Enden des Segments gemeinsam angewendet werden und nichts im \
-             Zweifel ist."
+             Zweifel ist; haben die Enden verschiedene Schlüssel, repariert das gemeinsame \
+             Anwenden das Segment."
         )
     }
 }

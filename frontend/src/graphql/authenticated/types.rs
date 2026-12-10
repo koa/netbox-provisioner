@@ -233,7 +233,6 @@ pub enum OspfAuthDoubt {
     OspfEndNotOspf(OspfEndNotOspf),
     OspfForeignNeighbor(OspfForeignNeighbor),
     OspfNeighborMissing(OspfNeighborMissing),
-    OspfCredentialsDiffer(OspfCredentialsDiffer),
     #[cynic(fallback)]
     Unknown,
 }
@@ -259,11 +258,6 @@ pub struct OspfForeignNeighbor {
 pub struct OspfNeighborMissing {
     pub device: String,
     pub missing: String,
-}
-
-#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
-pub struct OspfCredentialsDiffer {
-    pub devices: Vec<String>,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]

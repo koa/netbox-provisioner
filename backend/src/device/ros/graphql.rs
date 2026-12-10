@@ -380,7 +380,7 @@ async fn ospf_of(devices: &[DeviceAccess]) -> Vec<crate::device::ospf_auth::Memb
         let reader = link.reading(CONFIG_AGE);
         let mut cfg = DeviceCfg::fetch(&reader, device).await.ok()?;
         cfg.generate_for(device).ok()?;
-        cfg.read_ospf(device, &reader).await.ok()?
+        cfg.read_ospf(device, &reader).await.ok()
     }))
     .await;
     reads.into_iter().flatten().collect()
@@ -405,16 +405,15 @@ pub(crate) async fn generate(
         .await?;
     // as the apply would decide on the OSPF segments: alone the segments it shares stay
     // (`OspfAuthKept`), with `together` those with every end among them move
-    let ospf = device_cfg.read_ospf(device, reader).await?;
-    let decision = match ospf {
-        Some(own) if !together.is_empty() => {
-            let others = ospf_of(together).await;
-            let members = std::iter::once(&own).chain(&others).collect::<Vec<_>>();
-            crate::device::ospf_auth::decide_together(&members)
-                .remove(&device.id())
-                .unwrap_or_default()
-        }
-        own => crate::device::ospf_auth::decide_alone(own.as_ref()),
+    let own = device_cfg.read_ospf(device, reader).await?;
+    let decision = if together.is_empty() {
+        crate::device::ospf_auth::decide_alone(Some(&own))
+    } else {
+        let others = ospf_of(together).await;
+        let members = std::iter::once(&own).chain(&others).collect::<Vec<_>>();
+        crate::device::ospf_auth::decide_together(&members)
+            .remove(&device.id())
+            .unwrap_or_default()
     };
     device_cfg.take_ospf_decision(&decision);
     let (script, revert_script, entries, mut tables) = {
@@ -447,6 +446,7 @@ pub(crate) async fn generate(
         www_certificate,
         warnings,
         announces_outward,
+        ospf_ports: own.ports.clone(),
         as_of: reader.as_of(),
     })
 }

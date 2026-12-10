@@ -4,15 +4,18 @@
 //! config (`device::ros::ospf`).
 //!
 //! Credentials change only where it is shown that every end of the segment is in the apply;
-//! in doubt they stay as they are.
+//! in doubt they stay as they are. A segment whose ends have different credentials is split,
+//! its ends don't talk OSPF across it: with every end in the apply it is repaired, to the
+//! provisioner's credentials, or without the setting to none (the ends talk again, unguarded,
+//! until the setting comes).
 #[cfg(test)]
 mod test;
 
 use crate::config::{CONFIG, OspfAuth};
 use crate::device::ros::ospf::{OspfCredentials, OspfPort, OspfSwitch};
 use crate::device::ros::warning::{
-    OspfAuthDoubt, OspfAuthKept, OspfCredentialsDiffer, OspfEndNotOspf, OspfEndsOutside,
-    OspfForeignNeighbor, OspfNeighborMissing,
+    OspfAuthDoubt, OspfAuthKept, OspfEndNotOspf, OspfEndsOutside, OspfForeignNeighbor,
+    OspfNeighborMissing,
 };
 use crate::topology::DeviceId;
 use crate::topology::access::device::DeviceAccess;
@@ -112,10 +115,18 @@ struct End {
     router_id: Ipv4Addr,
 }
 
+/// A segment whose ends are all in the apply, and whether they have different credentials.
+struct Proven {
+    ends: Box<[End]>,
+    /// its ends don't talk OSPF across it: it is repaired, whatever its neighbors
+    split: bool,
+}
+
 /// Decides for every device of an apply which of its segments go to the provisioner's
 /// credentials: those where every condition holds (`docs/ospf-auth.md`, Freigabe),
-/// shown for all ends together; the others stay, with what is in doubt. Without `settings`
-/// nothing moves and nothing is said.
+/// shown for all ends together, and every split one with all its ends in the apply; the others
+/// stay, with what is in doubt. Without `settings` only a split segment moves, to no
+/// credentials, and nothing is said.
 pub fn decide(
     settings: Option<&OspfAuth>,
     members: &[&MemberRead],
@@ -124,15 +135,17 @@ pub fn decide(
         .iter()
         .map(|member| (member.device.id(), Decision::default()))
         .collect::<BTreeMap<_, _>>();
-    let Some(settings) = settings else {
-        return decisions;
-    };
     let networks = members
         .iter()
         .flat_map(|member| member.ports.iter().map(|port| port.network))
         .collect::<BTreeSet<_>>();
     for network in networks {
-        let target = target_credentials(settings, network);
+        let target = settings.map(|settings| target_credentials(settings, network));
+        let at_target = |port: &OspfPort| {
+            target
+                .as_ref()
+                .is_some_and(|t| port.v2 == *t && port.v3 == *t)
+        };
         let at = members
             .iter()
             .flat_map(|member| {
@@ -143,17 +156,20 @@ pub fn decide(
                     .map(move |port| (member, port))
             })
             .collect::<Vec<_>>();
-        if at
-            .iter()
-            .all(|(_, port)| port.v2 == target && port.v3 == target)
-        {
+        if at.iter().all(|(_, port)| at_target(port)) {
             continue;
         }
         match proven(network, members) {
-            Ok(ends) => {
+            Ok(Proven { ends, split }) => {
+                let to = match (&target, split) {
+                    (Some(target), _) => target.clone(),
+                    // the ends talk again, unguarded until the setting comes
+                    (None, true) => OspfCredentials::default(),
+                    (None, false) => continue,
+                };
                 for (member, port) in &at {
                     let decision = decisions.entry(member.device.id()).or_default();
-                    decision.switch.insert(network, target.clone());
+                    decision.switch.insert(network, to.clone());
                     let mut expected = decision.expected.to_vec();
                     expected.push(ExpectedNeighbors {
                         port: port.port.clone(),
@@ -166,9 +182,10 @@ pub fn decide(
                     decision.expected = expected.into();
                 }
             }
+            Err(_) if settings.is_none() => {}
             Err(doubt) => {
                 for (member, port) in &at {
-                    if port.v2 == target && port.v3 == target {
+                    if at_target(port) {
                         continue;
                     }
                     let decision = decisions.entry(member.device.id()).or_default();
@@ -203,9 +220,10 @@ pub fn decide_together(members: &[&MemberRead]) -> BTreeMap<DeviceId, Decision> 
     decide(CONFIG.ospf_auth.as_ref(), members)
 }
 
-/// The ends of the segment `network`, once shown that every one is a member, sees exactly the
-/// others and has the same credentials; else what is in doubt, the first condition failing.
-fn proven(network: Ipv4Net, members: &[&MemberRead]) -> Result<Box<[End]>, OspfAuthDoubt> {
+/// The ends of the segment `network`, once shown that every one is a member and either they
+/// have different credentials (split: they can't see each other) or each sees exactly the
+/// others; else what is in doubt, the first condition failing.
+fn proven(network: Ipv4Net, members: &[&MemberRead]) -> Result<Proven, OspfAuthDoubt> {
     let ends = netbox_ends(network, members)?;
     // each end with its member, or the names of those outside
     let mut inside = Vec::new();
@@ -221,7 +239,7 @@ fn proven(network: Ipv4Net, members: &[&MemberRead]) -> Result<Box<[End]>, OspfA
             devices: outside.into(),
         }));
     }
-    let mut credentials = Vec::new();
+    let mut at_ports = Vec::new();
     for (end, member) in inside {
         let mut ports = member.ports.iter().filter(|port| port.network == network);
         let (Some(port), None) = (ports.next(), ports.next()) else {
@@ -230,15 +248,41 @@ fn proven(network: Ipv4Net, members: &[&MemberRead]) -> Result<Box<[End]>, OspfA
                 device: Some(end.device.name().into()),
             }));
         };
-        sees_exactly_the_others(member, port, &ends)?;
-        credentials.push((port.v2.clone(), port.v3.clone()));
+        at_ports.push((member, port));
     }
-    if credentials.windows(2).any(|pair| pair[0] != pair[1]) {
-        return Err(OspfAuthDoubt::CredentialsDiffer(OspfCredentialsDiffer {
-            devices: ends.iter().map(|end| end.device.name().into()).collect(),
-        }));
+    let split = at_ports
+        .windows(2)
+        .any(|pair| (&pair[0].1.v2, &pair[0].1.v3) != (&pair[1].1.v2, &pair[1].1.v3));
+    if !split {
+        for (member, port) in at_ports {
+            sees_exactly_the_others(member, port, &ends)?;
+        }
     }
-    Ok(ends)
+    Ok(Proven { ends, split })
+}
+
+/// The devices among `ports` (each device's OSPF ports, as a round read them) at a split
+/// segment: one where they have different credentials. Applied together, they repair it
+/// (`decide`).
+pub fn split_ends(ports: &BTreeMap<DeviceId, Box<[OspfPort]>>) -> BTreeSet<DeviceId> {
+    let mut by_network: BTreeMap<Ipv4Net, Vec<(DeviceId, &OspfPort)>> = BTreeMap::new();
+    for (device, ports) in ports {
+        for port in ports {
+            by_network
+                .entry(port.network)
+                .or_default()
+                .push((*device, port));
+        }
+    }
+    by_network
+        .into_values()
+        .filter(|at| {
+            at.windows(2)
+                .any(|pair| (&pair[0].1.v2, &pair[0].1.v3) != (&pair[1].1.v2, &pair[1].1.v3))
+        })
+        .flatten()
+        .map(|(device, _)| device)
+        .collect()
 }
 
 /// The ends NetBox has in `network`: every address in it on an interface with `ospf` of a

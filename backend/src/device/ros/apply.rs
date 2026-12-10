@@ -522,7 +522,7 @@ pub(crate) enum Back {
 /// What the plan of an apply read ([`AccessibleDevice::read_plan`]).
 pub(crate) struct PlanRead {
     cfg: DeviceCfg,
-    /// what the decision on the device's OSPF segments needs; none without `ospf_auth`
+    /// what the decision on the device's OSPF segments needs (none from a stand-in of a test)
     pub(crate) ospf: Option<ospf_auth::MemberRead>,
 }
 
@@ -957,7 +957,10 @@ impl AccessibleDevice {
         let ospf = cfg
             .read_ospf(&self.device_config, &self.login.client)
             .await?;
-        Ok(PlanRead { cfg, ospf })
+        Ok(PlanRead {
+            cfg,
+            ospf: Some(ospf),
+        })
     }
     /// The diff to apply from what [`Self::read_plan`] read, with `decision` on the OSPF
     /// segments, planned (`ApplyPlanned`); the checks after it keep the decision.

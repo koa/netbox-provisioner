@@ -24,7 +24,10 @@ pub mod webhook;
 use crate::{
     Error,
     config::CONFIG,
-    device::{batch, neighbors, ros::fallback},
+    device::{
+        batch, neighbors, ospf_auth,
+        ros::{fallback, ospf::OspfPort},
+    },
     facts::Freshness,
     job::{self, JobKind},
     journal::Started,
@@ -485,6 +488,12 @@ async fn round(topology: Arc<Topology>) -> Duration {
         note_devices(started, &ids, changes::Observed::Waiting);
         return finish(RoundOutcome::PreconditionUnmet, &[], &[], &[], &[]);
     }
+    let split = ospf_auth::split_ends(
+        &reads
+            .iter()
+            .map(|(device, read)| (*device, read.ospf.clone()))
+            .collect(),
+    );
     let mut reads = reads;
     let seen: Vec<Seen> = automatic
         .iter()
@@ -504,6 +513,7 @@ async fn round(topology: Arc<Topology>) -> Duration {
                     .iter()
                     .map(DeviceAccess::id)
                     .collect(),
+                split: split.contains(&device.id()),
             }
         })
         .collect();
@@ -721,6 +731,8 @@ fn listed(devices: &[RoundDevice]) -> String {
 /// What a round read of one device.
 struct Read {
     diff: Diff,
+    /// its OSPF ports with their credentials (`ospf_auth::split_ends`)
+    ospf: Box<[OspfPort]>,
     /// its device mode has the scheduler off
     without_scheduler: bool,
     /// why its changes would wait for an admin (`hold::reasons`)
@@ -740,6 +752,7 @@ async fn read_diffs(devices: Vec<DeviceAccess>) -> BTreeMap<DeviceId, Read> {
                 .await
                 .unwrap_or(Read {
                     diff: Diff::Unreached,
+                    ospf: Box::new([]),
                     without_scheduler: false,
                     hold: Box::new([]),
                 });
@@ -761,6 +774,7 @@ async fn diff_of(device: DeviceAccess, started: Instant) -> Result<Read, Error> 
     let Some(link) = device.connect(DeviceTarget::default()).await? else {
         return Ok(Read {
             diff: Diff::Unreached,
+            ospf: Box::new([]),
             without_scheduler: false,
             hold: Box::new([]),
         });
@@ -779,6 +793,7 @@ async fn diff_of(device: DeviceAccess, started: Instant) -> Result<Read, Error> 
             Some(fingerprint) => Diff::Changes(fingerprint),
             None => Diff::InLine,
         },
+        ospf: generated.ospf_ports().into(),
         without_scheduler,
         hold: hold::reasons(
             &device,

@@ -97,6 +97,7 @@ fn seen(device: u32, automatic: bool, diff: Diff) -> decide::Seen {
         diff,
         partners: Box::new([]),
         hold: Box::new([]),
+        split: false,
     }
 }
 

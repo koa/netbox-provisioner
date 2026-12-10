@@ -27,9 +27,6 @@ pub fn describe(warning: &Warning) -> String {
                     device: &missing.device,
                     missing: &missing.missing,
                 },
-                Doubt::OspfCredentialsDiffer(differ) => {
-                    OspfDoubt::CredentialsDiffer(&differ.devices)
-                }
                 Doubt::Unknown => OspfDoubt::Unknown,
             };
             w::ospf_auth_kept(&kept.port, &kept.network, doubt)
