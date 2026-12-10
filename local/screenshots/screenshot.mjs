@@ -12,6 +12,8 @@
 //   clickrow:Text=Label     click the button with this label in the table row containing Text
 //   expand:Text             click the first button (a table's toggle) in the row containing Text
 //   check:Label             click the element with this label (a checkbox without text)
+//   key:Key                 press this key (Escape)
+//   clickat:X,Y             click at this point of the viewport (beside a dialog)
 //   drag:Text=DX,DY         drag the element with this text by DX, DY pixels (the network map)
 //   fill:Placeholder=Value  type into the input with this placeholder
 //   waitfor:Text|Other      wait until one of the texts shows up (WAIT_TIMEOUT_MS, 5 min)
@@ -117,6 +119,14 @@ for (const step of args) {
       await page.mouse.up();
       break;
     }
+    case 'clickat': {
+      const [x, y] = value.split(',').map(Number);
+      await page.mouse.click(x, y);
+      break;
+    }
+    case 'key':
+      await page.keyboard.press(value);
+      break;
     case 'wait':
       await page.waitForTimeout(Number(value));
       break;
