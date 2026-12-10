@@ -370,6 +370,12 @@ end with another link, one after the other on the preview, then „Verbindung“
 its steps behind (`NetboxPlan::append_steps`); a cable over a patch panel is refused
 (`PORT_PATCHED`), the new one would be direct.
 
+A device's secrets (fields marked `secret` in mikrotik-model: OSPF keys, WLAN passphrases, the
+`source` of a script) only an admin gets (`docs/graphql.md#rechte`): a script is a
+`device::ros::script::Script`, a `String` over GraphQL only for the role admin (else
+`NOT_ALLOWED`), whose `Debug` (and so the job events in the server log) is the copy
+`Generator::masked` wrote with `<secret>`; a diff field's value is the union `DiffValue`,
+`ShownValue` (with `secret`) or, a secret for anyone else, `MaskedValue` without the value.
 `device/ros/diff_view.rs` gives every diff a field view and a script back, kept with the
 script and the count by table in one `CfgDiff` (`GeneratedCfg.diff`, the site check's
 `DeviceDiffed.diff` and `KnownDiff.diff`), from the sorted mutations and what each says was there

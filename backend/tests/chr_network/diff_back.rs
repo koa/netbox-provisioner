@@ -55,7 +55,7 @@ async fn scripts(node: &Session, device: &DeviceAccess) -> Scripts {
     let back = revert_script(&mutations).expect("script back");
     Scripts {
         script,
-        back: back.into(),
+        back: back.to_string(),
     }
 }
 

@@ -46,6 +46,7 @@ mod outward;
 mod poe;
 pub mod progress;
 pub(crate) mod radio;
+pub mod script;
 mod services;
 pub(crate) mod speed;
 mod switch_table;

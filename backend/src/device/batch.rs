@@ -49,6 +49,7 @@ use crate::{
             },
             fallback::{Pending, Rearmed},
             progress::Progress,
+            script::Script,
         },
     },
     device_state::{ApplyState, JobPhase},
@@ -168,14 +169,12 @@ pub(crate) trait Watched: Send + Sync {
     fn release(&self, back: bool, log: &Log) -> impl Future<Output = ()> + Send;
     /// What is left once the script is through (`ScriptProgress`) and the device in line, or
     /// once `settled` passed; `None` while not, or not reached.
-    fn check(
-        &self,
-        settled: Instant,
-    ) -> impl Future<Output = Option<Result<Box<str>, Error>>> + Send;
+    fn check(&self, settled: Instant)
+    -> impl Future<Output = Option<Result<Script, Error>>> + Send;
     /// Where the fallback stood at the last check that reached the device, and when that was.
     fn pending(&self) -> Option<PendingSeen>;
     /// A last look at a device [`Self::check`] never found in line.
-    fn last_look(&self) -> impl Future<Output = Result<Box<str>, Error>> + Send;
+    fn last_look(&self) -> impl Future<Output = Result<Script, Error>> + Send;
     /// What of the internet the device reaches after its script; `None` not reached.
     fn internet_after(&self) -> impl Future<Output = Option<InternetReached>> + Send;
     /// Whether the neighbors of the OSPF segments the plan moved are back after its script
@@ -443,7 +442,7 @@ impl Watched for Reached {
             None => {}
         }
     }
-    async fn check(&self, settled: Instant) -> Option<Result<Box<str>, Error>> {
+    async fn check(&self, settled: Instant) -> Option<Result<Script, Error>> {
         let written = self.run.lock_anyway().clone()?;
         check_on(
             &self.link,
@@ -458,7 +457,7 @@ impl Watched for Reached {
     fn pending(&self) -> Option<PendingSeen> {
         self.seen.lock_anyway().pending
     }
-    async fn last_look(&self) -> Result<Box<str>, Error> {
+    async fn last_look(&self) -> Result<Script, Error> {
         let written = self.run.lock_anyway().clone();
         last_look_on(&self.link, written.as_ref(), &self.seen, &self.log).await
     }
@@ -498,7 +497,7 @@ async fn check_on(
     seen: &Mutex<Seen>,
     log: &Log,
     settled: Instant,
-) -> Option<Result<Box<str>, Error>> {
+) -> Option<Result<Script, Error>> {
     let look = tokio::time::timeout(Duration::from_secs(25), async {
         look_on(&link.connect_again().await?, run, log_after).await
     })
@@ -548,7 +547,7 @@ async fn last_look_on(
     written: Option<&WrittenScript>,
     seen: &Mutex<Seen>,
     log: &Log,
-) -> Result<Box<str>, Error> {
+) -> Result<Script, Error> {
     if let Some(written) = written
         && let Ok(raw) = link.connect_again().await
         && let Ok(look) = look_on(&raw, &written.run, written.log_after).await
@@ -624,7 +623,7 @@ impl Watched for Rejoined {
             (None, Some(_)) => {}
         }
     }
-    async fn check(&self, settled: Instant) -> Option<Result<Box<str>, Error>> {
+    async fn check(&self, settled: Instant) -> Option<Result<Script, Error>> {
         let link = self.link().await?;
         check_on(
             &link,
@@ -639,7 +638,7 @@ impl Watched for Rejoined {
     fn pending(&self) -> Option<PendingSeen> {
         self.seen.lock_anyway().pending
     }
-    async fn last_look(&self) -> Result<Box<str>, Error> {
+    async fn last_look(&self) -> Result<Script, Error> {
         match self.link().await {
             Some(link) => {
                 let written = WrittenScript {
@@ -773,7 +772,7 @@ pub(crate) struct Running<M> {
     fallback: bool,
     /// what the check after the scripts found: `None` while the device isn't in line, or
     /// can't be reached
-    checked: Option<Result<Box<str>, Error>>,
+    checked: Option<Result<Script, Error>>,
     /// what it reached of the internet after its script, last seen (a batch needing it)
     internet: Option<InternetReached>,
     /// whether the neighbors of the OSPF segments its plan moved are back, last seen

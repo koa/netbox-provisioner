@@ -40,6 +40,22 @@ gehört, prüfen die Resolver der Anwohner am Objekt. Der Test `graphql::test::r
 Wurzelfeld ohne Rolle, als Niemand und als Anwohner auf und erwartet die Ablehnung, ausser für
 die Listen `OPEN` und `RESIDENT`: Ein neues Feld der Anwohner kommt in die Liste, eines ohne
 Guard lässt den Test scheitern.
+
+Geheimnisse eines Geräts (in mikrotik-model mit `secret` markierte Felder: OSPF-`auth-key`,
+WLAN-Passphrasen, EAP-, RADIUS-, SOCKS- und w60g-Passwörter, der `source` eines Skripts) bekommt
+nur ein Admin, unabhängig davon, wo sie im Schema hängen:
+
+- Ein Skript (`device::ros::script::Script`: `CfgDiff.script` und `revertScript`,
+  `ApplyPlanned.script`, `ApplyChecked.remaining`) ist ein `String`, den der Server nur bei der
+  Rolle Admin herausgibt; sonst `NOT_ALLOWED` für dieses Feld. Wer kein Admin ist, bekommt von
+  einem Diff nur die Übersicht nach Tabelle und die Felder.
+- Ein Feldwert des Diffs (`DiffField.before`, `after`) ist die Union `DiffValue`: `ShownValue`
+  mit dem Wert (`secret` sagt, ob es ein Geheimnis ist) oder `MaskedValue`, ein Zustand ohne
+  Wert (`reason: NOT_ADMIN`), den ein Geheimnis für jeden ausser einem Admin hat. Maskiert ist
+  kein besonderer Text, sondern ein eigener Fall.
+
+Ins Server-Log kommt ein Skript nur als maskierte Kopie (`Generator::masked`, `<secret>` statt
+des Werts): `Script` gibt sie als `Debug` aus, so auch jedes Job-Ereignis (`Log::emit`).
 `graphql::live::watch` abonniert über die WebSocket des Tabs ([Gerätezustand](device-state.md)),
 `watch_data` gibt wie `request` die Daten. Antwort und Fehler sind cynics
 (`graphql::Response`, `GraphqlError`, mit den `extensions` als JSON für `code` und `params`);

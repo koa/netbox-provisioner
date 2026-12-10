@@ -641,8 +641,46 @@ pub enum DiffConcern {
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
 pub struct DiffField {
     pub field: String,
-    pub before: Option<String>,
-    pub after: Option<String>,
+    pub before: Option<DiffValue>,
+    pub after: Option<DiffValue>,
+}
+
+/// A field's value: shown, or a secret's withheld (only an admin gets those).
+#[derive(cynic::InlineFragments, Debug, Clone, PartialEq)]
+pub enum DiffValue {
+    ShownValue(ShownValue),
+    MaskedValue(MaskedValue),
+    #[cynic(fallback)]
+    Unknown,
+}
+
+impl DiffValue {
+    /// The value, where it is shown.
+    pub fn shown(&self) -> Option<&str> {
+        match self {
+            DiffValue::ShownValue(shown) => Some(&shown.value),
+            _ => None,
+        }
+    }
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct ShownValue {
+    pub value: String,
+    pub secret: bool,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct MaskedValue {
+    pub reason: MaskReason,
+}
+
+/// Why a value is withheld (`MaskReason`).
+#[derive(cynic::Enum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MaskReason {
+    NotAdmin,
+    #[cynic(fallback)]
+    Other,
 }
 
 #[derive(cynic::Enum, Clone, Debug, PartialEq, Eq)]

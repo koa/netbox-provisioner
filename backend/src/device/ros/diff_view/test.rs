@@ -25,6 +25,10 @@ fn mutation(
     }
 }
 
+fn plain(value: &str) -> FieldValue {
+    FieldValue::Plain(value.into())
+}
+
 /// A rename, an unset field, a removal and an add, as the script runs them.
 fn mutations() -> [ResourceMutation<'static>; 4] {
     [
@@ -67,21 +71,63 @@ fn entries_name_the_values_before_and_after() {
         [
             DiffField {
                 field: "name".into(),
-                before: Some("e05".into()),
-                after: Some("e05-test".into()),
+                before: Some(plain("e05")),
+                after: Some(plain("e05-test")),
             },
             DiffField {
                 field: "comment".into(),
-                before: Some("by hand".into()),
+                before: Some(plain("by hand")),
                 after: None,
             },
         ]
     );
     assert_eq!(entries[1].kind, EntryChangeKind::Remove);
-    assert_eq!(entries[1].fields[1].before.as_deref(), Some("e05"));
+    assert_eq!(entries[1].fields[1].before, Some(plain("e05")));
     assert_eq!(entries[2].kind, EntryChangeKind::Add);
     assert_eq!(entries[2].entry, None);
-    assert_eq!(entries[3].fields[0].before.as_deref(), Some("old"));
+    assert_eq!(entries[3].fields[0].before, Some(plain("old")));
+}
+
+/// A secret (an OSPF key) is a value of its own kind: an admin gets it, marked as a secret,
+/// anyone else a masked value without it; its neighbor field is plain, and `Debug` leaves it
+/// out.
+#[test]
+fn a_secret_is_shown_to_an_admin_only() {
+    let entries = entry_changes(&[mutation(
+        b"routing/ospf/interface-template",
+        ResourceMutationOperation::UpdateByKey(pair(b"comment", b"ospf 10.0.0.0/31")),
+        &[pair(b"auth", b"sha256"), pair(b"auth-key", b"0123abcd")],
+        &[pair(b"auth-key", b"4567ef01")],
+    )]);
+    let fields = &entries[0].fields;
+    assert_eq!(fields[0].after, Some(plain("sha256")));
+    let key = &fields[1];
+    assert_eq!(key.before, Some(FieldValue::Secret("4567ef01".into())));
+    assert_eq!(
+        key.after.as_ref().map(|value| value.shown(true)),
+        Some(DiffValue::Shown(ShownValue {
+            value: "0123abcd".into(),
+            secret: true,
+        }))
+    );
+    assert_eq!(
+        key.after.as_ref().map(|value| value.shown(false)),
+        Some(DiffValue::Masked(MaskedValue {
+            reason: MaskReason::NotAdmin,
+        }))
+    );
+    assert_eq!(
+        fields[0].after.as_ref().map(|value| value.shown(false)),
+        Some(DiffValue::Shown(ShownValue {
+            value: "sha256".into(),
+            secret: false,
+        }))
+    );
+    let logged = format!("{entries:?}");
+    assert!(
+        !logged.contains("0123abcd") && !logged.contains("4567ef01"),
+        "{logged}"
+    );
 }
 
 /// The removed address and the bridge port need a closer look; the renamed port and the
@@ -115,7 +161,7 @@ fn removed_addresses_and_bridge_ports_are_concerns() {
 fn the_script_back_undoes_each_in_reverse() {
     let script = revert_script(&mutations()).unwrap();
     assert_eq!(
-        script.as_ref(),
+        &*script,
         "/system/identity\n\
          set name=old \n\
          /interface/bridge/port\n\

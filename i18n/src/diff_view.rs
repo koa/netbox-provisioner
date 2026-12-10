@@ -13,6 +13,11 @@ pub const BEFORE: &str = "Vorher";
 pub const AFTER: &str = "Nachher";
 /// a field without a value
 pub const NONE: &str = "–";
+/// next to a secret's value (a key, a passphrase), which only an admin sees
+pub const SECRET: &str = "geheim";
+/// a secret's value, withheld: only an admin gets it
+pub const MASKED: &str = "verborgen";
+pub const MASKED_HINT: &str = "Ein Geheimnis: den Wert sehen nur Admins.";
 
 /// What a change does to its entry (`EntryChangeKind`).
 pub enum Kind<'a> {

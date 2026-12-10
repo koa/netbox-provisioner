@@ -4,6 +4,7 @@
 //! The config of a device as it is and as NetBox has it (`DeviceCfg`), and the script
 //! between them (`GeneratedCfg`).
 use crate::device::ros::l2::{EndpointNameGenerator, KeptNames, L2Setup, NameGenerator};
+use crate::device::ros::script::Script;
 use crate::device::ros::{
     CapsManDeviceDataCurrent, CapsManDeviceDataTarget, L3HwDataCurrent, L3HwDataTarget,
     SwitchTableDataCurrent, SwitchTableDataTarget, WifiDeviceDataCurrent, WifiDeviceDataTarget,
@@ -38,7 +39,6 @@ use mikrotik_model::{
     action::PoeMonitorOnce,
     ascii::AsciiString,
     command::Reads,
-    generator::Generator,
     model::{
         CertificateCfg, InterfaceWifiCapCfg, InterfaceWifiCapsmanCfg, InterfaceWifiCapsmanState,
         InterfaceWifiState, InterfaceWirelessCapCfg, IpService, ReferenceType, SystemPackageState,
@@ -499,7 +499,7 @@ impl DeviceCfg {
         Ok(templates_added_first(sorted.iter().map(|m| (*m).clone()).collect()).into())
     }
     /// The diff as a RouterOS script.
-    pub fn script(&self) -> Result<Box<str>, Error> {
+    pub fn script(&self) -> Result<Script, Error> {
         render_script(&self.sorted_mutations()?)
     }
     /// What the operator should know before applying (`BaseDeviceDataTarget::poe_warnings`).
@@ -563,13 +563,12 @@ pub(crate) fn in_script(mutation: &ResourceMutation) -> bool {
     ) || !mutation.fields.is_empty()
 }
 
-pub(super) fn render_script(mutations: &[ResourceMutation]) -> Result<Box<str>, Error> {
-    let mut cfg = String::new();
-    let mut generator = Generator::new(&mut cfg);
-    for mutation in mutations {
-        generator.append_mutation(mutation)?;
-    }
-    Ok(cfg.into_boxed_str())
+pub(super) fn render_script(mutations: &[ResourceMutation]) -> Result<Script, Error> {
+    Ok(Script::write(|generator| {
+        mutations
+            .iter()
+            .try_for_each(|mutation| generator.append_mutation(mutation))
+    })?)
 }
 
 /// The ports of `names` whose PoE out powers something (`poe-out-status=powered-on`), not
@@ -698,7 +697,7 @@ impl GeneratedCfg {
             (true, _) => "\n# previous password",
             (false, WwwCertificate::Needed) => "\n# www certificate",
         };
-        let hash = sha2::Sha256::digest(format!("{}{extra}", self.diff.script).as_bytes());
+        let hash = sha2::Sha256::digest(format!("{}{extra}", &*self.diff.script).as_bytes());
         Some(hash.iter().map(|byte| format!("{byte:02x}")).collect())
     }
 }

@@ -3,7 +3,10 @@
 //!
 //! Applying the generated config (`AccessibleDevice::apply`): the script on the device, its
 //! fallback, the checks after it, and the job events of all that.
-use super::cfg::{CertificateSeen, DeviceCfg, in_script, render_script};
+use super::{
+    cfg::{CertificateSeen, DeviceCfg, in_script, render_script},
+    script::Script,
+};
 use crate::device::device_mode::DeviceModeName;
 use crate::{
     Error,
@@ -57,7 +60,8 @@ use std::{
 /// The script the apply runs on the device; empty if there is nothing to do.
 #[derive(Debug, Clone, PartialEq, SimpleObject)]
 pub struct ApplyPlanned {
-    pub script: Box<str>,
+    /// for an admin only, with the secrets
+    pub script: Script,
     /// what it changes, by table (for the journal entry)
     pub tables: Box<[crate::device::site_diff::TableChanges]>,
 }
@@ -108,7 +112,8 @@ pub struct ApplyStarted {
 /// couldn't be checked.
 #[derive(Debug, Clone, PartialEq, SimpleObject)]
 pub struct ApplyChecked {
-    pub remaining: Box<str>,
+    /// for an admin only, with the secrets
+    pub remaining: Script,
     pub error: Option<ErrorInfo>,
 }
 
@@ -494,14 +499,14 @@ pub(crate) fn fallback_left(
     });
 }
 
-pub(crate) fn emit_checked(log: &Log, remaining: &Result<Box<str>, Error>) {
+pub(crate) fn emit_checked(log: &Log, remaining: &Result<Script, Error>) {
     log.emit(match remaining {
         Ok(script) => ApplyChecked {
             remaining: script.clone(),
             error: None,
         },
         Err(error) => ApplyChecked {
-            remaining: "".into(),
+            remaining: Script::default(),
             error: Some(ErrorInfo::from(error)),
         },
     });
@@ -528,7 +533,7 @@ pub(crate) struct PlanRead {
 
 pub(crate) struct PlannedApply {
     cfg: DeviceCfg,
-    script: Box<str>,
+    script: Script,
     /// it changes a radio (`/interface/wireless`, `/interface/wifi`)
     restarts_radio: bool,
 }
@@ -990,7 +995,7 @@ impl AccessibleDevice {
     }
     /// What is left of the diff once the device is in line, or `settled` has passed: `None`
     /// while it isn't, or can't be reached.
-    pub(crate) async fn check_applied(&self, settled: Instant) -> Option<Result<Box<str>, Error>> {
+    pub(crate) async fn check_applied(&self, settled: Instant) -> Option<Result<Script, Error>> {
         match self.remaining().await {
             Ok(script) if script.is_empty() || Instant::now() >= settled => Some(Ok(script)),
             _ => None,
@@ -1179,12 +1184,12 @@ impl AccessibleDevice {
         )
     }
     /// The diff of a fresh look at the device.
-    pub(crate) async fn remaining_diff(&self) -> Result<Box<str>, Error> {
+    pub(crate) async fn remaining_diff(&self) -> Result<Script, Error> {
         self.remaining().await
     }
     /// The diff left, over a new connection, within [`CHECK_TIMEOUT`]: the apply checks
     /// every few seconds, and a device reached again only for a short while must be caught.
-    async fn remaining(&self) -> Result<Box<str>, Error> {
+    async fn remaining(&self) -> Result<Script, Error> {
         tokio::time::timeout(CHECK_TIMEOUT, async {
             let client = self.connect_again().await?;
             let mut cfg = DeviceCfg::fetch(&client, &self.device_config).await?;

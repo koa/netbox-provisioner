@@ -4,7 +4,7 @@
 use crate::{
     components::widgets::table::plain_head,
     graphql::authenticated::types::{
-        CfgDiff, DiffConcern, EntryChange, EntryChangeKind, TableChanges,
+        CfgDiff, DiffConcern, DiffValue, EntryChange, EntryChangeKind, TableChanges,
     },
     i18n::{diff, diff_view as t},
 };
@@ -151,7 +151,7 @@ fn in_words(entry: &EntryChange) -> Html {
                 .fields
                 .iter()
                 .find(|field| field.field == *name)
-                .and_then(|field| field.after.as_ref())
+                .and_then(|field| field.after.as_ref()?.shown())
                 .map(|value| format!("{name}={value}"))
         })
     });
@@ -201,9 +201,21 @@ pub fn summary_line(diff: &CfgDiff) -> Html {
     }
 }
 
-fn value(value: &Option<String>) -> Html {
+fn value(value: &Option<DiffValue>) -> Html {
     match value {
-        Some(value) => html!(<code>{value.clone()}</code>),
+        Some(DiffValue::ShownValue(shown)) if shown.secret => html! {
+            <>
+                <code>{shown.value.clone()}</code>
+                {" "}
+                <span class="pf-v6-u-text-color-subtle">{format!("({})", t::SECRET)}</span>
+            </>
+        },
+        Some(DiffValue::ShownValue(shown)) => html!(<code>{shown.value.clone()}</code>),
+        Some(_) => html! {
+            <span class="pf-v6-u-text-color-subtle" title={t::MASKED_HINT}>
+                <em>{t::MASKED}</em>
+            </span>
+        },
         None => html!({ t::NONE }),
     }
 }

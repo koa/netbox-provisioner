@@ -143,7 +143,10 @@ impl Watched for Fake {
             self.call(if back { "release" } else { "keep" });
         }
     }
-    async fn check(&self, _settled: Instant) -> Option<Result<Box<str>, Error>> {
+    async fn check(
+        &self,
+        _settled: Instant,
+    ) -> Option<Result<crate::device::ros::script::Script, Error>> {
         // a script not started leaves its device as it was
         (!self.lost).then(|| {
             Ok(if self.left || self.start_fails {
@@ -159,7 +162,7 @@ impl Watched for Fake {
         self.pending
             .map(|pending| PendingSeen { pending, at: seen })
     }
-    async fn last_look(&self) -> Result<Box<str>, Error> {
+    async fn last_look(&self) -> Result<crate::device::ros::script::Script, Error> {
         if self.lost {
             Err(Error::MissingCredentials)
         } else {
