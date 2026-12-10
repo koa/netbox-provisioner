@@ -12,6 +12,7 @@ use crate::{
         frame::{
             condition_head::ConditionHead,
             switch::{ResidentHead, SiteHead, Sites},
+            vpn_head::VpnHead,
         },
         network_map::tools::MapTools,
     },
@@ -81,6 +82,7 @@ impl Component for PageHead {
                     facts={html!(<span>{map::INTRO_ALL}</span>)}/>
             },
             AppRoute::Condition => html!(<ConditionHead/>),
+            AppRoute::Vpn => html!(<VpnHead/>),
             AppRoute::Rollout => html! {
                 <HeadCard title={t::ROLLOUT} facts={html!(<span>{rollout::INTRO}</span>)}/>
             },

@@ -22,6 +22,7 @@ use crate::{
         rollout::Rollout,
         site::{Devices, device::show::ShowDevice, map::SiteMap},
         sites::Sites,
+        vpn::VpnPage,
     },
     routes::{AppRoute, DeviceView, SiteView},
 };
@@ -200,6 +201,7 @@ fn content(route: AppRoute) -> Html {
         AppRoute::Sites => html! {<Sites/>},
         AppRoute::NetworkMap => html! {<AllSitesMap/>},
         AppRoute::Condition => html! {<ConditionPage/>},
+        AppRoute::Vpn => html! {<VpnPage/>},
         AppRoute::Rollout => html! {<Rollout/>},
         AppRoute::Residents => html! {<ResidentsPage support=true/>},
         AppRoute::Resident { id } => html! {<ResidentsPage support=true picked={Some(id)}/>},

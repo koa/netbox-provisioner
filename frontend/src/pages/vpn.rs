@@ -1,0 +1,314 @@
+//! Scope: The admins' page „VPNs“ (`/vpn`); nothing else.
+//!
+//! What VPNs and BGP sessions every router runs, as it reports them (`vpnInventory`, C22's
+//! inventory, `docs/vpn.md`): a card per router with a tunnel or a session, the routers without
+//! in one line, those not read with why. Read once on opening and on „Neu lesen“.
+use crate::{
+    components::device_link::DeviceLink,
+    components::widgets::table::plain_head,
+    error::{FrontendError, ServerProblem},
+    graphql::{
+        authenticated::{
+            types::DeviceRef,
+            vpn::{
+                BgpSessionSeen, DeviceVpn, TunnelKind, TunnelSeen, TunnelState, VpnInventory,
+                VpnOverview, Vpns, WireguardPeerSeen,
+            },
+        },
+        request,
+    },
+    i18n::vpn as t,
+    page_change::{self, Change, Watching},
+};
+use cynic::QueryBuilder;
+use patternfly_yew::prelude::{
+    Alert, AlertType, Card, CardBody, CardHeader, CardTitle, Color, ComposableTable, Label, List,
+    ListItem, ListType, Spinner, SpinnerSize, Stack, TableBody, TableData, TableGridMode,
+    TableMode, TableRow,
+};
+use yew::{
+    Component, Context, Html, html, html_nested, platform::spawn_local, virtual_dom::VChild,
+};
+
+pub struct VpnPage {
+    overview: Option<Result<VpnOverview, FrontendError>>,
+    /// „Neu lesen“ in the head (`page_change`)
+    _watching: Watching,
+}
+
+pub enum VpnMsg {
+    Load,
+    Loaded(Result<VpnOverview, FrontendError>),
+    Shared(Change),
+}
+
+impl Component for VpnPage {
+    type Message = VpnMsg;
+    type Properties = ();
+
+    fn create(ctx: &Context<Self>) -> Self {
+        ctx.link().send_message(VpnMsg::Load);
+        Self {
+            overview: None,
+            _watching: page_change::watch(ctx.link().callback(VpnMsg::Shared)),
+        }
+    }
+
+    fn update(&mut self, ctx: &Context<Self>, msg: Self::Message) -> bool {
+        match msg {
+            VpnMsg::Load => {
+                self.overview = None;
+                let scope = ctx.link().clone();
+                spawn_local(async move {
+                    let data = request(scope.clone(), Vpns::build(())).await;
+                    scope
+                        .send_message(VpnMsg::Loaded(data.map(|data| data.topology.vpn_inventory)));
+                });
+            }
+            VpnMsg::Loaded(overview) => self.overview = Some(overview),
+            VpnMsg::Shared(Change::ReloadVpn) => {
+                ctx.link().send_message(VpnMsg::Load);
+                return false;
+            }
+            VpnMsg::Shared(_) => return false,
+        }
+        true
+    }
+
+    fn view(&self, _ctx: &Context<Self>) -> Html {
+        let body = match &self.overview {
+            None => html!(<Spinner size={SpinnerSize::Lg} aria_label={t::LOADING}/>),
+            Some(Err(error)) => error.to_html(),
+            Some(Ok(overview)) => view_overview(overview),
+        };
+        html!(<Stack gutter=true>{body}</Stack>)
+    }
+}
+
+fn view_overview(overview: &VpnOverview) -> Html {
+    let with = overview
+        .devices
+        .iter()
+        .filter(|device| device.has_any())
+        .collect::<Vec<_>>();
+    let without = overview
+        .devices
+        .iter()
+        .filter(|device| device.inventory.is_some() && !device.has_any())
+        .collect::<Vec<_>>();
+    let unread = overview
+        .devices
+        .iter()
+        .filter(|device| device.error.is_some())
+        .collect::<Vec<_>>();
+    html! {
+        <>
+            if with.is_empty() {
+                <Alert inline=true r#type={AlertType::Info} title={t::NOTHING}/>
+            }
+            { for with.into_iter().map(view_device) }
+            if !unread.is_empty() {
+                <Card>
+                    <CardHeader><CardTitle>{t::UNREACHED}</CardTitle></CardHeader>
+                    <CardBody>
+                        <List r#type={ListType::Plain}>
+                            { for unread.into_iter().map(html_unread) }
+                        </List>
+                    </CardBody>
+                </Card>
+            }
+            if !without.is_empty() {
+                <Card>
+                    <CardHeader><CardTitle>{t::WITHOUT}</CardTitle></CardHeader>
+                    <CardBody>
+                        { for without.iter().enumerate().map(|(index, device)| html! {
+                            <>
+                                if index > 0 {{", "}}
+                                {device_link(&device.device)}
+                            </>
+                        }) }
+                    </CardBody>
+                </Card>
+            }
+        </>
+    }
+}
+
+fn html_unread(device: &DeviceVpn) -> VChild<ListItem> {
+    let why = device
+        .error
+        .as_ref()
+        .map(|error| ServerProblem::from(error).text())
+        .unwrap_or_default();
+    html_nested!(<ListItem>{device_link(&device.device)}{": "}{why}</ListItem>)
+}
+
+fn device_link(device: &DeviceRef) -> Html {
+    html! {
+        <DeviceLink
+            site={device.site.map(|site| site as u32)}
+            id={device.id as u32}
+            name={device.name.clone()}
+        />
+    }
+}
+
+fn view_device(device: &DeviceVpn) -> Html {
+    let Some(inventory) = &device.inventory else {
+        return Html::default();
+    };
+    html! {
+        <Card>
+            <CardHeader><CardTitle>{device_link(&device.device)}</CardTitle></CardHeader>
+            <CardBody>
+                <Stack gutter=true>
+                    {tunnels(inventory)}
+                    {sessions(inventory)}
+                </Stack>
+            </CardBody>
+        </Card>
+    }
+}
+
+fn kind(kind: TunnelKind) -> &'static str {
+    match kind {
+        TunnelKind::Wireguard => t::WIREGUARD,
+        TunnelKind::Gre => t::GRE,
+        TunnelKind::Gre6 => t::GRE6,
+        TunnelKind::Ipip => t::IPIP,
+        TunnelKind::Eoip => t::EOIP,
+        TunnelKind::OpenvpnClient => t::OPENVPN_CLIENT,
+        TunnelKind::OpenvpnServer => t::OPENVPN_SERVER,
+        TunnelKind::Ipsec => t::IPSEC,
+        TunnelKind::Other => t::UNKNOWN_KIND,
+    }
+}
+
+fn state_label(state: TunnelState) -> Html {
+    let (text, color) = match state {
+        TunnelState::Up => (t::UP, Color::Green),
+        TunnelState::Down => (t::DOWN, Color::Red),
+        TunnelState::Disabled | TunnelState::Other => (t::DISABLED, Color::Grey),
+    };
+    html!(<Label compact=true {color} label={text}/>)
+}
+
+fn or_dash(value: &Option<String>) -> String {
+    value.clone().unwrap_or_else(|| "–".into())
+}
+
+fn tunnels(inventory: &VpnInventory) -> Html {
+    if inventory.tunnels.is_empty() {
+        return Html::default();
+    }
+    html! {
+        <ComposableTable mode={TableMode::Compact} grid={TableGridMode::Medium}>
+            {plain_head(&[t::COL_KIND, t::COL_NAME, t::COL_STATE, t::COL_LOCAL, t::COL_REMOTE])}
+            <TableBody>{ for inventory.tunnels.iter().map(tunnel_row) }</TableBody>
+        </ComposableTable>
+    }
+}
+
+fn tunnel_row(tunnel: &TunnelSeen) -> Html {
+    html! {
+        <TableRow>
+            <TableData data_label={t::COL_KIND}>
+                {kind(tunnel.kind)}
+                if tunnel.ipsec && tunnel.kind != TunnelKind::Ipsec {
+                    {" "}<span class="pf-v6-u-text-color-subtle">{t::WITH_IPSEC}</span>
+                }
+            </TableData>
+            <TableData data_label={t::COL_NAME}>
+                <code>{tunnel.name.clone()}</code>
+                if let Some(comment) = &tunnel.comment {
+                    {" "}<span class="pf-v6-u-text-color-subtle">{comment.clone()}</span>
+                }
+            </TableData>
+            <TableData data_label={t::COL_STATE}>{state_label(tunnel.state)}</TableData>
+            <TableData data_label={t::COL_LOCAL}>{or_dash(&tunnel.local)}</TableData>
+            <TableData data_label={t::COL_REMOTE}>
+                if tunnel.peers.is_empty() {
+                    {or_dash(&tunnel.remote)}
+                } else {
+                    <List r#type={ListType::Plain}>
+                        { for tunnel.peers.iter().map(peer) }
+                    </List>
+                }
+            </TableData>
+        </TableRow>
+    }
+}
+
+/// A WireGuard peer: how it reaches the other end, where that was seen, its handshake.
+fn peer(peer: &WireguardPeerSeen) -> VChild<ListItem> {
+    let seconds = |nanos: u64| nanos / 1_000_000_000;
+    let mut parts = vec![match &peer.endpoint {
+        Some(endpoint) => t::endpoint(endpoint),
+        None => t::WAITS.to_string(),
+    }];
+    if let Some(current) = &peer.current_endpoint {
+        parts.push(t::seen_at(current));
+    }
+    parts.push(match peer.last_handshake {
+        Some(nanos) => t::handshake(&t::ago(seconds(nanos))),
+        None => t::NO_HANDSHAKE.to_string(),
+    });
+    if let Some(keepalive) = peer.persistent_keepalive {
+        parts.push(t::keepalive(seconds(keepalive)));
+    }
+    let state = match (peer.disabled, peer.up) {
+        (true, _) => TunnelState::Disabled,
+        (false, true) => TunnelState::Up,
+        (false, false) => TunnelState::Down,
+    };
+    html_nested! {
+        <ListItem>
+            {state_label(state)}{" "}
+            <strong>{t::peer(peer.name.as_deref())}</strong>
+            if let Some(comment) = &peer.comment {
+                {" "}<span class="pf-v6-u-text-color-subtle">{comment.clone()}</span>
+            }
+            {": "}{parts.join(", ")}
+        </ListItem>
+    }
+}
+
+fn sessions(inventory: &VpnInventory) -> Html {
+    if inventory.bgp_sessions.is_empty() {
+        return Html::default();
+    }
+    html! {
+        <ComposableTable mode={TableMode::Compact} grid={TableGridMode::Medium}>
+            {plain_head(&[t::COL_SESSION, t::COL_PEER, t::COL_STATE, t::COL_UPTIME, t::COL_PREFIXES])}
+            <TableBody>{ for inventory.bgp_sessions.iter().map(session_row) }</TableBody>
+        </ComposableTable>
+    }
+}
+
+fn session_row(session: &BgpSessionSeen) -> Html {
+    let peer = [
+        session.remote_address.clone(),
+        session.remote_as.map(|number| t::as_number(number.0)),
+    ]
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>()
+    .join(", ");
+    let (text, color) = match session.established {
+        true => (t::ESTABLISHED, Color::Green),
+        false => (t::NOT_ESTABLISHED, Color::Red),
+    };
+    html! {
+        <TableRow>
+            <TableData data_label={t::COL_SESSION}><code>{session.name.clone()}</code></TableData>
+            <TableData data_label={t::COL_PEER}>{peer}</TableData>
+            <TableData data_label={t::COL_STATE}>
+                <Label compact=true {color} label={text}/>
+            </TableData>
+            <TableData data_label={t::COL_UPTIME}>{or_dash(&session.uptime)}</TableData>
+            <TableData data_label={t::COL_PREFIXES}>
+                {session.prefix_count.map(|count| count.to_string()).unwrap_or_else(|| "–".into())}
+            </TableData>
+        </TableRow>
+    }
+}

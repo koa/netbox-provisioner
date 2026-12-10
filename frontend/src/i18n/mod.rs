@@ -9,7 +9,7 @@
 pub use ::i18n::{
     auto_rollout, batch, common, condition, device, diff_view, error, helper, helper_flow, job,
     journal, link_check, login, menu, network_map, open_steps, pages, resident, rollout,
-    saved_jobs, site_devices, site_diff,
+    saved_jobs, site_devices, site_diff, vpn,
 };
 
 /// What NetBox lacks or what doesn't fit together (`components::findings`). The objects come in

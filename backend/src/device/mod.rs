@@ -55,6 +55,7 @@ pub mod terminal;
 pub mod update;
 pub mod update_fallback;
 pub mod uplink;
+pub mod vpn;
 pub mod watchdog;
 pub mod wlan_seen;
 pub mod www_certificate;

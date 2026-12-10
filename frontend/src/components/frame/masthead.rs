@@ -52,6 +52,9 @@ pub fn AppMasthead() -> Html {
                                         <NavRouterItem<AppRoute> to={AppRoute::Condition}>
                                             {t::CONDITION}
                                         </NavRouterItem<AppRoute>>
+                                        <NavRouterItem<AppRoute> to={AppRoute::Vpn}>
+                                            {t::VPN}
+                                        </NavRouterItem<AppRoute>>
                                         <NavRouterItem<AppRoute> to={AppRoute::Rollout}>
                                             {t::ROLLOUT}
                                         </NavRouterItem<AppRoute>>

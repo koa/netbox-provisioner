@@ -5,7 +5,7 @@
 use yew::{Callback, Component, html::Scope};
 use yew_nested_router::{Target, prelude::RouterContext};
 
-/// `/sites`, `/network-map` (every site), `/condition` (what to check or maintain), `/rollout`
+/// `/sites`, `/network-map` (every site), `/condition` (what to check or maintain), `/vpn`, `/rollout`
 /// (updates across sites), `/residents` and `/resident/<owner>` (the admins' support view of a
 /// resident), `/site/<site>`
 /// (its devices), `/site/<site>/map`, `/site/<site>/device/<device>/show` and its other tabs
@@ -18,6 +18,8 @@ pub enum AppRoute {
     #[target(rename = "network-map")]
     NetworkMap,
     Condition,
+    /// what VPNs and BGP sessions the routers run (C22's inventory)
+    Vpn,
     Rollout,
     Residents,
     /// the support view of one resident (`/resident/<owner>`)

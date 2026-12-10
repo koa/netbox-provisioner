@@ -11,6 +11,8 @@ pub enum Change {
     Target(u32),
     /// „Neu lesen“ of the page „Zustand“
     ReloadCondition,
+    /// „Neu lesen“ of the page „VPNs“
+    ReloadVpn,
     /// a tool of the network map's head (`components::network_map::tools`)
     Map(MapTool),
 }

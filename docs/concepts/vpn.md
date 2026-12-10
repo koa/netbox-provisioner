@@ -13,6 +13,13 @@ und sie, wo möglich, auf ein schlankeres VPN wie WireGuard umstellen.
   (CCR2004, RB5009).
 - **NetBox** (Z59, 2026-11-25): das eigene VPN-Modell, ein Tunnel pro Paar von Enden, wie unter
   „In NetBox dokumentieren“.
+- **Gegenstelle ausserhalb NetBox** (Z60, 2026-12-10): Der Tunnel hat nur die eigene
+  Termination, die Gegenstelle steht in seiner Beschreibung; kein Gerät dafür in NetBox.
+- **BGP aus NetBox** (Z61, 2026-12-10), ohne Plugin abgeleitet wie `ospf` (Abschnitt „BGP aus
+  NetBox“). Das Plugin netbox-bgp ist laut seiner Tabelle nur bis NetBox 4.5 bestätigt und müsste
+  in die produktive NetBox.
+- **WireGuard erzeugen** (Z62, 2026-12-10): Interface und Peers aus NetBox, die Schlüssel
+  abgeleitet wie `ospf_auth`, NetBox hält keinen.
 
 ## Was bekannt ist
 
@@ -86,11 +93,10 @@ und sie, wo möglich, auf ein schlankeres VPN wie WireGuard umstellen.
 - **In NetBox die Leistung:** Der Internetanschluss eines Standorts als Circuit mit
   `commit_rate` (Lab geprüft: das Feld gibt es), daraus Hub-Wahl und Gewichtung; das Board steht
   schon am Gerät.
-- **Die Spokes hängen an DDNS:** Alle Tunnel zu den Hubs laufen über deren dynamische IPv4. Ob
-  RouterOS einen Namen als `endpoint-address` eines WireGuard-Peers neu auflöst, wenn sich die
-  Adresse dahinter ändert, ist nicht geprüft; das ist die wichtigste Frage des Entwurfs. Prüfen
-  lässt es sich auf CHRs mit einem statischen DNS-Eintrag, der umgestellt wird. Löst RouterOS
-  nicht neu auf, braucht es ein Skript, das den Peer nachführt (wie heute für GRE und IPsec).
+- **Die Spokes hängen an DDNS:** Alle Tunnel zu den Hubs laufen über deren dynamische IPv4.
+  RouterOS löst einen Namen als `endpoint-address` eines WireGuard-Peers neu auf, wenn die
+  Adresse dahinter nicht mehr antwortet (CHR 7.24.6, 2026-12-10: etwa 20 s nach dem Umstellen
+  des DNS-Eintrags, siehe [VPNs](../vpn.md#geprüft)); kein Skript nötig.
 - **WireGuard passt dazu besser als GRE und IPsec:** Wer aufbaut, braucht keine eigene feste
   Adresse; die Gegenseite lernt seine neue Adresse aus dem nächsten Paket. Der Aufbauende hält
   den Tunnel durch NAT mit `persistent-keepalive` offen. Das Skript, das heute die lokale Adresse
@@ -130,13 +136,10 @@ jeden und der CPU-Last daneben (`/tool profile`); das macht der Betreiber, nicht
 
 ### 1. Bestandsaufnahme (lesend)
 
-Eine Seite „VPNs“ im Provisioner, die von allen RouterOS-Geräten liest, was an Tunneln und BGP da
-ist: OpenVPN-Server und -Clients, IPsec-Peers und Policies, GRE, WireGuard-Interfaces und -Peers,
-BGP-Verbindungen mit ihrem Zustand. Daneben, was NetBox davon kennt. Das ist die Grundlage zum
-Dokumentieren und zeigt danach Abweichungen. Sie sieht nur Geräte, die in NetBox stehen und die
-der Provisioner erreicht; was dort fehlt, muss zuerst in NetBox. Jede Tabelle über einen mikrotik-model-Typ: BGP
-(`/routing/bgp/instance`, `connection`) ist modelliert, OpenVPN, IPsec, GRE und WireGuard
-noch nicht.
+Gebaut ist die Seite „VPNs“ mit dem, was die Geräte melden ([VPNs](../vpn.md)). Offen: daneben,
+was NetBox davon kennt (Tunnel und Terminations), und die Abweichungen zwischen beiden. Sie sieht
+nur Geräte, die in NetBox stehen und die der Provisioner erreicht; was dort fehlt, muss zuerst in
+NetBox.
 
 ### 2. In NetBox dokumentieren
 
@@ -195,6 +198,32 @@ wer aufbaut und das NAT offen hält).
 Neue Custom Fields damit nur eins: `endpoint` (Text) an der Tunnel-Termination. Die Gegenstelle
 in einem Netz ausserhalb NetBox: Z60.
 
+### BGP aus NetBox
+
+Abgeleitet wie `ospf` (Z61), kein Plugin, kein Modell für Sitzungen:
+
+- **ASN:** die NetBox-eigene ASN (IPAM, `ASN`) an der Site; der Router eines Standorts spricht
+  mit der ASN seiner Site. Private ASNs (64512–65534, 4200000000–4294967294) unter einem RIR
+  „privat“.
+- **Sitzung:** Ein Tunnel-Interface mit dem Tag `bgp` macht eine eBGP-Sitzung zum anderen Ende
+  des Tunnels, über die inneren Adressen. Hat der Tunnel nur eine Termination (Z60), nennt ein
+  Custom Field `bgp_remote_asn` an der Termination die ASN der Gegenstelle, die entfernte Adresse
+  ist die andere des inneren `/31`.
+- **Ankündigen:** die Prefixe der eigenen Site (Scope Site), zusammengefasst wo sie sich berühren;
+  ein Hub gibt dazu weiter, was er von den anderen gelernt hat.
+- **Annehmen:** von einem Ende in NetBox die Prefixe seiner Site (und an einem Hub, was dieser
+  weitergibt); von einer Gegenstelle ausserhalb, was die Termination erlaubt (Custom Field, zu
+  bestimmen). Nie einen Default, nie die eigenen Prefixe.
+- **Vorzug:** Der stärkere Hub (Circuit mit `commit_rate`, siehe oben) bekommt die höhere Local
+  Preference; zu bestimmen, wie das in NetBox steht.
+- **Neben OSPF:** OSPF bleibt innerhalb eines Standorts; der BGP-Router verteilt die gelernten
+  Routen in OSPF (`ospf_redistribute` tut das heute schon) und kündigt die Prefixe der Site aus
+  NetBox an, nicht aus OSPF.
+
+Offen darin: die Custom Fields einer Gegenstelle ausserhalb (ASN, angenommene Prefixe), wie der
+Vorzug eines Hubs in NetBox steht, und wie die heutigen drei BGP-Instanzen von
+router-faesigrund-keller auf eine ASN pro Site umziehen.
+
 ### 3. WireGuard erzeugen
 
 Erst wenn die Dokumentation steht, und Tunnel für Tunnel:
@@ -206,7 +235,7 @@ Erst wenn die Dokumentation steht, und Tunnel für Tunnel:
   Provisioner nicht konfiguriert, zeigt er den öffentlichen Schlüssel und die Peer-Angaben an.
 - **Umstellen:** WireGuard neben dem alten Tunnel aufbauen, BGP über beide, dann den alten
   abschalten; so fällt die Verbindung nie aus. Die alten Tunnel bleiben bis dahin von Hand.
-- BGP über den Tunnel je nach Z61: von Hand oder aus NetBox.
+- BGP über den Tunnel aus NetBox (Abschnitt „BGP aus NetBox“).
 
 ### Was damit wegfällt
 
@@ -215,9 +244,8 @@ Clients, die kein WireGuard können.
 
 ## Offen
 
-- Z60 bis Z62 in [todo.md](../todo.md#entscheidungen).
+- Die offenen Punkte unter „BGP aus NetBox“.
 - Welche Gegenstellen RouterOS sind, die der Provisioner erreicht, und welche nicht (Server,
   fremde Router).
-- Ob RouterOS den DDNS-Namen eines WireGuard-Peers neu auflöst (CHR-Test, siehe oben).
 - Ob NetBox `gre` mit einem IPsec-Profil annimmt, ob `gre6` `ipsec-secret` kann, und welche
   Proposals CCR2004 und RB5009 in Hardware rechnen.

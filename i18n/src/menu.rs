@@ -10,6 +10,7 @@ pub const ALL_SITES_MAP: &str = "Netzwerkkarte";
 pub const ROLLOUT: &str = "Updates";
 /// the admins' page of what to check or maintain
 pub const CONDITION: &str = "Zustand";
+pub const VPN: &str = "VPNs";
 /// the residents' view for support
 pub const RESIDENTS: &str = "Anwohner";
 pub const BRAND: &str = "Provisioner";

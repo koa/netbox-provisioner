@@ -48,6 +48,9 @@ pub mod network_map;
 /// The admins' page „Zustand“ (`pages::condition`).
 pub mod condition;
 
+/// The admins' page „VPNs“ (`pages::vpn`).
+pub mod vpn;
+
 /// The device page (`pages::site::device::show`).
 pub mod device;
 

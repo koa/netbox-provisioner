@@ -6,3 +6,4 @@ pub mod login_expired;
 pub mod masthead;
 pub mod page_head;
 pub mod switch;
+pub mod vpn_head;

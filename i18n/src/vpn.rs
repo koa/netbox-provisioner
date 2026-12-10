@@ -1,0 +1,81 @@
+//! Scope: The texts of the page „VPNs“ (C22's inventory); nothing else.
+
+pub const TITLE: &str = "VPNs";
+pub const INTRO: &str = "Was die Router an Tunneln und BGP-Sitzungen haben, wie sie es melden: WireGuard mit seinen Peers, GRE, GRE6, IPIP, EoIP, OpenVPN und IPsec. Liest beim Öffnen und mit „Neu lesen“ jedes RouterOS-Gerät; was es vor höchstens 30 s gemeldet hat, nimmt die Seite von dort. Ändert nichts; Schlüssel und Passwörter zeigt sie nie.";
+pub const RELOAD: &str = "Neu lesen";
+pub const LOADING: &str = "Lese die Router …";
+/// the head's label
+pub fn routers_with_vpn(count: usize) -> String {
+    match count {
+        0 => "Kein Router mit VPN".into(),
+        1 => "1 Router mit VPN".into(),
+        n => format!("{n} Router mit VPN"),
+    }
+}
+pub const NOTHING: &str = "Kein Router hat einen Tunnel oder eine BGP-Sitzung.";
+/// the routers without any, in one line
+pub const WITHOUT: &str = "Ohne VPN und BGP";
+pub const UNREACHED: &str = "Nicht gelesen";
+/// the tunnels' columns
+pub const TUNNELS: &str = "Tunnel";
+pub const COL_KIND: &str = "Art";
+pub const COL_NAME: &str = "Name";
+pub const COL_STATE: &str = "Zustand";
+pub const COL_LOCAL: &str = "Hier";
+pub const COL_REMOTE: &str = "Gegenstelle";
+/// the kinds
+pub const WIREGUARD: &str = "WireGuard";
+pub const GRE: &str = "GRE";
+pub const GRE6: &str = "GRE6";
+pub const IPIP: &str = "IPIP";
+pub const EOIP: &str = "EoIP";
+pub const OPENVPN_CLIENT: &str = "OpenVPN-Client";
+pub const OPENVPN_SERVER: &str = "OpenVPN-Server";
+pub const IPSEC: &str = "IPsec";
+pub const UNKNOWN_KIND: &str = "unbekannt";
+/// next to a GRE tunnel with `ipsec-secret`
+pub const WITH_IPSEC: &str = "mit IPsec";
+/// the states
+pub const UP: &str = "läuft";
+pub const DOWN: &str = "unten";
+pub const DISABLED: &str = "aus";
+/// a WireGuard peer
+pub fn peer(name: Option<&str>) -> String {
+    match name {
+        Some(name) => format!("Peer {name}"),
+        None => "Peer".into(),
+    }
+}
+pub const WAITS: &str = "wartet auf die Gegenseite";
+pub fn endpoint(endpoint: &str) -> String {
+    format!("baut auf zu {endpoint}")
+}
+pub fn seen_at(endpoint: &str) -> String {
+    format!("zuletzt von {endpoint}")
+}
+pub fn handshake(ago: &str) -> String {
+    format!("Handshake vor {ago}")
+}
+pub const NO_HANDSHAKE: &str = "noch kein Handshake";
+pub fn keepalive(seconds: u64) -> String {
+    format!("Keepalive {seconds} s")
+}
+/// the BGP sessions' columns
+pub const BGP: &str = "BGP-Sitzungen";
+pub const COL_SESSION: &str = "Sitzung";
+pub const COL_PEER: &str = "Gegenstelle";
+pub const COL_UPTIME: &str = "Seit";
+pub const COL_PREFIXES: &str = "Prefixe";
+pub fn as_number(number: u64) -> String {
+    format!("AS {number}")
+}
+pub const ESTABLISHED: &str = "verbunden";
+pub const NOT_ESTABLISHED: &str = "nicht verbunden";
+/// How long ago, from seconds: seconds, minutes, then as an uptime.
+pub fn ago(seconds: u64) -> String {
+    match seconds {
+        0..60 => format!("{seconds} s"),
+        60..3600 => format!("{} min", seconds / 60),
+        _ => crate::network_map::uptime(seconds),
+    }
+}

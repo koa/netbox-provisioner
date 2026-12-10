@@ -724,6 +724,18 @@ a boot in the last 24 h, a PoE port contradicting NetBox (`PoeMismatch`, every o
 lesen“, no poll: it reads every router, taking what the network map read up to 30 s before
 (`DEVICE_DATA_AGE`; the LSDB up to 5 s).
 
+The admins' page „VPNs“ (`/vpn`, `pages::vpn`, C22's inventory, `docs/vpn.md`) is
+`Query.topology.vpnInventory(siteId)` (`device::vpn`): every RouterOS device read at once,
+tables up to 30 s old, each with its tunnels (WireGuard and its peers, GRE, GRE6, IPIP, EoIP,
+the OpenVPN client and the server's bindings, IPsec peers of their own) and BGP sessions, read
+through mikrotik-model's read only tables; a table the device hasn't is empty
+(`collect_if_present`). A WireGuard peer is up with a handshake in the last 3 min
+(`HANDSHAKE_UP`), a GRE tunnel with `ipsec-secret` also needs the phase 2 of the peer RouterOS
+names after it. Its secrets are read with the tables, never shown. RouterOS resolves a WireGuard
+peer's `endpoint-address` name anew once the address behind it stops answering (two CHRs
+7.24.6), so a spoke follows a hub's DDNS name without a script. What NetBox has of the tunnels,
+BGP from NetBox and generating WireGuard are still to do (`docs/concepts/vpn.md`).
+
 ## Device access, setup and updates
 
 What is asked of devices and MikroTik goes through `facts` (`docs/device-state.md`):
