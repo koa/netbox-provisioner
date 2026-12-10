@@ -257,7 +257,11 @@ impl SwitchChips {
             b"CRS3", b"CRS4", b"CRS5", b"CRS8", b"CCR2116", b"CCR2216", b"RDS2216",
         ];
         let prefixed = |prefixes: &[&[u8]]| prefixes.iter().any(|prefix| model.starts_with(prefix));
-        Self(if prefixed(PRESTERA) {
+        Self(if prefixed(&[b"CRS354"]) {
+            // the 100M management port `ether49` is on a chip of its own (klr-sw-1, a
+            // CRS354-48G-4S+2Q+ on 7.24: `switch2`, `Atheros-8227`, with `ether49` only)
+            &[(Atheros8227, Ether(49..=49)), (Prestera, All)]
+        } else if prefixed(PRESTERA) {
             &[(Prestera, All)]
         } else if prefixed(&[b"CRS1", b"CRS2"]) {
             &[(Crs1xx, All)]

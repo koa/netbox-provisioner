@@ -2693,6 +2693,15 @@ fn ports_are_on_their_chip() {
         chip(b"RB2011UiAS-2HnD", PhysicalPortId::Sfp(1)),
         Some(SwitchChip::Qca8337)
     );
+    // a CRS354's management port is on the Atheros beside the Prestera (klr-sw-1)
+    assert_eq!(
+        chip(b"CRS354-48G-4S+2Q+", PhysicalPortId::Ethernet(49)),
+        Some(SwitchChip::Atheros8227)
+    );
+    assert_eq!(
+        chip(b"CRS354-48G-4S+2Q+", PhysicalPortId::Ethernet(48)),
+        Some(SwitchChip::Prestera)
+    );
     assert_eq!(chip(b"CRS109-8G-1S-2HnD", PhysicalPortId::Wlan(1)), None);
     assert_eq!(chip(b"SXT G-5HPacD r2", PhysicalPortId::Ethernet(1)), None);
 }

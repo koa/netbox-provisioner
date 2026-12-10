@@ -139,7 +139,7 @@ meldet keinen) oder eines, das die Tabelle nicht nennt, behält, was jedes Board
 | MT7621, MT7531, EN7523, RTL8367 | hEX, hEX S, RB4011 | ✓ | ✗ |
 | CRS1xx/2xx | CRS109, CRS125 | in den Switch-Tabellen | ✓ |
 | QCA8337, Atheros8327/8316 | hAP ac, hEX PoE, wAP ac, CCR1009-8G | ✗ | ✗ |
-| Atheros8227/7240 | hAP lite, hEX lite | ✗ | ✗ |
+| Atheros8227/7240 | hAP lite, hEX lite, der Management-Port `ether49` eines CRS354 | ✗ | ✗ |
 | IPQ-PPE, QCA8386, 98PX1012 | hAP ax², cAP ax, CCR2004-1G-12S+2XS | nichts in Hardware | |
 
 Was ein Chip nicht übernimmt, schaltet die Hardware für die ganze Bridge ab. Ausser CRS1xx/2xx
