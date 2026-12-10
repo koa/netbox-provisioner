@@ -47,6 +47,7 @@ async fn main() -> anyhow::Result<()> {
     let client = Session::new(connection);
     let mut cfg = DeviceCfg::fetch(&client, &device).await?;
     cfg.generate_for(&device)?;
-    println!("{}", cfg.script()?);
+    // the script as it would go to the device, its secrets with it
+    println!("{}", &*cfg.script()?);
     Ok(())
 }
