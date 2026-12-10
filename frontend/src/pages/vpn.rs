@@ -4,15 +4,15 @@
 //! inventory, `docs/vpn.md`): a card per router with a tunnel or a session, the routers without
 //! in one line, those not read with why. Read once on opening and on „Neu lesen“.
 use crate::{
-    components::device_link::DeviceLink,
     components::widgets::table::plain_head,
+    components::{device_link::DeviceLink, findings::netbox_link},
     error::{FrontendError, ServerProblem},
     graphql::{
         authenticated::{
             types::DeviceRef,
             vpn::{
-                BgpSessionSeen, DeviceVpn, TunnelKind, TunnelSeen, TunnelState, VpnInventory,
-                VpnOverview, Vpns, WireguardPeerSeen,
+                BgpSessionSeen, DeviceVpn, TunnelInNetbox, TunnelKind, TunnelSeen, TunnelState,
+                VpnInventory, VpnOverview, Vpns, WireguardPeerSeen,
             },
         },
         request,
@@ -31,14 +31,15 @@ use yew::{
 };
 
 pub struct VpnPage {
-    overview: Option<Result<VpnOverview, FrontendError>>,
+    /// the routers, with NetBox' web UI (ending in `/`)
+    overview: Option<Result<(VpnOverview, String), FrontendError>>,
     /// „Neu lesen“ in the head (`page_change`)
     _watching: Watching,
 }
 
 pub enum VpnMsg {
     Load,
-    Loaded(Result<VpnOverview, FrontendError>),
+    Loaded(Result<(VpnOverview, String), FrontendError>),
     Shared(Change),
 }
 
@@ -61,8 +62,9 @@ impl Component for VpnPage {
                 let scope = ctx.link().clone();
                 spawn_local(async move {
                     let data = request(scope.clone(), Vpns::build(())).await;
-                    scope
-                        .send_message(VpnMsg::Loaded(data.map(|data| data.topology.vpn_inventory)));
+                    scope.send_message(VpnMsg::Loaded(
+                        data.map(|data| (data.topology.vpn_inventory, data.topology.netbox_url)),
+                    ));
                 });
             }
             VpnMsg::Loaded(overview) => self.overview = Some(overview),
@@ -79,13 +81,13 @@ impl Component for VpnPage {
         let body = match &self.overview {
             None => html!(<Spinner size={SpinnerSize::Lg} aria_label={t::LOADING}/>),
             Some(Err(error)) => error.to_html(),
-            Some(Ok(overview)) => view_overview(overview),
+            Some(Ok((overview, netbox))) => view_overview(overview, netbox),
         };
         html!(<Stack gutter=true>{body}</Stack>)
     }
 }
 
-fn view_overview(overview: &VpnOverview) -> Html {
+fn view_overview(overview: &VpnOverview, netbox: &str) -> Html {
     let with = overview
         .devices
         .iter()
@@ -106,7 +108,7 @@ fn view_overview(overview: &VpnOverview) -> Html {
             if with.is_empty() {
                 <Alert inline=true r#type={AlertType::Info} title={t::NOTHING}/>
             }
-            { for with.into_iter().map(view_device) }
+            { for with.into_iter().map(|device| view_device(device, netbox)) }
             if !unread.is_empty() {
                 <Card>
                     <CardHeader><CardTitle>{t::UNREACHED}</CardTitle></CardHeader>
@@ -153,7 +155,7 @@ fn device_link(device: &DeviceRef) -> Html {
     }
 }
 
-fn view_device(device: &DeviceVpn) -> Html {
+fn view_device(device: &DeviceVpn, netbox: &str) -> Html {
     let Some(inventory) = &device.inventory else {
         return Html::default();
     };
@@ -162,7 +164,7 @@ fn view_device(device: &DeviceVpn) -> Html {
             <CardHeader><CardTitle>{device_link(&device.device)}</CardTitle></CardHeader>
             <CardBody>
                 <Stack gutter=true>
-                    {tunnels(inventory)}
+                    {tunnels(inventory, netbox)}
                     {sessions(inventory)}
                 </Stack>
             </CardBody>
@@ -197,19 +199,70 @@ fn or_dash(value: &Option<String>) -> String {
     value.clone().unwrap_or_else(|| "–".into())
 }
 
-fn tunnels(inventory: &VpnInventory) -> Html {
-    if inventory.tunnels.is_empty() {
+fn tunnels(inventory: &VpnInventory, netbox: &str) -> Html {
+    if inventory.tunnels.is_empty() && inventory.netbox_only.is_empty() {
         return Html::default();
     }
     html! {
         <ComposableTable mode={TableMode::Compact} grid={TableGridMode::Medium}>
-            {plain_head(&[t::COL_KIND, t::COL_NAME, t::COL_STATE, t::COL_LOCAL, t::COL_REMOTE])}
-            <TableBody>{ for inventory.tunnels.iter().map(tunnel_row) }</TableBody>
+            {plain_head(&[
+                t::COL_KIND,
+                t::COL_NAME,
+                t::COL_STATE,
+                t::COL_LOCAL,
+                t::COL_REMOTE,
+                t::COL_NETBOX,
+            ])}
+            <TableBody>
+                { for inventory.tunnels.iter().map(|tunnel| tunnel_row(tunnel, netbox)) }
+                { for inventory.netbox_only.iter().map(|end| netbox_only_row(end, netbox)) }
+            </TableBody>
         </ComposableTable>
     }
 }
 
-fn tunnel_row(tunnel: &TunnelSeen) -> Html {
+/// NetBox's tunnel, linked, with its kind, this end's role and the other end.
+fn in_netbox(end: &TunnelInNetbox, netbox: &str) -> Html {
+    let text = t::in_netbox(&end.name, &end.encapsulation, &end.role);
+    html! {
+        <>
+            {netbox_link(netbox, &format!("vpn/tunnels/{}/", end.id), &text)}
+            if let Some(other) = &end.other_end {
+                {" "}{t::other_end(other)}
+            }
+        </>
+    }
+}
+
+/// A tunnel NetBox has at the device, which the device hasn't.
+fn netbox_only_row(end: &TunnelInNetbox, netbox: &str) -> Html {
+    html! {
+        <TableRow>
+            <TableData data_label={t::COL_KIND}>{end.encapsulation.clone()}</TableData>
+            <TableData data_label={t::COL_NAME}><code>{end.interface.clone()}</code></TableData>
+            <TableData data_label={t::COL_STATE}>
+                <Label compact=true color={Color::Orange} label={t::NOT_ON_DEVICE}/>
+            </TableData>
+            <TableData data_label={t::COL_LOCAL}>{"–"}</TableData>
+            <TableData data_label={t::COL_REMOTE}>{"–"}</TableData>
+            <TableData data_label={t::COL_NETBOX}>{in_netbox(end, netbox)}</TableData>
+        </TableRow>
+    }
+}
+
+fn tunnel_row(tunnel: &TunnelSeen, netbox: &str) -> Html {
+    let in_netbox = match &tunnel.netbox {
+        Some(end) => html! {
+            <>
+                if tunnel.kind_differs {
+                    <Label compact=true color={Color::Red}
+                        label={t::kind_differs(&end.encapsulation)}/>{" "}
+                }
+                {in_netbox(end, netbox)}
+            </>
+        },
+        None => html!(<Label compact=true color={Color::Orange} label={t::NOT_IN_NETBOX}/>),
+    };
     html! {
         <TableRow>
             <TableData data_label={t::COL_KIND}>
@@ -235,6 +288,7 @@ fn tunnel_row(tunnel: &TunnelSeen) -> Html {
                     </List>
                 }
             </TableData>
+            <TableData data_label={t::COL_NETBOX}>{in_netbox}</TableData>
         </TableRow>
     }
 }

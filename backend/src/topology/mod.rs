@@ -147,6 +147,8 @@ pub struct Topology {
     /// the NetBox services with tag `forward`, `guest` or `protected` (`forwards`,
     /// `internal_firewall`)
     services: HashMap<ServiceId, ServiceData>,
+    /// NetBox's tunnels, the VPNs between the sites (C22, `docs/vpn.md`)
+    tunnels: HashMap<TunnelId, TunnelData>,
     /// NetBox's aggregates: the own address space
     aggregates: Box<[IpNet]>,
     /// the NetBox owners of devices, ports and VLANs, the residents (`ownership`)
@@ -178,6 +180,10 @@ impl Topology {
     pub fn aggregates(&self) -> &[IpNet] {
         &self.aggregates
     }
+    /// NetBox's tunnels (C22).
+    pub fn tunnels(&self) -> &HashMap<TunnelId, TunnelData> {
+        &self.tunnels
+    }
     /// What it holds differently from `other`, read at another time (or from another
     /// response): none if the same.
     fn changed_parts(&self, other: &Topology) -> Vec<&'static str> {
@@ -201,6 +207,7 @@ impl Topology {
             ip_ranges,
             ip_range_idx,
             services,
+            tunnels,
             aggregates,
             owners,
             locations,
@@ -234,6 +241,7 @@ impl Topology {
             ("ip_ranges", *ip_ranges == other.ip_ranges),
             ("ip_range_idx", *ip_range_idx == other.ip_range_idx),
             ("services", *services == other.services),
+            ("tunnels", *tunnels == other.tunnels),
             ("aggregates", *aggregates == other.aggregates),
             ("owners", *owners == other.owners),
             ("locations", *locations == other.locations),
@@ -545,6 +553,33 @@ pub struct ServiceData {
     pub addresses: Box<[IpAddressId]>,
     pub ports: Box<[ServicePort]>,
     pub tags: ServiceTags,
+}
+/// A NetBox tunnel (C22, `docs/vpn.md`): its kind and its ends.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TunnelData {
+    pub name: Box<str>,
+    /// NetBox's `status`: `active`, `planned`, `disabled`
+    pub status: Box<str>,
+    /// NetBox's `encapsulation`: `wireguard`, `gre`, `ipsec-tunnel`, `ipsec-transport`,
+    /// `ip-ip`, `openvpn`, `l2tp`, `pptp`
+    pub encapsulation: Box<str>,
+    /// NetBox's `tunnel_id`: a WireGuard hub's listen port
+    pub tunnel_id: Option<u32>,
+    /// the other end where it is outside NetBox (one termination only, Z60)
+    pub description: Box<str>,
+    pub ends: Box<[TunnelEnd]>,
+}
+/// A termination of a tunnel.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TunnelEnd {
+    /// the device's interface it ends at; none at a virtual machine's
+    pub interface: Option<InterfaceId>,
+    /// NetBox's `role`: `peer`, `hub`, `spoke`
+    pub role: Box<str>,
+    /// NetBox's `outside_ip`: the fixed address it is reached at
+    pub outside_ip: Option<IpAddressId>,
+    /// custom field `endpoint`: the name it is reached at, where its address is dynamic
+    pub endpoint: Option<Box<str>>,
 }
 /// What a service's tags open its ports to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -1078,6 +1113,13 @@ pub struct IpAddressId(pub u32);
 pub struct IpPrefixId(pub u32);
 #[derive(Debug, Copy, Clone, PartialEq, Ord, PartialOrd, Eq, Hash)]
 pub struct ServiceId(pub u32);
+#[derive(Debug, Copy, Clone, PartialEq, Ord, PartialOrd, Eq, Hash)]
+pub struct TunnelId(pub u32);
+impl From<u32> for TunnelId {
+    fn from(value: u32) -> Self {
+        TunnelId(value)
+    }
+}
 impl From<u32> for ServiceId {
     fn from(value: u32) -> Self {
         ServiceId(value)

@@ -36,6 +36,39 @@ pub struct FetchTopology {
     pub service_list: Vec<Service>,
     /// the own address space: what OSPF may announce outward (`auto_rollout::hold`)
     pub aggregate_list: Vec<Aggregate>,
+    /// the VPNs between the sites, each tunnel with its ends (C22, `docs/vpn.md`)
+    pub tunnel_list: Vec<Tunnel>,
+}
+
+#[derive(cynic::QueryFragment, Serialize, Debug, Clone)]
+#[cynic(graphql_type = "TunnelType", rename_all = "None")]
+pub struct Tunnel {
+    pub id: Id,
+    pub name: String,
+    pub status: String,
+    pub encapsulation: String,
+    pub tunnel_id: Option<i32>,
+    pub description: String,
+    pub terminations: Vec<TunnelTermination>,
+}
+
+#[derive(cynic::QueryFragment, Serialize, Debug, Clone)]
+#[cynic(graphql_type = "TunnelTerminationType", rename_all = "None")]
+pub struct TunnelTermination {
+    pub id: Id,
+    pub role: String,
+    /// `dcim.interface` for a device's interface
+    pub termination_type: Option<ContentType>,
+    pub termination_id: Option<i32>,
+    pub outside_ip: Option<IpAddressRef>,
+    pub custom_field_data: JSON,
+}
+
+#[derive(cynic::QueryFragment, Serialize, Debug, Clone)]
+#[cynic(graphql_type = "ContentTypeType", rename_all = "None")]
+pub struct ContentType {
+    pub app_label: String,
+    pub model: String,
 }
 
 #[derive(cynic::QueryFragment, Serialize, Debug, Clone)]

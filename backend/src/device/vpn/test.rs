@@ -225,3 +225,200 @@ fn bgp_sessions_and_no_secrets() {
     );
     assert!(!format!("{inventory:?}").contains("not shown"));
 }
+
+/// A hub and a spoke with a WireGuard tunnel in NetBox (the hub's end `wg-spoke`, the spoke's
+/// `wg-hub`), and at the hub a GRE tunnel to a network outside NetBox, one termination with
+/// the other end in its description.
+fn netbox() -> (crate::topology::TopologyHolder, crate::topology::DeviceId) {
+    use crate::topology::{
+        Device, Interface, InterfaceId, TunnelData, TunnelEnd, builder::TopologyBuilder,
+    };
+    let mut builder = TopologyBuilder::default();
+    let interface = |builder: &mut TopologyBuilder, device, name: &str| -> InterfaceId {
+        let id = builder.interfaces.next_id();
+        builder.interfaces.insert(
+            id,
+            Interface {
+                name: name.into(),
+                device,
+                ..Default::default()
+            },
+        );
+        id
+    };
+    let device = |builder: &mut TopologyBuilder, name: &str| {
+        let id = builder.devices.next_id();
+        builder.devices.insert(
+            id,
+            Device {
+                name: name.into(),
+                has_routeros: true,
+                ..Default::default()
+            },
+        );
+        id
+    };
+    let hub = device(&mut builder, "hub");
+    let spoke = device(&mut builder, "spoke");
+    let at_hub = interface(&mut builder, hub, "wg-spoke");
+    let at_spoke = interface(&mut builder, spoke, "wg-hub");
+    let gre = interface(&mut builder, hub, "gre-office");
+    let end = |interface, role: &str| TunnelEnd {
+        interface: Some(interface),
+        role: role.into(),
+        ..Default::default()
+    };
+    let id = builder.tunnels.next_id();
+    builder.tunnels.insert(
+        id,
+        TunnelData {
+            name: "hub – spoke".into(),
+            status: "active".into(),
+            encapsulation: "wireguard".into(),
+            ends: Box::new([end(at_hub, "hub"), end(at_spoke, "spoke")]),
+            ..Default::default()
+        },
+    );
+    let id = builder.tunnels.next_id();
+    builder.tunnels.insert(
+        id,
+        TunnelData {
+            name: "office".into(),
+            status: "active".into(),
+            encapsulation: "gre".into(),
+            description: "office router, not ours".into(),
+            ends: Box::new([end(gre, "peer")]),
+            ..Default::default()
+        },
+    );
+    (builder.into(), hub)
+}
+
+/// The hub's ends in NetBox, each with its other end: the spoke's interface, or the
+/// description of a tunnel to outside NetBox.
+#[tokio::test]
+async fn netbox_names_the_ends_at_the_device() {
+    let (topology, hub) = netbox();
+    let device = topology.devices_by_id(hub).await.unwrap();
+    let mut ends = netbox_ends(&device)
+        .into_iter()
+        .map(|end| {
+            (
+                end.interface.to_string(),
+                end.encapsulation.to_string(),
+                end.role.to_string(),
+                end.other_end.map(|other| other.to_string()),
+            )
+        })
+        .collect::<Vec<_>>();
+    ends.sort();
+    assert_eq!(
+        ends,
+        [
+            (
+                "gre-office".into(),
+                "gre".into(),
+                "peer".into(),
+                Some("office router, not ours".into())
+            ),
+            (
+                "wg-spoke".into(),
+                "wireguard".into(),
+                "hub".into(),
+                Some("spoke wg-hub".into())
+            ),
+        ]
+    );
+}
+
+/// A tunnel of the device with NetBox's of the same name beside it; one whose kind doesn't fit
+/// NetBox's encapsulation marked; one only NetBox has listed apart.
+#[test]
+fn the_device_beside_netbox() {
+    let netbox_end = |interface: &str, encapsulation: &str| TunnelInNetbox {
+        id: 1,
+        name: "t".into(),
+        encapsulation: encapsulation.into(),
+        status: "active".into(),
+        role: "peer".into(),
+        interface: interface.into(),
+        other_end: None,
+    };
+    let compared = compare(
+        inventory(&tables()),
+        &[
+            netbox_end("wg-spokes", "wireguard"),
+            netbox_end("gre6-hub", "wireguard"),
+            netbox_end("wg-missing", "wireguard"),
+        ],
+    );
+    let beside = compared
+        .tunnels
+        .iter()
+        .map(|tunnel| (&*tunnel.name, tunnel.netbox.is_some(), tunnel.kind_differs))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        beside,
+        [
+            ("wg-spokes", true, false),
+            ("gre6-hub", true, true),
+            ("ovpn-colab", false, false),
+            ("office", false, false),
+        ]
+    );
+    assert_eq!(
+        compared
+            .netbox_only
+            .iter()
+            .map(|end| &*end.interface)
+            .collect::<Vec<_>>(),
+        ["wg-missing"]
+    );
+    assert!(fits(TunnelKind::Ipsec, "ipsec-transport"));
+    assert!(fits(TunnelKind::Eoip, "gre"));
+    assert!(!fits(TunnelKind::Ipip, "gre"));
+}
+
+/// A tunnel in NetBox's answer reaches the topology: its termination at an interface of a
+/// device of the stored export, with the custom field `endpoint`.
+#[tokio::test]
+async fn netbox_answers_a_tunnel() {
+    use crate::topology::test::{example_response, topology_from};
+    let mut raw = example_response();
+    let device = raw["data"]["device_list"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|device| !device["interfaces"].as_array().unwrap().is_empty())
+        .unwrap()
+        .clone();
+    let interface = &device["interfaces"][0];
+    let interface_id: i64 = interface["id"].as_str().unwrap().parse().unwrap();
+    raw["data"]["tunnel_list"] = serde_json::json!([{
+        "id": "7",
+        "name": "to the office",
+        "status": "active",
+        "encapsulation": "wireguard",
+        "tunnel_id": null,
+        "description": "office router",
+        "terminations": [{
+            "id": "9",
+            "role": "hub",
+            "termination_type": {"app_label": "dcim", "model": "interface"},
+            "termination_id": interface_id,
+            "outside_ip": null,
+            "custom_field_data": {"endpoint": "hub.example.net"},
+        }],
+    }]);
+    let topology = topology_from(raw);
+    let tunnel = &topology.tunnels()[&crate::topology::TunnelId(7)];
+    assert_eq!(tunnel.ends[0].endpoint.as_deref(), Some("hub.example.net"));
+    let device_id = crate::topology::DeviceId(device["id"].as_str().unwrap().parse().unwrap());
+    let device = topology.get_device_by_id(&device_id).unwrap();
+    let ends = netbox_ends(&device);
+    assert_eq!(ends.len(), 1, "{ends:?}");
+    assert_eq!(ends[0].other_end.as_deref(), Some("office router"));
+    // what a device without tunnels reads: NetBox's tunnel only NetBox has
+    let read = of_device(&device, &VpnTables::default());
+    assert_eq!(read.netbox_only.len(), 1, "{read:?}");
+}

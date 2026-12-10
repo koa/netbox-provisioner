@@ -111,6 +111,9 @@ pub struct JSON {
     /// (`docs/auto-rollout.md`). On a device: `false` leaves it to the operator in
     /// such a site.
     pub auto_rollout: Option<bool>,
+    /// On a tunnel termination: the name the end is reached at (a DDNS name), where its
+    /// address is dynamic (`docs/vpn.md`); empty: it only reaches out itself.
+    pub endpoint: Option<Box<str>>,
 }
 
 /// On a device, custom field `map_position`: where an admin published it on the network map.

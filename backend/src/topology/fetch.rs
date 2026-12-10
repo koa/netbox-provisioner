@@ -12,9 +12,9 @@ use crate::{
         IpAddressId, IpPrefixData, IpPrefixId, IpRangeData, IpRangeId, LocationData, OwnerData,
         OwnerId, PhysicalPortId, PoeMode, PortType, PrefixFirewall, PrefixPool, Radio, RadioLink,
         RadioRole, RearPort, RearPortId, ServiceData, ServiceId, ServicePort, ServiceTags,
-        SiteData, SiteId, Topology, VlanData, VlanGroupData, VlanGroupId, VlanId, VxlanData,
-        VxlanId, WirelessLinkEnd, WlanAuth, WlanData, WlanGroupData, WlanGroupId, WlanId,
-        WlanOpenSettings, WlanWpaSettings,
+        SiteData, SiteId, Topology, TunnelData, TunnelEnd, TunnelId, VlanData, VlanGroupData,
+        VlanGroupId, VlanId, VxlanData, VxlanId, WirelessLinkEnd, WlanAuth, WlanData,
+        WlanGroupData, WlanGroupId, WlanId, WlanOpenSettings, WlanWpaSettings,
     },
 };
 use ipnet::IpNet;
@@ -95,12 +95,20 @@ pub(crate) fn build_topology_from(
         builder.add_ip_address(ip_address);
     }
     let services = services(data.service_list);
+    let tunnels = tunnels(data.tunnel_list);
     let aggregates = data
         .aggregate_list
         .iter()
         .filter_map(|aggregate| aggregate.prefix.parse::<IpNet>().ok())
         .collect();
-    builder.build(fetch_time, source, services, aggregates, management_proxy)
+    builder.build(
+        fetch_time,
+        source,
+        services,
+        tunnels,
+        aggregates,
+        management_proxy,
+    )
 }
 
 /// NetBox's locations by id, for a device's path of them.
@@ -818,6 +826,7 @@ impl Builder {
         fetch_time: Instant,
         source: super::Source,
         services: HashMap<ServiceId, ServiceData>,
+        tunnels: HashMap<TunnelId, TunnelData>,
         aggregates: Box<[IpNet]>,
         management_proxy: Option<Box<str>>,
     ) -> Topology {
@@ -890,6 +899,7 @@ impl Builder {
                 .map(|(id, ranges)| (id, ranges.into_boxed_slice()))
                 .collect(),
             services,
+            tunnels,
             aggregates,
             owners: self
                 .owners
@@ -910,6 +920,54 @@ impl Builder {
         }
         .with_findings()
     }
+}
+
+/// NetBox's tunnels with their ends; an end at a device's interface names it, one elsewhere (a
+/// virtual machine's) none.
+fn tunnels(tunnel_list: Vec<fetch_topology::Tunnel>) -> HashMap<TunnelId, TunnelData> {
+    tunnel_list
+        .into_iter()
+        .filter_map(|tunnel| {
+            let id = tunnel.id.inner().parse().map(TunnelId).ok()?;
+            let ends = tunnel
+                .terminations
+                .into_iter()
+                .map(|end| {
+                    let at_interface = end
+                        .termination_type
+                        .as_ref()
+                        .is_some_and(|kind| kind.app_label == "dcim" && kind.model == "interface");
+                    TunnelEnd {
+                        interface: end
+                            .termination_id
+                            .filter(|_| at_interface)
+                            .and_then(|id| u32::try_from(id).ok())
+                            .map(InterfaceId),
+                        role: end.role.into(),
+                        outside_ip: end
+                            .outside_ip
+                            .and_then(|ip| ip.id.inner().parse().ok())
+                            .map(IpAddressId),
+                        endpoint: end
+                            .custom_field_data
+                            .endpoint
+                            .filter(|endpoint| !endpoint.trim().is_empty()),
+                    }
+                })
+                .collect();
+            Some((
+                id,
+                TunnelData {
+                    name: tunnel.name.into(),
+                    status: tunnel.status.into(),
+                    encapsulation: tunnel.encapsulation.into(),
+                    tunnel_id: tunnel.tunnel_id.and_then(|id| u32::try_from(id).ok()),
+                    description: tunnel.description.into(),
+                    ends,
+                },
+            ))
+        })
+        .collect()
 }
 
 /// The NetBox services with tag `forward`, `guest` or `protected`: their addresses and ports,

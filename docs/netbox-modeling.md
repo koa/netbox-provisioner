@@ -705,6 +705,20 @@ gibt es zwei Varianten:
    (siehe [VXLAN](#vxlan)). Der AP bringt die Clients jedes WLANs in dessen VLAN.
 5. Das `country` der WLANs kommt aus der Region des Standorts des Controllers.
 
+## VPN-Tunnel
+
+NetBox' eigenes VPN-Modell (C22, [VPNs](vpn.md)): ein `Tunnel` pro Paar von Enden, mit
+`encapsulation` (`wireguard`, `gre`, `ipsec-tunnel`, …) und je einer Termination am
+Tunnel-Interface eines Geräts. Das Interface ist vom Typ `virtual` und heisst wie der Tunnel auf
+dem Gerät (`wg-hub`): Daran ordnet die Seite „VPNs“ NetBox und Gerät einander zu. Die Rolle der
+Termination: `peer` an beiden Enden, `hub` und `spoke` für Spokes, die zu einem Hub aufbauen.
+`outside_ip` ist die feste Adresse eines Endes, `endpoint` ([Custom Field](custom-fields.md))
+der Name eines Endes mit dynamischer Adresse. Liegt die Gegenstelle ausserhalb NetBox, hat der
+Tunnel nur die eigene Termination, die Gegenstelle steht in seiner Beschreibung (Z60).
+
+Heute nur gelesen und auf der Seite „VPNs“ neben dem Gerät gezeigt; erzeugt wird noch nichts
+(WireGuard und BGP: [Konzept](concepts/vpn.md)).
+
 ## Was nicht ausgewertet wird
 
 Diese Felder werden gelesen oder sind in NetBox vorhanden, beeinflussen die Config aber nicht. Es

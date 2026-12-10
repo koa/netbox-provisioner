@@ -136,10 +136,9 @@ jeden und der CPU-Last daneben (`/tool profile`); das macht der Betreiber, nicht
 
 ### 1. Bestandsaufnahme (lesend)
 
-Gebaut ist die Seite „VPNs“ mit dem, was die Geräte melden ([VPNs](../vpn.md)). Offen: daneben,
-was NetBox davon kennt (Tunnel und Terminations), und die Abweichungen zwischen beiden. Sie sieht
-nur Geräte, die in NetBox stehen und die der Provisioner erreicht; was dort fehlt, muss zuerst in
-NetBox.
+Gebaut ist die Seite „VPNs“ mit dem, was die Geräte melden, und daneben, was NetBox davon hat
+([VPNs](../vpn.md)). Sie sieht nur Geräte, die in NetBox stehen und die der Provisioner
+erreicht; was dort fehlt, muss zuerst in NetBox.
 
 ### 2. In NetBox dokumentieren
 

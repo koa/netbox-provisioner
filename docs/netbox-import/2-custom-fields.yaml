@@ -162,3 +162,13 @@ required: false
 search_weight: 0
 filter_logic: disabled
 weight: 100
+---
+name: endpoint
+label: Endpoint
+type: text
+object_types: vpn.tunneltermination
+description: The name a tunnel end is reached at where its address is dynamic (a DDNS name); empty - it only reaches out itself
+required: false
+search_weight: 1000
+filter_logic: loose
+weight: 100

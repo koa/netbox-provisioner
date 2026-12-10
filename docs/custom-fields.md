@@ -24,6 +24,7 @@ werden, beschreibt [netbox-modeling.md](netbox-modeling.md).
 | `dhcp_lease_time`      | Prefix             | Integer                         | Lease-Zeit des DHCP-Servers im Netz (s)     |
 | `guest_access`         | Prefix             | Multiple objects → Prefix       | Netze, die die Gäste erreichen              |
 | `protected_access`     | Prefix             | Multiple objects → Prefix       | Netze, die das geschützte Netz erreichen    |
+| `endpoint`             | Tunnel Termination | Text                            | Name, unter dem ein Tunnel-Ende erreichbar ist |
 | `rf_country`           | Wireless Link      | Text                            | Land einer Funkbrücke übersteuern           |
 | `rf_frequency_mode`    | Wireless Link      | Selection                       | Frequency Mode einer Funkbrücke übersteuern |
 | `provisioner_job`      | Journal Entry      | JSON                            | Stand eines Jobs, vom Provisioner geschrieben |
@@ -160,6 +161,14 @@ mit seinem IPv4- und seinem IPv6-Prefix (das Feld nennt Prefixe; ein fehlendes s
 Familie aus, für `guest_access` ebenso).
 Sonst kommen aus anderen internen Netzen nur Verbindungen zu den Services mit `protected` im
 Netz herein. Ohne das Tag wirkt das Feld nicht.
+
+### `endpoint` (Tunnel Termination, Text)
+
+Der Name, unter dem ein Ende eines Tunnels erreichbar ist, wo seine Adresse dynamisch ist (ein
+DDNS-Name, etwa von RouterOS' `/ip cloud`). NetBox' `outside_ip` nimmt nur eine feste Adresse.
+Leer: Das Ende baut nur selbst auf (ein Standort hinter CGNAT). RouterOS löst den Namen eines
+WireGuard-Peers neu auf, wenn die Adresse dahinter nicht mehr antwortet ([VPNs](vpn.md#geprüft)).
+Heute nur gelesen; erzeugt wird daraus noch nichts.
 
 ### `rf_country` (Wireless Link, Text)
 

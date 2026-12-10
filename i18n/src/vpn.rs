@@ -79,3 +79,18 @@ pub fn ago(seconds: u64) -> String {
         _ => crate::network_map::uptime(seconds),
     }
 }
+/// the column of what NetBox has of a tunnel
+pub const COL_NETBOX: &str = "NetBox";
+pub const NOT_IN_NETBOX: &str = "nicht in NetBox";
+/// a tunnel NetBox has at the device, which the device hasn't
+pub const NOT_ON_DEVICE: &str = "fehlt auf dem Gerät";
+pub fn kind_differs(encapsulation: &str) -> String {
+    format!("Art passt nicht: in NetBox {encapsulation}")
+}
+/// NetBox's tunnel: its name, encapsulation and this end's role
+pub fn in_netbox(name: &str, encapsulation: &str, role: &str) -> String {
+    format!("{name} ({encapsulation}, {role})")
+}
+pub fn other_end(other: &str) -> String {
+    format!("zu {other}")
+}

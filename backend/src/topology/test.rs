@@ -149,6 +149,9 @@ pub(crate) fn example_response() -> serde_json::Value {
         // and before the services were: none forwards a port
         data.entry("service_list")
             .or_insert_with(|| serde_json::json!([]));
+        // and before the tunnels were: no VPN in NetBox
+        data.entry("tunnel_list")
+            .or_insert_with(|| serde_json::json!([]));
     }
     // and before the locations were: a device's location without its id is none
     if let Some(data) = raw["data"].as_object_mut()

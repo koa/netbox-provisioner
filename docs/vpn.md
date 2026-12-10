@@ -37,6 +37,23 @@ Die Tabellen sind in mikrotik-model reine Lese-Tabellen (`interface/Wireguard.tx
 optional, geprüft an CHR 7.24.6 mit einem Tunnel jeder Art. Schlüssel, Passphrasen und
 Passwörter sind dort `secret`; die Seite liest sie mit der Tabelle, gibt sie aber nie heraus.
 
+## Daneben: was NetBox hat
+
+Zu jedem Gerät liest die Seite NetBox' Tunnel, deren Termination an einem Interface des Geräts
+liegt (`device::vpn::netbox_ends`, aus der Topologie: `tunnel_list` mit Terminations, ihrem
+Interface über `termination_type` `dcim.interface` und `termination_id`, `outside_ip` und dem
+Custom Field `endpoint`). Zugeordnet wird über den Namen: Der Tunnel auf dem Gerät heisst wie
+das NetBox-Interface der Termination ([NetBox-Modellierung](netbox-modeling.md#vpn-tunnel)).
+Die Spalte „NetBox“ nennt den Tunnel (verlinkt), seine Encapsulation, die Rolle dieses Endes
+und das andere Ende (Gerät und Interface, oder bei nur einer Termination die Beschreibung des
+Tunnels).
+
+- **nicht in NetBox**: ein Tunnel auf dem Gerät ohne Termination an einem Interface seines
+  Namens.
+- **Art passt nicht**: die Encapsulation passt nicht zur Art (`wireguard` zu WireGuard, `gre` zu
+  GRE, GRE6 und EoIP, `ip-ip` zu IPIP, `openvpn` zu OpenVPN, `ipsec-…` zu IPsec; `fits`).
+- **fehlt auf dem Gerät**: eine Termination am Gerät, zu der es keinen Tunnel dieses Namens hat.
+
 ## Geprüft
 
 - CHR 7.24.6: jede Art von Tunnel angelegt und gelesen; zwei CHRs mit WireGuard und eBGP

@@ -6,6 +6,10 @@
 //! GRE6, IPIP, EoIP, the OpenVPN client and the server's bindings, IPsec peers) and BGP
 //! sessions. A table a device hasn't counts as empty (`collect_if_present`). No secret leaves
 //! here: keys, passphrases and passwords are read with their tables but never shown.
+//!
+//! Beside each tunnel what NetBox has of it: the tunnel whose termination is the device's
+//! interface of the same name (`netbox_ends`), and whether its encapsulation fits the kind
+//! (`fits`); a termination at the device without such a tunnel on it is `netbox_only`.
 use crate::{
     Error,
     device::access::collect_if_present,
@@ -63,6 +67,27 @@ pub struct VpnInventory {
     pub tunnels: Box<[TunnelSeen]>,
     /// by name
     pub bgp_sessions: Box<[BgpSessionSeen]>,
+    /// the tunnels NetBox ends at an interface of the device that has no tunnel of that name,
+    /// by interface
+    pub netbox_only: Box<[TunnelInNetbox]>,
+}
+
+/// What NetBox has of a tunnel at one of the device's interfaces.
+#[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+pub struct TunnelInNetbox {
+    /// the tunnel's NetBox id
+    pub id: u32,
+    pub name: Box<str>,
+    /// `wireguard`, `gre`, `ipsec-tunnel`, …
+    pub encapsulation: Box<str>,
+    pub status: Box<str>,
+    /// this end's role: `peer`, `hub`, `spoke`
+    pub role: Box<str>,
+    /// the interface in NetBox, the tunnel's name on the device
+    pub interface: Box<str>,
+    /// the other end: device and interface, or the tunnel's description where it is outside
+    /// NetBox (one termination only)
+    pub other_end: Option<Box<str>>,
 }
 
 /// The kind of a tunnel.
@@ -109,6 +134,10 @@ pub struct TunnelSeen {
     pub ipsec: bool,
     /// a WireGuard interface's peers
     pub peers: Box<[WireguardPeerSeen]>,
+    /// NetBox's tunnel at the interface of this name, none where NetBox has none
+    pub netbox: Option<TunnelInNetbox>,
+    /// NetBox's encapsulation doesn't fit the kind (`wireguard` at a GRE tunnel)
+    pub kind_differs: bool,
 }
 
 /// A peer of a WireGuard interface.
@@ -198,7 +227,7 @@ async fn read_device(device: &DeviceAccess) -> DeviceVpn {
             return Err(Error::MissingCredentials);
         };
         let tables = VpnTables::read(&accessible.reader().at(Freshness::MaxAge(VPN_AGE))).await?;
-        Ok(inventory(&tables))
+        Ok(of_device(device, &tables))
     };
     let (inventory, error) = match read.await {
         Ok(inventory) => (Some(inventory), None),
@@ -209,6 +238,11 @@ async fn read_device(device: &DeviceAccess) -> DeviceVpn {
         inventory,
         error,
     }
+}
+
+/// What `device` runs, as its `tables` say, beside what NetBox has of it.
+pub fn of_device(device: &DeviceAccess, tables: &VpnTables) -> VpnInventory {
+    compare(inventory(tables), &netbox_ends(device))
 }
 
 fn text(value: &AsciiString) -> Box<str> {
@@ -269,6 +303,8 @@ pub fn inventory(tables: &VpnTables) -> VpnInventory {
             remote: None,
             ipsec: false,
             peers,
+            netbox: None,
+            kind_differs: false,
         });
     }
     macro_rules! point_to_point {
@@ -285,6 +321,8 @@ pub fn inventory(tables: &VpnTables) -> VpnInventory {
                     remote: given(&row.remote_address),
                     ipsec,
                     peers: Box::default(),
+                    netbox: None,
+                    kind_differs: false,
                     name,
                 });
             }
@@ -307,6 +345,8 @@ pub fn inventory(tables: &VpnTables) -> VpnInventory {
             }),
             ipsec: false,
             peers: Box::default(),
+            netbox: None,
+            kind_differs: false,
         });
     }
     for binding in &tables.ovpn_bindings {
@@ -319,6 +359,8 @@ pub fn inventory(tables: &VpnTables) -> VpnInventory {
             remote: given(&binding.user),
             ipsec: false,
             peers: Box::default(),
+            netbox: None,
+            kind_differs: false,
         });
     }
     for peer in tables
@@ -335,6 +377,8 @@ pub fn inventory(tables: &VpnTables) -> VpnInventory {
             remote: given(&peer.address),
             ipsec: true,
             peers: Box::default(),
+            netbox: None,
+            kind_differs: false,
             name,
         });
     }
@@ -356,7 +400,96 @@ pub fn inventory(tables: &VpnTables) -> VpnInventory {
     VpnInventory {
         tunnels: tunnels.into(),
         bgp_sessions: bgp_sessions.into(),
+        netbox_only: Box::default(),
     }
+}
+
+/// Whether NetBox's `encapsulation` fits a tunnel of `kind`.
+pub fn fits(kind: TunnelKind, encapsulation: &str) -> bool {
+    match kind {
+        TunnelKind::Wireguard => encapsulation == "wireguard",
+        // EoIP is GRE underneath; NetBox has no choice of its own for it
+        TunnelKind::Gre | TunnelKind::Gre6 | TunnelKind::Eoip => encapsulation == "gre",
+        TunnelKind::Ipip => encapsulation == "ip-ip",
+        TunnelKind::OpenvpnClient | TunnelKind::OpenvpnServer => encapsulation == "openvpn",
+        TunnelKind::Ipsec => encapsulation.starts_with("ipsec-"),
+    }
+}
+
+/// `inventory` with NetBox's tunnels at the device (`netbox`, [`netbox_ends`]) beside its own:
+/// matched by the interface's name; one NetBox has and the device hasn't is `netbox_only`.
+pub fn compare(mut inventory: VpnInventory, netbox: &[TunnelInNetbox]) -> VpnInventory {
+    let mut tunnels = inventory.tunnels.into_vec();
+    let mut netbox_only = Vec::new();
+    for end in netbox {
+        match tunnels
+            .iter_mut()
+            .find(|tunnel| tunnel.netbox.is_none() && *tunnel.name == *end.interface)
+        {
+            Some(tunnel) => {
+                tunnel.kind_differs = !fits(tunnel.kind, &end.encapsulation);
+                tunnel.netbox = Some(end.clone());
+            }
+            None => netbox_only.push(end.clone()),
+        }
+    }
+    netbox_only.sort_by_cached_key(|end| naturalize_interface(&end.interface));
+    inventory.tunnels = tunnels.into();
+    inventory.netbox_only = netbox_only.into();
+    inventory
+}
+
+/// NetBox's tunnels ending at an interface of `device`, with their other end.
+pub fn netbox_ends(device: &DeviceAccess) -> Vec<TunnelInNetbox> {
+    let topology = device.topology();
+    let interface_name = |id| topology.get_interface_by_id(id);
+    let mut ends = Vec::new();
+    for (id, tunnel) in topology.tunnels() {
+        for (index, end) in tunnel.ends.iter().enumerate() {
+            let Some(interface) = end.interface.and_then(interface_name) else {
+                continue;
+            };
+            if interface
+                .device()
+                .is_none_or(|owner| owner.id() != device.id())
+            {
+                continue;
+            }
+            let other_ends = tunnel
+                .ends
+                .iter()
+                .enumerate()
+                .filter(|(other, _)| *other != index)
+                .map(
+                    |(_, other)| match other.interface.and_then(interface_name) {
+                        Some(at) => format!(
+                            "{} {}",
+                            at.device()
+                                .map(|device| device.name().to_string())
+                                .unwrap_or_default(),
+                            at.name()
+                        ),
+                        None => other.role.to_string(),
+                    },
+                )
+                .collect::<Vec<_>>();
+            let other_end = if other_ends.is_empty() {
+                Some(tunnel.description.clone()).filter(|description| !description.is_empty())
+            } else {
+                Some(other_ends.join(", ").into())
+            };
+            ends.push(TunnelInNetbox {
+                id: id.0,
+                name: tunnel.name.clone(),
+                encapsulation: tunnel.encapsulation.clone(),
+                status: tunnel.status.clone(),
+                role: end.role.clone(),
+                interface: interface.name().into(),
+                other_end,
+            });
+        }
+    }
+    ends
 }
 
 fn peer_seen(peer: &InterfaceWireguardPeersState) -> WireguardPeerSeen {

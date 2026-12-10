@@ -3,8 +3,9 @@ use crate::topology::{
     Cable, CableId, CablePort, CircuitTermination, CircuitTerminationId, Device, DeviceId,
     FrontPort, FrontPortId, Interface, InterfaceId, IpAddressData, IpAddressId, IpPrefixData,
     IpPrefixId, IpRangeData, IpRangeId, OwnerData, OwnerId, RearPort, RearPortId, ServiceData,
-    ServiceId, SiteData, SiteId, Topology, TopologyHolder, VlanData, VlanGroupData, VlanGroupId,
-    VlanId, VxlanData, VxlanId, WlanData, WlanGroupData, WlanGroupId, WlanId,
+    ServiceId, SiteData, SiteId, Topology, TopologyHolder, TunnelData, TunnelId, VlanData,
+    VlanGroupData, VlanGroupId, VlanId, VxlanData, VxlanId, WlanData, WlanGroupData, WlanGroupId,
+    WlanId,
 };
 use std::{
     collections::HashMap,
@@ -34,6 +35,7 @@ pub struct TopologyBuilder {
     pub ip_prefixes: MapBuilder<IpPrefixId, IpPrefixData>,
     pub ip_ranges: MapBuilder<IpRangeId, IpRangeData>,
     pub services: MapBuilder<ServiceId, ServiceData>,
+    pub tunnels: MapBuilder<TunnelId, TunnelData>,
     /// the residents and what NetBox gives each (`Topology::owners`)
     pub owners: MapBuilder<OwnerId, OwnerData>,
     /// the management proxy's device (`Topology::management_proxy`)
@@ -277,6 +279,7 @@ impl TopologyBuilder {
                 .map(|(id, ranges)| (id, ranges.into_boxed_slice()))
                 .collect(),
             services: self.services.into(),
+            tunnels: self.tunnels.into(),
             aggregates: self.aggregates,
             owners: self.owners.into(),
             locations: Default::default(),

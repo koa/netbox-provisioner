@@ -15,6 +15,8 @@ pub struct Vpns {
 #[cynic(graphql_type = "TopologyHolder")]
 pub struct VpnTopology {
     pub vpn_inventory: VpnOverview,
+    /// NetBox' web UI, ending in `/`
+    pub netbox_url: String,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
@@ -43,7 +45,9 @@ impl DeviceVpn {
     /// Whether it has a tunnel or a BGP session.
     pub fn has_any(&self) -> bool {
         self.inventory.as_ref().is_some_and(|inventory| {
-            !inventory.tunnels.is_empty() || !inventory.bgp_sessions.is_empty()
+            !inventory.tunnels.is_empty()
+                || !inventory.bgp_sessions.is_empty()
+                || !inventory.netbox_only.is_empty()
         })
     }
 }
@@ -52,6 +56,19 @@ impl DeviceVpn {
 pub struct VpnInventory {
     pub tunnels: Vec<TunnelSeen>,
     pub bgp_sessions: Vec<BgpSessionSeen>,
+    pub netbox_only: Vec<TunnelInNetbox>,
+}
+
+/// What NetBox has of a tunnel at the device.
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct TunnelInNetbox {
+    pub id: i32,
+    pub name: String,
+    pub encapsulation: String,
+    pub status: String,
+    pub role: String,
+    pub interface: String,
+    pub other_end: Option<String>,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
@@ -64,6 +81,8 @@ pub struct TunnelSeen {
     pub remote: Option<String>,
     pub ipsec: bool,
     pub peers: Vec<WireguardPeerSeen>,
+    pub netbox: Option<TunnelInNetbox>,
+    pub kind_differs: bool,
 }
 
 #[derive(cynic::Enum, Clone, Copy, Debug, PartialEq, Eq)]

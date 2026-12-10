@@ -733,8 +733,12 @@ through mikrotik-model's read only tables; a table the device hasn't is empty
 (`HANDSHAKE_UP`), a GRE tunnel with `ipsec-secret` also needs the phase 2 of the peer RouterOS
 names after it. Its secrets are read with the tables, never shown. RouterOS resolves a WireGuard
 peer's `endpoint-address` name anew once the address behind it stops answering (two CHRs
-7.24.6), so a spoke follows a hub's DDNS name without a script. What NetBox has of the tunnels,
-BGP from NetBox and generating WireGuard are still to do (`docs/concepts/vpn.md`).
+7.24.6), so a spoke follows a hub's DDNS name without a script. Beside each tunnel NetBox's
+(`netbox_ends`: `Topology::tunnels` from `tunnel_list`, a termination at a device's interface by
+`termination_type` `dcim.interface`, the custom field `endpoint`), matched by the interface's
+name (`compare`), with `kind_differs` (`fits`) and `netbox_only`; an older export lacks
+`tunnel_list` (`topology::test::example_response`). BGP from NetBox and generating WireGuard
+are still to do (`docs/concepts/vpn.md`).
 
 ## Device access, setup and updates
 
