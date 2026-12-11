@@ -156,7 +156,11 @@ aus. Wie es in NetBox steht: [NetBox-Modellierung](netbox-modeling.md#bgp).
   Diff ist leer (RouterOS meldet an der Verbindung `as` und `vrf` der Instanz mit, die Regeln
   so, wie sie geschrieben sind). Seit 2026-12-11 mit IPv4 und IPv6 am Kabel und im Tunnel, beide
   Enden mit ihrer IPv6 als `outside_ip`: Der Tunnel läuft über IPv6, beide Sitzungen kommen
-  hoch, jeder lernt Loopback und IPv6-Adresse des anderen, Ping über beide Familien. Lab (2026-12-11): lab-hex (Site „Lab“, 65501, `vpn_hub` 10)
+  hoch, jeder lernt Loopback und IPv6-Adresse des anderen, Ping über beide Familien. Lab
+  (2026-12-11): `wg-test` mit `fd97::/127` innen und den IPv6-Loopbacks von lab-hex und
+  lab-crs226 als `outside_ip`, gemeinsam angewendet: Der Peer baut zur IPv6 der Gegenseite auf,
+  Handshake, `wg-test` und `wg-test-v6` verbunden, jedes Ende lernt die Test-Adressen des
+  anderen in beiden Familien, Ping hin und zurück, der zweite Diff leer. Lab (2026-12-11): lab-hex (Site „Lab“, 65501, `vpn_hub` 10)
   und lab-crs226 (Site „Lab Aussen“, 65502) über `wg-test` mit der Gruppe `lab-test`, gemeinsam
   angewendet: Sitzung verbunden, jedes Ende mit der Test-Adresse des anderen über BGP. Danach
   die ASN von „Lab Aussen“ auf 65503 und nur lab-crs226 angewendet: Das Skript lief durch, die
