@@ -1,11 +1,13 @@
 //! Scope: CHR test of BGP over a tunnel from NetBox (`device::ros::bgp`); not the tunnel
 //! itself (`wireguard.rs`).
 //!
-//! A hub and a spoke on a cable, each at a site with its ASN, a WireGuard tunnel between them
-//! carrying the BGP group `intern`. Each loopback lies in a prefix of the group, the spoke has
-//! a network beside it that is no group's. After each applied its own config the session is
-//! up, each learns the other's loopback, the network outside the group doesn't cross, and a
-//! second diff is empty.
+//! A hub and a spoke on a cable with IPv4 and IPv6, each at a site with its ASN, a WireGuard
+//! tunnel between them carrying the BGP group `intern`. Both ends have their IPv6 on the cable
+//! as `outside_ip`: the tunnel runs over IPv6 and carries IPv4 and IPv6 inside, a BGP session
+//! for each. Each loopback and an IPv6 address beside it lie in prefixes of the group, the
+//! spoke has a network of each family that is no group's. After each applied its own config
+//! both sessions are up, each learns the other's addresses of both families, the networks
+//! outside the group don't cross, and a second diff is empty.
 
 use crate::chr_network::default_route::apply_generated;
 use crate::chr_network::node::answers_ping;
@@ -20,7 +22,7 @@ use backend::topology::{
 };
 use ipnet::IpNet;
 use mikrotik_model::hwconfig::DeviceType;
-use mikrotik_model::model::IpRoute;
+use mikrotik_model::model::{IpRoute, Ipv6Route};
 use mikrotik_model::resource::collect_resource;
 use std::collections::HashMap;
 use std::path::Path;
@@ -57,7 +59,7 @@ async fn diff(node: &backend::device::access::Session, device: &DeviceAccess) ->
         .collect()
 }
 
-/// The routes `node` learned over BGP, by destination.
+/// The routes `node` learned over BGP, IPv4 and IPv6, by destination.
 async fn bgp_routes(node: &backend::device::access::Session) -> Vec<String> {
     let mut routes = collect_resource::<IpRoute>(node)
         .await
@@ -66,6 +68,14 @@ async fn bgp_routes(node: &backend::device::access::Session) -> Vec<String> {
         .filter(|route| route.status.bgp == Some(true))
         .map(|route| route.cfg.dst_address.to_string())
         .collect::<Vec<_>>();
+    routes.extend(
+        collect_resource::<Ipv6Route>(node)
+            .await
+            .expect("routes")
+            .iter()
+            .filter(|route| route.status.bgp == Some(true))
+            .map(|route| route.cfg.dst_address.to_string()),
+    );
     routes.sort();
     routes
 }
@@ -116,24 +126,26 @@ async fn bgp_from_netbox_carries_the_groups_prefixes() {
     };
     let mut ends = Vec::new();
     let mut devices = Vec::new();
-    for (name, asn, hub, loopback, cable_ip, tunnel_ip, site_net) in [
+    for (name, asn, hub, loopback, home6, cable_ips, tunnel_ips, site_nets) in [
         (
             "hub",
             65001,
             Some(10),
             "10.1.0.1/32",
-            "192.168.72.0/31",
-            "10.255.98.0/31",
-            "10.1.0.0/16",
+            "fd00:1::1/128",
+            ["192.168.72.0/31", "fd00:72::/127"],
+            ["10.255.98.0/31", "fd00:98::/127"],
+            ["10.1.0.0/16", "fd00:1::/48"],
         ),
         (
             "spoke",
             65003,
             None,
             "10.3.0.1/32",
-            "192.168.72.1/31",
-            "10.255.98.1/31",
-            "10.3.0.0/16",
+            "fd00:3::1/128",
+            ["192.168.72.1/31", "fd00:72::1/127"],
+            ["10.255.98.1/31", "fd00:98::1/127"],
+            ["10.3.0.0/16", "fd00:3::/48"],
         ),
     ] {
         let site = builder.sites.next_id();
@@ -160,23 +172,40 @@ async fn bgp_from_netbox_carries_the_groups_prefixes() {
                 asn: Some(asn),
             },
         );
-        prefix(&mut builder, site_net, site, &["intern"]);
+        for net in site_nets {
+            prefix(&mut builder, net, site, &["intern"]);
+        }
+        let home = address(&mut builder, home6);
+        let id = builder.interfaces.next_id();
+        builder.interfaces.insert(
+            id,
+            Interface {
+                name: "home6".into(),
+                device,
+                ips: Box::new([home]),
+                ..Default::default()
+            },
+        );
         if name == "spoke" {
-            // a network of the site in no group: it stays at home
+            // networks of the site in no group: they stay at home
             prefix(&mut builder, "10.9.0.0/16", site, &[]);
-            let spare = address(&mut builder, "10.9.0.1/32");
+            prefix(&mut builder, "fd00:9::/48", site, &[]);
+            let spare = [
+                address(&mut builder, "10.9.0.1/32"),
+                address(&mut builder, "fd00:9::1/128"),
+            ];
             let id = builder.interfaces.next_id();
             builder.interfaces.insert(
                 id,
                 Interface {
                     name: "spare".into(),
                     device,
-                    ips: Box::new([spare]),
+                    ips: Box::new(spare),
                     ..Default::default()
                 },
             );
         }
-        let on_cable = address(&mut builder, cable_ip);
+        let on_cable = cable_ips.map(|ip| address(&mut builder, ip));
         let port = builder.interfaces.next_id();
         builder.interfaces.insert(
             port,
@@ -184,22 +213,23 @@ async fn bgp_from_netbox_carries_the_groups_prefixes() {
                 name: "ether2".into(),
                 device,
                 external: Some(PhysicalPortId::Ethernet(2)),
-                ips: Box::new([on_cable]),
+                ips: Box::new(on_cable),
                 ..Default::default()
             },
         );
-        let in_tunnel = address(&mut builder, tunnel_ip);
+        let in_tunnel = tunnel_ips.map(|ip| address(&mut builder, ip));
         let tunnel = builder.interfaces.next_id();
         builder.interfaces.insert(
             tunnel,
             Interface {
                 name: format!("wg-{}", if name == "hub" { "spoke" } else { "hub" }).into(),
                 device,
-                ips: Box::new([in_tunnel]),
+                ips: Box::new(in_tunnel),
                 ..Default::default()
             },
         );
-        ends.push((tunnel, port, on_cable, name));
+        // reached over IPv6: both ends have it
+        ends.push((tunnel, port, on_cable[1], name));
         devices.push(device);
     }
     let cable = builder.cables.next_id();
@@ -224,7 +254,7 @@ async fn bgp_from_netbox_carries_the_groups_prefixes() {
                 .map(|(interface, _, on_cable, role)| TunnelEnd {
                     interface: Some(*interface),
                     role: (*role).into(),
-                    outside_ip: (*role == "hub").then_some(*on_cable),
+                    outside_ip: Some(*on_cable),
                     endpoint: None,
                     bgp_remote_asn: None,
                 })
@@ -267,7 +297,9 @@ async fn bgp_from_netbox_carries_the_groups_prefixes() {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(120);
     loop {
         let (at_hub, at_spoke) = (bgp_routes(&hub).await, bgp_routes(&spoke).await);
-        if at_hub == ["10.3.0.1/32"] && at_spoke == ["10.1.0.1/32"] {
+        if at_hub == ["10.3.0.1/32", "fd00:3::1/128"]
+            && at_spoke == ["10.1.0.1/32", "fd00:1::1/128"]
+        {
             break;
         }
         assert!(
@@ -277,6 +309,7 @@ async fn bgp_from_netbox_carries_the_groups_prefixes() {
         tokio::time::sleep(Duration::from_secs(3)).await;
     }
     assert!(answers_ping(&hub, "10.3.0.1".parse().unwrap(), 2).await);
+    assert!(answers_ping(&hub, "fd00:3::1".parse().unwrap(), 2).await);
     for (device, node) in devices.iter().zip([&hub, &spoke]) {
         let access = holder.devices_by_id(*device).await.unwrap();
         let left = diff(node, &access).await;

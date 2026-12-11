@@ -741,8 +741,9 @@ name (`compare`), with `kind_differs` (`fits`) and `netbox_only`; an older expor
 `planned`) is generated (`device::ros::wireguard`, `WireguardData`, read where the table is,
 RouterOS 7): its interface is one of its own in `L2Setup::tunnels`, never a bridge, named as in
 NetBox, `listen-port` its `tunnel_id` (`WIREGUARD_WITHOUT_PORT` without), a peer with the other
-termination's public key, `0.0.0.0/0,::/0`, its `outside_ip` or `endpoint` with the port, a
-keepalive at a `spoke` (`endpoint-port=0` without endpoint, as RouterOS reports it). Keys are
+termination's public key, `0.0.0.0/0,::/0`, where it is reached with the port
+(`wireguard::endpoint`: its IPv6 where both ends have an IPv6 `outside_ip`, else its IPv4
+`outside_ip` or `endpoint`, else its IPv6), a keepalive at a `spoke` (`endpoint-port=0` without endpoint, as RouterOS reports it). Keys are
 `HMAC-SHA256(wireguard_secret, "wireguard <tunnel> <interface>")`, clamped, the public one by
 curve25519-dalek; without the setting such a device fails (`NO_WIREGUARD_SECRET`;
 `generate_for` takes it from `CONFIG`, tests `set_wireguard_secret`). Entries commented
@@ -753,14 +754,15 @@ their peers, as do the peers of a tunnel with one termination; CHR test
 field `vpn_hub` (`WireguardEnd::connects_out`: the weaker hub, none below any; NetBox's `spoke`
 only between equals).
 A tunnel with BGP groups (custom field `bgp_groups`, a choice set, on prefix and tunnel) gets a
-session per end (`device::ros::bgp`, `BgpData`: instance `netbox` with the site's NetBox ASN,
-`SiteData.asn`, from `asns` of the site; a connection named as the tunnel interface, over the
-IPv4 both ends have in one network, or with one termination the other host of the `/31` and its
-`bgp_remote_asn`; RouterOS reports the instance's `as` and `vrf` at the connection too, so the
+session per end and family (`device::ros::bgp`, `BgpData`: instance `netbox` with the site's
+NetBox ASN, `SiteData.asn`, from `asns` of the site; a connection named as the tunnel interface
+over the IPv4 both ends have in one network, `<if>-v6` with `afi=ipv6` over their IPv6, not
+link-local, each with its own chains and its family's prefixes, or with one termination the
+other host of the `/31` or `/127` and its `bgp_remote_asn`; RouterOS reports the instance's `as` and `vrf` at the connection too, so the
 target sets them). A prefix is in the groups it or a prefix holding it has
 (`Topology::bgp_prefixes`); chains `bgp-out-<if>` (the own site's prefixes of the groups, at a
 hub, `vpn_hub`, every one of them) and `bgp-in-<if>` (never the own site's, the groups' with
-`set bgp-local-pref 100 + vpn_hub` from a hub), each rule `dst-len` up to 32; out by
+`set bgp-local-pref 100 + vpn_hub` from a hub), each rule `dst-len` up to 32 or 128; out by
 `output.redistribute` connected, static, OSPF, BGP. Only the instance `netbox`, connections
 commented `netbox-provisioner: tunnel <id>` and owned rules are the provisioner's. A filter rule
 provides its chain, and an address in an `IpOrInterface` field refers to no interface

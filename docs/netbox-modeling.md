@@ -713,7 +713,10 @@ Tunnel-Interface eines Geräts. Das Interface ist vom Typ `virtual` und heisst w
 dem Gerät (`wg-hub`): Daran ordnet die Seite „VPNs“ NetBox und Gerät einander zu. Die Rolle der
 Termination: `peer` an beiden Enden, `hub` und `spoke` für Spokes, die zu einem Hub aufbauen.
 `outside_ip` ist die feste Adresse eines Endes, `endpoint` ([Custom Field](custom-fields.md))
-der Name eines Endes mit dynamischer Adresse. Liegt die Gegenstelle ausserhalb NetBox, hat der
+der Name eines Endes mit dynamischer Adresse. Haben beide Enden eine IPv6 als `outside_ip`,
+läuft ein WireGuard-Tunnel über IPv6, sonst über IPv4 (die IPv4-`outside_ip` oder der
+`endpoint`); ein Ende mit statischem IPv6 und dynamischer IPv4 hat also die IPv6 als
+`outside_ip` und den DDNS-Namen als `endpoint`. Innen trägt der Tunnel beide Familien. Liegt die Gegenstelle ausserhalb NetBox, hat der
 Tunnel nur die eigene Termination, die Gegenstelle steht in seiner Beschreibung (Z60).
 
 Ein Tunnel mit `encapsulation` `wireguard` wird erzeugt ([VPNs](vpn.md#wireguard-aus-netbox)),
@@ -736,9 +739,10 @@ BGP über einen Tunnel ([VPNs](vpn.md#bgp-aus-netbox)) braucht:
 - **Gruppen an den Prefixen**: `bgp_groups` an den Prefixen, die über BGP gehen (ein Prefix nimmt
   seine Kinder mit), mit der Site als Scope, wo sie einer gehören: Die eigene Site kündigt ihre
   an und nimmt sie nie herein.
-- **Adressen am Tunnel-Interface**: die beiden Enden je eine IPv4 im selben Netz (ein `/31`).
-  Bei nur einer Termination die Gegenstelle als andere Adresse des Netzes und ihre ASN im
-  Custom Field `bgp_remote_asn` der Termination.
+- **Adressen am Tunnel-Interface**: die beiden Enden je eine IPv4 im selben Netz (ein `/31`),
+  für IPv6 je eine im selben Netz (ein `/127`; Link-Local zählt nicht): pro Familie eine Sitzung
+  durch denselben Tunnel. Bei nur einer Termination die Gegenstelle als andere Adresse des
+  Netzes und ihre ASN im Custom Field `bgp_remote_asn` der Termination.
 - **Hubs**: Custom Field `vpn_hub` am Gerät, je höher, desto bevorzugter; nur ein Hub gibt
   weiter, was er gelernt hat.
 

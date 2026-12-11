@@ -311,3 +311,36 @@ fn the_weaker_hub_connects_out() {
     assert!(end("spoke", None, None).connects_out());
     assert!(!end("peer", None, None).connects_out());
 }
+
+/// Over IPv6 where both ends have one as `outside_ip`, else over IPv4: the other's IPv4, its
+/// name, and its IPv6 only where it has nothing else.
+#[test]
+fn ipv6_where_both_ends_have_it() {
+    use super::endpoint;
+    let v6 = |ip: &str| Some(std::net::IpAddr::V6(ip.parse().unwrap()));
+    let v4 = |ip: &str| Some(std::net::IpAddr::V4(ip.parse().unwrap()));
+    let name = Some("hub.example.net");
+    let at = |own, other, name| endpoint(own, other, name).map(String::from);
+    assert_eq!(
+        at(v6("2001:db8::1"), v6("2001:db8:1::1"), name),
+        Some("2001:db8:1::1".into())
+    );
+    assert_eq!(
+        at(None, v6("2001:db8:1::1"), name),
+        Some("hub.example.net".into())
+    );
+    assert_eq!(
+        at(v4("192.0.2.1"), v6("2001:db8:1::1"), name),
+        Some("hub.example.net".into())
+    );
+    assert_eq!(
+        at(None, v6("2001:db8:1::1"), None),
+        Some("2001:db8:1::1".into())
+    );
+    assert_eq!(
+        at(v6("2001:db8::1"), v4("198.51.100.1"), name),
+        Some("198.51.100.1".into())
+    );
+    assert_eq!(at(None, None, name), Some("hub.example.net".into()));
+    assert_eq!(at(v6("2001:db8::1"), None, None), None);
+}

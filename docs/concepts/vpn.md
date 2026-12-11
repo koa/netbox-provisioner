@@ -22,6 +22,11 @@ und sie, wo möglich, auf ein schlankeres VPN wie WireGuard umstellen.
   abgeleitet wie `ospf_auth`, NetBox hält keinen. Gebaut ([VPNs](../vpn.md#wireguard-aus-netbox)).
 - **Prefixe in Gruppen** (2026-12-10): Ein Tunnel trägt bestimmte Prefixe, andere nicht, und
   beide Enden filtern danach, hinein wie hinaus.
+- **Ein Tunnel für beide Familien** (2026-12-11): ein Tunnel zwischen zwei Routern läuft über
+  IPv6, wo beide Enden es haben, sonst über IPv4, und trägt IPv4 und IPv6 innen, mit je einer
+  BGP-Sitzung. Gebaut für WireGuard ([VPNs](../vpn.md#wireguard-aus-netbox)); zwischen den
+  beiden Hubs ist das WireGuard über ihr statisches IPv6, GRE/IPsec nur noch, falls WireGuard
+  dort zu langsam ist (nicht gemessen).
 - **ASN neu geregelt** (2026-12-10): Die ASN darf eine neue Logik bekommen. Beim Umstellen muss
   die Änderung zurückgehen, wenn die Verbindung danach nicht wieder steht.
 
@@ -207,10 +212,8 @@ Gebaut ([VPNs](../vpn.md#bgp-aus-netbox)): die ASN der Site, eine Sitzung pro Tu
 BGP-Gruppen (Auswahlliste `bgp_groups` an Prefix und Tunnel, 2026-12-11), Filter an beiden Enden
 nach den Gruppen, Hubs nach `vpn_hub` am Gerät (die Hub-Eigenschaft gehört zum Endpunkt, nicht
 zur Verbindung, 2026-12-11), und ein Batch geht zurück, wenn eine Sitzung von vorher nicht
-wiederkommt. Offen:
+wiederkommt, pro Adressfamilie eine Sitzung durch denselben Tunnel (2026-12-11). Offen:
 
-- **IPv6 über BGP:** Die Sitzung trägt nur IPv4 (`afi=ip`); die IPv6-Prefixe der Gruppen gehen
-  noch nicht hinüber.
 - **Befunde:** ein Hub ohne erreichbare Adresse (`outside_ip` oder `endpoint` an seinen
   Terminations), eine Rolle in NetBox, die `vpn_hub` widerspricht.
 - **Ein Gerät allein anwenden** prüft die Sitzungen nicht, nur der Batch.

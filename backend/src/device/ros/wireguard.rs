@@ -7,9 +7,11 @@
 //! (`disabled` makes the interface disabled), and its end at an interface of the device: the
 //! interface keeps the name of NetBox' interface and listens at the tunnel's `tunnel_id`. Its
 //! peer is the other termination: its public key, every address allowed (`0.0.0.0/0`, `::/0`:
-//! one interface per pair of ends, the routing decides), its address where NetBox has one
-//! (`outside_ip`, else the custom field `endpoint`, a DDNS name RouterOS resolves anew once the
-//! address behind it stops answering) and, at the end that connects out, a keepalive holding
+//! one interface per pair of ends, the routing decides: the tunnel carries IPv4 and IPv6
+//! whatever it runs over), where it is reached ([`endpoint`]: over IPv6 where both ends have an
+//! IPv6 `outside_ip`, else over IPv4, at its `outside_ip` or the custom field `endpoint`, a DDNS
+//! name RouterOS resolves anew once the address behind it stops answering) and, at the end
+//! that connects out, a keepalive holding
 //! the NAT open: the weaker hub by the devices' `vpn_hub` (none below any), with equal ones
 //! the termination NetBox names `spoke`. A
 //! tunnel with one termination (the other end outside NetBox, Z60) keeps the peers the device
@@ -30,7 +32,7 @@ use mikrotik_model::{
     model::{InterfaceWireguardByName, InterfaceWireguardCfg, InterfaceWireguardPeersCfg},
 };
 use sha2::Sha256;
-use std::{collections::HashSet, time::Duration};
+use std::{collections::HashSet, net::IpAddr, time::Duration};
 
 #[cfg(test)]
 mod test;
@@ -64,7 +66,7 @@ pub struct WireguardEnd {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OtherEnd {
     pub interface: InterfaceId,
-    /// where it is reached: its `outside_ip`, else its `endpoint`; none if it only connects
+    /// where it is reached ([`endpoint`]); none if it only connects
     pub endpoint: Option<Box<str>>,
     /// its device's custom field `vpn_hub`
     pub hub: Option<u32>,
@@ -105,6 +107,11 @@ pub fn ends_at(device: &DeviceAccess) -> Vec<WireguardEnd> {
             else {
                 continue;
             };
+            let outside = |end: &crate::topology::TunnelEnd| {
+                end.outside_ip
+                    .and_then(|address| topology.ip_address(address))
+                    .map(|address| address.ip.addr())
+            };
             let other = tunnel
                 .ends
                 .iter()
@@ -118,11 +125,7 @@ pub fn ends_at(device: &DeviceAccess) -> Vec<WireguardEnd> {
                             .get_interface_by_id(interface)
                             .and_then(|at| at.device())
                             .and_then(|device| device.vpn_hub()),
-                        endpoint: other
-                            .outside_ip
-                            .and_then(|address| topology.ip_address(address))
-                            .map(|address| address.ip.addr().to_string().into())
-                            .or_else(|| other.endpoint.clone()),
+                        endpoint: endpoint(outside(end), outside(other), other.endpoint.as_deref()),
                     })
                 });
             ends.push(WireguardEnd {
@@ -140,6 +143,23 @@ pub fn ends_at(device: &DeviceAccess) -> Vec<WireguardEnd> {
     }
     ends.sort_by_key(|end| (end.tunnel, end.interface));
     ends
+}
+
+/// Where an end reaches the other: over IPv6 where both have an IPv6 `outside_ip` (`own`,
+/// `other`), else at the other's IPv4 `outside_ip` or its `endpoint` (a name, for IPv4), else
+/// at its IPv6 all the same; none if the other has neither (it only connects).
+pub fn endpoint(
+    own: Option<IpAddr>,
+    other: Option<IpAddr>,
+    name: Option<&str>,
+) -> Option<Box<str>> {
+    match (own, other) {
+        (Some(IpAddr::V6(_)), Some(IpAddr::V6(other))) => Some(other.to_string().into()),
+        (_, Some(IpAddr::V4(other))) => Some(other.to_string().into()),
+        (_, other) => name
+            .map(Into::into)
+            .or_else(|| other.map(|other| other.to_string().into())),
+    }
 }
 
 /// The private key of the end at `interface` of `tunnel`, clamped.

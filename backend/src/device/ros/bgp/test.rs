@@ -3,7 +3,7 @@ use crate::topology::{
     Device, DeviceId, Interface, IpAddressData, IpPrefixData, SiteData, TopologyHolder, TunnelData,
     TunnelEnd, builder::TopologyBuilder,
 };
-use ipnet::Ipv4Net;
+use ipnet::IpNet;
 
 /// Three sites with their ASNs: two hubs (`hub-a` the stronger) and a spoke with a WireGuard
 /// tunnel to each, carrying the group `intern`; `hub-a` also has a tunnel to a partner
@@ -71,26 +71,34 @@ fn net_with(partner_asn: Option<u32>) -> Net {
     prefix(&mut builder, "10.1.0.0/16", Some(a), &["intern"]);
     prefix(&mut builder, "10.2.0.0/16", Some(b), &["intern"]);
     prefix(&mut builder, "10.3.0.0/16", Some(c), &["intern"]);
+    prefix(&mut builder, "fd00:1::/48", Some(a), &["intern"]);
+    prefix(&mut builder, "fd00:3::/48", Some(c), &["intern"]);
     prefix(&mut builder, "10.3.5.0/24", Some(c), &[]);
     prefix(&mut builder, "10.9.0.0/16", Some(c), &[]);
     prefix(&mut builder, "172.16.0.0/12", None, &["partner"]);
-    let interface = |builder: &mut TopologyBuilder, device, name: &str, ip: &str| {
-        let address = builder.ip_addresses.next_id();
-        builder.ip_addresses.insert(
-            address,
-            IpAddressData {
-                ip: ip.parse().unwrap(),
-                interface: None,
-                prefix: None,
-            },
-        );
+    let interface = |builder: &mut TopologyBuilder, device, name: &str, ips: &[&str]| {
+        let addresses = ips
+            .iter()
+            .map(|ip| {
+                let address = builder.ip_addresses.next_id();
+                builder.ip_addresses.insert(
+                    address,
+                    IpAddressData {
+                        ip: ip.parse().unwrap(),
+                        interface: None,
+                        prefix: None,
+                    },
+                );
+                address
+            })
+            .collect();
         let id = builder.interfaces.next_id();
         builder.interfaces.insert(
             id,
             Interface {
                 name: name.into(),
                 device,
-                ips: Box::new([address]),
+                ips: addresses,
                 ..Default::default()
             },
         );
@@ -99,17 +107,32 @@ fn net_with(partner_asn: Option<u32>) -> Net {
     let (hub_a, hub_b, spoke) = (devices[0].0, devices[1].0, devices[2].0);
     let tunnels = [
         (
-            interface(&mut builder, hub_a, "wg-spoke", "10.255.0.0/31"),
-            Some(interface(&mut builder, spoke, "wg-a", "10.255.0.1/31")),
+            interface(
+                &mut builder,
+                hub_a,
+                "wg-spoke",
+                &["10.255.0.0/31", "fe80::1/64", "fd00:255::/127"],
+            ),
+            Some(interface(
+                &mut builder,
+                spoke,
+                "wg-a",
+                &["10.255.0.1/31", "fd00:255::1/127"],
+            )),
             "intern",
         ),
         (
-            interface(&mut builder, hub_b, "wg-spoke", "10.255.0.2/31"),
-            Some(interface(&mut builder, spoke, "wg-b", "10.255.0.3/31")),
+            interface(&mut builder, hub_b, "wg-spoke", &["10.255.0.2/31"]),
+            Some(interface(&mut builder, spoke, "wg-b", &["10.255.0.3/31"])),
             "intern",
         ),
         (
-            interface(&mut builder, hub_a, "wg-partner", "10.255.1.0/31"),
+            interface(
+                &mut builder,
+                hub_a,
+                "wg-partner",
+                &["10.255.1.0/31", "fd00:255:1::/127"],
+            ),
             None,
             "partner",
         ),
@@ -146,7 +169,7 @@ async fn plan_of(net: &Net, device: DeviceId) -> BgpPlan {
     plan(&device).unwrap().expect("a plan")
 }
 
-fn nets(nets: &[&str]) -> Vec<Ipv4Net> {
+fn nets(nets: &[&str]) -> Vec<IpNet> {
     nets.iter().map(|net| net.parse().unwrap()).collect()
 }
 
@@ -173,6 +196,7 @@ async fn a_spoke_announces_its_own_and_prefers_the_stronger_hub() {
         sessions,
         [
             ("wg-a".into(), "10.255.0.0".into(), 65001, Some(120)),
+            ("wg-a-v6".into(), "fd00:255::".into(), 65001, Some(120)),
             ("wg-b".into(), "10.255.0.2".into(), 65002, Some(110)),
         ]
     );
@@ -233,7 +257,7 @@ async fn a_hub_passes_on_and_reaches_a_partner_outside() {
     let to_spoke = &plan.sessions[0];
     assert!(to_spoke.passes_on);
     assert_eq!(to_spoke.preference, None);
-    let partner = &plan.sessions[1];
+    let partner = &plan.sessions[2];
     assert_eq!(partner.name.to_string(), "wg-partner");
     assert_eq!(partner.remote.to_string(), "10.255.1.1");
     assert_eq!(partner.remote_as, 65100);
@@ -250,4 +274,46 @@ async fn a_session_needs_the_asn() {
         plan(&hub),
         Err(crate::device::ros::SetupError::BgpWithoutAsn { .. })
     ));
+}
+
+/// A tunnel with IPv6 at both ends carries it in a session of its own, over the same tunnel,
+/// with the IPv6 prefixes only (`dst-len` up to 128); link-local addresses don't count, and
+/// the partner outside NetBox is the other address of the `/127`.
+#[tokio::test]
+async fn ipv6_goes_in_a_session_of_its_own() {
+    let net = net();
+    let plan = plan_of(&net, net.spoke).await;
+    let session = &plan.sessions[1];
+    assert_eq!(session.name.to_string(), "wg-a-v6");
+    assert_eq!(session.local.to_string(), "fd00:255::1");
+    assert_eq!(session.announced, nets(&["fd00:3::/48"]));
+    assert_eq!(session.carried, nets(&["fd00:1::/48", "fd00:3::/48"]));
+    assert_eq!(
+        session.rules()[0].rule.as_ref().unwrap().to_string(),
+        "if (dst in fd00:3::/48 && dst-len in 48-128) { accept; }"
+    );
+    let connection = super::connection(session, plan.asn);
+    assert_eq!(
+        connection.afi,
+        mikrotik_model::model::RoutingBgpConnectionAfi::Ipv6
+    );
+    assert_eq!(
+        connection.output_filter_chain.unwrap().to_string(),
+        "bgp-out-wg-a-v6"
+    );
+    let hub = plan_of(&net, net.hub_a).await;
+    let names = hub
+        .sessions
+        .iter()
+        .map(|session| (session.name.to_string(), session.remote.to_string()))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        names,
+        [
+            ("wg-spoke".into(), "10.255.0.1".into()),
+            ("wg-spoke-v6".into(), "fd00:255::1".into()),
+            ("wg-partner".into(), "10.255.1.1".into()),
+            ("wg-partner-v6".into(), "fd00:255:1::1".into()),
+        ]
+    );
 }

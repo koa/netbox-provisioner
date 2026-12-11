@@ -65,9 +65,13 @@ in NetBox steht: [NetBox-Modellierung](netbox-modeling.md#vpn-tunnel).
   NetBox oder 1420. Im L2-Aufbau ist es ein Interface für sich (`L2Setup::tunnels`), nie eine
   Bridge; Adressen und `ospf` wie an jedem anderen.
 - **Peer:** die andere Termination mit ihrem öffentlichen Schlüssel, `allowed-address`
-  `0.0.0.0/0,::/0` (ein Interface pro Paar, das Routing entscheidet), `endpoint-address` aus ihrer
-  `outside_ip`, sonst ihrem `endpoint`, mit der `tunnel_id` als Port; am `spoke` ein
-  `persistent-keepalive` von 25 s. Ohne Endpunkt meldet RouterOS `endpoint-port=0`, das setzt das
+  `0.0.0.0/0,::/0` (ein Interface pro Paar, das Routing entscheidet), `endpoint-address` mit der
+  `tunnel_id` als Port; am `spoke` ein `persistent-keepalive` von 25 s.
+- **Über IPv6, wo möglich:** Haben beide Enden eine IPv6 als `outside_ip`, läuft der Tunnel über
+  IPv6 (`endpoint-address` die IPv6 der Gegenseite). Sonst über IPv4: die IPv4-`outside_ip` der
+  Gegenseite, sonst ihr `endpoint` (DDNS-Name), und nur wenn sie nichts anderes hat, ihre IPv6.
+  Was der Tunnel trägt, hängt nicht davon ab: Er trägt IPv4 und IPv6, mit den Adressen, die
+  NetBox am Tunnel-Interface hat (etwa ein `/31` und ein `/127`). Ohne Endpunkt meldet RouterOS `endpoint-port=0`, das setzt das
   Ziel so. Hat der Tunnel nur eine Termination (Gegenstelle ausserhalb NetBox, Z60), bleiben die
   Peers des Geräts an diesem Interface, wie sie sind.
 - **Schlüssel:** der private eines Endes `HMAC-SHA256(wireguard_secret, "wireguard <Tunnel>
@@ -93,10 +97,14 @@ aus. Wie es in NetBox steht: [NetBox-Modellierung](netbox-modeling.md#bgp).
   `netbox` mit der Primär-IPv4 als `router-id`; zwischen zwei Sites eBGP, innerhalb einer iBGP.
   Ohne ASN erzeugt das Gerät nicht (`BGP_WITHOUT_ASN`). Die Instanzen gibt es ab RouterOS 7.20
   (`NO_BGP_INSTANCES`).
-- **Sitzung:** pro Tunnel-Ende eine Verbindung mit dem Namen des Tunnel-Interfaces, über die
-  IPv4 der beiden Tunnel-Interfaces im selben Netz (`BGP_WITHOUT_ADDRESS` ohne). Hat der Tunnel
-  nur eine Termination (Gegenstelle ausserhalb NetBox), ist die Gegenseite die andere Adresse des
-  `/31` (oder `/30`), ihre ASN das Custom Field `bgp_remote_asn` der Termination.
+- **Sitzung:** pro Tunnel-Ende und Adressfamilie eine Verbindung, beide durch denselben Tunnel:
+  über die IPv4 der beiden Tunnel-Interfaces im selben Netz eine mit dem Namen des Interfaces
+  (`afi=ip`), über ihre IPv6 eine mit `-v6` dahinter (`afi=ipv6`, eigene Ketten
+  `bgp-in-<Interface>-v6` …), jede mit den Prefixen ihrer Familie. Link-Local zählt nicht. Eine
+  Familie am einen Ende ohne Adresse im selben Netz am anderen, oder ein Interface ganz ohne
+  Adresse: `BGP_WITHOUT_ADDRESS`. Hat der Tunnel nur eine Termination (Gegenstelle ausserhalb
+  NetBox), ist die Gegenseite die andere Adresse des `/31` (oder `/30`) und des `/127`, ihre ASN
+  das Custom Field `bgp_remote_asn` der Termination.
 - **Gruppen:** Ein Prefix ist in den Gruppen, die NetBox ihm oder einem Prefix darüber gibt. Was
   eine Sitzung trägt, sind die Prefixe der Gruppen ihres Tunnels; beide Enden filtern gleich
   (Ketten `bgp-in-<Interface>` und `bgp-out-<Interface>`, jede Regel mit `dst-len` bis 32, also
@@ -146,7 +154,9 @@ aus. Wie es in NetBox steht: [NetBox-Modellierung](netbox-modeling.md#bgp).
   Spoke an zwei Sites mit eigener ASN, ein WireGuard-Tunnel mit der Gruppe `intern`; jeder lernt
   das Loopback des anderen über BGP, ein Netz des Spokes ohne Gruppe bleibt zu Hause, der zweite
   Diff ist leer (RouterOS meldet an der Verbindung `as` und `vrf` der Instanz mit, die Regeln
-  so, wie sie geschrieben sind). Lab (2026-12-11): lab-hex (Site „Lab“, 65501, `vpn_hub` 10)
+  so, wie sie geschrieben sind). Seit 2026-12-11 mit IPv4 und IPv6 am Kabel und im Tunnel, beide
+  Enden mit ihrer IPv6 als `outside_ip`: Der Tunnel läuft über IPv6, beide Sitzungen kommen
+  hoch, jeder lernt Loopback und IPv6-Adresse des anderen, Ping über beide Familien. Lab (2026-12-11): lab-hex (Site „Lab“, 65501, `vpn_hub` 10)
   und lab-crs226 (Site „Lab Aussen“, 65502) über `wg-test` mit der Gruppe `lab-test`, gemeinsam
   angewendet: Sitzung verbunden, jedes Ende mit der Test-Adresse des anderen über BGP. Danach
   die ASN von „Lab Aussen“ auf 65503 und nur lab-crs226 angewendet: Das Skript lief durch, die

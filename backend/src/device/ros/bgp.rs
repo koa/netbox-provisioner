@@ -4,10 +4,13 @@
 //! (`ospf_redistribute`).
 //!
 //! A tunnel with BGP groups (custom field `bgp_groups`, a choice set) makes a session between
-//! its ends, over the IPv4 of their tunnel interfaces; a tunnel with one termination (the
-//! other end outside NetBox, Z60) reaches the other address of the interface's `/31` (or
-//! `/30`), whose ASN is the termination's `bgp_remote_asn`. A router speaks with the ASN of its
-//! site (NetBox' ASN at the site), eBGP to another site, iBGP within one.
+//! its ends per address family both tunnel interfaces have (not link-local): over their IPv4
+//! one named after the interface (`afi=ip`), over their IPv6 one with `-v6` behind
+//! (`afi=ipv6`), each carrying its family's prefixes, both through the one tunnel. A tunnel
+//! with one termination (the other end outside NetBox, Z60) reaches the other address of the
+//! interface's `/31` (or `/30`) and `/127`, whose ASN is the termination's `bgp_remote_asn`.
+//! A router speaks with the ASN of its site (NetBox' ASN at the site), eBGP to another site,
+//! iBGP within one.
 //!
 //! What a session carries are the prefixes of its tunnel's groups: a prefix is in the groups
 //! NetBox gives it or a prefix holding it. Both ends filter the same way, in and out:
@@ -31,7 +34,7 @@ use crate::topology::{
     Topology, TunnelId,
     access::{AccessTopology, device::DeviceAccess},
 };
-use ipnet::{IpNet, Ipv4Net};
+use ipnet::{IpNet, Ipv4Net, Ipv6Net};
 use mikrotik_model::{
     ascii::AsciiString,
     model::{
@@ -41,7 +44,10 @@ use mikrotik_model::{
     },
     value::IpOrInterface,
 };
-use std::{collections::BTreeSet, net::Ipv4Addr};
+use std::{
+    collections::BTreeSet,
+    net::{IpAddr, Ipv4Addr, Ipv6Addr},
+};
 
 #[cfg(test)]
 mod test;
@@ -64,22 +70,25 @@ pub struct BgpPlan {
     pub sessions: Vec<BgpSession>,
 }
 
-/// A session over a tunnel ([`BgpPlan`]).
+/// A session over a tunnel ([`BgpPlan`]), of one address family: a tunnel with IPv4 and IPv6
+/// at both ends has one of each.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BgpSession {
     pub tunnel: TunnelId,
-    /// the tunnel's interface here, which names the connection and its filters
+    /// the tunnel's interface here, with `-v6` behind for IPv6: names the connection and its
+    /// filters
     pub name: AsciiString,
     pub disabled: bool,
-    pub local: Ipv4Addr,
-    pub remote: Ipv4Addr,
+    /// the address here; its family is the session's
+    pub local: IpAddr,
+    pub remote: IpAddr,
     pub remote_as: u32,
-    /// the own site's prefixes in the tunnel's groups, the largest only
-    pub announced: Vec<Ipv4Net>,
-    /// every prefix of the tunnel's groups, the largest only
-    pub carried: Vec<Ipv4Net>,
-    /// the own site's prefixes, the largest only: never taken in
-    pub own: Vec<Ipv4Net>,
+    /// the own site's prefixes in the tunnel's groups, the largest only, of the family
+    pub announced: Vec<IpNet>,
+    /// every prefix of the tunnel's groups, the largest only, of the family
+    pub carried: Vec<IpNet>,
+    /// the own site's prefixes, the largest only, of the family: never taken in
+    pub own: Vec<IpNet>,
     /// the device is a hub: it passes on what it learned
     pub passes_on: bool,
     /// the local preference of what comes in, from a hub
@@ -134,21 +143,20 @@ impl BgpSession {
 }
 
 /// A rule taking `action` for `net` and what it holds.
-fn within(net: &Ipv4Net, action: &str) -> String {
+fn within(net: &IpNet, action: &str) -> String {
     format!(
-        "if (dst in {net} && dst-len in {}-32) {{ {action} }}",
-        net.prefix_len()
+        "if (dst in {net} && dst-len in {}-{}) {{ {action} }}",
+        net.prefix_len(),
+        net.max_prefix_len()
     )
 }
 
-/// The IPv4 nets of `nets` that no other of them holds, by address.
-fn largest(nets: impl IntoIterator<Item = IpNet>) -> Vec<Ipv4Net> {
+/// The nets of `nets` in the family of `like` that no other of them holds, by address.
+fn largest(like: IpAddr, nets: impl IntoIterator<Item = IpNet>) -> Vec<IpNet> {
     let nets = nets
         .into_iter()
-        .filter_map(|net| match net {
-            IpNet::V4(net) => Some(net.trunc()),
-            IpNet::V6(_) => None,
-        })
+        .filter(|net| net.addr().is_ipv4() == like.is_ipv4())
+        .map(|net| net.trunc())
         .collect::<BTreeSet<_>>();
     nets.iter()
         .filter(|net| {
@@ -184,18 +192,9 @@ pub fn plan(device: &DeviceAccess) -> Result<Option<BgpPlan>, SetupError> {
             else {
                 continue;
             };
-            let name = AsciiString::from(interface.name());
             let missing_address = || SetupError::BgpWithoutAddress {
                 interface: interface.name().into(),
             };
-            let local = interface
-                .ips()
-                .iter()
-                .find_map(|address| match address.net()? {
-                    IpNet::V4(net) => Some(net),
-                    IpNet::V6(_) => None,
-                })
-                .ok_or_else(missing_address)?;
             let other = tunnel
                 .ends
                 .iter()
@@ -205,16 +204,8 @@ pub fn plan(device: &DeviceAccess) -> Result<Option<BgpPlan>, SetupError> {
             let other_interface = other
                 .and_then(|other| other.interface)
                 .and_then(|interface| topology.get_interface_by_id(interface));
-            let (remote, remote_as, remote_hub) = match &other_interface {
+            let (remote_as, remote_hub) = match &other_interface {
                 Some(at) => {
-                    let remote = at
-                        .ips()
-                        .iter()
-                        .find_map(|address| match address.net()? {
-                            IpNet::V4(net) if net.trunc() == local.trunc() => Some(net.addr()),
-                            _ => None,
-                        })
-                        .ok_or_else(missing_address)?;
                     let owner = at.device();
                     let remote_as = owner
                         .as_ref()
@@ -223,62 +214,88 @@ pub fn plan(device: &DeviceAccess) -> Result<Option<BgpPlan>, SetupError> {
                         .ok_or_else(|| SetupError::BgpWithoutAsn {
                             interface: at.name().into(),
                         })?;
-                    (
-                        remote,
-                        remote_as,
-                        owner.as_ref().and_then(DeviceAccess::vpn_hub),
-                    )
+                    (remote_as, owner.as_ref().and_then(DeviceAccess::vpn_hub))
                 }
-                None => {
-                    let remote = other_host(local).ok_or_else(missing_address)?;
-                    // the one termination names the ASN of the end outside
-                    let remote_as =
-                        end.bgp_remote_asn
-                            .ok_or_else(|| SetupError::BgpWithoutAsn {
-                                interface: interface.name().into(),
-                            })?;
-                    (remote, remote_as, None)
-                }
-            };
-            let in_groups = |prefix: &&crate::topology::BgpPrefix| {
-                prefix
-                    .groups
-                    .iter()
-                    .any(|group| tunnel.bgp_groups.contains(group))
-            };
-            let own_site = |net: &IpNet| {
-                site.as_ref()
-                    .is_some_and(|site| prefix_of_site(topology, site.id(), net))
-            };
-            sessions.push(BgpSession {
-                tunnel: *id,
-                name,
-                disabled: &*tunnel.status == "disabled",
-                local: local.addr(),
-                remote,
-                remote_as,
-                announced: largest(
-                    prefixes
-                        .iter()
-                        .filter(in_groups)
-                        .filter(|prefix| own_site(&prefix.net))
-                        .map(|prefix| prefix.net),
+                // the one termination names the ASN of the end outside
+                None => (
+                    end.bgp_remote_asn
+                        .ok_or_else(|| SetupError::BgpWithoutAsn {
+                            interface: interface.name().into(),
+                        })?,
+                    None,
                 ),
-                carried: largest(
-                    prefixes
-                        .iter()
-                        .filter(in_groups)
-                        .filter(|prefix| prefix.own_groups)
-                        .map(|prefix| prefix.net),
-                ),
-                own: largest(
-                    site.as_ref()
-                        .map(|site| topology.site_prefixes(site.id()))
-                        .unwrap_or_default(),
-                ),
-                passes_on: device.vpn_hub().is_some(),
-                preference: remote_hub.map(|hub| BASE_PREFERENCE.saturating_add(hub)),
+            };
+            // a session per family the interface has an address of (not link-local)
+            let locals = [true, false].map(|v4| {
+                interface.ips().iter().find_map(|address| {
+                    address.net().filter(|net| {
+                        net.addr().is_ipv4() == v4
+                            && !matches!(net, IpNet::V6(net) if net.addr().is_unicast_link_local())
+                    })
+                })
             });
+            if locals.iter().all(Option::is_none) {
+                return Err(missing_address());
+            }
+            for local in locals.into_iter().flatten() {
+                let remote = match &other_interface {
+                    Some(at) => at.ips().iter().find_map(|address| {
+                        address
+                            .net()
+                            .filter(|net| net.trunc() == local.trunc())
+                            .map(|net| net.addr())
+                    }),
+                    None => other_host(local),
+                }
+                .ok_or_else(missing_address)?;
+                let name = match local {
+                    IpNet::V4(_) => AsciiString::from(interface.name()),
+                    IpNet::V6(_) => AsciiString::from(format!("{}-v6", interface.name()).as_str()),
+                };
+                let in_groups = |prefix: &&crate::topology::BgpPrefix| {
+                    prefix
+                        .groups
+                        .iter()
+                        .any(|group| tunnel.bgp_groups.contains(group))
+                };
+                let own_site = |net: &IpNet| {
+                    site.as_ref()
+                        .is_some_and(|site| prefix_of_site(topology, site.id(), net))
+                };
+                let family = local.addr();
+                sessions.push(BgpSession {
+                    tunnel: *id,
+                    name,
+                    disabled: &*tunnel.status == "disabled",
+                    local: local.addr(),
+                    remote,
+                    remote_as,
+                    announced: largest(
+                        family,
+                        prefixes
+                            .iter()
+                            .filter(in_groups)
+                            .filter(|prefix| own_site(&prefix.net))
+                            .map(|prefix| prefix.net),
+                    ),
+                    carried: largest(
+                        family,
+                        prefixes
+                            .iter()
+                            .filter(in_groups)
+                            .filter(|prefix| prefix.own_groups)
+                            .map(|prefix| prefix.net),
+                    ),
+                    own: largest(
+                        family,
+                        site.as_ref()
+                            .map(|site| topology.site_prefixes(site.id()))
+                            .unwrap_or_default(),
+                    ),
+                    passes_on: device.vpn_hub().is_some(),
+                    preference: remote_hub.map(|hub| BASE_PREFERENCE.saturating_add(hub)),
+                });
+            }
         }
     }
     let Some(first) = sessions.first() else {
@@ -311,8 +328,19 @@ fn prefix_of_site(topology: &Topology, site: crate::topology::SiteId, net: &IpNe
         .any(|prefix| prefix.contains(net))
 }
 
-/// The other host of the `/31` or `/30` `local` is in.
-fn other_host(local: Ipv4Net) -> Option<Ipv4Addr> {
+/// The other host of the `/31` or `/30` (IPv4) or the `/127` (IPv6) `local` is in.
+fn other_host(local: IpNet) -> Option<IpAddr> {
+    match local {
+        IpNet::V4(local) => other_host_v4(local).map(IpAddr::V4),
+        IpNet::V6(local) => other_host_v6(local).map(IpAddr::V6),
+    }
+}
+
+fn other_host_v6(local: Ipv6Net) -> Option<Ipv6Addr> {
+    (local.prefix_len() == 127).then(|| Ipv6Addr::from(u128::from(local.addr()) ^ 1))
+}
+
+fn other_host_v4(local: Ipv4Net) -> Option<Ipv4Addr> {
     let base = u32::from(local.network());
     let own = u32::from(local.addr());
     match local.prefix_len() {
@@ -390,7 +418,10 @@ impl BgpDataTarget {
 
 fn connection(session: &BgpSession, asn: u32) -> RoutingBgpConnectionCfg {
     RoutingBgpConnectionCfg {
-        afi: RoutingBgpConnectionAfi::Ip,
+        afi: match session.local {
+            IpAddr::V4(_) => RoutingBgpConnectionAfi::Ip,
+            IpAddr::V6(_) => RoutingBgpConnectionAfi::Ipv6,
+        },
         // RouterOS reports the instance's AS and VRF at the connection too (CHR 7.24.6)
         _as: Some(asn),
         cisco_vpls_nlri_len_fmt: None,
@@ -419,7 +450,7 @@ fn connection(session: &BgpSession, asn: u32) -> RoutingBgpConnectionCfg {
         instance: AsciiString::from(INSTANCE),
         keepalive_time: None,
         listen: true,
-        local_address: Some(IpOrInterface::Ip(session.local.into())),
+        local_address: Some(IpOrInterface::Ip(session.local)),
         local_port: None,
         local_role: if session.remote_as == asn {
             RoutingBgpConnectionLocalRole::Ibgp
@@ -450,7 +481,7 @@ fn connection(session: &BgpSession, asn: u32) -> RoutingBgpConnectionCfg {
         ]
         .into(),
         output_remove_private_as: None,
-        remote_address: IpOrInterface::Ip(session.remote.into()),
+        remote_address: IpOrInterface::Ip(session.remote),
         remote_allowed_as: None,
         remote_as: Some(session.remote_as),
         remote_port: None,
