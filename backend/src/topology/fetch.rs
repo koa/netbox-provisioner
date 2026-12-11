@@ -146,6 +146,7 @@ struct SiteGathered {
     name: Box<str>,
     devices: Vec<DeviceId>,
     auto_rollout: bool,
+    asn: Option<u32>,
 }
 
 /// The topology's maps while [`build_topology_from`] fills them, and what one pass gathers
@@ -290,6 +291,7 @@ impl Builder {
                     name: device.site.name.as_str().into(),
                     devices: Vec::new(),
                     auto_rollout: device.site.custom_field_data.auto_rollout == Some(true),
+                    asn: device.site.asns.first().and_then(|asn| asn.asn.as_u32()),
                 })
                 .devices
                 .push(device_id);
@@ -429,6 +431,7 @@ impl Builder {
                     device.custom_field_data.watchdog_target.as_deref(),
                 ),
                 auto_rollout: device.custom_field_data.auto_rollout,
+                vpn_hub: device.custom_field_data.vpn_hub,
             },
         );
     }
@@ -751,6 +754,7 @@ impl Builder {
                     site,
                     dhcp_lease_time,
                     firewall,
+                    bgp_groups: groups(&prefix_data.custom_field_data.bgp_groups),
                 },
             );
         }
@@ -875,6 +879,7 @@ impl Builder {
                         name: site.name,
                         devices: site.devices.into_boxed_slice(),
                         auto_rollout: site.auto_rollout,
+                        asn: site.asn,
                     };
                     (id, data)
                 })
@@ -924,6 +929,19 @@ impl Builder {
 
 /// NetBox's tunnels with their ends; an end at a device's interface names it, one elsewhere (a
 /// virtual machine's) none.
+/// The BGP groups of a custom field `bgp_groups`, sorted, without empty ones.
+fn groups(field: &Option<Box<[Box<str>]>>) -> Box<[Box<str>]> {
+    let mut groups = field
+        .iter()
+        .flatten()
+        .filter(|group| !group.trim().is_empty())
+        .cloned()
+        .collect::<Vec<_>>();
+    groups.sort();
+    groups.dedup();
+    groups.into()
+}
+
 fn tunnels(tunnel_list: Vec<fetch_topology::Tunnel>) -> HashMap<TunnelId, TunnelData> {
     tunnel_list
         .into_iter()
@@ -952,6 +970,7 @@ fn tunnels(tunnel_list: Vec<fetch_topology::Tunnel>) -> HashMap<TunnelId, Tunnel
                             .custom_field_data
                             .endpoint
                             .filter(|endpoint| !endpoint.trim().is_empty()),
+                        bgp_remote_asn: end.custom_field_data.bgp_remote_asn,
                     }
                 })
                 .collect();
@@ -964,6 +983,7 @@ fn tunnels(tunnel_list: Vec<fetch_topology::Tunnel>) -> HashMap<TunnelId, Tunnel
                     tunnel_id: tunnel.tunnel_id.and_then(|id| u32::try_from(id).ok()),
                     description: tunnel.description.into(),
                     ends,
+                    bgp_groups: groups(&tunnel.custom_field_data.bgp_groups),
                 },
             ))
         })

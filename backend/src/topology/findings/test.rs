@@ -134,6 +134,7 @@ fn pool(builder: &mut TopologyBuilder, prefix: &str, pool: PrefixPool) -> IpPref
             pool: Some(pool),
             site: None,
             dhcp_lease_time: None,
+            bgp_groups: Box::new([]),
             firewall: Default::default(),
         },
     );
@@ -878,6 +879,7 @@ fn missing_and_full_pools() {
                 pool: None,
                 site: None,
                 dhcp_lease_time: None,
+                bgp_groups: Box::new([]),
                 firewall: Default::default(),
             },
         );

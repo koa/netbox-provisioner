@@ -722,8 +722,25 @@ an dem beide Enden lauschen (jeder Tunnel eines Geräts einen eigenen). Das Inte
 für sich, nie in einer Bridge: Seine Adressen (ein `/31` aus dem Transfer-Pool), `ospf` und die
 `mtu` (sonst 1420) gelten wie an jedem anderen. Die Rolle `spoke` baut auf und hält das NAT mit
 einem Keepalive offen; ein Ende mit `outside_ip` oder `endpoint` wird von der Gegenseite
-angewählt. Die übrigen Arten werden nur gelesen und auf der Seite „VPNs“ gezeigt (BGP:
-[Konzept](concepts/vpn.md)).
+angewählt. Wer aufbaut, folgt aber zuerst aus `vpn_hub` der Geräte (unten). Die übrigen Arten
+werden nur gelesen und auf der Seite „VPNs“ gezeigt.
+
+### BGP
+
+BGP über einen Tunnel ([VPNs](vpn.md#bgp-aus-netbox)) braucht:
+
+- **die ASN der Site**: IPAM → ASNs, eine ASN (private unter einem RIR mit „is private“) mit der
+  Site jedes Geräts mit BGP; jede Site ihre eigene.
+- **Gruppen am Tunnel**: Custom Field `bgp_groups` mit den Gruppen, die er trägt; ohne spricht
+  er kein BGP.
+- **Gruppen an den Prefixen**: `bgp_groups` an den Prefixen, die über BGP gehen (ein Prefix nimmt
+  seine Kinder mit), mit der Site als Scope, wo sie einer gehören: Die eigene Site kündigt ihre
+  an und nimmt sie nie herein.
+- **Adressen am Tunnel-Interface**: die beiden Enden je eine IPv4 im selben Netz (ein `/31`).
+  Bei nur einer Termination die Gegenstelle als andere Adresse des Netzes und ihre ASN im
+  Custom Field `bgp_remote_asn` der Termination.
+- **Hubs**: Custom Field `vpn_hub` am Gerät, je höher, desto bevorzugter; nur ein Hub gibt
+  weiter, was er gelernt hat.
 
 ## Was nicht ausgewertet wird
 

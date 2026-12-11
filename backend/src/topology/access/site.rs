@@ -42,6 +42,10 @@ impl SiteAccess {
     pub fn auto_rollout(&self) -> bool {
         self.data().is_some_and(|d| d.auto_rollout)
     }
+    /// Its ASN in NetBox: its routers speak BGP with it.
+    pub fn asn(&self) -> Option<u32> {
+        self.data().and_then(|d| d.asn)
+    }
     pub fn devices(&self) -> impl Iterator<Item = DeviceAccess> {
         self.data()
             .into_iter()
@@ -102,6 +106,7 @@ mod test {
                 name: "auto".into(),
                 devices: Box::new([net.r1, net.r2]),
                 auto_rollout: true,
+                asn: None,
             },
         );
         let manual = net.builder.sites.next_id();
@@ -111,6 +116,7 @@ mod test {
                 name: "manual".into(),
                 devices: Box::new([net.b1]),
                 auto_rollout: false,
+                asn: None,
             },
         );
         for (device, site) in [(net.r1, automatic), (net.r2, automatic), (net.b1, manual)] {

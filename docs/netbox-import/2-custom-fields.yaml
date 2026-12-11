@@ -172,3 +172,34 @@ required: false
 search_weight: 1000
 filter_logic: loose
 weight: 100
+---
+name: bgp_groups
+label: BGP groups
+type: multiselect
+object_types: ipam.prefix,vpn.tunnel
+choice_set: bgp_groups
+description: On a prefix - the BGP groups it and its children are in; on a tunnel - the groups whose prefixes its BGP session carries (with one, its ends speak BGP)
+required: false
+search_weight: 1000
+filter_logic: loose
+weight: 100
+---
+name: vpn_hub
+label: VPN hub
+type: integer
+object_types: dcim.device
+description: How much the device suits as a VPN hub (router and internet access), the higher the more; empty - no hub
+required: false
+search_weight: 1000
+filter_logic: loose
+weight: 100
+---
+name: bgp_remote_asn
+label: BGP remote ASN
+type: integer
+object_types: vpn.tunneltermination
+description: On the one termination of a tunnel to outside NetBox - the ASN of the other end
+required: false
+search_weight: 1000
+filter_logic: loose
+weight: 100

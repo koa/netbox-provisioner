@@ -470,6 +470,7 @@ fn describe(event: &Logged) -> Html {
                 FallbackLeftReason::BatchIncomplete => e::FallbackLeft::BatchIncomplete,
                 FallbackLeftReason::NoInternet => e::FallbackLeft::NoInternet,
                 FallbackLeftReason::OspfMissing => e::FallbackLeft::OspfMissing,
+                FallbackLeftReason::BgpMissing => e::FallbackLeft::BgpMissing,
                 FallbackLeftReason::Other(other) => e::FallbackLeft::Other(other),
             },
             seconds(left.fires_in),
@@ -487,6 +488,7 @@ fn describe(event: &Logged) -> Html {
             &incomplete.not_applied,
             &incomplete.no_internet,
             &incomplete.ospf_missing,
+            &incomplete.bgp_missing,
             &incomplete.cut_off,
         ),
         Event::BystandersWatched(watched) => {

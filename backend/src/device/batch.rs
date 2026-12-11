@@ -87,15 +87,17 @@ pub struct BatchStopped {
 }
 
 /// After the scripts, `devices` weren't reached, `not_applied` not in line, `no_internet`
-/// didn't reach the internet over IPv4 and IPv6 (where the batch needs it) and `ospf_missing`
-/// didn't see a neighbor of a segment whose OSPF credentials the batch moved: no fallback is
-/// taken away, every device of the batch loads its config from before.
+/// didn't reach the internet over IPv4 and IPv6 (where the batch needs it), `ospf_missing`
+/// didn't see a neighbor of a segment whose OSPF credentials the batch moved and `bgp_missing`
+/// a BGP session it had before (`device::bgp_back`): no fallback is taken away, every device
+/// of the batch loads its config from before.
 #[derive(Debug, Clone, PartialEq, SimpleObject)]
 pub struct BatchIncomplete {
     pub devices: Box<[Box<str>]>,
     pub not_applied: Box<[Box<str>]>,
     pub no_internet: Box<[Box<str>]>,
     pub ospf_missing: Box<[Box<str>]>,
+    pub bgp_missing: Box<[Box<str>]>,
     /// devices outside the batch answering before it and not after
     pub cut_off: Box<[Box<str>]>,
 }
@@ -180,6 +182,11 @@ pub(crate) trait Watched: Send + Sync {
     /// Whether the neighbors of the OSPF segments the plan moved are back after its script
     /// (`Full` or `2-Way`, v2 and v3); `None` not reached. Without such a segment, `true`.
     fn ospf_back(&self) -> impl Future<Output = Option<bool>> + Send {
+        std::future::ready(Some(true))
+    }
+    /// Whether the BGP sessions it had before, of connections it keeps, are up again
+    /// (`device::bgp_back`); `None` not reached. Without one, `true`.
+    fn bgp_back(&self) -> impl Future<Output = Option<bool>> + Send {
         std::future::ready(Some(true))
     }
     /// Takes the fallback away (`FallbackStopped`, or `FallbackLeft`).
@@ -274,6 +281,8 @@ pub(crate) struct Reached {
     control: Session,
     /// the neighbors of the OSPF segments the plan moved, to be back after the script
     expected: Box<[ExpectedNeighbors]>,
+    /// the BGP connections with a session up before that the plan keeps, to be up after
+    bgp_expected: Box<[Box<str>]>,
     hold: Mutex<Option<RadioHold>>,
     /// the run of the script, to read its marks
     run: Mutex<Option<WrittenScript>>,
@@ -306,6 +315,8 @@ pub(crate) struct LinkedRead {
     link: AccessibleDevice,
     read: PlanRead,
     control: Session,
+    /// the BGP connections with a session up before the plan
+    bgp_before: Box<[Box<str>]>,
 }
 
 impl Planning for Linked {
@@ -322,11 +333,13 @@ impl Planning for Linked {
             .collect();
         let read = link.read_plan(&others).await?;
         let control = link.connect_again().await?;
+        let bgp_before = crate::device::bgp_back::established(&control).await?;
         Ok(LinkedRead {
             linked: self,
             link,
             read,
             control,
+            bgp_before,
         })
     }
 }
@@ -342,6 +355,8 @@ impl Reading for LinkedRead {
         if planned.is_empty() {
             return Ok(None);
         }
+        let bgp_expected =
+            crate::device::bgp_back::expected(&self.bgp_before, &planned.bgp_connections());
         Ok(Some(Reached {
             device: self.linked.device,
             batch: self.linked.batch,
@@ -350,6 +365,7 @@ impl Reading for LinkedRead {
             planned,
             control: self.control,
             expected,
+            bgp_expected,
             hold: Mutex::new(None),
             run: Mutex::new(None),
             seen: Mutex::new(Seen::default()),
@@ -472,6 +488,19 @@ impl Watched for Reached {
             let session = self.link.connect_again().await.ok()?;
             let neighbors = ospf_auth::read_neighbors(&session).await.ok()?;
             Some(ospf_auth::back(&self.expected, &neighbors))
+        })
+        .await
+        .ok()
+        .flatten()
+    }
+    async fn bgp_back(&self) -> Option<bool> {
+        if self.bgp_expected.is_empty() {
+            return Some(true);
+        }
+        tokio::time::timeout(Duration::from_secs(25), async {
+            let session = self.link.connect_again().await.ok()?;
+            let up = crate::device::bgp_back::established(&session).await.ok()?;
+            Some(crate::device::bgp_back::back(&self.bgp_expected, &up))
         })
         .await
         .ok()
@@ -777,6 +806,8 @@ pub(crate) struct Running<M> {
     internet: Option<InternetReached>,
     /// whether the neighbors of the OSPF segments its plan moved are back, last seen
     ospf: Option<bool>,
+    /// whether the BGP sessions it had before are back, last seen
+    bgp: Option<bool>,
 }
 
 /// A member that failed and how.
@@ -898,6 +929,7 @@ pub(crate) async fn run<M: Planning, B: Bystander>(
                 checked: None,
                 internet: None,
                 ospf: None,
+                bgp: None,
             }),
             Err(error) if failure.is_none() => failure = Some((index, error)),
             // its own reason, not the first one's
@@ -1123,6 +1155,7 @@ pub async fn resume(
                 checked: None,
                 internet: None,
                 ospf: None,
+                bgp: None,
             },
         )
         .collect();
@@ -1219,8 +1252,23 @@ pub(crate) async fn watch<M: Watched, B: Bystander>(
                 member.ospf = back.or(member.ospf);
             }
         }
+        // and the BGP sessions it had before
+        let looks = join_all(
+            running
+                .iter()
+                .filter(|m| in_line(m) && m.bgp != Some(true))
+                .map(|m| async move { (m.index, m.member.bgp_back().await) }),
+        )
+        .await;
+        for (index, back) in looks {
+            if let Some(member) = running.iter_mut().find(|m| m.index == index) {
+                member.bgp = back.or(member.bgp);
+            }
+        }
         let online = |m: &Running<M>| {
-            (!needs_internet || m.internet.is_some_and(|i| i.both())) && m.ospf == Some(true)
+            (!needs_internet || m.internet.is_some_and(|i| i.both()))
+                && m.ospf == Some(true)
+                && m.bgp == Some(true)
         };
         // the devices outside once every member is in line: before, the change cutting one
         // off may not have come yet
@@ -1308,6 +1356,11 @@ pub(crate) async fn watch<M: Watched, B: Bystander>(
         .filter(|m| in_line(m) && m.ospf != Some(true))
         .map(|m| m.name.clone())
         .collect();
+    let bgp_missing: Vec<Box<str>> = running
+        .iter()
+        .filter(|m| in_line(m) && m.bgp != Some(true))
+        .map(|m| m.name.clone())
+        .collect();
     let cut_off: Vec<Box<str>> = bystanders
         .iter()
         .zip(&answered)
@@ -1318,6 +1371,7 @@ pub(crate) async fn watch<M: Watched, B: Bystander>(
         && not_applied.is_empty()
         && no_internet.is_empty()
         && ospf_missing.is_empty()
+        && bgp_missing.is_empty()
         && cut_off.is_empty()
     {
         let stopped = join_all(running.iter().map(|m| async {
@@ -1356,6 +1410,7 @@ pub(crate) async fn watch<M: Watched, B: Bystander>(
             not_applied: not_applied.clone().into(),
             no_internet: no_internet.clone().into(),
             ospf_missing: ospf_missing.clone().into(),
+            bgp_missing: bgp_missing.clone().into(),
             cut_off: cut_off.clone().into(),
         };
         let list: Box<str> = unreached
@@ -1363,6 +1418,7 @@ pub(crate) async fn watch<M: Watched, B: Bystander>(
             .chain(&not_applied)
             .chain(&no_internet)
             .chain(&ospf_missing)
+            .chain(&bgp_missing)
             .chain(&cut_off)
             .map(AsRef::as_ref)
             .collect::<Vec<&str>>()
@@ -1380,6 +1436,8 @@ pub(crate) async fn watch<M: Watched, B: Bystander>(
                 FallbackLeftReason::NoInternet
             } else if ospf_missing.contains(&member.name) {
                 FallbackLeftReason::OspfMissing
+            } else if bgp_missing.contains(&member.name) {
+                FallbackLeftReason::BgpMissing
             } else {
                 FallbackLeftReason::BatchIncomplete
             };

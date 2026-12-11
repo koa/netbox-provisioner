@@ -499,6 +499,15 @@ impl From<&SetupError> for ErrorInfo {
             SetupError::InvalidFrequencyMode(mode) => ("FREQUENCY_MODE", one("mode", mode)),
             SetupError::MissingPackage(package) => ("MISSING_PACKAGE", one("package", package)),
             SetupError::MissingController(device) => ("NO_CONTROLLER", one("device", device)),
+            SetupError::BgpWithoutAddress { interface } => {
+                ("BGP_WITHOUT_ADDRESS", one("interface", interface))
+            }
+            SetupError::BgpWithoutAsn { interface } => {
+                ("BGP_WITHOUT_ASN", one("interface", interface))
+            }
+            SetupError::NoBgpInstances { interface } => {
+                ("NO_BGP_INSTANCES", one("interface", interface))
+            }
             SetupError::WireguardWithoutPort { interface } => {
                 ("WIREGUARD_WITHOUT_PORT", one("interface", interface))
             }

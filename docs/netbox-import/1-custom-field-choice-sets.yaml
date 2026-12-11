@@ -5,3 +5,7 @@
 name: rf_frequency_mode
 description: RouterOS frequency-mode of a 5 GHz radio bridge
 extra_choices: "regulatory-domain:regulatory-domain,manual-txpower:manual-txpower,superchannel:superchannel"
+---
+name: bgp_groups
+description: BGP groups - which prefixes a tunnel carries (add your own groups)
+extra_choices: "intern:intern"

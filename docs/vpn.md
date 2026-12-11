@@ -2,8 +2,8 @@
 
 Die Seite „VPNs“ (`/vpn`, im Kopf jeder Seite neben „Zustand“) zeigt, was die Router an Tunneln
 und BGP-Sitzungen haben, so wie sie es melden. Sie ist der erste Schritt von C22: erst sehen, was
-heute läuft, dann in NetBox dokumentieren, dann WireGuard erzeugen. Was davon noch nicht gebaut
-ist, steht im [Konzept](concepts/vpn.md).
+heute läuft, dann in NetBox dokumentieren, dann WireGuard und BGP daraus erzeugen (unten). Was
+davon noch nicht gebaut ist, steht im [Konzept](concepts/vpn.md).
 
 ## Was gelesen wird
 
@@ -83,6 +83,48 @@ in NetBox steht: [NetBox-Modellierung](netbox-modeling.md#vpn-tunnel).
 - **Ohne WireGuard:** Ein Gerät ohne die Tabelle (RouterOS 6) hat nichts zu behalten oder zu
   entfernen.
 
+## BGP aus NetBox
+
+Ein Tunnel mit BGP-Gruppen (Custom Field `bgp_groups`, eine Auswahlliste) macht eine Sitzung
+zwischen seinen Enden (`device::ros::bgp`), nicht im Status `planned`; `disabled` schaltet sie
+aus. Wie es in NetBox steht: [NetBox-Modellierung](netbox-modeling.md#bgp).
+
+- **ASN:** die NetBox-ASN der Site des Geräts (IPAM, `ASN`, an der Site), in der Instanz
+  `netbox` mit der Primär-IPv4 als `router-id`; zwischen zwei Sites eBGP, innerhalb einer iBGP.
+  Ohne ASN erzeugt das Gerät nicht (`BGP_WITHOUT_ASN`). Die Instanzen gibt es ab RouterOS 7.20
+  (`NO_BGP_INSTANCES`).
+- **Sitzung:** pro Tunnel-Ende eine Verbindung mit dem Namen des Tunnel-Interfaces, über die
+  IPv4 der beiden Tunnel-Interfaces im selben Netz (`BGP_WITHOUT_ADDRESS` ohne). Hat der Tunnel
+  nur eine Termination (Gegenstelle ausserhalb NetBox), ist die Gegenseite die andere Adresse des
+  `/31` (oder `/30`), ihre ASN das Custom Field `bgp_remote_asn` der Termination.
+- **Gruppen:** Ein Prefix ist in den Gruppen, die NetBox ihm oder einem Prefix darüber gibt. Was
+  eine Sitzung trägt, sind die Prefixe der Gruppen ihres Tunnels; beide Enden filtern gleich
+  (Ketten `bgp-in-<Interface>` und `bgp-out-<Interface>`, jede Regel mit `dst-len` bis 32, also
+  mit allem darin):
+  - **hinaus** die Prefixe der eigenen Site in einer Gruppe des Tunnels, an einem Hub (Custom
+    Field `vpn_hub` am Gerät) jedes Prefix der Gruppen: Er gibt weiter, was er gelernt hat. Ein
+    Gerät ohne `vpn_hub` gibt nichts weiter, es ist nie Weg zwischen zwei anderen. Nie ein
+    Default.
+  - **hinein** nie ein Prefix der eigenen Site, sonst was in den Gruppen ist; von einem Hub mit
+    der Local Preference `100 + vpn_hub`, so nimmt jeder den stärkeren Hub, solange er antwortet.
+- **Was hinausgeht,** ist, was der Router davon hat (`output.redistribute` connected, static,
+  OSPF, BGP), kein Aggregat: Ein Prefix ohne Route bleibt unangekündigt. Gelerntes verteilt OSPF
+  weiter (`ospf_redistribute`).
+- **Was bleibt:** Nur die Instanz `netbox`, die Verbindungen mit dem Kommentar
+  `netbox-provisioner: tunnel <ID>` und die Filterregeln mit `netbox-provisioner: …` gehören dem
+  Provisioner. Jede andere Instanz, Verbindung und Regel bleibt, so läuft BGP von Hand daneben,
+  bis es abgeschaltet wird. Eine Verbindung von Hand mit dem Namen eines Tunnel-Interfaces
+  übernimmt er.
+- **Zurück, wenn die Sitzung nicht wiederkommt:** Ein Batch (das automatische Rollout,
+  „Gemeinsam anwenden“) liest vorher die verbundenen Sitzungen und nimmt die Fallbacks erst weg,
+  wenn jede wieder verbunden ist, deren Verbindung bleibt; sonst lädt jedes Gerät seine
+  Konfiguration von vorher ([Jobs](jobs.md)). Eine neue ASN geht so nur mit beiden Enden im
+  Batch durch; zu einer Gegenstelle ausserhalb NetBox muss diese zuerst umgestellt sein. Das
+  Anwenden eines Geräts allein prüft das nicht.
+- **Wer aufbaut:** Die Rolle des WireGuard-Endes folgt aus `vpn_hub`: Das Ende mit dem kleineren
+  Wert (keiner unter jedem) baut auf und hält mit dem Keepalive das NAT offen; nur bei gleichem
+  Wert gilt NetBox' Rolle `spoke`.
+
 ## Geprüft
 
 - CHR 7.24.6: jede Art von Tunnel angelegt und gelesen; zwei CHRs mit WireGuard und eBGP
@@ -100,3 +142,12 @@ in NetBox steht: [NetBox-Modellierung](netbox-modeling.md#vpn-tunnel).
   (2026-12-10): der von Hand angelegte `wg-test` zwischen lab-hex (Hub, `outside_ip` seine
   Primär-IPv4) und lab-crs226 (Spoke) übernommen, im automatischen Rollout als Skript angewendet,
   danach ein Handshake mit den neuen Schlüsseln, Ping und die BGP-Sitzung darüber verbunden.
+- **BGP erzeugt** (CHR-Test `bgp_from_netbox_carries_the_groups_prefixes`, CHR 7.24.6): Hub und
+  Spoke an zwei Sites mit eigener ASN, ein WireGuard-Tunnel mit der Gruppe `intern`; jeder lernt
+  das Loopback des anderen über BGP, ein Netz des Spokes ohne Gruppe bleibt zu Hause, der zweite
+  Diff ist leer (RouterOS meldet an der Verbindung `as` und `vrf` der Instanz mit, die Regeln
+  so, wie sie geschrieben sind). Lab (2026-12-11): lab-hex (Site „Lab“, 65501, `vpn_hub` 10)
+  und lab-crs226 (Site „Lab Aussen“, 65502) über `wg-test` mit der Gruppe `lab-test`, gemeinsam
+  angewendet: Sitzung verbunden, jedes Ende mit der Test-Adresse des anderen über BGP. Danach
+  die ASN von „Lab Aussen“ auf 65503 und nur lab-crs226 angewendet: Das Skript lief durch, die
+  Sitzung kam nicht wieder (`bgp_missing`), der Fallback lud die Konfiguration von vorher.

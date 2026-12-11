@@ -341,6 +341,45 @@ impl Topology {
         prefixes.sort_by_key(|prefix| (prefix.net.network(), prefix.net.prefix_len()));
         prefixes
     }
+    /// The prefixes in a BGP group, each with its groups and those of the prefixes holding it
+    /// (`device::ros::bgp`), by address.
+    pub(crate) fn bgp_prefixes(&self) -> Vec<BgpPrefix> {
+        let grouped = self
+            .ip_prefixes
+            .values()
+            .filter(|prefix| !prefix.bgp_groups.is_empty())
+            .collect::<Vec<_>>();
+        let mut prefixes = self
+            .ip_prefixes
+            .values()
+            .filter_map(|prefix| {
+                let groups = grouped
+                    .iter()
+                    .filter(|holding| holding.prefix.contains(&prefix.prefix))
+                    .flat_map(|holding| holding.bgp_groups.iter().cloned())
+                    .collect::<std::collections::BTreeSet<_>>();
+                (!groups.is_empty()).then_some(BgpPrefix {
+                    net: prefix.prefix,
+                    site: prefix.site,
+                    own_groups: !prefix.bgp_groups.is_empty(),
+                    groups,
+                })
+            })
+            .collect::<Vec<_>>();
+        prefixes.sort_by_key(|prefix| (prefix.net.network(), prefix.net.prefix_len()));
+        prefixes
+    }
+    /// The prefixes scoped to `site`, by address.
+    pub(crate) fn site_prefixes(&self, site: SiteId) -> Vec<IpNet> {
+        let mut prefixes = self
+            .ip_prefixes
+            .values()
+            .filter(|prefix| prefix.site == Some(site))
+            .map(|prefix| prefix.prefix)
+            .collect::<Vec<_>>();
+        prefixes.sort_by_key(|net| (net.network(), net.prefix_len()));
+        prefixes
+    }
     pub(crate) fn prefix_data(&self, id: IpPrefixId) -> Option<&IpPrefixData> {
         self.ip_prefixes.get(&id)
     }
@@ -432,6 +471,9 @@ pub struct Device {
     pub map_position: Option<crate::netbox::MapPosition>,
     /// Custom field `watchdog_target`: what its ping watchdog watches.
     pub watchdog_target: WatchdogTarget,
+    /// Custom field `vpn_hub`: how much it suits as a VPN hub (router and internet access),
+    /// the higher the more; none, no hub (`device::ros::bgp`)
+    pub vpn_hub: Option<u32>,
     /// Custom field `auto_rollout`: `Some(false)` leaves it to the operator in a site that
     /// rolls out automatically.
     pub auto_rollout: Option<bool>,
@@ -494,6 +536,9 @@ pub struct SiteData {
     pub devices: Box<[DeviceId]>,
     /// Custom field `auto_rollout`: its devices get NetBox' changes without an apply by hand.
     pub auto_rollout: bool,
+    /// The site's ASN in NetBox (the first one): its routers speak BGP with it
+    /// (`device::ros::bgp`).
+    pub asn: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -572,6 +617,9 @@ pub struct TunnelData {
     /// the other end where it is outside NetBox (one termination only, Z60)
     pub description: Box<str>,
     pub ends: Box<[TunnelEnd]>,
+    /// custom field `bgp_groups`: the BGP groups whose prefixes it carries; with one, its ends
+    /// speak BGP (`device::ros::bgp`)
+    pub bgp_groups: Box<[Box<str>]>,
 }
 /// A termination of a tunnel.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -584,6 +632,8 @@ pub struct TunnelEnd {
     pub outside_ip: Option<IpAddressId>,
     /// custom field `endpoint`: the name it is reached at, where its address is dynamic
     pub endpoint: Option<Box<str>>,
+    /// custom field `bgp_remote_asn`: the ASN of the other end where that is outside NetBox
+    pub bgp_remote_asn: Option<u32>,
 }
 /// What a service's tags open its ports to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -662,6 +712,19 @@ pub struct IpPrefixData {
     pub dhcp_lease_time: Option<Duration>,
     /// the tags `guest`, `protected` and what they let through
     pub firewall: PrefixFirewall,
+    /// custom field `bgp_groups`: the BGP groups it is in, with its children
+    /// (`device::ros::bgp`)
+    pub bgp_groups: Box<[Box<str>]>,
+}
+/// A prefix in a BGP group ([`Topology::bgp_prefixes`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BgpPrefix {
+    pub net: IpNet,
+    pub site: Option<SiteId>,
+    /// its groups and those of the prefixes holding it
+    pub groups: std::collections::BTreeSet<Box<str>>,
+    /// whether it has groups of its own (custom field `bgp_groups`), not only those it holds
+    pub own_groups: bool,
 }
 /// The NetBox tags `guest` and `protected` of a prefix and its custom fields `guest_access` and
 /// `protected_access`: the internal firewall at the gateway of its network

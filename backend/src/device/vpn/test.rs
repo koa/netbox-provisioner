@@ -401,6 +401,7 @@ async fn netbox_answers_a_tunnel() {
         "encapsulation": "wireguard",
         "tunnel_id": null,
         "description": "office router",
+        "custom_field_data": {},
         "terminations": [{
             "id": "9",
             "role": "hub",

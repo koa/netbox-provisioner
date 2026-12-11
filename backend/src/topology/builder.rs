@@ -180,6 +180,7 @@ impl TopologyBuilder {
                         pool: None,
                         site: None,
                         dhcp_lease_time: None,
+                        bgp_groups: Box::new([]),
                         firewall: Default::default(),
                     },
                 );
@@ -213,6 +214,7 @@ impl TopologyBuilder {
                         pool: None,
                         site: None,
                         dhcp_lease_time: None,
+                        bgp_groups: Box::new([]),
                         firewall: Default::default(),
                     },
                 );

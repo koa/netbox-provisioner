@@ -479,6 +479,20 @@ pub fn server(problem: &impl Problem) -> String {
             "{} ist AP einer Wireless LAN Group, deren Controller keine Loopback-Adresse hat",
             p("device")
         ),
+        "BGP_WITHOUT_ADDRESS" => format!(
+            "Der BGP-Tunnel an {} hat in NetBox keine IPv4 im selben Netz wie sein anderes Ende",
+            p("interface")
+        ),
+        "BGP_WITHOUT_ASN" => format!(
+            "Die BGP-Sitzung an {} hat keine ASN: die der Site in NetBox, oder bei einer \
+             Gegenstelle ausserhalb NetBox das Custom Field bgp_remote_asn der Termination",
+            p("interface")
+        ),
+        "NO_BGP_INSTANCES" => format!(
+            "NetBox hat eine BGP-Sitzung an {}, aber das Gerät kennt keine BGP-Instanzen \
+             (RouterOS 7.20 oder neuer)",
+            p("interface")
+        ),
         "WIREGUARD_WITHOUT_PORT" => format!(
             "Der WireGuard-Tunnel an {} hat in NetBox keine Tunnel-ID, seinen Port",
             p("interface")

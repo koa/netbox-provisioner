@@ -142,6 +142,7 @@ async fn a_wireguard_tunnel_from_netbox_comes_up() {
                     role: (*role).into(),
                     outside_ip: (*role == "hub").then_some(*on_cable),
                     endpoint: None,
+                    bgp_remote_asn: None,
                 })
                 .collect(),
             ..Default::default()

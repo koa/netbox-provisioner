@@ -44,6 +44,8 @@ struct Fake {
     /// a neighbor of a segment whose OSPF credentials its plan moved isn't back after its
     /// script
     ospf_missing: bool,
+    /// a BGP session it had before isn't up again after its script
+    bgp_missing: bool,
     looks: Arc<Mutex<usize>>,
     seen: Arc<Mutex<Option<Instant>>>,
     calls: Arc<Mutex<Vec<String>>>,
@@ -171,6 +173,9 @@ impl Watched for Fake {
     }
     async fn ospf_back(&self) -> Option<bool> {
         Some(!self.ospf_missing)
+    }
+    async fn bgp_back(&self) -> Option<bool> {
+        Some(!self.bgp_missing)
     }
     async fn internet_after(&self) -> Option<InternetReached> {
         let mut looks = self.looks.lock().unwrap();
@@ -761,6 +766,7 @@ async fn resumed(near: Fake, far: Fake) -> Outcome {
             checked: None,
             internet: None,
             ospf: None,
+            bgp: None,
         }
     })
     .collect();
@@ -922,6 +928,36 @@ async fn an_ospf_neighbor_missing_after_sends_all_back() {
     );
     assert_eq!(left(&logs[0]), [FallbackLeftReason::BatchIncomplete]);
     assert_eq!(left(&logs[1]), [FallbackLeftReason::OspfMissing]);
+}
+
+/// A device in line whose BGP session from before isn't up again (an ASN changed at one end
+/// only) sends all back.
+#[tokio::test]
+async fn a_bgp_session_missing_after_sends_all_back() {
+    let Outcome {
+        calls,
+        results,
+        logs,
+    } = batch(
+        Fake::default(),
+        Fake {
+            bgp_missing: true,
+            ..Fake::default()
+        },
+    )
+    .await;
+    assert!(
+        !calls.iter().any(|call| call.starts_with("stop")),
+        "{calls:?}"
+    );
+    assert!(
+        results
+            .iter()
+            .all(|r| matches!(r, Err(Error::BatchIncomplete(d)) if &**d == "far")),
+        "{results:?}"
+    );
+    assert_eq!(left(&logs[0]), [FallbackLeftReason::BatchIncomplete]);
+    assert_eq!(left(&logs[1]), [FallbackLeftReason::BgpMissing]);
 }
 
 /// Without the need, nothing pings the internet.

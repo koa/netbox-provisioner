@@ -298,6 +298,11 @@ impl DeviceAccess {
         self.data().and_then(|d| d.map_position)
     }
     /// What its ping watchdog watches (custom field `watchdog_target`).
+    /// Custom field `vpn_hub`: how much it suits as a VPN hub, the higher the more; none, no
+    /// hub (`device::ros::bgp`).
+    pub fn vpn_hub(&self) -> Option<u32> {
+        self.data().and_then(|d| d.vpn_hub)
+    }
     pub fn watchdog_target(&self) -> crate::topology::WatchdogTarget {
         self.data()
             .map(|d| d.watchdog_target.clone())

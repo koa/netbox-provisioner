@@ -115,6 +115,7 @@ fn hub_and_spoke() -> (
             tunnel_id: Some(13301),
             description: "office router, not ours".into(),
             ends: Box::new([end(outside, "peer", None)]),
+            bgp_groups: Box::new([]),
         },
     );
     (builder.into(), hub, spoke)
@@ -282,4 +283,31 @@ async fn each_end_gets_the_other_as_its_peer() {
         (&None, Some(0), None)
     );
     assert_eq!(to_spoke.allowed_address.len(), 2);
+}
+
+/// Who connects out follows the devices' `vpn_hub`, NetBox's role only between equals.
+#[test]
+fn the_weaker_hub_connects_out() {
+    use super::{OtherEnd, WireguardEnd};
+    use mikrotik_model::ascii::AsciiString;
+    let end = |role: &str, hub: Option<u32>, other: Option<u32>| WireguardEnd {
+        tunnel: TunnelId(1),
+        port: Some(13300),
+        disabled: false,
+        interface: InterfaceId(1),
+        name: AsciiString::from("wg"),
+        mtu: None,
+        role: role.into(),
+        hub,
+        other: Some(OtherEnd {
+            interface: InterfaceId(2),
+            endpoint: None,
+            hub: other,
+        }),
+    };
+    assert!(end("hub", None, Some(10)).connects_out());
+    assert!(end("peer", Some(5), Some(10)).connects_out());
+    assert!(!end("spoke", Some(10), None).connects_out());
+    assert!(end("spoke", None, None).connects_out());
+    assert!(!end("peer", None, None).connects_out());
 }

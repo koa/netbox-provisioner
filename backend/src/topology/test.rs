@@ -152,6 +152,19 @@ pub(crate) fn example_response() -> serde_json::Value {
         // and before the tunnels were: no VPN in NetBox
         data.entry("tunnel_list")
             .or_insert_with(|| serde_json::json!([]));
+        for tunnel in data["tunnel_list"].as_array_mut().into_iter().flatten() {
+            if let Some(tunnel) = tunnel.as_object_mut() {
+                tunnel
+                    .entry("custom_field_data")
+                    .or_insert_with(|| serde_json::json!({}));
+            }
+        }
+        // and before the sites' ASNs were: no site speaks BGP
+        for device in data["device_list"].as_array_mut().into_iter().flatten() {
+            if let Some(site) = device["site"].as_object_mut() {
+                site.entry("asns").or_insert_with(|| serde_json::json!([]));
+            }
+        }
     }
     // and before the locations were: a device's location without its id is none
     if let Some(data) = raw["data"].as_object_mut()

@@ -658,6 +658,7 @@ async fn test_scenario_dhcp_household() -> Result<(), crate::Error> {
             pool: None,
             site: None,
             dhcp_lease_time: None,
+            bgp_groups: Box::new([]),
             firewall: Default::default(),
         },
     );
@@ -1375,6 +1376,7 @@ async fn create_default_bridge_device(explicit_bridge: bool) -> DeviceAccess {
             pool: None,
             site: None,
             dhcp_lease_time: None,
+            bgp_groups: Box::new([]),
             firewall: Default::default(),
         },
     );
@@ -2141,6 +2143,7 @@ async fn dhcp_lease_time_comes_from_the_prefix() {
                     site: None,
                     dhcp_lease_time: lease_secs.map(std::time::Duration::from_secs),
                     firewall: Default::default(),
+                    bgp_groups: Box::new([]),
                 },
             );
             let id = builder.ip_addresses.next_id();

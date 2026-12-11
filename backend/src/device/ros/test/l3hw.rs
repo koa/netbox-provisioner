@@ -45,6 +45,7 @@ fn router_of(model: &str) -> (TopologyHolder, crate::topology::DeviceId) {
             pool: None,
             site: None,
             dhcp_lease_time: None,
+            bgp_groups: Box::new([]),
             firewall: PrefixFirewall {
                 guest: true,
                 ..Default::default()

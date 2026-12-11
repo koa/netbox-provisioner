@@ -308,6 +308,7 @@ fn pool(builder: &mut TopologyBuilder, prefix: &str, pool: PrefixPool) {
             pool: Some(pool),
             site: None,
             dhcp_lease_time: None,
+            bgp_groups: Box::new([]),
             firewall: Default::default(),
         },
     );

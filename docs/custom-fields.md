@@ -18,13 +18,16 @@ werden, beschreibt [netbox-modeling.md](netbox-modeling.md).
 | `map_position`         | Device             | JSON                             | Position auf der Netz-Karte, von dort publiziert |
 | `watchdog_target`      | Device             | Text (mit Regex)                | was der Ping-Watchdog überwacht             |
 | `auto_rollout`         | Site, Device       | Boolean                         | Änderungen automatisch ausrollen (Gerät: `false` nimmt es aus) |
+| `vpn_hub`              | Device             | Integer                         | Eignung als VPN-Hub, je höher, desto besser |
 | `controller`           | Wireless LAN Group | Object → Device                 | CAPsMAN-Controller der Gruppe               |
 | `wlan_mgmt`            | Wireless LAN Group | Object → VLAN                   | Management-VLAN der Gruppe                  |
 | `vxlan_vni`            | VLAN Group         | Integer                         | VLANs der Gruppe über VXLAN verbinden       |
 | `dhcp_lease_time`      | Prefix             | Integer                         | Lease-Zeit des DHCP-Servers im Netz (s)     |
 | `guest_access`         | Prefix             | Multiple objects → Prefix       | Netze, die die Gäste erreichen              |
 | `protected_access`     | Prefix             | Multiple objects → Prefix       | Netze, die das geschützte Netz erreichen    |
+| `bgp_groups`           | Prefix, Tunnel     | Multiple selection              | BGP-Gruppen eines Prefixes, die ein Tunnel trägt |
 | `endpoint`             | Tunnel Termination | Text                            | Name, unter dem ein Tunnel-Ende erreichbar ist |
+| `bgp_remote_asn`       | Tunnel Termination | Integer                         | ASN einer Gegenstelle ausserhalb NetBox     |
 | `rf_country`           | Wireless Link      | Text                            | Land einer Funkbrücke übersteuern           |
 | `rf_frequency_mode`    | Wireless Link      | Selection                       | Frequency Mode einer Funkbrücke übersteuern |
 | `provisioner_job`      | Journal Entry      | JSON                            | Stand eines Jobs, vom Provisioner geschrieben |
@@ -51,8 +54,8 @@ In NetBox unter **Customization → Custom Fields → Add**:
 - **Type:** wie in der Tabelle. Bei *Object* zusätzlich das **Related object type**.
 - **Required:** nein. Sonst verlangt NetBox den Wert an jedem Objekt dieses Typs.
 
-Für `rf_frequency_mode` zuerst unter **Customization → Custom Field Choice Sets** eine Choice Set
-anlegen (siehe unten) und sie beim Feld auswählen.
+Für `rf_frequency_mode` und `bgp_groups` zuerst unter **Customization → Custom Field Choice
+Sets** eine Choice Set anlegen (siehe unten) und sie beim Feld auswählen.
 
 ## Die Felder im Einzelnen
 
@@ -168,7 +171,27 @@ Der Name, unter dem ein Ende eines Tunnels erreichbar ist, wo seine Adresse dyna
 DDNS-Name, etwa von RouterOS' `/ip cloud`). NetBox' `outside_ip` nimmt nur eine feste Adresse.
 Leer: Das Ende baut nur selbst auf (ein Standort hinter CGNAT). RouterOS löst den Namen eines
 WireGuard-Peers neu auf, wenn die Adresse dahinter nicht mehr antwortet ([VPNs](vpn.md#geprüft)).
-Heute nur gelesen; erzeugt wird daraus noch nichts.
+Ein WireGuard-Peer baut zu diesem Namen auf ([VPNs](vpn.md#wireguard-aus-netbox)).
+
+### `bgp_remote_asn` (Tunnel Termination, Integer)
+
+An der einen Termination eines Tunnels, dessen Gegenstelle ausserhalb NetBox liegt: die ASN der
+Gegenstelle für die BGP-Sitzung ([VPNs](vpn.md#bgp-aus-netbox)). Ohne erzeugt das Gerät nicht
+(`BGP_WITHOUT_ASN`), sobald der Tunnel BGP-Gruppen hat.
+
+### `bgp_groups` (Prefix, Tunnel, Multiple selection)
+
+Am Prefix die BGP-Gruppen, in denen es mit allem darin liegt; am Tunnel die Gruppen, deren
+Prefixe seine BGP-Sitzung trägt: Mit einer Gruppe sprechen seine Enden BGP, beide filtern nach
+den Gruppen ([VPNs](vpn.md#bgp-aus-netbox)). Choice Set `bgp_groups`, Werte frei (etwa
+`intern`, `partner`); eine neue Gruppe ist ein neuer Wert der Choice Set.
+
+### `vpn_hub` (Device, Integer)
+
+Wie sehr ein Gerät als VPN-Hub taugt (Router und Internetanschluss: öffentliche Adresse,
+Bandbreite), je höher, desto besser; leer: kein Hub. Ein Hub gibt über BGP weiter, was er
+gelernt hat, die anderen nehmen seine Routen mit der Local Preference `100 + vpn_hub`; bei
+WireGuard baut das Ende mit dem kleineren Wert auf ([VPNs](vpn.md#bgp-aus-netbox)).
 
 ### `rf_country` (Wireless Link, Text)
 

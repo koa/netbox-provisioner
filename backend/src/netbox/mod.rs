@@ -61,6 +61,10 @@ pub enum BigInt {
 impl BigInt {
     /// The value as kbit/s, where it fits.
     pub fn kbits(&self) -> Option<u32> {
+        self.as_u32()
+    }
+    /// The value where it fits a `u32` (an ASN).
+    pub fn as_u32(&self) -> Option<u32> {
         match self {
             BigInt::Number(value) => u32::try_from(*value).ok(),
             BigInt::Text(value) => value.parse().ok(),
@@ -114,6 +118,13 @@ pub struct JSON {
     /// On a tunnel termination: the name the end is reached at (a DDNS name), where its
     /// address is dynamic (`docs/vpn.md`); empty: it only reaches out itself.
     pub endpoint: Option<Box<str>>,
+    /// On a prefix and a tunnel: the BGP groups (a choice set) of the prefix and its children,
+    /// those a tunnel carries (`docs/vpn.md`).
+    pub bgp_groups: Option<Box<[Box<str>]>>,
+    /// On a device: how much it suits as a VPN hub, the higher the more; empty, no hub.
+    pub vpn_hub: Option<u32>,
+    /// On a tunnel termination: the ASN of the other end where that is outside NetBox.
+    pub bgp_remote_asn: Option<u32>,
 }
 
 /// On a device, custom field `map_position`: where an admin published it on the network map.

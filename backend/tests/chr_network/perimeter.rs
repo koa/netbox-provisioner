@@ -98,6 +98,7 @@ fn build() -> Net {
             name: "site".into(),
             devices: Box::new([router, client]),
             auto_rollout: false,
+            asn: None,
         },
     );
     for id in [router, client] {

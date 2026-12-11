@@ -30,6 +30,7 @@ use std::{
 
 mod addresses;
 pub mod apply;
+pub mod bgp;
 pub mod cfg;
 pub(crate) mod dhcp;
 pub mod diff_view;
@@ -228,6 +229,23 @@ mikrotik_model!(
     ),
 );
 
+// BGP over NetBox' tunnels (`bgp`): read where the device has it (RouterOS 7.20+); only the
+// instance `netbox`, the connections and rules commented by the provisioner are its own
+mikrotik_model!(
+    name = BgpData,
+    detect = new,
+    fields(
+        instance(by_key(path = "routing/bgp/instance", key = name)),
+        connection(by_key(path = "routing/bgp/connection", key = name)),
+        filter_rule(by_id(
+            path = "routing/filter/rule",
+            keys(),
+            owned = "netbox-provisioner:",
+            ordered
+        )),
+    ),
+);
+
 // WireGuard of NetBox' tunnels (`wireguard`): RouterOS 7 only, read where the device has it
 mikrotik_model!(
     name = WireguardData,
@@ -359,6 +377,16 @@ pub enum SetupError {
     MissingPackage(&'static str),
     #[error("{0} is an AP of a Wireless LAN Group whose controller has no loopback address")]
     MissingController(Box<str>),
+    #[error("the BGP tunnel at {interface} has no IPv4 in NetBox shared with its other end")]
+    BgpWithoutAddress { interface: Box<str> },
+    #[error(
+        "the BGP session at {interface} has no ASN: the site's in NetBox, or the termination's bgp_remote_asn"
+    )]
+    BgpWithoutAsn { interface: Box<str> },
+    #[error(
+        "NetBox has a BGP session at {interface}, but the device has no BGP instances (RouterOS 7.20 or newer)"
+    )]
+    NoBgpInstances { interface: Box<str> },
     #[error("the WireGuard tunnel at {interface} has no tunnel ID in NetBox, its port")]
     WireguardWithoutPort { interface: Box<str> },
     #[error("NetBox has a WireGuard tunnel at {interface}, but no wireguard_secret is set")]

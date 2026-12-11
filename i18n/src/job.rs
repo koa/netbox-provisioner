@@ -301,6 +301,7 @@ pub mod event {
         not_applied: &[String],
         no_internet: &[String],
         ospf_missing: &[String],
+        bgp_missing: &[String],
         cut_off: &[String],
     ) -> String {
         let mut parts = Vec::new();
@@ -317,6 +318,12 @@ pub mod event {
             parts.push(format!(
                 "OSPF-Nachbar mit neuem Schlüssel fehlt: {}",
                 ospf_missing.join(", ")
+            ));
+        }
+        if !bgp_missing.is_empty() {
+            parts.push(format!(
+                "BGP-Sitzung von vorher nicht wieder verbunden: {}",
+                bgp_missing.join(", ")
             ));
         }
         if !cut_off.is_empty() {
@@ -341,6 +348,7 @@ pub mod event {
         BatchIncomplete,
         NoInternet,
         OspfMissing,
+        BgpMissing,
         Other(&'a str),
     }
     pub fn fallback_left(reason: FallbackLeft, seconds: u64) -> String {
@@ -369,6 +377,11 @@ pub mod event {
             FallbackLeft::OspfMissing => {
                 "Erreichbar und angewendet, aber ein OSPF-Nachbar eines Segments mit neuem \
                  Schlüssel ist nicht zurück, der Fallback bleibt"
+                    .into()
+            }
+            FallbackLeft::BgpMissing => {
+                "Erreichbar und angewendet, aber eine BGP-Sitzung von vorher ist nicht wieder \
+                 verbunden, der Fallback bleibt"
                     .into()
             }
             FallbackLeft::Other(other) => format!("Fallback bleibt ({other})"),

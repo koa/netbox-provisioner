@@ -50,6 +50,7 @@ pub struct Tunnel {
     pub tunnel_id: Option<i32>,
     pub description: String,
     pub terminations: Vec<TunnelTermination>,
+    pub custom_field_data: JSON,
 }
 
 #[derive(cynic::QueryFragment, Serialize, Debug, Clone)]
@@ -232,6 +233,14 @@ pub struct Site {
     pub tenant: Option<TenantRef>,
     pub region: Option<Region>,
     pub custom_field_data: JSON,
+    pub asns: Vec<Asn>,
+}
+
+/// An ASN of a site: its routers speak BGP with it.
+#[derive(cynic::QueryFragment, Serialize, Debug, Clone)]
+#[cynic(graphql_type = "ASNType", rename_all = "None")]
+pub struct Asn {
+    pub asn: BigInt,
 }
 
 /// Up to six levels of a site's region hierarchy: the topmost one is the country.

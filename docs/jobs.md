@@ -550,6 +550,11 @@ Funkstrecke: Einzeln geändert schneidet das erste Ende dem zweiten den Weg ab.
   Skript müssen an jedem gewechselten Port die erwarteten Nachbarn wieder `Full` oder `TwoWay`
   sein; sonst gehen alle zurück (`BatchIncomplete.ospfMissing`, Grund `OspfMissing`). Ein
   Lesefehler eines Geräts dabei hält alle an (`BatchStopped`).
+- **BGP** ([VPNs](vpn.md#bgp-aus-netbox)): Vor dem Planen liest jedes Gerät seine verbundenen
+  BGP-Sitzungen (`device::bgp_back`). Nach dem Skript muss jede wieder verbunden sein, deren
+  Verbindung der Plan behält (auch eine von Hand); sonst gehen alle zurück
+  (`BatchIncomplete.bgpMissing`, Grund `BgpMissing`). So geht eine neue ASN, die nur ein Ende
+  bekam, zurück.
 - **Geräte ausserhalb** (`batch::Bystander`): Von Hand die Geräte, die im Management-Baum
   hinter einem Mitglied hängen (`batch::behind`), im automatischen Rollout jedes andere
   automatische Gerät. Vor dem Aussetzen der Watchdogs wird jedes angemeldet (neue Anmeldung,

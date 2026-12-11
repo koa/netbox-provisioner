@@ -22,6 +22,7 @@ fn net() -> Net {
             name: "Lab".into(),
             devices: Box::new([net.r1]),
             auto_rollout: false,
+            asn: None,
         },
     );
     net.builder.devices.get_mut(&net.r1).unwrap().site = Some(site);

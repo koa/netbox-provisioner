@@ -203,44 +203,19 @@ in einem Netz ausserhalb NetBox: Z60.
 
 ### BGP aus NetBox
 
-Abgeleitet wie `ospf` (Z61), kein Plugin, kein Modell für Sitzungen:
+Gebaut ([VPNs](../vpn.md#bgp-aus-netbox)): die ASN der Site, eine Sitzung pro Tunnel mit
+BGP-Gruppen (Auswahlliste `bgp_groups` an Prefix und Tunnel, 2026-12-11), Filter an beiden Enden
+nach den Gruppen, Hubs nach `vpn_hub` am Gerät (die Hub-Eigenschaft gehört zum Endpunkt, nicht
+zur Verbindung, 2026-12-11), und ein Batch geht zurück, wenn eine Sitzung von vorher nicht
+wiederkommt. Offen:
 
-- **ASN:** die NetBox-eigene ASN (IPAM, `ASN`) an der Site; der Router eines Standorts spricht
-  mit der ASN seiner Site. Private ASNs (64512–65534, 4200000000–4294967294) unter einem RIR
-  „privat“.
-- **Sitzung:** Ein Tunnel-Interface mit dem Tag `bgp` macht eine eBGP-Sitzung zum anderen Ende
-  des Tunnels, über die inneren Adressen. Hat der Tunnel nur eine Termination (Z60), nennt ein
-  Custom Field `bgp_remote_asn` an der Termination die ASN der Gegenstelle, die entfernte Adresse
-  ist die andere des inneren `/31`.
-- **Prefix-Gruppen** (entschieden: gruppierbar, Filter an beiden Enden): Vorschlag, die Gruppen
-  als NetBox-eigene Route Targets (IPAM, `Route Target`: benannte Objekte, BGPs eigener Begriff
-  für „welche Routen wohin“), zugewiesen über ein Custom Field `bgp_groups` (Mehrfach-Objekt auf
-  Route Targets) an Prefix und Tunnel. Ein Prefix in einer Gruppe nimmt seine Kinder mit; ein
-  Tunnel trägt, was in einer seiner Gruppen liegt. Der Filter ist an beiden Enden derselbe:
-  hinaus und hinein nur Prefixe der Gruppen des Tunnels (und deren Kinder), nie ein Default.
-  So gilt er auch für eine Gegenstelle ausserhalb NetBox, ohne Feld an der Termination.
-- **Ankündigen:** die Prefixe der eigenen Site (Scope Site) in einer Gruppe des Tunnels,
-  zusammengefasst wo sie sich berühren; ein Hub gibt dazu weiter, was er gelernt hat und in den
-  Gruppen des anderen Tunnels liegt.
-- **Annehmen:** was in den Gruppen des Tunnels liegt, nie die eigenen Prefixe.
-- **Vorzug:** Der stärkere Hub (Circuit mit `commit_rate`, siehe oben) bekommt die höhere Local
-  Preference; zu bestimmen, wie das in NetBox steht.
-- **Neben OSPF:** OSPF bleibt innerhalb eines Standorts; der BGP-Router verteilt die gelernten
-  Routen in OSPF (`ospf_redistribute` tut das heute schon) und kündigt die Prefixe der Site aus
-  NetBox an, nicht aus OSPF.
-
-- **Umstellen der ASN** (entschieden: zurück, wenn die Verbindung nicht wieder steht): Das Apply
-  liest vorher die verbundenen BGP-Sitzungen; jede, die das Ziel behält, muss danach wieder
-  verbunden sein, sonst nimmt die Fallback-Sicherung alles zurück, wie bei OSPF die Nachbarn
-  (`Watched::ospf_back`). Eine Sitzung zwischen zwei Geräten in NetBox wechselt nur mit beiden
-  Enden im selben Apply (das automatische Rollout nimmt beide in seine Runde, wie die Enden eines
-  gespaltenen OSPF-Segments); zu einer Gegenstelle ausserhalb muss diese zuerst umgestellt sein,
-  sonst geht die Änderung zurück. Die drei Instanzen von router-faesigrund-keller ziehen so
-  Sitzung für Sitzung auf die eine ASN der Site.
-
-Offen darin: wie der Vorzug eines Hubs in NetBox steht (Vorschlag: ein Custom Field an der
-Termination für die Local Preference, oder abgeleitet aus dem `commit_rate` des Anschlusses), und
-ob die Route Targets als Gruppen passen.
+- **IPv6 über BGP:** Die Sitzung trägt nur IPv4 (`afi=ip`); die IPv6-Prefixe der Gruppen gehen
+  noch nicht hinüber.
+- **Befunde:** ein Hub ohne erreichbare Adresse (`outside_ip` oder `endpoint` an seinen
+  Terminations), eine Rolle in NetBox, die `vpn_hub` widerspricht.
+- **Ein Gerät allein anwenden** prüft die Sitzungen nicht, nur der Batch.
+- **Umzug von router-faesigrund-keller:** seine drei Instanzen Sitzung für Sitzung auf die eine
+  ASN der Site, jede Gegenstelle zuerst (Betrieb, kein Code).
 
 ### 3. WireGuard erzeugen
 
@@ -260,7 +235,7 @@ Clients, die kein WireGuard können.
 
 ## Offen
 
-- Die offenen Punkte unter „BGP aus NetBox“.
+- Die offenen Punkte unter „BGP aus NetBox“ und „WireGuard erzeugen“.
 - Welche Gegenstellen RouterOS sind, die der Provisioner erreicht, und welche nicht (Server,
   fremde Router).
 - Ob NetBox `gre` mit einem IPsec-Profil annimmt, ob `gre6` `ipsec-secret` kann, und welche

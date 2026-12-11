@@ -9,7 +9,9 @@
 //! peer is the other termination: its public key, every address allowed (`0.0.0.0/0`, `::/0`:
 //! one interface per pair of ends, the routing decides), its address where NetBox has one
 //! (`outside_ip`, else the custom field `endpoint`, a DDNS name RouterOS resolves anew once the
-//! address behind it stops answering) and, at a `spoke`, a keepalive holding the NAT open. A
+//! address behind it stops answering) and, at the end that connects out, a keepalive holding
+//! the NAT open: the weaker hub by the devices' `vpn_hub` (none below any), with equal ones
+//! the termination NetBox names `spoke`. A
 //! tunnel with one termination (the other end outside NetBox, Z60) keeps the peers the device
 //! has on it: the outside end's key is nowhere in NetBox.
 //!
@@ -52,6 +54,8 @@ pub struct WireguardEnd {
     pub mtu: Option<u16>,
     /// `hub`, `spoke` or `peer`
     pub role: Box<str>,
+    /// the device's custom field `vpn_hub`
+    pub hub: Option<u32>,
     /// the other termination; none for a tunnel to outside NetBox
     pub other: Option<OtherEnd>,
 }
@@ -62,6 +66,23 @@ pub struct OtherEnd {
     pub interface: InterfaceId,
     /// where it is reached: its `outside_ip`, else its `endpoint`; none if it only connects
     pub endpoint: Option<Box<str>>,
+    /// its device's custom field `vpn_hub`
+    pub hub: Option<u32>,
+}
+
+impl WireguardEnd {
+    /// Whether this end connects out and holds the NAT open: the other is the stronger hub
+    /// (`vpn_hub`, none below any), or both are equal and NetBox names this end `spoke`.
+    pub fn connects_out(&self) -> bool {
+        let Some(other) = &self.other else {
+            return &*self.role == "spoke";
+        };
+        match self.hub.cmp(&other.hub) {
+            std::cmp::Ordering::Less => true,
+            std::cmp::Ordering::Greater => false,
+            std::cmp::Ordering::Equal => &*self.role == "spoke",
+        }
+    }
 }
 
 /// The WireGuard tunnels NetBox ends at `device`.
@@ -90,8 +111,13 @@ pub fn ends_at(device: &DeviceAccess) -> Vec<WireguardEnd> {
                 .enumerate()
                 .find(|(other, _)| *other != index)
                 .and_then(|(_, other)| {
+                    let interface = other.interface?;
                     Some(OtherEnd {
-                        interface: other.interface?,
+                        interface,
+                        hub: topology
+                            .get_interface_by_id(interface)
+                            .and_then(|at| at.device())
+                            .and_then(|device| device.vpn_hub()),
                         endpoint: other
                             .outside_ip
                             .and_then(|address| topology.ip_address(address))
@@ -107,6 +133,7 @@ pub fn ends_at(device: &DeviceAccess) -> Vec<WireguardEnd> {
                 name: AsciiString::from(interface.name()),
                 mtu: interface.mtu(),
                 role: end.role.clone(),
+                hub: device.vpn_hub(),
                 other,
             });
         }
@@ -231,7 +258,7 @@ impl WireguardDataTarget {
                     // RouterOS reports 0 for a peer without endpoint (CHR 7.24.6)
                     endpoint_port: Some(other.endpoint.as_ref().map_or(0, |_| port)),
                     interface: end.name.clone(),
-                    persistent_keepalive: (&*end.role == "spoke").then_some(KEEPALIVE),
+                    persistent_keepalive: end.connects_out().then_some(KEEPALIVE),
                     preshared_key: None,
                     public_key: other_public,
                 },

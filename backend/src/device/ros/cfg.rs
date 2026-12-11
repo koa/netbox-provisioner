@@ -6,9 +6,9 @@
 use crate::device::ros::l2::{EndpointNameGenerator, KeptNames, L2Setup, NameGenerator};
 use crate::device::ros::script::Script;
 use crate::device::ros::{
-    CapsManDeviceDataCurrent, CapsManDeviceDataTarget, L3HwDataCurrent, L3HwDataTarget,
-    SwitchTableDataCurrent, SwitchTableDataTarget, WifiDeviceDataCurrent, WifiDeviceDataTarget,
-    WireguardDataCurrent, WireguardDataTarget,
+    BgpDataCurrent, BgpDataTarget, CapsManDeviceDataCurrent, CapsManDeviceDataTarget,
+    L3HwDataCurrent, L3HwDataTarget, SwitchTableDataCurrent, SwitchTableDataTarget,
+    WifiDeviceDataCurrent, WifiDeviceDataTarget, WireguardDataCurrent, WireguardDataTarget,
 };
 use crate::{
     Error,
@@ -82,6 +82,9 @@ pub struct DeviceCfg {
     l3hw_target: Option<L3HwDataTarget>,
     /// the switches whose chip routes in hardware (`l3hw::routing_switches`)
     l3hw_routing: BTreeSet<AsciiString>,
+    /// BGP (`bgp`), where the device has it (RouterOS 7.20+) and its entries can be read
+    bgp_current: Option<BgpDataCurrent>,
+    bgp_target: Option<BgpDataTarget>,
     /// WireGuard (`wireguard`), where the device has it (RouterOS 7)
     wireguard_current: Option<WireguardDataCurrent>,
     wireguard_target: Option<WireguardDataTarget>,
@@ -246,6 +249,20 @@ impl DeviceCfg {
         ) {
             target.generate_from(current, &[], "")?;
         }
+        let bgp = super::bgp::plan(device)?;
+        match (self.bgp_target.as_mut(), self.bgp_current.as_ref(), &bgp) {
+            (Some(target), Some(current), bgp) => target.generate_from(current, bgp.as_ref()),
+            (_, _, Some(plan)) => {
+                return Err(SetupError::NoBgpInstances {
+                    interface: plan
+                        .sessions
+                        .first()
+                        .map(|session| session.name.to_string().into())
+                        .unwrap_or_default(),
+                });
+            }
+            _ => {}
+        }
         // radios and NetBox' tunnels are interfaces the provisioner manages as well
         let radios = self
             .wireless_current
@@ -316,6 +333,14 @@ impl DeviceCfg {
         self.allow_provisioner(CONFIG.api_networks.as_deref().unwrap_or_default());
         Ok(())
     }
+    /// The BGP connections the target has; none where BGP wasn't read.
+    pub fn bgp_connections(&self) -> BTreeSet<Box<str>> {
+        self.bgp_target
+            .iter()
+            .flat_map(|target| target.connection.keys())
+            .map(|name| name.to_string().into())
+            .collect()
+    }
     /// The secret of the WireGuard keys, as `generate_for` takes it from `wireguard_secret`
     /// (tests, the CHR harness).
     pub fn set_wireguard_secret(&mut self, secret: &str) {
@@ -365,6 +390,9 @@ impl DeviceCfg {
             mutations.extend(target.generate_mutations(current)?);
         }
         if let (Some(target), Some(current)) = (&self.wireguard_target, &self.wireguard_current) {
+            mutations.extend(target.generate_mutations(current)?);
+        }
+        if let (Some(target), Some(current)) = (&self.bgp_target, &self.bgp_current) {
             mutations.extend(target.generate_mutations(current)?);
         }
         if let (Some(target), Some(current)) = (&self.l3hw_target, &self.l3hw_current) {
@@ -900,6 +928,15 @@ impl DeviceCfg {
             }
             Err(error) => return Err(error.into()),
         };
+        // BGP: a device without the instances (before 7.20) has none to manage; one whose hand-made
+        // BGP the model can't read only matters where NetBox needs BGP there (`generate_from`)
+        let (bgp_current, bgp_target) = match BgpDataCurrent::fetch(client).await {
+            Ok(current) => (Some(current), Some(BgpDataTarget::new(model))),
+            Err(error) => {
+                log::debug!("BGP of {} not read: {error}", device.name());
+                (None, None)
+            }
+        };
         // A device in no Wireless LAN Group serves no WLAN where NetBox uses none of its radios:
         // the target switches a CAP of `/interface/wifi` off, one of `/interface/wireless`
         // stays as it is, off after the initial setup. On an AP missing from its group in
@@ -948,6 +985,8 @@ impl DeviceCfg {
             wireguard_current,
             wireguard_target,
             wireguard_secret: None,
+            bgp_current,
+            bgp_target,
             wifi_warnings: Box::default(),
             idle_radios,
             live_warnings: Vec::new(),

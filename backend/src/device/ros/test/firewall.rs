@@ -395,6 +395,7 @@ fn site_with(
                 .chain([client])
                 .collect(),
             auto_rollout: false,
+            asn: None,
         },
     );
     builder.sites.insert(
@@ -403,6 +404,7 @@ fn site_with(
             name: "internet".into(),
             devices: routers[nat.len()..].into(),
             auto_rollout: false,
+            asn: None,
         },
     );
     for (index, (addresses, ports)) in services.iter().enumerate() {

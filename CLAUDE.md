@@ -749,7 +749,29 @@ curve25519-dalek; without the setting such a device fails (`NO_WIREGUARD_SECRET`
 `netbox-provisioner: tunnel <id>` go with the tunnel, other WireGuard interfaces stay with
 their peers, as do the peers of a tunnel with one termination; CHR test
 `a_wireguard_tunnel_from_netbox_comes_up`. The VPN page reads the tables as
-`InterfaceWireguardSeen*`. BGP from NetBox is still to do (`docs/concepts/vpn.md`).
+`InterfaceWireguardSeen*`. Who connects out (the keepalive) follows the devices' custom
+field `vpn_hub` (`WireguardEnd::connects_out`: the weaker hub, none below any; NetBox's `spoke`
+only between equals).
+A tunnel with BGP groups (custom field `bgp_groups`, a choice set, on prefix and tunnel) gets a
+session per end (`device::ros::bgp`, `BgpData`: instance `netbox` with the site's NetBox ASN,
+`SiteData.asn`, from `asns` of the site; a connection named as the tunnel interface, over the
+IPv4 both ends have in one network, or with one termination the other host of the `/31` and its
+`bgp_remote_asn`; RouterOS reports the instance's `as` and `vrf` at the connection too, so the
+target sets them). A prefix is in the groups it or a prefix holding it has
+(`Topology::bgp_prefixes`); chains `bgp-out-<if>` (the own site's prefixes of the groups, at a
+hub, `vpn_hub`, every one of them) and `bgp-in-<if>` (never the own site's, the groups' with
+`set bgp-local-pref 100 + vpn_hub` from a hub), each rule `dst-len` up to 32; out by
+`output.redistribute` connected, static, OSPF, BGP. Only the instance `netbox`, connections
+commented `netbox-provisioner: tunnel <id>` and owned rules are the provisioner's. A filter rule
+provides its chain, and an address in an `IpOrInterface` field refers to no interface
+(mikrotik-model `RosValue::referenced`). BGP is read on every device where it can be
+(7.20+ for the instances); a device needing it without fails (`NO_BGP_INSTANCES`,
+`BGP_WITHOUT_ASN`, `BGP_WITHOUT_ADDRESS`). A batch reads the established sessions before
+(`device::bgp_back`, a session named `<connection>-<n>`) and takes its fallbacks away only once
+each whose connection the plan keeps is up again (`BatchIncomplete.bgp_missing`,
+`FallbackLeftReason::BgpMissing`): an ASN changed at one end goes back (lab). CHR test
+`bgp_from_netbox_carries_the_groups_prefixes`. An older export lacks the sites' `asns` and the
+tunnels' `custom_field_data` (`topology::test::example_response`).
 
 ## Device access, setup and updates
 
@@ -1331,8 +1353,8 @@ RouterOS' own default), every other one gets `never`: an apply of the lab's upli
 DHCP default from the production network was still installed, once announced it back into
 production. CHR test `the_default_route_of_an_internet_uplink_goes_out_over_ospf`: a router
 with `internet`, `nat`, `dhcp-client` and the field gets its default by DHCP through its own
-perimeter firewall, and the router behind it learns it over OSPF. OSPF redistributes connected, static and BGP routes (`ospf_redistribute`): BGP is
-configured by hand (klr-sw-3), and its routes reach the network only so; a default route never
+perimeter firewall, and the router behind it learns it over OSPF. OSPF redistributes connected, static and BGP routes (`ospf_redistribute`): BGP (from
+NetBox over tunnels, or by hand like klr-sw-3) reaches the network only so; a default route never
 goes out by `redistribute` (CHR 7.24.5), only by `originate-default`. A client network's (`dhcp`)
 IPv6 /64 is advertised for SLAAC. IPv6 is on everywhere (`/ipv6/settings disable-ipv6=no`):
 with it off the addresses are `invalid` and OSPFv3 never comes up, while the diff looks applied.

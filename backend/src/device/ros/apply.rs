@@ -231,6 +231,9 @@ pub enum FallbackLeftReason {
     /// reached and in line, but a neighbor of an OSPF segment whose credentials the batch
     /// moved isn't back (`OspfNeighborsMissing`): all go back, to the credentials before
     OspfMissing,
+    /// reached and in line, but a BGP session it had before, of a connection it keeps, isn't
+    /// up again (`BatchIncomplete.bgp_missing`): all go back
+    BgpMissing,
 }
 
 /// The radios of a CAPsMAN, which [`provision_radios`] provisions again.
@@ -554,6 +557,11 @@ impl PlannedApply {
             self.script = script;
         }
         Ok(())
+    }
+    /// The BGP connections of the device after it: those it keeps and adds
+    /// (`device::bgp_back`).
+    pub(crate) fn bgp_connections(&self) -> std::collections::BTreeSet<Box<str>> {
+        self.cfg.bgp_connections()
     }
     /// The radios to provision again after it (`reprovisioned_tables`).
     pub(crate) fn reprovisioned(&self) -> Vec<CapsmanRadios> {

@@ -361,6 +361,7 @@ pub struct BatchIncomplete {
     pub not_applied: Vec<String>,
     pub no_internet: Vec<String>,
     pub ospf_missing: Vec<String>,
+    pub bgp_missing: Vec<String>,
     pub cut_off: Vec<String>,
 }
 
@@ -554,6 +555,7 @@ pub enum FallbackLeftReason {
     BatchIncomplete,
     NoInternet,
     OspfMissing,
+    BgpMissing,
     #[cynic(fallback)]
     Other(String),
 }
