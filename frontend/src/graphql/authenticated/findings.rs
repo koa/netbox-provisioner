@@ -77,6 +77,8 @@ pub enum FindingKind {
     InternalFirewallTagsDiffer(InternalFirewallTagsDiffer),
     InternalFirewallWithoutGateway(InternalFirewallWithoutGateway),
     RoutedByCpu(RoutedByCpu),
+    TunnelEndUnreachable(TunnelEndUnreachable),
+    HubRoleContradicts(HubRoleContradicts),
     #[cynic(fallback)]
     Unknown,
 }
@@ -122,6 +124,8 @@ impl FindingKind {
             FindingKind::InternalFirewallTagsDiffer(_) => "InternalFirewallTagsDiffer",
             FindingKind::InternalFirewallWithoutGateway(_) => "InternalFirewallWithoutGateway",
             FindingKind::RoutedByCpu(_) => "RoutedByCpu",
+            FindingKind::TunnelEndUnreachable(_) => "TunnelEndUnreachable",
+            FindingKind::HubRoleContradicts(_) => "HubRoleContradicts",
             FindingKind::Unknown => "Unknown",
         }
     }
@@ -348,6 +352,28 @@ pub struct ForwardIncomplete {
 pub struct RoutedByCpu {
     pub interface: InterfaceRef,
     pub reason: CpuRoute,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct TunnelRef {
+    pub id: i32,
+    pub name: String,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct TunnelEndUnreachable {
+    pub interface: InterfaceRef,
+    pub tunnel: TunnelRef,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct HubRoleContradicts {
+    pub interface: InterfaceRef,
+    pub tunnel: TunnelRef,
+    pub role: String,
+    pub hub: Option<i32>,
+    pub other: Option<InterfaceRef>,
+    pub other_hub: Option<i32>,
 }
 
 /// Why the CPU routes an interface of a switch that routes in hardware (`CpuRoute`).

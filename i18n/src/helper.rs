@@ -503,6 +503,8 @@ pub fn finding_kind(kind: String) -> String {
         "InternalFirewallTagsDiffer" => "Tags des Netzes verschieden".into(),
         "InternalFirewallWithoutGateway" => "interne Firewall ohne Gateway".into(),
         "RoutedByCpu" => "über die CPU geroutet".into(),
+        "TunnelEndUnreachable" => "Tunnel-Ende ohne Adresse".into(),
+        "HubRoleContradicts" => "Rolle gegen vpn_hub".into(),
         "LoopbackWithoutOspf" => "Loopback ohne OSPF".into(),
         "VlanWithoutGroup" => "VLAN ohne Gruppe".into(),
         "MtuMismatch" => "MTU verschieden".into(),

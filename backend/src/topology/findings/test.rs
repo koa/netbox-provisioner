@@ -995,3 +995,126 @@ fn a_lease_client_without_a_primary_mac_is_an_error() {
     assert_eq!(primary, vec![]);
     assert_eq!(findings(None, &[]), vec![]);
 }
+
+/// The findings of a WireGuard tunnel from r1 (`hub1`, `vpn_hub`) to r2 (`hub2`) with NetBox's
+/// `roles` and the ends' addresses (`reachable`: a DDNS name), or to outside NetBox where r2's
+/// role is none; only those about the tunnel.
+fn tunnel_findings(
+    hub1: Option<u32>,
+    hub2: Option<u32>,
+    roles: (&str, Option<&str>),
+    reachable: (bool, bool),
+) -> Vec<Finding> {
+    use crate::topology::{TunnelData, TunnelEnd};
+    let mut net = Net::new();
+    net.builder.devices.get_mut(&net.r1).unwrap().vpn_hub = hub1;
+    net.builder.devices.get_mut(&net.r2).unwrap().vpn_hub = hub2;
+    let mut wg = |device, name: &str| {
+        let id = net.builder.interfaces.next_id();
+        net.builder.interfaces.insert(
+            id,
+            Interface {
+                name: name.into(),
+                device,
+                ..Interface::default()
+            },
+        );
+        id
+    };
+    let at1 = wg(net.r1, "wg-r2");
+    let at2 = wg(net.r2, "wg-r1");
+    let end = |interface, role: &str, reachable: bool| TunnelEnd {
+        interface: Some(interface),
+        role: role.into(),
+        endpoint: reachable.then(|| "router.example.net".into()),
+        ..TunnelEnd::default()
+    };
+    let mut ends = vec![end(at1, roles.0, reachable.0)];
+    if let Some(role) = roles.1 {
+        ends.push(end(at2, role, reachable.1));
+    }
+    let id = net.builder.tunnels.next_id();
+    net.builder.tunnels.insert(
+        id,
+        TunnelData {
+            name: "r1 – r2".into(),
+            status: "active".into(),
+            encapsulation: "wireguard".into(),
+            ends: ends.into(),
+            ..TunnelData::default()
+        },
+    );
+    net.findings()
+        .into_iter()
+        .filter(|f| {
+            matches!(
+                f.kind,
+                FindingKind::TunnelEndUnreachable(_) | FindingKind::HubRoleContradicts(_)
+            )
+        })
+        .collect()
+}
+
+/// The end the other connects to needs an address: the hub's, of both where neither connects
+/// out, ours where the other end is outside NetBox and we wait.
+#[test]
+fn an_end_others_connect_to_without_address_is_an_error() {
+    let unreachable = |found: Vec<Finding>| {
+        found
+            .iter()
+            .map(|f| match &f.kind {
+                FindingKind::TunnelEndUnreachable(f) => {
+                    assert_eq!(&*f.tunnel.name, "r1 – r2");
+                    f.interface.device.name.to_string()
+                }
+                other => panic!("{other:?}"),
+            })
+            .collect::<Vec<_>>()
+    };
+    let found = tunnel_findings(Some(10), None, ("hub", Some("spoke")), (false, false));
+    assert_eq!(found[0].severity, Severity::Error);
+    assert_eq!(unreachable(found), ["r1"]);
+    let hub_reachable = tunnel_findings(Some(10), None, ("hub", Some("spoke")), (true, false));
+    assert_eq!(hub_reachable, vec![]);
+    let peers = tunnel_findings(None, None, ("peer", Some("peer")), (false, true));
+    assert_eq!(unreachable(peers), ["r1"]);
+    let outside = tunnel_findings(Some(10), None, ("hub", None), (false, false));
+    assert_eq!(unreachable(outside), ["r1"]);
+    let connects_out = tunnel_findings(None, None, ("spoke", None), (false, false));
+    assert_eq!(connects_out, vec![]);
+}
+
+/// `hub` at the weaker device or one without `vpn_hub`, `spoke` at the stronger: a warning, the
+/// provisioner follows `vpn_hub`.
+#[test]
+fn a_role_against_vpn_hub_is_a_warning() {
+    let contradicting = |hub1, hub2, roles| {
+        tunnel_findings(hub1, hub2, roles, (true, true))
+            .iter()
+            .map(|f| match &f.kind {
+                FindingKind::HubRoleContradicts(c) => {
+                    assert_eq!(f.severity, Severity::Warning);
+                    (c.interface.device.name.to_string(), c.role.to_string())
+                }
+                other => panic!("{other:?}"),
+            })
+            .collect::<Vec<_>>()
+    };
+    let r = |name: &str, role: &str| (name.to_string(), role.to_string());
+    assert_eq!(contradicting(Some(10), None, ("hub", Some("spoke"))), []);
+    assert_eq!(
+        contradicting(Some(10), Some(20), ("hub", Some("spoke"))),
+        [r("r1", "hub"), r("r2", "spoke")]
+    );
+    assert_eq!(
+        contradicting(None, None, ("hub", Some("spoke"))),
+        [r("r1", "hub")]
+    );
+    assert_eq!(
+        contradicting(Some(10), Some(10), ("hub", Some("spoke"))),
+        []
+    );
+    assert_eq!(contradicting(None, None, ("hub", None)), [r("r1", "hub")]);
+    assert_eq!(contradicting(Some(10), None, ("spoke", None)), []);
+    assert_eq!(contradicting(None, None, ("peer", Some("peer"))), []);
+}

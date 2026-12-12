@@ -204,6 +204,31 @@ pub fn routed_by_cpu(interface: Html, uplink: bool) -> Html {
     };
     html!(<>{interface}{format!(" {why}: Seine Switch-Ports routet nicht der Chip, sondern die CPU (L3-Hardware-Offloading dort aus). Das kostet den Router; ein CRS318 brauchte bei 165 Mbit/s etwa ein Drittel seiner CPU statt 1 %.")}</>)
 }
+pub fn tunnel_end_unreachable(interface: Html, tunnel: Html) -> Html {
+    html!(<>{"Die Gegenstelle im Tunnel "}{tunnel}{" baut zu "}{interface}{" auf, aber dessen Termination hat weder outside_ip noch endpoint: Sie weiss nicht, wohin, der Tunnel kommt nicht zustande."}</>)
+}
+/// `role` NetBox's at `interface`, `hub` its device's `vpn_hub`, `other` the other end (none
+/// outside NetBox) with its device's
+pub fn hub_role_contradicts(
+    interface: Html,
+    tunnel: Html,
+    role: &str,
+    hub: Option<i32>,
+    other: Option<Html>,
+    other_hub: Option<i32>,
+) -> Html {
+    let value = |hub: Option<i32>| hub.map_or("keins".to_string(), |hub| hub.to_string());
+    let why = match other {
+        Some(other) if role == "hub" && hub.is_some() => {
+            html!(<>{", aber "}{other}{format!(" ist mit vpn_hub {} der stärkere Hub (hier {})", value(other_hub), value(hub))}</>)
+        }
+        Some(other) if role == "spoke" => {
+            html!(<>{format!(", aber sein Gerät ist mit vpn_hub {} der stärkere Hub (", value(hub))}{other}{format!(": {})", value(other_hub))}</>)
+        }
+        _ => html!({ ", aber sein Gerät hat kein vpn_hub" }),
+    };
+    html!(<>{"NetBox nennt "}{interface}{" im Tunnel "}{tunnel}{format!(" „{role}“")}{why}{". Der Provisioner folgt vpn_hub: wer aufbaut und wer Routen weitergibt."}</>)
+}
 pub fn internal_firewall_without_gateway(prefix: Html) -> Html {
     html!(<>{prefix}{" hat guest oder protected, aber kein RouterOS-Gerät hat eine Adresse darin: Kein Gateway setzt Regeln dafür."}</>)
 }

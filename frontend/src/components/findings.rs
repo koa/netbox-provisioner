@@ -9,7 +9,7 @@ use crate::{
         authenticated::{
             findings::{
                 CpuRoute, Finding, FindingKind as Kind, Findings, FindingsVariables, PrefixPool,
-                RadioPathPart,
+                RadioPathPart, TunnelRef,
             },
             types::{
                 AddressRef, DeviceRef, InterfaceRef, IpVersion, PrefixRef, ServiceRef, Severity,
@@ -199,6 +199,9 @@ impl Links<'_> {
     fn service(&self, service: &ServiceRef) -> Html {
         self.link(&format!("ipam/services/{}/", service.id), &service.name)
     }
+    fn tunnel(&self, tunnel: &TunnelRef) -> Html {
+        self.link(&format!("vpn/tunnels/{}/", tunnel.id), &tunnel.name)
+    }
     fn vlan(&self, vlan: &VlanRef) -> Html {
         self.link(
             &format!("ipam/vlans/{}/", vlan.id),
@@ -267,6 +270,17 @@ impl Links<'_> {
             Kind::RoutedByCpu(f) => t::routed_by_cpu(
                 self.interface(&f.interface),
                 matches!(f.reason, CpuRoute::Uplink),
+            ),
+            Kind::TunnelEndUnreachable(f) => {
+                t::tunnel_end_unreachable(self.interface(&f.interface), self.tunnel(&f.tunnel))
+            }
+            Kind::HubRoleContradicts(f) => t::hub_role_contradicts(
+                self.interface(&f.interface),
+                self.tunnel(&f.tunnel),
+                &f.role,
+                f.hub,
+                f.other.as_ref().map(|other| self.interface(other)),
+                f.other_hub,
             ),
             Kind::NoWayToRoot(f) => t::no_way_to_root(self.device(&f.device)),
             Kind::WatchdogTargetInvalid(f) => {

@@ -76,14 +76,25 @@ impl WireguardEnd {
     /// Whether this end connects out and holds the NAT open: the other is the stronger hub
     /// (`vpn_hub`, none below any), or both are equal and NetBox names this end `spoke`.
     pub fn connects_out(&self) -> bool {
-        let Some(other) = &self.other else {
-            return &*self.role == "spoke";
-        };
-        match self.hub.cmp(&other.hub) {
-            std::cmp::Ordering::Less => true,
-            std::cmp::Ordering::Greater => false,
-            std::cmp::Ordering::Equal => &*self.role == "spoke",
-        }
+        connects_out(
+            self.hub,
+            &self.role,
+            self.other.as_ref().map(|other| other.hub),
+        )
+    }
+}
+
+/// Whether the end of a device with `hub` (`vpn_hub`) and NetBox's `role` connects out: the
+/// other end (`other_hub`, none outside NetBox) is the stronger hub, or both are equal, or the
+/// other is outside NetBox, and NetBox names this end `spoke`.
+pub fn connects_out(hub: Option<u32>, role: &str, other_hub: Option<Option<u32>>) -> bool {
+    let Some(other_hub) = other_hub else {
+        return role == "spoke";
+    };
+    match hub.cmp(&other_hub) {
+        std::cmp::Ordering::Less => true,
+        std::cmp::Ordering::Greater => false,
+        std::cmp::Ordering::Equal => role == "spoke",
     }
 }
 

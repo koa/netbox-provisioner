@@ -94,6 +94,10 @@ ist eine Prüfung:
 - Ein Uplink oder das Gateway eines Netzes mit interner Firewall auf einem Switch, der im Chip
   routet (`RoutedByCpu`, Warnung): Seine Ports gehen über die CPU, damit die Firewall sieht, was
   geroutet wird ([L3-Hardware-Offloading](firewall.md#l3-hardware-offloading)).
+- Ein WireGuard-Tunnel ([VPNs](vpn.md#bgp-aus-netbox)): ein Ende, zu dem die Gegenstelle
+  aufbaut, hat weder `outside_ip` noch `endpoint` (`TunnelEndUnreachable`, Fehler), oder die
+  Rolle `hub`/`spoke` der Termination widerspricht `vpn_hub` der Geräte (`HubRoleContradicts`,
+  Warnung).
 - Pool fehlt oder ist fast voll (`PoolMissing`, `PoolNearlyFull`, siehe [Pools](#pools)).
 - Die Befunde der Interface-Ansicht (ein L3-Übergang pro VLAN, tagged VLAN am Port, Strecke
   unvollständig, Label, VLAN ohne Port), siehe [dort](interface-view.md#was-geprüft-wird).

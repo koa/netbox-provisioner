@@ -145,6 +145,11 @@ aus. Wie es in NetBox steht: [NetBox-Modellierung](netbox-modeling.md#bgp).
 - **Wer aufbaut:** Die Rolle des WireGuard-Endes folgt aus `vpn_hub`: Das Ende mit dem kleineren
   Wert (keiner unter jedem) baut auf und hält mit dem Keepalive das NAT offen; nur bei gleichem
   Wert gilt NetBox' Rolle `spoke`.
+- **Befunde** ([Config-Helper](config-helper.md#netbox-in-sich)): ein Ende, zu dem die Gegenstelle
+  aufbaut, ohne `outside_ip` und ohne `endpoint` an seiner Termination (`TunnelEndUnreachable`,
+  Fehler: der Tunnel kommt nicht zustande); NetBox' Rolle gegen `vpn_hub`
+  (`HubRoleContradicts`, Warnung): `hub` an einem Gerät ohne `vpn_hub` oder mit dem kleineren
+  Wert, `spoke` an dem mit dem grösseren. Der Provisioner folgt `vpn_hub`.
 
 ## Geprüft
 

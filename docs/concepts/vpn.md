@@ -212,10 +212,9 @@ Gebaut ([VPNs](../vpn.md#bgp-aus-netbox)): die ASN der Site, eine Sitzung pro Tu
 BGP-Gruppen (Auswahlliste `bgp_groups` an Prefix und Tunnel, 2026-12-11), Filter an beiden Enden
 nach den Gruppen, Hubs nach `vpn_hub` am Gerät (die Hub-Eigenschaft gehört zum Endpunkt, nicht
 zur Verbindung, 2026-12-11), und ein Batch geht zurück, wenn eine Sitzung von vorher nicht
-wiederkommt, pro Adressfamilie eine Sitzung durch denselben Tunnel (2026-12-11). Offen:
+wiederkommt, pro Adressfamilie eine Sitzung durch denselben Tunnel (2026-12-11), Befunde zu
+einem Ende ohne erreichbare Adresse und einer Rolle gegen `vpn_hub` (2026-12-12). Offen:
 
-- **Befunde:** ein Hub ohne erreichbare Adresse (`outside_ip` oder `endpoint` an seinen
-  Terminations), eine Rolle in NetBox, die `vpn_hub` widerspricht.
 - **Umzug von router-faesigrund-keller:** seine drei Instanzen Sitzung für Sitzung auf die eine
   ASN der Site, jede Gegenstelle zuerst (Betrieb, kein Code).
 

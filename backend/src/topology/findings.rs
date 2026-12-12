@@ -8,9 +8,9 @@
 use crate::graphql::scalars::ScalarU64;
 use crate::topology::interfaces::RowOf;
 use crate::{
-    device::ros::{DEFAULT_MTU, dhcp_pool_v4, hw_facts::SwitchChips},
+    device::ros::{DEFAULT_MTU, dhcp_pool_v4, hw_facts::SwitchChips, wireguard::connects_out},
     topology::{
-        DeviceId, PortType, PrefixPool, ServiceId, SiteId, Topology, WatchdogTarget,
+        DeviceId, PortType, PrefixPool, ServiceId, SiteId, Topology, TunnelEnd, WatchdogTarget,
         access::{
             AccessTopology, device::DeviceAccess, interface::InterfaceAccess,
             ip_addresses::IpAddressAccess, ip_prefix::IpPrefixAccess, vlan::VlanAccess,
@@ -84,6 +84,8 @@ pub enum FindingKind {
     InternalFirewallTagsDiffer(InternalFirewallTagsDiffer),
     InternalFirewallWithoutGateway(InternalFirewallWithoutGateway),
     RoutedByCpu(RoutedByCpu),
+    TunnelEndUnreachable(TunnelEndUnreachable),
+    HubRoleContradicts(HubRoleContradicts),
 }
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Enum)]
@@ -307,6 +309,36 @@ pub struct RoutedByCpu {
     pub interface: InterfaceRef,
     pub reason: CpuRoute,
 }
+/// A NetBox tunnel.
+#[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+pub struct TunnelRef {
+    pub id: u32,
+    pub name: Box<str>,
+}
+/// The end of a WireGuard tunnel at `interface` is one the other end connects to (it doesn't
+/// connect out itself, or the other does, `device::ros::wireguard::connects_out`), but its
+/// termination has neither `outside_ip` nor `endpoint`: the other end doesn't know where to
+/// send, the tunnel doesn't come up.
+#[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+pub struct TunnelEndUnreachable {
+    pub interface: InterfaceRef,
+    pub tunnel: TunnelRef,
+}
+/// NetBox names the end of a WireGuard tunnel at `interface` `hub` or `spoke` (`role`), but the
+/// devices' `vpn_hub` say otherwise: `hub` at a device without `vpn_hub` or below the other's,
+/// `spoke` above it. The provisioner follows `vpn_hub` (who connects out, who passes routes on).
+#[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+pub struct HubRoleContradicts {
+    pub interface: InterfaceRef,
+    pub tunnel: TunnelRef,
+    pub role: Box<str>,
+    /// its device's `vpn_hub`
+    pub hub: Option<u32>,
+    /// the other termination; none outside NetBox
+    pub other: Option<InterfaceRef>,
+    /// the other's device's `vpn_hub`
+    pub other_hub: Option<u32>,
+}
 /// An uplink with `nat` but without `internet`: the perimeter firewall guards it all the same
 /// (`nat` needs `internet`, Z2), but NetBox doesn't say it is one to the internet.
 #[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
@@ -486,6 +518,7 @@ fn collect(topo: &Arc<Topology>) -> Box<[Finding]> {
     watchdogs(topo, &devices, &mut findings);
     internal_firewalls(topo, &devices, &mut findings);
     routed_by_cpu(&devices, &mut findings);
+    vpn_hubs(topo, &mut findings);
     findings.sort_by_key(|finding| finding.severity);
     findings.into_boxed_slice()
 }
@@ -590,6 +623,80 @@ fn routed_by_cpu(devices: &[DeviceAccess], findings: &mut Vec<Finding>) {
                     reason,
                 }),
             });
+        }
+    }
+}
+
+/// The ends of the WireGuard tunnels at RouterOS devices the provisioner generates (not
+/// `planned`): one others connect to without an address (`TunnelEndUnreachable`), and a role
+/// that contradicts the devices' `vpn_hub` (`HubRoleContradicts`).
+fn vpn_hubs(topo: &Arc<Topology>, findings: &mut Vec<Finding>) {
+    let mut tunnels = topo
+        .tunnels()
+        .iter()
+        .filter(|(_, t)| &*t.encapsulation == "wireguard" && &*t.status != "planned")
+        .collect::<Vec<_>>();
+    tunnels.sort_by_key(|(id, _)| **id);
+    let at = |end: &TunnelEnd| end.interface.and_then(|i| topo.get_interface_by_id(i));
+    let hub = |interface: &InterfaceAccess| interface.device().and_then(|d| d.vpn_hub());
+    for (id, tunnel) in tunnels {
+        let tunnel_ref = TunnelRef {
+            id: id.0,
+            name: tunnel.name.clone(),
+        };
+        for (index, end) in tunnel.ends.iter().enumerate() {
+            let Some(interface) = at(end) else {
+                continue;
+            };
+            let Some(device) = interface.device().filter(DeviceAccess::has_routeros) else {
+                continue;
+            };
+            let other = tunnel
+                .ends
+                .iter()
+                .enumerate()
+                .find(|(other, _)| *other != index)
+                .map(|(_, other)| (other, at(other)));
+            let own_hub = device.vpn_hub();
+            let other_hub = other
+                .as_ref()
+                .map(|(_, other)| other.as_ref().and_then(hub));
+            let out = connects_out(own_hub, &end.role, other_hub);
+            let other_out = match &other {
+                Some((other, _)) => connects_out(other_hub.flatten(), &other.role, Some(own_hub)),
+                None => !out,
+            };
+            if (!out || other_out) && end.outside_ip.is_none() && end.endpoint.is_none() {
+                findings.push(Finding {
+                    severity: Severity::Error,
+                    devices: Box::new([device.id()]),
+                    kind: FindingKind::TunnelEndUnreachable(TunnelEndUnreachable {
+                        interface: interface_ref(&interface),
+                        tunnel: tunnel_ref.clone(),
+                    }),
+                });
+            }
+            let contradicts = match &*end.role {
+                "hub" => own_hub.is_none() || other_hub.is_some_and(|other| other > own_hub),
+                "spoke" => other_hub.is_some_and(|other| other < own_hub),
+                _ => false,
+            };
+            if contradicts {
+                findings.push(Finding {
+                    severity: Severity::Warning,
+                    devices: Box::new([device.id()]),
+                    kind: FindingKind::HubRoleContradicts(HubRoleContradicts {
+                        interface: interface_ref(&interface),
+                        tunnel: tunnel_ref.clone(),
+                        role: end.role.clone(),
+                        hub: own_hub,
+                        other: other
+                            .as_ref()
+                            .and_then(|(_, other)| other.as_ref().map(interface_ref)),
+                        other_hub: other_hub.flatten(),
+                    }),
+                });
+            }
         }
     }
 }
