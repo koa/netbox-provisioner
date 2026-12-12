@@ -32,9 +32,10 @@ pub enum Error {
     /// the batch's script didn't run on the device within `0` of starting it
     #[error("the apply script didn't start within {0:?}")]
     ScriptNotStarted(std::time::Duration),
-    /// devices of the batch weren't reached after it: all of it goes back
+    /// devices of the batch weren't reached, applied or online after it, or a device outside it
+    /// was cut off (`BatchIncomplete` says which why): all of it goes back
     #[error(
-        "not reached after the apply: {0}; every device of the batch loads its config from before"
+        "not through after the apply: {0}; every device of the batch loads its config from before"
     )]
     BatchIncomplete(Box<str>),
     /// the device doesn't reach the internet over both IPv4 and IPv6 before a batch that

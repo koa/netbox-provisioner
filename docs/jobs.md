@@ -573,7 +573,9 @@ Funkstrecke: Einzeln geändert schneidet das erste Ende dem zweiten den Weg ab.
   automatische Gerät. Vor dem Aussetzen der Watchdogs wird jedes angemeldet (neue Anmeldung,
   höchstens 25 s, vier zugleich); die antworten, müssen es wieder tun, sobald alle Mitglieder in
   Reihe sind, sonst gehen alle zurück (`BatchIncomplete.cutOff`, Grund `BatchIncomplete`).
-  Vorher nicht erreichbare werden nicht geprüft. Event `BystandersWatched` mit beiden Listen.
+  Vorher nicht erreichbare werden nicht geprüft, und kommt ein Mitglied nie in Reihe, wird
+  keines gefragt und keines als abgeschnitten genannt: Der Batch geht dann wegen des Mitglieds
+  zurück (beim Aufräumen von C22 im Lab, 2026-12-12, nannte er jedes Gerät ausserhalb). Event `BystandersWatched` mit beiden Listen.
   Ein weitergeführter Batch (nach einem Neustart) prüft sie nicht: welche vorher antworteten,
   ist nicht gespeichert.
 

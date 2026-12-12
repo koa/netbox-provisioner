@@ -1195,6 +1195,9 @@ pub(crate) async fn watch<M: Watched, B: Bystander>(
     bystanders: &[&B],
 ) -> Vec<Result<(), Error>> {
     let mut answered = vec![false; bystanders.len()];
+    // asked at all: only once every member is in line, so with one never in line none is,
+    // and one not asked isn't cut off
+    let mut asked = vec![false; bystanders.len()];
     let finish = |results: Vec<Option<Result<(), Error>>>| {
         results
             .into_iter()
@@ -1279,6 +1282,7 @@ pub(crate) async fn watch<M: Watched, B: Bystander>(
             let looked = open.iter().map(|i| bystanders[*i]).collect::<Vec<_>>();
             for (i, answers) in open.into_iter().zip(answering(&looked).await) {
                 answered[i] = answers;
+                asked[i] = true;
             }
         }
         let pending: Vec<_> = running.iter().filter_map(|m| m.member.pending()).collect();
@@ -1365,8 +1369,8 @@ pub(crate) async fn watch<M: Watched, B: Bystander>(
         .collect();
     let cut_off: Vec<Box<str>> = bystanders
         .iter()
-        .zip(&answered)
-        .filter(|(_, answered)| !**answered)
+        .zip(answered.iter().zip(&asked))
+        .filter(|(_, (answered, asked))| **asked && !**answered)
         .map(|(b, _)| b.name().into())
         .collect();
     if unreached.is_empty()

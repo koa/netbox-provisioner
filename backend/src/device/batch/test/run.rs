@@ -1041,3 +1041,31 @@ async fn a_device_outside_away_before_is_left_out() {
             if watched.watched.is_empty() && *watched.not_answering == ["away".into()]
     )));
 }
+
+/// With a member never in line the devices outside aren't asked after the scripts, so none of
+/// them counts as cut off: only the member not applied is named (C22's clean-up in the lab,
+/// 2026-12-12, named every device outside too).
+#[tokio::test]
+async fn a_device_outside_not_asked_is_not_cut_off() {
+    let Outcome { results, logs, .. } = batch_with(
+        Fake::default(),
+        Fake {
+            left: true,
+            ..Fake::default()
+        },
+        false,
+        vec![Outside::new("behind", true, true)],
+    )
+    .await;
+    assert!(
+        results
+            .iter()
+            .all(|r| matches!(r, Err(Error::BatchIncomplete(d)) if &**d == "far")),
+        "{results:?}"
+    );
+    assert!(logs[0].events().iter().any(|event| matches!(
+        event,
+        Event::BatchIncomplete(incomplete)
+            if incomplete.cut_off.is_empty() && *incomplete.not_applied == ["far".into()]
+    )));
+}
