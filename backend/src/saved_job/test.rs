@@ -56,6 +56,7 @@ fn a_saved_job_is_read_back() {
                 fires: SystemTime::UNIX_EPOCH + Duration::from_secs(1_790_000_210),
                 unmarked: SystemTime::UNIX_EPOCH + Duration::from_secs(1_790_000_090),
                 reprovision: vec![CapsmanRadios::Wifi].into(),
+                bgp_expected: vec!["wg-hub".into()].into(),
             },
             hold: Some(SavedHold {
                 own: Some(Watching {

@@ -19,6 +19,7 @@ pub fn phase(phase: &Phase) -> Option<String> {
             A::StartingScript => p::STARTING_SCRIPT.into(),
             A::ScriptRunning => p::SCRIPT_RUNNING.into(),
             A::TakingBack => p::TAKING_BACK.into(),
+            A::WaitingForBgp => p::WAITING_FOR_BGP.into(),
             A::StoppingFallback => p::STOPPING_FALLBACK.into(),
             A::NotReached => p::NOT_REACHED.into(),
             A::Checking => p::CHECKING.into(),

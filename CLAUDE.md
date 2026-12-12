@@ -771,7 +771,10 @@ provides its chain, and an address in an `IpOrInterface` field refers to no inte
 `BGP_WITHOUT_ASN`, `BGP_WITHOUT_ADDRESS`). A batch reads the established sessions before
 (`device::bgp_back`, a session named `<connection>-<n>`) and takes its fallbacks away only once
 each whose connection the plan keeps is up again (`BatchIncomplete.bgp_missing`,
-`FallbackLeftReason::BgpMissing`): an ASN changed at one end goes back (lab). CHR test
+`FallbackLeftReason::BgpMissing`): an ASN changed at one end goes back (lab). Alone, the apply
+reads them before arming (`ScriptRun.bgp_expected`, kept for a restart) and waits in
+`ApplyState::WaitingForBgp` before disarming; not back by `give_up`, the fallback stays
+(`BgpMissing`). CHR test
 `bgp_from_netbox_carries_the_groups_prefixes`. An older export lacks the sites' `asns` and the
 tunnels' `custom_field_data` (`topology::test::example_response`).
 

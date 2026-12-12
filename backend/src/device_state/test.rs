@@ -43,6 +43,7 @@ fn apply_states_are_reachable() {
         StartingScript,
         ScriptRunning,
         TakingBack,
+        WaitingForBgp,
         StoppingFallback,
         NotReached,
         Checking,
@@ -63,6 +64,28 @@ fn apply_paths() {
         StoppingFallback,
         Checking,
         Finishing
+    ]));
+    // alone, a BGP session from before back
+    assert!(path(&[
+        Planning,
+        ArmingFallback,
+        WritingScript,
+        StartingScript,
+        ScriptRunning,
+        WaitingForBgp,
+        StoppingFallback,
+        Checking,
+        Finishing
+    ]));
+    // alone, a BGP session from before not back: the fallback stays
+    assert!(path(&[
+        Planning,
+        ArmingFallback,
+        WritingScript,
+        StartingScript,
+        ScriptRunning,
+        WaitingForBgp,
+        NotReached
     ]));
     // with a radio, not reached
     assert!(path(&[

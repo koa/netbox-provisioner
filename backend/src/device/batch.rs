@@ -440,6 +440,8 @@ impl Applying for Reached {
                         fires: saved_job::system_time(fires),
                         unmarked: now + APPLY_TIMEOUT,
                         reprovision: self.planned.reprovisioned().into(),
+                        // the batch checks the sessions itself (`bgp_missing`)
+                        bgp_expected: Box::default(),
                     },
                     hold: self.hold.lock_anyway().as_ref().map(RadioHold::saved),
                     batch: Some(batch.clone()),

@@ -165,6 +165,11 @@ pub struct ScriptRun {
     pub unmarked: SystemTime,
     /// the radios provisioned again after it (`reprovisioned_tables`)
     pub reprovision: Box<[CapsmanRadios]>,
+    /// the BGP connections whose session was up before and that the plan keeps: alone, the
+    /// fallback goes only once they are up again (`device::bgp_back`); empty in a batch,
+    /// which checks them itself, and in a file from before
+    #[serde(default)]
+    pub bgp_expected: Box<[Box<str>]>,
 }
 
 /// The watchdogs an apply holds suspended: the device's own (as it was), and others' by name.

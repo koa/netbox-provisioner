@@ -68,6 +68,10 @@ pub enum ApplyState {
     ScriptRunning,
     /// before the script ran: its scheduler entry and the fallback go again
     TakingBack,
+    /// through and reached, alone: the BGP sessions up before, of connections it keeps, are
+    /// waited for (`device::bgp_back`); not back until shortly before the fallback fires, it
+    /// stays (`BgpMissing`)
+    WaitingForBgp,
     /// through and reached: the fallback goes (`disarm_unless_due`)
     StoppingFallback,
     /// not reached, or the fallback due: it stays; alone the apply waits for it to fire and
@@ -102,7 +106,15 @@ impl States for ApplyState {
             StartingScript => &[ScriptRunning, TakingBack],
             // without a fallback (the device mode locks the scheduler) straight to the diff, in a
             // batch (which diffs while the scripts run) to what follows
-            ScriptRunning => &[StoppingFallback, NotReached, Checking, Finishing],
+            ScriptRunning => &[
+                WaitingForBgp,
+                StoppingFallback,
+                NotReached,
+                Checking,
+                Finishing,
+            ],
+            // back: the fallback goes; not back in time: it stays
+            WaitingForBgp => &[StoppingFallback, NotReached],
             // alone: not yet taken away, it looks again; in a batch the diffs are done
             StoppingFallback => &[Checking, NotReached, ScriptRunning, Finishing],
             TakingBack | NotReached => &[],
@@ -122,7 +134,7 @@ impl States for ApplyState {
     fn restart(self) -> Restart {
         use ApplyState::*;
         match self {
-            ScriptRunning | StoppingFallback => Restart::Continue,
+            ScriptRunning | WaitingForBgp | StoppingFallback => Restart::Continue,
             _ => Restart::Interrupted,
         }
     }

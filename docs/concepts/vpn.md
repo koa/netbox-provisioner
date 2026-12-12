@@ -216,7 +216,6 @@ wiederkommt, pro Adressfamilie eine Sitzung durch denselben Tunnel (2026-12-11).
 
 - **Befunde:** ein Hub ohne erreichbare Adresse (`outside_ip` oder `endpoint` an seinen
   Terminations), eine Rolle in NetBox, die `vpn_hub` widerspricht.
-- **Ein Gerät allein anwenden** prüft die Sitzungen nicht, nur der Batch.
 - **Umzug von router-faesigrund-keller:** seine drei Instanzen Sitzung für Sitzung auf die eine
   ASN der Site, jede Gegenstelle zuerst (Betrieb, kein Code).
 

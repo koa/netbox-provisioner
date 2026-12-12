@@ -160,6 +160,9 @@ stateDiagram-v2
     Zurücknehmen --> [*]: Skript und Fallback weg → fehlgeschlagen
     SkriptLäuft --> SkriptLäuft: Marke gelesen (G)
     SkriptLäuft --> FallbackWegnehmen: Marke Ende oder Fehler, erreicht (G)
+    SkriptLäuft --> BgpAbwarten: dito, allein, BGP-Sitzungen von vorher (G)
+    BgpAbwarten --> FallbackWegnehmen: jede wieder verbunden (G)
+    BgpAbwarten --> NichtErreicht: bis zur Frist nicht alle (Z), Grund BgpMissing
     SkriptLäuft --> Nachprüfen: dito, ohne Fallback
     SkriptLäuft --> Nacharbeit: dito, ohne Fallback, gemeinsam (die Diffs liefen schon)
     SkriptLäuft --> NichtErreicht: Frist bis Fallback (Z)
@@ -185,10 +188,20 @@ stateDiagram-v2
 | `SkriptStarten` (`StartingScript`) | nach dem Zustand | unterbrochen | + Apply-Skript |
 | `Zurücknehmen` (`TakingBack`) | nach dem Zustand | unterbrochen | − Apply-Fallback |
 | `SkriptLäuft` (`ScriptRunning`) | ja, Fallback bleibt | weiterführen | – |
+| `BgpAbwarten` (`WaitingForBgp`) | ja, Fallback bleibt | weiterführen | – |
 | `FallbackWegnehmen` (`StoppingFallback`) | nach dem Zustand | weiterführen | − Apply-Fallback |
 | `NichtErreicht` (`NotReached`) | ja, Fallback bleibt | unterbrochen | – |
 | `Nachprüfen` (`Checking`) | ja, Ende | unterbrochen | – |
 | `Nacharbeit` (`Finishing`) | nach dem Zustand | unterbrochen | − Sicherheitsnetz |
+
+**BGP allein** ([VPNs](vpn.md#bgp-aus-netbox)): Vor dem Fallback liest das Apply die
+verbundenen BGP-Sitzungen (`device::bgp_back`). Ist das Skript durch, wartet es (`BgpAbwarten`),
+bis jede wieder verbunden ist, deren Verbindung der Plan behält; erst dann nimmt es den Fallback
+weg. Kommt eine bis 30 s vor dem Auslösen nicht, bleibt der Fallback (`BgpMissing`) und lädt die
+Konfiguration von vorher. Ausgelöst wird nach der Frist auf dem Gerät: Das Skript stellt den
+Fallback nach seinem Ende auf das Fenster nach (90 s), das Warten rechnet mit dieser Frist
+(`fallback::pending`), nicht mit der ursprünglichen. Die Sitzungen stehen im gespeicherten Job (`ScriptRun.bgp_expected`),
+die Prüfung geht also auch nach einem Neustart des Servers weiter. Im Batch prüft der Batch.
 
 **Gemeinsam anwenden** ist ein Anwenden pro Gerät, deren Machines über Bedingungen aufeinander
 warten (siehe [Bedingungen über Geräte hinweg](#bedingungen-über-geräte-hinweg)).

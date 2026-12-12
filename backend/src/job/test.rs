@@ -85,6 +85,7 @@ fn a_job_is_saved_only_in_states_that_go_on() {
                     fires: SystemTime::now(),
                     unmarked: SystemTime::now(),
                     reprovision: Box::default(),
+                    bgp_expected: Box::default(),
                 },
                 hold: None,
                 batch: None,

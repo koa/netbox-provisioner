@@ -798,6 +798,7 @@ pub mod phase {
     pub const STARTING_SCRIPT: &str = "Skript starten";
     pub const SCRIPT_RUNNING: &str = "Skript läuft";
     pub const TAKING_BACK: &str = "Zurücknehmen";
+    pub const WAITING_FOR_BGP: &str = "BGP-Sitzungen abwarten";
     pub const STOPPING_FALLBACK: &str = "Fallback wegnehmen";
     pub const NOT_REACHED: &str = "Nicht erreicht, Fallback bleibt";
     pub const CHECKING: &str = "Nachprüfen";
@@ -846,6 +847,7 @@ pub mod phase {
             "STARTING_SCRIPT" => STARTING_SCRIPT,
             "SCRIPT_RUNNING" => SCRIPT_RUNNING,
             "TAKING_BACK" => TAKING_BACK,
+            "WAITING_FOR_BGP" => WAITING_FOR_BGP,
             "STOPPING_FALLBACK" => STOPPING_FALLBACK,
             "NOT_REACHED" => NOT_REACHED,
             "CHECKING" => CHECKING,

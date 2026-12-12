@@ -51,6 +51,7 @@ pub enum ApplyState {
     StartingScript,
     ScriptRunning,
     TakingBack,
+    WaitingForBgp,
     StoppingFallback,
     NotReached,
     Checking,

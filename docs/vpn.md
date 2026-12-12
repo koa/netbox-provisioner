@@ -127,8 +127,9 @@ aus. Wie es in NetBox steht: [NetBox-Modellierung](netbox-modeling.md#bgp).
   „Gemeinsam anwenden“) liest vorher die verbundenen Sitzungen und nimmt die Fallbacks erst weg,
   wenn jede wieder verbunden ist, deren Verbindung bleibt; sonst lädt jedes Gerät seine
   Konfiguration von vorher ([Jobs](jobs.md)). Eine neue ASN geht so nur mit beiden Enden im
-  Batch durch; zu einer Gegenstelle ausserhalb NetBox muss diese zuerst umgestellt sein. Das
-  Anwenden eines Geräts allein prüft das nicht.
+  Batch durch; zu einer Gegenstelle ausserhalb NetBox muss diese zuerst umgestellt sein. Ein
+  Gerät allein wartet ebenso auf seine Sitzungen, bevor es den Fallback wegnimmt
+  (`BgpAbwarten`, [Jobs](jobs.md)), und geht sonst zurück.
 - **Wer aufbaut:** Die Rolle des WireGuard-Endes folgt aus `vpn_hub`: Das Ende mit dem kleineren
   Wert (keiner unter jedem) baut auf und hält mit dem Keepalive das NAT offen; nur bei gleichem
   Wert gilt NetBox' Rolle `spoke`.
@@ -165,3 +166,8 @@ aus. Wie es in NetBox steht: [NetBox-Modellierung](netbox-modeling.md#bgp).
   angewendet: Sitzung verbunden, jedes Ende mit der Test-Adresse des anderen über BGP. Danach
   die ASN von „Lab Aussen“ auf 65503 und nur lab-crs226 angewendet: Das Skript lief durch, die
   Sitzung kam nicht wieder (`bgp_missing`), der Fallback lud die Konfiguration von vorher.
+  Ebenso allein (2026-12-12): ASN in NetBox geändert, das automatische Rollout aus, nur
+  lab-crs226 angewendet (`applyCfg`); das Apply wartete auf die Sitzungen, liess den Fallback
+  mit `BgpMissing` stehen, er löste 96 s nach dem Start aus, lab-crs226 kam mit der ASN von
+  vorher und beiden Sitzungen zurück. Mit dem Rollout an brachte es lab-hex nach, die
+  Sitzungen kamen wieder, und das Apply nahm den Fallback erst dann weg.

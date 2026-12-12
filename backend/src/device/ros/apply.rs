@@ -232,7 +232,8 @@ pub enum FallbackLeftReason {
     /// moved isn't back (`OspfNeighborsMissing`): all go back, to the credentials before
     OspfMissing,
     /// reached and in line, but a BGP session it had before, of a connection it keeps, isn't
-    /// up again (`BatchIncomplete.bgp_missing`): all go back
+    /// up again: alone it goes back (`ScriptRun.bgp_expected`), in a batch all go back
+    /// (`BatchIncomplete.bgp_missing`)
     BgpMissing,
 }
 
@@ -729,6 +730,11 @@ impl AccessibleDevice {
             Ok(raw) => raw,
             Err(error) => return (Err(error), Back::Reached),
         };
+        // the sessions up now that the plan keeps must be up again before the fallback goes
+        let bgp_expected = match crate::device::bgp_back::established(&raw).await {
+            Ok(before) => crate::device::bgp_back::expected(&before, &planned.bgp_connections()),
+            Err(error) => return (Err(error), Back::Reached),
+        };
         log.enter(ApplyState::ArmingFallback);
         let armed = match arm_fallback_on(&raw, delay, window, radio_wait, log).await {
             Ok(armed) => armed,
@@ -779,6 +785,7 @@ impl AccessibleDevice {
             // this, as before them
             unmarked: SystemTime::now() + APPLY_TIMEOUT,
             reprovision: planned.reprovisioned().into(),
+            bgp_expected,
         };
         keep(&script);
         log.enter(ApplyState::ScriptRunning);
@@ -810,6 +817,9 @@ impl AccessibleDevice {
         let come_back = fires + COME_BACK;
         let unmarked = saved_job::instant(script.unmarked);
         let mut seen: Option<Progress> = None;
+        // the BGP sessions from before are up again, or none is expected
+        let mut bgp_back = script.bgp_expected.is_empty();
+        let mut bgp_waiting = false;
         loop {
             if let Err(error) = wait(Duration::from_secs(3), left).await {
                 return (Err(error), Back::Fallback);
@@ -861,6 +871,42 @@ impl AccessibleDevice {
             if left || !through {
                 info!("{}: script not through yet", self.device_config.name());
                 continue;
+            }
+            // through and reached: a BGP session from before has to be back first, or the
+            // fallback stays and brings the config before back (a new ASN at one end only)
+            if armed && !bgp_back {
+                if !bgp_waiting {
+                    log.enter(ApplyState::WaitingForBgp);
+                    bgp_waiting = true;
+                }
+                let raw = self.connect_again().await.ok();
+                let up = match &raw {
+                    Some(raw) => crate::device::bgp_back::established(raw).await.ok(),
+                    None => None,
+                };
+                if up.is_some_and(|up| crate::device::bgp_back::back(&script.bgp_expected, &up)) {
+                    bgp_back = true;
+                } else {
+                    // when the fallback fires: the script brought it forward to `window` after
+                    // its end, before the provisioner's count (`fires`)
+                    let rearmed = seen.as_ref().and_then(Progress::rearm);
+                    let fires_at = match &raw {
+                        Some(raw) => match fallback::pending(raw, rearmed).await {
+                            Ok(Pending::Armed(Some(fires_in))) => {
+                                (Instant::now() + fires_in).min(fires)
+                            }
+                            _ => fires,
+                        },
+                        None => fires,
+                    };
+                    if Instant::now() >= self::give_up(fires_at) {
+                        log.enter(ApplyState::NotReached);
+                        fallback_left(log, fires_at, FallbackLeftReason::BgpMissing, None);
+                        left = true;
+                    }
+                    info!("{}: BGP sessions not back yet", self.device_config.name());
+                    continue;
+                }
             }
             // through and reached: the fallback goes first, the diff may take a while
             if armed {
