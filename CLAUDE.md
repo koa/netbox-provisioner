@@ -328,7 +328,8 @@ to the new objects as `ObjectId::Planned`, which the write resolves to NetBox's 
 whose IP no NetBox interface of the device has, but those on interfaces of a type the provisioner
 doesn't manage (`interface_live::hand_made_interfaces`, by `/interface` type: tunnels, PPPoE
 clients), which the generator keeps as they are (`BaseDeviceDataTarget::keep_hand_made_addresses`,
-by name: not an Ethernet port, bridge, VLAN, VXLAN, radio, `lo` or a removed `*N`), like BGP;
+by name: not an Ethernet port, bridge, VLAN, VXLAN, radio, `lo`, a removed `*N` or one of the
+provisioner's own WireGuard interfaces, `wireguard::own_interfaces`, also of a tunnel gone), like BGP;
 `LiveRow.device_only_addresses` at the row of
 their NetBox interface, by port name or another address there, else `other_addresses`; offered
 only when NetBox has the IP nowhere; `helper::address_takeover`: `CreateAddress` on that

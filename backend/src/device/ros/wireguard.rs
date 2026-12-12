@@ -203,6 +203,16 @@ fn is_own(comment: Option<&AsciiString>) -> bool {
     comment.is_some_and(|comment| comment.0.starts_with(COMMENT_PREFIX.as_bytes()))
 }
 
+/// The WireGuard interfaces on the device the provisioner wrote, also those of a tunnel NetBox
+/// has no more: their addresses are its own, not hand-made, and go with them.
+pub(super) fn own_interfaces(current: &WireguardDataCurrent) -> impl Iterator<Item = &AsciiString> {
+    current
+        .wireguard
+        .iter()
+        .filter(|interface| is_own(interface.0.comment.as_ref()))
+        .map(|interface| &interface.0.name)
+}
+
 impl WireguardDataTarget {
     pub(in crate::device::ros) fn new(_model: &[u8]) -> Self {
         Self {

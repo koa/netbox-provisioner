@@ -263,7 +263,8 @@ impl DeviceCfg {
             }
             _ => {}
         }
-        // radios and NetBox' tunnels are interfaces the provisioner manages as well
+        // radios, NetBox' tunnels and its own WireGuard interfaces are interfaces the
+        // provisioner manages as well
         let radios = self
             .wireless_current
             .iter()
@@ -279,6 +280,14 @@ impl DeviceCfg {
                     .flat_map(|current| current.radio.iter().map(|radio| radio.0.name.clone())),
             )
             .chain(l2.tunnels.iter().map(|tunnel| tunnel.name.clone()))
+            // a tunnel NetBox has no more: its interface goes, its addresses with it (they
+            // stayed on a removed `*N` and the next diff wanted them away)
+            .chain(
+                self.wireguard_current
+                    .iter()
+                    .flat_map(super::wireguard::own_interfaces)
+                    .cloned(),
+            )
             .collect::<Vec<_>>();
         self.base_target
             .keep_hand_made_addresses(&self.base_current, &radios);

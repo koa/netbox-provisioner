@@ -93,7 +93,9 @@ in NetBox steht: [NetBox-Modellierung](netbox-modeling.md#vpn-tunnel).
   ([Deployment](deployment.md)) erzeugt ein Gerät mit einem solchen Tunnel nicht
   (`NO_WIREGUARD_SECRET`).
 - **Was bleibt:** Die Einträge des Provisioners tragen den Kommentar `netbox-provisioner: tunnel
-  <ID>` und gehen mit dem Tunnel. Jedes andere WireGuard-Interface des Geräts bleibt mit seinen
+  <ID>` und gehen mit dem Tunnel, die Adressen auf einem solchen Interface mit ihm (sonst
+  blieben sie auf einem entfernten `*N`, der zweite Diff wollte sie weg und der Batch ging
+  zurück: so beim Aufräumen von C22 im Lab, 2026-12-12). Jedes andere WireGuard-Interface des Geräts bleibt mit seinen
   Peers und Adressen. Ein Interface von Hand mit dem Namen eines NetBox-Endes übernimmt der
   Provisioner (neue Schlüssel, der Peer der Gegenseite).
 - **Firewall:** Auf einem Gerät mit Uplink (`internet`) lässt die Perimeter-Firewall die

@@ -82,3 +82,44 @@ fn addresses_on_tunnels_stay() {
         ],
     );
 }
+
+/// An address on a WireGuard interface the provisioner wrote goes with it once NetBox has its
+/// tunnel no more (`wireguard::own_interfaces`), as does the interface; one on a WireGuard
+/// interface set up by hand stays. Kept, it stayed on a removed `*N`, the second diff wanted it
+/// away and the lab's batch went back (C22's clean-up, 2026-12-12).
+#[test]
+fn addresses_on_an_own_wireguard_interface_go_with_it() {
+    use crate::device::ros::{WireguardDataCurrent, wireguard::own_interfaces};
+    use mikrotik_model::model::{InterfaceWireguardByName, InterfaceWireguardCfg};
+    let interface = |name: &str, comment: Option<&str>| {
+        InterfaceWireguardByName(InterfaceWireguardCfg {
+            comment: comment.map(Into::into),
+            disabled: false,
+            listen_port: 13300,
+            mtu: 1420,
+            name: name.into(),
+            private_key: "cHJpdmF0ZS1rZXktb2YtYS10ZXN0LW5vdC11c2VkLTA=".into(),
+        })
+    };
+    let wireguard = WireguardDataCurrent {
+        wireguard: Box::new([
+            interface("wg-test", Some("netbox-provisioner: tunnel 1")),
+            interface("wg-hand", None),
+        ]),
+        peers: Box::new([]),
+    };
+    let managed = own_interfaces(&wireguard).cloned().collect::<Vec<_>>();
+    let mut target = BaseDeviceDataTarget::new(b"CRS326-24G-2S+").unwrap();
+    let mut current = empty_current(&target);
+    current.ipv_4_address = Box::new([
+        v4("10.255.99.0/31", "wg-test"),
+        v4("10.9.9.1/30", "wg-hand"),
+    ]);
+    target.keep_hand_made_addresses(&current, &managed);
+    let kept = target
+        .ipv_4_address
+        .keys()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>();
+    assert_eq!(kept, ["10.9.9.1/30"]);
+}
