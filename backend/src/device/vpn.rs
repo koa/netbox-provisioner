@@ -34,6 +34,7 @@ use mikrotik_model::{
 };
 use std::time::Duration;
 
+pub mod outside;
 #[cfg(test)]
 mod test;
 
@@ -88,6 +89,9 @@ pub struct TunnelInNetbox {
     /// the other end: device and interface, or the tunnel's description where it is outside
     /// NetBox (one termination only)
     pub other_end: Option<Box<str>>,
+    /// what the other end needs of this one, where it is outside NetBox and the provisioner
+    /// generates this end (WireGuard)
+    pub outside_peer: Option<outside::OutsidePeer>,
 }
 
 /// The kind of a tunnel.
@@ -227,7 +231,11 @@ async fn read_device(device: &DeviceAccess) -> DeviceVpn {
             return Err(Error::MissingCredentials);
         };
         let tables = VpnTables::read(&accessible.reader().at(Freshness::MaxAge(VPN_AGE))).await?;
-        Ok(of_device(device, &tables))
+        Ok(of_device(
+            device,
+            &tables,
+            crate::config::CONFIG.wireguard_secret.as_deref(),
+        ))
     };
     let (inventory, error) = match read.await {
         Ok(inventory) => (Some(inventory), None),
@@ -240,9 +248,10 @@ async fn read_device(device: &DeviceAccess) -> DeviceVpn {
     }
 }
 
-/// What `device` runs, as its `tables` say, beside what NetBox has of it.
-pub fn of_device(device: &DeviceAccess, tables: &VpnTables) -> VpnInventory {
-    compare(inventory(tables), &netbox_ends(device))
+/// What `device` runs, as its `tables` say, beside what NetBox has of it; `secret`:
+/// `wireguard_secret`, for the keys of the ends the provisioner generates.
+pub fn of_device(device: &DeviceAccess, tables: &VpnTables, secret: Option<&str>) -> VpnInventory {
+    compare(inventory(tables), &netbox_ends(device, secret))
 }
 
 fn text(value: &AsciiString) -> Box<str> {
@@ -440,7 +449,7 @@ pub fn compare(mut inventory: VpnInventory, netbox: &[TunnelInNetbox]) -> VpnInv
 }
 
 /// NetBox's tunnels ending at an interface of `device`, with their other end.
-pub fn netbox_ends(device: &DeviceAccess) -> Vec<TunnelInNetbox> {
+pub fn netbox_ends(device: &DeviceAccess, secret: Option<&str>) -> Vec<TunnelInNetbox> {
     let topology = device.topology();
     let interface_name = |id| topology.get_interface_by_id(id);
     let mut ends = Vec::new();
@@ -486,6 +495,7 @@ pub fn netbox_ends(device: &DeviceAccess) -> Vec<TunnelInNetbox> {
                 role: end.role.clone(),
                 interface: interface.name().into(),
                 other_end,
+                outside_peer: outside::outside_peer(device, *id, tunnel, end, secret),
             });
         }
     }

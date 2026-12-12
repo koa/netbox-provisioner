@@ -69,6 +69,17 @@ pub struct TunnelInNetbox {
     pub role: String,
     pub interface: String,
     pub other_end: Option<String>,
+    pub outside_peer: Option<OutsidePeer>,
+}
+
+/// What the other end of a tunnel to outside NetBox needs of this one.
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct OutsidePeer {
+    /// a `wg-quick` config; none without `wireguard_secret`
+    pub config: Option<String>,
+    pub local_as: Option<WideInt>,
+    pub remote_as: Option<WideInt>,
+    pub neighbors: Vec<String>,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]

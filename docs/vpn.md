@@ -53,6 +53,18 @@ Tunnels).
 - **Art passt nicht**: die Encapsulation passt nicht zur Art (`wireguard` zu WireGuard, `gre` zu
   GRE, GRE6 und EoIP, `ip-ip` zu IPIP, `openvpn` zu OpenVPN, `ipsec-…` zu IPsec; `fits`).
 - **fehlt auf dem Gerät**: eine Termination am Gerät, zu der es keinen Tunnel dieses Namens hat.
+- **Für die Gegenstelle** (aufklappbar, `device::vpn::outside`): bei einem WireGuard-Tunnel mit
+  nur einer Termination (Gegenstelle ausserhalb NetBox), nicht `planned` (erst dann gibt es
+  dieses Ende und sein BGP), was ihr Betreiber eintragen muss, als
+  `wg-quick`-Konfiguration ohne ihren privaten Schlüssel. Unter `[Interface]` ihre Adressen im
+  Tunnel (die andere Adresse des `/31` oder `/30` und des `/127`) und der Port (`tunnel_id`);
+  unter `[Peer]` der öffentliche Schlüssel dieses Endes, wo es erreichbar ist (`outside_ip` oder
+  `endpoint`, IPv4 zuerst: ob die Gegenstelle IPv6 hat, weiss NetBox nicht), `AllowedIPs` mit
+  den Tunnel-Adressen dieses Endes und den Prefixen, die es über BGP schickt, und ein Keepalive
+  von 25 s, wo dieses Ende nicht selbst aufbaut (nicht `spoke`). Mit BGP-Gruppen daneben beide
+  ASNs und die Nachbar-Adressen. Ohne `wireguard_secret` kein Schlüssel, also keine
+  Konfiguration. Ihren öffentlichen Schlüssel trägt man an diesem Ende von Hand als Peer ein:
+  Die Peers eines solchen Tunnels bleiben, wie sie sind.
 
 ## WireGuard aus NetBox
 

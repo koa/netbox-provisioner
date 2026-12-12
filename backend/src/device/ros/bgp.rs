@@ -102,16 +102,19 @@ impl BgpSession {
     fn output_chain(&self) -> AsciiString {
         AsciiString::from(format!("bgp-out-{}", self.name).as_str())
     }
+    /// What goes out: the own site's prefixes of the groups, at a hub every one of them.
+    pub fn sent(&self) -> &[IpNet] {
+        if self.passes_on {
+            &self.carried
+        } else {
+            &self.announced
+        }
+    }
     /// The filter rules of its two chains, in their order.
     fn rules(&self) -> Vec<RoutingFilterRuleCfg> {
         let mut rules = Vec::new();
         let output = self.output_chain();
-        let sent = if self.passes_on {
-            &self.carried
-        } else {
-            &self.announced
-        };
-        for net in sent {
+        for net in self.sent() {
             rules.push((output.clone(), within(net, "accept;")));
         }
         rules.push((output, "reject;".into()));
@@ -329,7 +332,7 @@ fn prefix_of_site(topology: &Topology, site: crate::topology::SiteId, net: &IpNe
 }
 
 /// The other host of the `/31` or `/30` (IPv4) or the `/127` (IPv6) `local` is in.
-fn other_host(local: IpNet) -> Option<IpAddr> {
+pub(crate) fn other_host(local: IpNet) -> Option<IpAddr> {
     match local {
         IpNet::V4(local) => other_host_v4(local).map(IpAddr::V4),
         IpNet::V6(local) => other_host_v6(local).map(IpAddr::V6),

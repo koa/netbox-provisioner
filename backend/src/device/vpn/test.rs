@@ -300,7 +300,7 @@ fn netbox() -> (crate::topology::TopologyHolder, crate::topology::DeviceId) {
 async fn netbox_names_the_ends_at_the_device() {
     let (topology, hub) = netbox();
     let device = topology.devices_by_id(hub).await.unwrap();
-    let mut ends = netbox_ends(&device)
+    let mut ends = netbox_ends(&device, None)
         .into_iter()
         .map(|end| {
             (
@@ -343,6 +343,7 @@ fn the_device_beside_netbox() {
         role: "peer".into(),
         interface: interface.into(),
         other_end: None,
+        outside_peer: None,
     };
     let compared = compare(
         inventory(&tables()),
@@ -416,10 +417,10 @@ async fn netbox_answers_a_tunnel() {
     assert_eq!(tunnel.ends[0].endpoint.as_deref(), Some("hub.example.net"));
     let device_id = crate::topology::DeviceId(device["id"].as_str().unwrap().parse().unwrap());
     let device = topology.get_device_by_id(&device_id).unwrap();
-    let ends = netbox_ends(&device);
+    let ends = netbox_ends(&device, None);
     assert_eq!(ends.len(), 1, "{ends:?}");
     assert_eq!(ends[0].other_end.as_deref(), Some("office router"));
     // what a device without tunnels reads: NetBox's tunnel only NetBox has
-    let read = of_device(&device, &VpnTables::default());
+    let read = of_device(&device, &VpnTables::default(), None);
     assert_eq!(read.netbox_only.len(), 1, "{read:?}");
 }

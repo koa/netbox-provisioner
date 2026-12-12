@@ -11,8 +11,8 @@ use crate::{
         authenticated::{
             types::DeviceRef,
             vpn::{
-                BgpSessionSeen, DeviceVpn, TunnelInNetbox, TunnelKind, TunnelSeen, TunnelState,
-                VpnInventory, VpnOverview, Vpns, WireguardPeerSeen,
+                BgpSessionSeen, DeviceVpn, OutsidePeer, TunnelInNetbox, TunnelKind, TunnelSeen,
+                TunnelState, VpnInventory, VpnOverview, Vpns, WireguardPeerSeen,
             },
         },
         request,
@@ -22,9 +22,9 @@ use crate::{
 };
 use cynic::QueryBuilder;
 use patternfly_yew::prelude::{
-    Alert, AlertType, Card, CardBody, CardHeader, CardTitle, Color, ComposableTable, Label, List,
-    ListItem, ListType, Spinner, SpinnerSize, Stack, TableBody, TableData, TableGridMode,
-    TableMode, TableRow,
+    Alert, AlertType, Card, CardBody, CardHeader, CardTitle, CodeBlock, CodeBlockCode, Color,
+    ComposableTable, ExpandableSection, Label, List, ListItem, ListType, Spinner, SpinnerSize,
+    Stack, TableBody, TableData, TableGridMode, TableMode, TableRow,
 };
 use yew::{
     Component, Context, Html, html, html_nested, platform::spawn_local, virtual_dom::VChild,
@@ -230,7 +230,37 @@ fn in_netbox(end: &TunnelInNetbox, netbox: &str) -> Html {
             if let Some(other) = &end.other_end {
                 {" "}{t::other_end(other)}
             }
+            if let Some(peer) = &end.outside_peer {
+                {outside_peer(peer)}
+            }
         </>
+    }
+}
+
+/// What the other end of a tunnel to outside NetBox needs of this one: its WireGuard config and
+/// the BGP between them.
+fn outside_peer(peer: &OutsidePeer) -> Html {
+    html! {
+        <div class="vpn-outside-peer">
+            <ExpandableSection
+                toggle_text_hidden={t::FOR_THE_OTHER_END}
+                toggle_text_expanded={t::FOR_THE_OTHER_END}
+            >
+                if let Some(local_as) = &peer.local_as {
+                    <p>{t::other_end_bgp(
+                        local_as.0,
+                        peer.remote_as.as_ref().map(|asn| asn.0),
+                        &peer.neighbors,
+                    )}</p>
+                }
+                if let Some(config) = &peer.config {
+                    <p>{t::OTHER_END_CONFIG}</p>
+                    <CodeBlock><CodeBlockCode>{config.clone()}</CodeBlockCode></CodeBlock>
+                } else {
+                    <p class="pf-v6-u-text-color-subtle">{t::NO_WIREGUARD_SECRET}</p>
+                }
+            </ExpandableSection>
+        </div>
     }
 }
 

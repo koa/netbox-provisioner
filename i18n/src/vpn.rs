@@ -1,7 +1,7 @@
 //! Scope: The texts of the page „VPNs“ (C22's inventory); nothing else.
 
 pub const TITLE: &str = "VPNs";
-pub const INTRO: &str = "Was die Router an Tunneln und BGP-Sitzungen haben, wie sie es melden: WireGuard mit seinen Peers, GRE, GRE6, IPIP, EoIP, OpenVPN und IPsec. Liest beim Öffnen und mit „Neu lesen“ jedes RouterOS-Gerät; was es vor höchstens 30 s gemeldet hat, nimmt die Seite von dort. Ändert nichts; Schlüssel und Passwörter zeigt sie nie.";
+pub const INTRO: &str = "Was die Router an Tunneln und BGP-Sitzungen haben, wie sie es melden: WireGuard mit seinen Peers, GRE, GRE6, IPIP, EoIP, OpenVPN und IPsec. Liest beim Öffnen und mit „Neu lesen“ jedes RouterOS-Gerät; was es vor höchstens 30 s gemeldet hat, nimmt die Seite von dort. Ändert nichts; private Schlüssel und Passwörter zeigt sie nie.";
 pub const RELOAD: &str = "Neu lesen";
 pub const LOADING: &str = "Lese die Router …";
 /// the head's label
@@ -93,4 +93,22 @@ pub fn in_netbox(name: &str, encapsulation: &str, role: &str) -> String {
 }
 pub fn other_end(other: &str) -> String {
     format!("zu {other}")
+}
+/// the toggle of what the other end of a tunnel to outside NetBox needs of this one
+pub const FOR_THE_OTHER_END: &str = "Für die Gegenstelle";
+/// above the `wg-quick` config
+pub const OTHER_END_CONFIG: &str = "WireGuard für die Gegenstelle (wg-quick, ohne ihren privaten Schlüssel; ihren öffentlichen hier \
+     von Hand als Peer eintragen):";
+/// no config: the key of this end follows from a setting the server lacks
+pub const NO_WIREGUARD_SECRET: &str = "Ohne wireguard_secret in der Konfiguration des Servers ist der Schlüssel dieses Endes unbekannt.";
+/// BGP between the two ends: the ASN here, the other end's and this end's addresses
+pub fn other_end_bgp(local_as: u64, remote_as: Option<u64>, neighbors: &[String]) -> String {
+    let remote = remote_as.map_or_else(
+        || "ohne ASN (bgp_remote_asn)".into(),
+        |asn| format!("AS {asn}"),
+    );
+    format!(
+        "BGP: hier AS {local_as}, die Gegenstelle {remote}, Nachbar {}",
+        neighbors.join(", ")
+    )
 }

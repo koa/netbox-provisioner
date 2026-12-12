@@ -857,3 +857,13 @@ body {
 .condition-info {
     --condition-status: var(--pf-t--global--color--status--info--default);
 }
+
+/* VPNs (`pages::vpn`): what the other end of a tunnel outside NetBox needs, inside the NetBox
+   column: its config wraps there instead of widening the table past the card */
+.vpn-outside-peer {
+    max-width: 40rem;
+    & pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+}

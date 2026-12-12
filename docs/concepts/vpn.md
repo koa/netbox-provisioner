@@ -224,8 +224,6 @@ wiederkommt, pro Adressfamilie eine Sitzung durch denselben Tunnel (2026-12-11).
 Gebaut: Interface und Peer aus dem Tunnel in NetBox, die Schlüssel abgeleitet
 ([VPNs](../vpn.md#wireguard-aus-netbox)). Offen:
 
-- Für eine Gegenstelle, die der Provisioner nicht konfiguriert, den öffentlichen Schlüssel und
-  die Peer-Angaben auf der Seite „VPNs“ zeigen.
 - **Umstellen:** WireGuard neben dem alten Tunnel aufbauen, BGP über beide, dann den alten
   abschalten; so fällt die Verbindung nie aus. Die alten Tunnel bleiben bis dahin von Hand.
 - BGP über den Tunnel aus NetBox (Abschnitt „BGP aus NetBox“).

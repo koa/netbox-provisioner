@@ -750,7 +750,11 @@ curve25519-dalek; without the setting such a device fails (`NO_WIREGUARD_SECRET`
 `netbox-provisioner: tunnel <id>` go with the tunnel, other WireGuard interfaces stay with
 their peers, as do the peers of a tunnel with one termination; CHR test
 `a_wireguard_tunnel_from_netbox_comes_up`. The VPN page reads the tables as
-`InterfaceWireguardSeen*`. Who connects out (the keepalive) follows the devices' custom
+`InterfaceWireguardSeen*`. For a WireGuard tunnel with one termination the page shows a
+`wg-quick` config for the end outside NetBox (`device::vpn::outside`, `TunnelInNetbox.outsidePeer`:
+its addresses as `bgp::other_host`, this end's key, `wireguard::endpoint(None, …)`, `AllowedIPs`
+with `BgpSession::sent`), the secret passed in (`netbox_ends(device, secret)`), never read from
+`CONFIG` in tests. Who connects out (the keepalive) follows the devices' custom
 field `vpn_hub` (`WireguardEnd::connects_out`: the weaker hub, none below any; NetBox's `spoke`
 only between equals).
 A tunnel with BGP groups (custom field `bgp_groups`, a choice set, on prefix and tunnel) gets a
