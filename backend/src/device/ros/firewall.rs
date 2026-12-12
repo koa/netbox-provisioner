@@ -441,6 +441,26 @@ fn dstnat(forward: &PortForward) -> IpFirewallNatCfg {
     }
 }
 
+/// The rules letting the WireGuard tunnels of `device` in from the internet (C22, E51): UDP
+/// at each `tunnel_id` it listens at, once per port, for IPv4 and IPv6 alike. Every end gets
+/// it, not only one the other connects to: WireGuard answers nothing without the peer's key,
+/// and either end may start a handshake. A `disabled` tunnel's interface is off, its port
+/// stays closed.
+fn wireguard_ports(device: &DeviceAccess) -> Vec<Rule> {
+    super::wireguard::ends_at(device)
+        .iter()
+        .filter(|end| !end.disabled)
+        .filter_map(|end| end.port)
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .map(|port| Rule {
+            protocol: Some("udp"),
+            dst_port: Some(port.to_string()),
+            ..Rule::new("input", &format!("wireguard {port}"), Action::Accept)
+        })
+        .collect()
+}
+
 /// The rules letting the provisioner in from `networks` (its `api_networks`), each of
 /// `family`'s.
 fn provisioner(family: Family, networks: &[IpNet]) -> Vec<Rule> {
@@ -463,9 +483,20 @@ impl BaseDeviceDataTarget {
         }
         let (stage, blacklist) = (device.ssh_stage_time(), device.ssh_blacklist_time());
         let forwards = device.topology().forwards();
-        self.ip_firewall_filter
-            .extend(perimeter(Family::V4, stage, blacklist).iter().map(Rule::v4));
+        let tunnels = wireguard_ports(device);
+        // before the drop ending `input`, the first chain
+        let before_drop = |rules: &mut Vec<Rule>| {
+            let drop = rules
+                .iter()
+                .position(|rule| rule.last)
+                .unwrap_or(rules.len());
+            rules.splice(drop..drop, tunnels.iter().cloned());
+        };
+        let mut v4 = perimeter(Family::V4, stage, blacklist);
+        before_drop(&mut v4);
+        self.ip_firewall_filter.extend(v4.iter().map(Rule::v4));
         let mut v6 = perimeter(Family::V6, stage, blacklist);
+        before_drop(&mut v6);
         let open = forwards
             .openings
             .iter()

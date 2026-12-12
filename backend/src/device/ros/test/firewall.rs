@@ -690,3 +690,103 @@ async fn without_a_nat_router_at_its_site_the_default_routers_forward() {
         "{found:?}"
     );
 }
+
+/// A router with an uplink and WireGuard tunnels lets each port in once, IPv4 and IPv6, before
+/// the drop of `input`; a `disabled` tunnel's port stays closed, a `planned` one isn't
+/// generated. Without an uplink there is no perimeter and no rule.
+#[tokio::test]
+async fn a_wireguard_port_gets_through_the_perimeter() {
+    use crate::topology::{TunnelData, TunnelEnd};
+    async fn with_tunnels(internet: bool) -> BaseDeviceDataTarget {
+        let mut builder = TopologyBuilder::default();
+        let core = builder.devices.next_id();
+        builder.devices.insert(
+            core,
+            Device {
+                name: "core".into(),
+                has_routeros: true,
+                ..Default::default()
+            },
+        );
+        let mut interface = |name: &str, number: Option<u16>| {
+            let id = builder.interfaces.next_id();
+            builder.interfaces.insert(
+                id,
+                Interface {
+                    name: name.into(),
+                    device: core,
+                    external: number.map(PhysicalPortId::Ethernet),
+                    enable_dhcp_client: number.is_some(),
+                    internet: number.is_some() && internet,
+                    ..Default::default()
+                },
+            );
+            id
+        };
+        interface("ether1", Some(1));
+        let ends = [
+            ("wg-a", 13300, "active"),
+            ("wg-b", 13300, "active"),
+            ("wg-c", 13301, "disabled"),
+            ("wg-d", 13302, "planned"),
+        ]
+        .map(|(name, port, status)| (interface(name, None), port, status));
+        for (at, port, status) in ends {
+            let id = builder.tunnels.next_id();
+            builder.tunnels.insert(
+                id,
+                TunnelData {
+                    name: "tunnel".into(),
+                    status: status.into(),
+                    encapsulation: "wireguard".into(),
+                    tunnel_id: Some(port),
+                    ends: Box::new([TunnelEnd {
+                        interface: Some(at),
+                        role: "hub".into(),
+                        ..Default::default()
+                    }]),
+                    ..Default::default()
+                },
+            );
+        }
+        let topology: TopologyHolder = builder.into();
+        let core = topology.devices_by_id(core).await.unwrap();
+        let mut target = BaseDeviceDataTarget::new(b"CRS326-24G-2S+").unwrap();
+        target.generate_from(&core, KeepNameGenerator).unwrap();
+        target
+    }
+    let target = with_tunnels(true).await;
+    for comments in [v4_comments(&target), v6_comments(&target)] {
+        let at = |name: &str| comments.iter().position(|c| c.ends_with(name));
+        let wireguard = comments
+            .iter()
+            .filter(|c| c.contains("wireguard"))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            wireguard,
+            ["netbox-provisioner: input wireguard 13300"],
+            "{comments:#?}"
+        );
+        assert!(at("input wireguard 13300") < at("last input drop"));
+        assert!(at("input ssh") < at("input wireguard 13300"));
+    }
+    let rule = target
+        .ip_firewall_filter
+        .iter()
+        .find(|rule| {
+            rule.comment
+                .as_ref()
+                .is_some_and(|c| c.to_string().ends_with("wireguard 13300"))
+        })
+        .unwrap();
+    assert_eq!(rule.action, IpFirewallFilterAction::Accept);
+    assert_eq!(rule.chain.to_string(), "input");
+    assert_eq!(rule.protocol.as_ref().unwrap().to_string(), "udp");
+    assert_eq!(rule.dst_port.as_ref().unwrap().to_string(), "13300");
+    assert_eq!(
+        rule.in_interface_list.as_ref().unwrap().to_string(),
+        "uplink"
+    );
+    let without_uplink = with_tunnels(false).await;
+    assert!(without_uplink.ip_firewall_filter.is_empty());
+}

@@ -2,7 +2,10 @@
 //! (`device::ros::wireguard`); not the VPN inventory nor BGP.
 //!
 //! Two routers on a cable, a WireGuard tunnel between them in NetBox: the hub reached at its
-//! address on the cable (`outside_ip`), the spoke connecting with a keepalive. Each applies its
+//! address on the cable (`outside_ip`), the spoke connecting with a keepalive. The hub's cable
+//! is its uplink (`internet`), so the spoke's handshakes come in through the perimeter
+//! firewall, which lets the tunnel's port in (E51); the hub knows no endpoint of the spoke and
+//! can't start the tunnel itself. Each applies its
 //! own config, with keys from the same secret: the tunnel comes up (a handshake, the other
 //! end's tunnel address answers), and a second diff is empty, so RouterOS reports every field
 //! as the target has it.
@@ -101,6 +104,7 @@ async fn a_wireguard_tunnel_from_netbox_comes_up() {
                 device,
                 external: Some(PhysicalPortId::Ethernet(2)),
                 ips: Box::new([on_cable]),
+                internet: name == "hub",
                 ..Default::default()
             },
         );

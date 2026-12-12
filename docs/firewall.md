@@ -41,6 +41,7 @@ Das übrige Netz routet weiter ohne Regel. Ohne solches Interface schreibt der G
 | `input` | nur IPv6: UDP 546 von `fe80::/10`, die Antworten an den DHCPv6-Client | `input dhcpv6 client` |
 | `input` | SSH-Stufen, siehe unten | `input ssh blacklist`, `… stage3`, `… stage2`, `… stage1` |
 | `input` | SSH (TCP 22) annehmen | `input ssh` |
+| `input` | die [WireGuard-Tunnel](vpn.md#wireguard-aus-netbox) des Geräts: UDP an jeder `tunnel_id`, einmal pro Port, nicht für einen `disabled` | `input wireguard <port>` |
 | `input` | den Rest verwerfen (API, Winbox, DNS, SOCKS …) | `last input drop` |
 | `forward` | `established,related` annehmen | `forward established` |
 | `forward` | `invalid` verwerfen | `forward invalid` |

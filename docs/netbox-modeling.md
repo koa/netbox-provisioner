@@ -794,10 +794,9 @@ Routen dazu lernen beide über BGP.
      Namen als `endpoint` für die IPv4. Haben beide Enden eine IPv6 als `outside_ip`, läuft der
      Tunnel über IPv6, sonst über IPv4. Fehlt beides am Hub, meldet der Befund „Tunnel-Ende ohne
      Adresse“. `router-b` hinter CGNAT bleibt leer, er baut nur auf.
-5. **Firewall am Hub**: Die Perimeter-Firewall öffnet den Port noch nicht (E51). An einem Hub
-   mit Uplink (`internet`) von Hand eine Regel `chain=input protocol=udp dst-port=<tunnel_id>
-   in-interface-list=uplink action=accept` anlegen, für IPv4 und IPv6. Sie steht vor dem
-   letzten Verwerfen des Provisioners und bleibt, weil sie nicht seine ist.
+5. **Firewall**: nichts zu tun. Hat das Gerät einen Uplink (`internet`), lässt die
+   Perimeter-Firewall die `tunnel_id` (UDP) herein, für IPv4 und IPv6
+   ([Firewall](firewall.md#perimeter-firewall)). Eine Regel von Hand dafür kann weg.
 6. **Prüfen und anwenden**: Die Befunde der Site sind leer, die Seite „VPNs“ zeigt den Tunnel als
    „fehlt auf dem Gerät“, der Diff beider Geräte das neue Interface und die Sitzung. Beide Enden
    zusammen anwenden („Gemeinsam anwenden“ oder das automatische Rollout). Danach zeigt „VPNs“
