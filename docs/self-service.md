@@ -263,9 +263,14 @@ Badge. Eine Auswahl, die dem gespeicherten Stand entspricht, ist kein Entwurf.
     und warnt, dass der Code erst gilt, wenn die Änderung auf den Geräten ist;
   - die Zahl der Access Points.
 
-  Ausgeschaltet steht „Aus: Das Netz gibt es nur per Kabel.“ Darunter „Per Kabel an“: die
-  Dosen und Ports des Anwohners mit dem Netz, wie gespeichert und so benannt wie im Tab „Dosen
-  und Geräte“; dann die „Geräte im Netz“.
+  Ausgeschaltet steht „Aus: Das Netz gibt es nur per Kabel.“ Darunter „Per Kabel an“: eine
+  Tabelle der Dosen und Ports des Anwohners mit dem Netz, wie gespeichert und so benannt wie im
+  Tab „Dosen und Geräte“, daneben was am anderen Ende ihres Kabels hängt (an einer Dose das
+  eingesteckte Gerät). Dann die „Geräte im Netz“ als Tabelle: das Gerät mit seiner Adresse
+  darunter, und wo es im WLAN ist, der Access Point mit Band und Signal darunter. Beide
+  Tabellen haben zwei Spalten und stehen bündig mit dem Text der Karte, so passen sie auch auf
+  ein Telefon (die Karten sind auch auf breiten Bildschirmen schmal); vorher waren die Dosen
+  eine Zeile mit Kommas und die Geräte eine Liste, beides bei vielen Einträgen unübersichtlich.
 
 - **Änderungen** (`changes`): jede gespeicherte Änderung, die neueste zuerst, mit wann und
   von wem, „n von m Geräten haben sie“ und pro Gerät ein Label („ausgerollt“, „wird

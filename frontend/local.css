@@ -759,6 +759,12 @@ body {
     grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
     gap: var(--pf-t--global--spacer--md);
     margin-block-start: var(--pf-t--global--spacer--md);
+
+    /* the tables of a card (its ports, its devices) in line with its text: the card is narrow,
+       the page's inset before the first cell and after the last would cost each row */
+    & .pf-v6-c-table {
+        --pf-v6-c-table--cell--first-last-child--PaddingInline: 0;
+    }
 }
 .resident-summary {
     &:not(:empty) {

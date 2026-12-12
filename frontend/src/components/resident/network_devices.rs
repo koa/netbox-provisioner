@@ -1,6 +1,6 @@
 //! Scope: The devices in one of a resident's networks, read from the devices on a click: their
 //! names, addresses and WLAN; not the network card around it (`components::resident`).
-use super::network_device::NetworkDeviceItem;
+use super::network_device::NetworkDeviceTable;
 use crate::{
     error::FrontendError,
     graphql::{
@@ -10,7 +10,9 @@ use crate::{
     i18n::resident as t,
 };
 use cynic::QueryBuilder;
-use patternfly_yew::prelude::{Alert, AlertType, Button, ButtonVariant};
+use patternfly_yew::prelude::{
+    Alert, AlertType, Button, ButtonVariant, DescriptionGroup, DescriptionList,
+};
 use yew::{Component, Context, Html, Properties, html, platform::spawn_local};
 
 #[derive(Debug, Clone, PartialEq, Properties)]
@@ -102,11 +104,11 @@ impl Component for NetworkDevicesView {
                     html!(<p>{t::NO_DEVICES}</p>)
                 } else {
                     html! {
-                        <ul class="plain-list">
-                            { for read.devices.iter().map(|device| html! {
-                                <NetworkDeviceItem key={device.mac_address.clone()} device={device.clone()}/>
-                            }) }
-                        </ul>
+                        <DescriptionList compact=true>
+                            <DescriptionGroup term={t::SHOW_DEVICES}>
+                                <NetworkDeviceTable devices={read.devices.clone()}/>
+                            </DescriptionGroup>
+                        </DescriptionList>
                     }
                 };
                 html! {

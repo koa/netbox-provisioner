@@ -12,11 +12,12 @@ use crate::graphql::resident::{
     live::{NetworkInternet, UplinkState},
     residents::{Resident, ResidentNetwork, ResidentWlan},
 };
-use crate::i18n::resident as t;
+use crate::{components::widgets::table::plain_head, i18n::resident as t};
 use patternfly_yew::prelude::{
-    Button, ButtonVariant, Card, CardBody, CardTitle, Content, DescriptionGroup, DescriptionList,
-    Form, FormGroup, FormHelperText, HelperText, HelperTextItem, HelperTextItemVariant, InputState,
-    Stack, Switch, TextInput, TextInputType,
+    Button, ButtonVariant, Card, CardBody, CardTitle, ComposableTable, Content, DescriptionGroup,
+    DescriptionList, Form, FormGroup, FormHelperText, HelperText, HelperTextItem,
+    HelperTextItemVariant, InputState, Stack, Switch, TableBody, TableData, TableMode, TableRow,
+    TextInput, TextInputType,
 };
 use yew::{Callback, Component, Context, Html, Properties, html, html_nested};
 
@@ -181,23 +182,46 @@ fn internet(state: State, network: i32) -> Option<Html> {
     })
 }
 
-/// „Per Kabel an“: the resident's sockets and ports with the network as saved, a socket by its
-/// name, a port with its device, as the tab „Dosen und Geräte“ names them.
+/// „Per Kabel an“: the resident's sockets and ports with the network as saved, as a table: a
+/// socket by its name, a port with its device, as the tab „Dosen und Geräte“ names them, and
+/// the devices at the other end of its cable (of a socket the one plugged in).
 fn cabled(resident: &Resident, network: &ResidentNetwork) -> Html {
-    let names = resident
+    let ports = resident
         .ports
         .iter()
         .filter(|port| !port.foreign_network)
         .filter(|port| port.network.as_ref().is_some_and(|n| n.id == network.id))
-        .map(place)
         .collect::<Vec<_>>();
-    let text = match names.is_empty() {
-        true => t::NO_CABLED_PORTS.to_string(),
-        false => names.join(", "),
+    let content = if ports.is_empty() {
+        html!({ t::NO_CABLED_PORTS })
+    } else {
+        let rows = ports.iter().map(|port| {
+            let plugged = port
+                .far_ends
+                .iter()
+                .map(|end| end.device.name.as_str())
+                .collect::<Vec<_>>();
+            let plugged = match plugged.is_empty() {
+                true => t::NONE.to_string(),
+                false => plugged.join(", "),
+            };
+            html! {
+                <TableRow key={format!("{:?} {}", port.kind, port.id)}>
+                    <TableData data_label={t::COL_PORT}>{place(port)}</TableData>
+                    <TableData data_label={t::COL_PLUGGED}>{plugged}</TableData>
+                </TableRow>
+            }
+        });
+        html! {
+            <ComposableTable mode={TableMode::Compact}>
+                {plain_head(&[t::COL_PORT, t::COL_PLUGGED])}
+                <TableBody>{ for rows }</TableBody>
+            </ComposableTable>
+        }
     };
     html! {
         <DescriptionList compact=true>
-            <DescriptionGroup term={t::CABLED_AT}>{text}</DescriptionGroup>
+            <DescriptionGroup term={t::CABLED_AT}>{content}</DescriptionGroup>
         </DescriptionList>
     }
 }

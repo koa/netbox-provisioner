@@ -45,6 +45,24 @@ pub const READING_DEVICES: &str = "Geräte werden gelesen …";
 pub const READ_AGAIN: &str = "Erneut lesen";
 pub const NO_DEVICES: &str = "Keine Geräte gefunden";
 pub const NO_HOSTNAME: &str = "Ohne Namen";
+/// the columns of the devices in a network
+pub const COL_DEVICE: &str = "Gerät";
+pub const COL_WLAN: &str = "WLAN";
+/// the columns of the sockets and ports with the network: the socket or port, what is plugged
+/// in at its other end
+pub const COL_PORT: &str = "Anschluss";
+pub const COL_PLUGGED: &str = "Daran";
+/// a cell without a value
+pub const NONE: &str = "–";
+
+/// a device's WLAN in its column, under the access point: the band (empty: not known) and the
+/// signal
+pub fn wlan_signal(band: &str, signal: i32) -> String {
+    match band {
+        "" => format!("{signal} dBm"),
+        band => format!("{band}, {signal} dBm"),
+    }
+}
 
 /// the list of the devices behind a port, for screen readers
 pub fn devices_at(port: &str) -> String {
