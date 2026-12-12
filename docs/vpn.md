@@ -96,6 +96,9 @@ in NetBox steht: [NetBox-Modellierung](netbox-modeling.md#vpn-tunnel).
   <ID>` und gehen mit dem Tunnel. Jedes andere WireGuard-Interface des Geräts bleibt mit seinen
   Peers und Adressen. Ein Interface von Hand mit dem Namen eines NetBox-Endes übernimmt der
   Provisioner (neue Schlüssel, der Peer der Gegenseite).
+- **Firewall:** Die Perimeter-Firewall lässt den Port noch nicht herein (E51): Ein Ende, zu dem
+  über einen Uplink (`internet`) aufgebaut wird, braucht eine Regel von Hand
+  ([Rezept](netbox-modeling.md#rezept-wireguard-tunnel-mit-bgp)).
 - **Ohne WireGuard:** Ein Gerät ohne die Tabelle (RouterOS 6) hat nichts zu behalten oder zu
   entfernen.
 

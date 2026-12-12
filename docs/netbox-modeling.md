@@ -746,6 +746,78 @@ BGP über einen Tunnel ([VPNs](vpn.md#bgp-aus-netbox)) braucht:
 - **Hubs**: Custom Field `vpn_hub` am Gerät, je höher, desto bevorzugter; nur ein Hub gibt
   weiter, was er gelernt hat.
 
+### Rezept: WireGuard-Tunnel mit BGP
+
+Beispiel: `router-a` (statisches IPv6, dynamische IPv4 unter `router-a.example.net`) ist Hub,
+`router-b` (Mobilfunk hinter CGNAT) baut zu ihm auf. Durch den Tunnel gehen IPv4 und IPv6, die
+Routen dazu lernen beide über BGP.
+
+**Einmal für alle Tunnel:**
+
+1. **Custom Fields** anlegen ([Custom Fields](custom-fields.md)): `endpoint` und
+   `bgp_remote_asn` an der Tunnel Termination, `bgp_groups` an Prefix und Tunnel (zuerst die
+   Choice Set `bgp_groups` mit den Gruppen, etwa `intern`), `vpn_hub` am Gerät.
+2. **`wireguard_secret`** in der `config.yaml` des Provisioners ([Deployment](deployment.md)):
+   Daraus leitet er alle Schlüssel ab. Ohne erzeugt ein Gerät mit einem WireGuard-Tunnel nicht
+   (`NO_WIREGUARD_SECRET`).
+3. **Eine ASN pro Site**: IPAM → ASNs, eine private ASN (RIR mit „is private“), der Site des
+   Geräts zugewiesen. BGP braucht RouterOS 7.20 oder neuer.
+4. **Prefixe in Gruppen**: an den Prefixen, die über BGP gehen, `bgp_groups` setzen und die Site
+   als Scope, der sie gehören. Ein Prefix nimmt seine Kinder mit, also reicht meist das
+   Netz einer Site.
+5. **Hubs**: `vpn_hub` an den Geräten, die Hub sind, je stärker der Anschluss, desto höher
+   (`router-a`: `20`); an den übrigen leer.
+
+**Pro Tunnel:**
+
+1. **Tunnel-Interface an beiden Geräten**: Typ `virtual`, Name wie auf dem Gerät (`wg-b` an
+   `router-a`, `wg-a` an `router-b`). Nicht in eine Bridge, kein `ospf` (die Routen kommen über
+   BGP); `mtu` nur, wenn nicht 1420.
+2. **Adressen am Interface**: ein `/31` für IPv4 und ein `/127` für IPv6, je Ende eine Adresse
+   (`10.255.99.0/31` an `router-a`, `10.255.99.1/31` an `router-b`), aus dem Transfer-Pool. Die
+   Prefixe der beiden Netze auch anlegen, sonst meldet der Befund „kein Prefix gleicher Länge“.
+   Ohne IPv6-Adressen gibt es nur die IPv4-Sitzung.
+3. **Tunnel** (VPN → Tunnels):
+   - `encapsulation` `wireguard`; die übrigen Arten zeigt die Seite „VPNs“ nur.
+   - `tunnel_id`: der UDP-Port, an dem beide Enden lauschen, etwa `13300`. Jeder Tunnel eines
+     Geräts braucht einen eigenen; ohne erzeugt das Gerät nicht (`WIREGUARD_WITHOUT_PORT`).
+   - `status`: `planned` nur dokumentiert, `active` wird erzeugt, `disabled` erzeugt mit
+     ausgeschaltetem Interface.
+   - `bgp_groups`: die Gruppen, die der Tunnel trägt (`intern`). Leer: kein BGP, nur der Tunnel.
+4. **Zwei Terminations**, Typ Interface, je eine an jedem Tunnel-Interface:
+   - **Rolle** passend zu `vpn_hub`: `hub` am Gerät mit dem höheren Wert, `spoke` am anderen,
+     `peer` bei zwei gleichwertigen. Wer aufbaut, folgt aus `vpn_hub`; eine Rolle dagegen meldet
+     der Befund „Rolle gegen vpn_hub“.
+   - **Wo ein Ende erreichbar ist**, an jedem Ende, zu dem aufgebaut wird (dem Hub): eine feste
+     Adresse als `outside_ip` (eine IP-Adresse aus NetBox, etwa am Uplink oder Loopback) oder
+     ein DDNS-Name als `endpoint`. `router-a` bekommt beides: die IPv6 als `outside_ip`, den
+     Namen als `endpoint` für die IPv4. Haben beide Enden eine IPv6 als `outside_ip`, läuft der
+     Tunnel über IPv6, sonst über IPv4. Fehlt beides am Hub, meldet der Befund „Tunnel-Ende ohne
+     Adresse“. `router-b` hinter CGNAT bleibt leer, er baut nur auf.
+5. **Firewall am Hub**: Die Perimeter-Firewall öffnet den Port noch nicht (E51). An einem Hub
+   mit Uplink (`internet`) von Hand eine Regel `chain=input protocol=udp dst-port=<tunnel_id>
+   in-interface-list=uplink action=accept` anlegen, für IPv4 und IPv6. Sie steht vor dem
+   letzten Verwerfen des Provisioners und bleibt, weil sie nicht seine ist.
+6. **Prüfen und anwenden**: Die Befunde der Site sind leer, die Seite „VPNs“ zeigt den Tunnel als
+   „fehlt auf dem Gerät“, der Diff beider Geräte das neue Interface und die Sitzung. Beide Enden
+   zusammen anwenden („Gemeinsam anwenden“ oder das automatische Rollout). Danach zeigt „VPNs“
+   den Handshake und die Sitzungen verbunden.
+
+**Gegenstelle ausserhalb NetBox** (ein Router, den wir nicht verwalten, Z60):
+
+- Der Tunnel hat **nur eine Termination**, an unserem Interface; die Gegenstelle steht in der
+  Beschreibung des Tunnels.
+- **Adressen**: unser Ende eine Adresse des `/31` (und des `/127`), die Gegenstelle bekommt die
+  andere.
+- **Rolle**: `spoke`, wenn wir zu ihr aufbauen, sonst `hub` oder `peer`, dann mit `outside_ip`
+  oder `endpoint` an unserer Termination. `hub` nur an einem Gerät mit `vpn_hub`.
+- **BGP**: ihre ASN im Custom Field `bgp_remote_asn` der Termination.
+- **Austausch**: Ist der Tunnel nicht mehr `planned`, zeigt die Seite „VPNs“ unter „Für die
+  Gegenstelle“ eine `wg-quick`-Konfiguration für ihren Betreiber, mit unserem öffentlichen
+  Schlüssel und beiden ASNs. Ihren öffentlichen Schlüssel (und, wenn wir aufbauen, ihre Adresse)
+  trägt man auf unserem Gerät von Hand als Peer am Tunnel-Interface ein. Diese Peers lässt der
+  Provisioner stehen.
+
 ## Was nicht ausgewertet wird
 
 Diese Felder werden gelesen oder sind in NetBox vorhanden, beeinflussen die Config aber nicht. Es
