@@ -62,6 +62,9 @@
         inherit src;
         cargoVendorDir = craneLib.vendorCargoDeps { cargoLock = ./Cargo.lock; };
         strictDeps = true;
+        # the dev builds (tests, clippy) with line tables only: compiling and linking the
+        # backend's tests with full debug info took much of the checks' time
+        CARGO_PROFILE_DEV_DEBUG = "line-tables-only";
       };
       # the binary links statically against musl, so its closure is itself alone; the C parts of
       # the crates (aws-lc-rs, ring) are built with musl's gcc, the build scripts with the host's
@@ -105,13 +108,35 @@
           '';
         }
       );
-      # the frontend (wasm, release) and its clippy run, with the build script's host crates
+      # the frontend (wasm, release) and its clippy run, with the build script's host crates;
+      # without `schema-from-backend` the build script takes the schema the tests leave
+      # (`backendTests`) instead of building the backend once more
       wasmDeps = deps "wasm" {
         buildPhaseCargoCommand = ''
-          cargo build --locked --release -p frontend --target wasm32-unknown-unknown
-          cargo clippy --locked --release -p frontend --target wasm32-unknown-unknown
+          cargo build --locked --release -p frontend --target wasm32-unknown-unknown --no-default-features
+          cargo clippy --locked --release -p frontend --target wasm32-unknown-unknown --no-default-features
         '';
       };
+
+      # the backend's tests (the CHR tests are `#[ignore]`: they boot VMs); `cargo test` builds
+      # the backend's programs too, so it leaves the GraphQL schema the frontend is checked
+      # against (`backend/src/bin/graphql-schema.rs`, `frontend/build.rs`)
+      backendTests = craneLib.mkCargoDerivation (
+        common
+        // {
+          pname = "netbox-provisioner-tests";
+          cargoArtifacts = nativeDevDeps;
+          buildPhaseCargoCommand = ''
+            cargo test --locked -p backend
+          '';
+          doInstallCargoArtifacts = false;
+          installPhaseCommand = ''
+            mkdir -p $out
+            target/debug/graphql-schema > $out/schema.graphql
+          '';
+        }
+      );
+      schema = "${backendTests}/schema.graphql";
 
       # the frontend once, embedded by the binary (`binary/build.rs` only checks that `dist` is
       # there) and needed by the clippy run of the binary
@@ -125,6 +150,8 @@
             hash = "sha256-LFKJQLC0I6hcCglmC6/zAWOZdw/BlFMc8jNaIDz+5SU=";
           };
           npmRoot = "frontend/node";
+          PROVISIONER_SCHEMA = schema;
+          TRUNK_BUILD_NO_DEFAULT_FEATURES = "true";
           nativeBuildInputs = [
             pkgs.trunk
             pkgs.dart-sass
@@ -199,17 +226,15 @@
       };
 
       checks.${system} = {
-        # the CHR tests are `#[ignore]`: they boot VMs
-        tests = check "tests" nativeDevDeps ''
-          cargo test --locked -p backend
-        '';
+        tests = backendTests;
         clippy = check "clippy" nativeDevDeps ''
           cargo clippy --locked -p backend --all-targets -- -D warnings
           ${withFrontend}
           cargo clippy --locked -p binary -- -D warnings
         '';
         clippy-frontend = check "clippy-frontend" wasmDeps ''
-          cargo clippy --locked --release -p frontend --target wasm32-unknown-unknown -- -D warnings
+          PROVISIONER_SCHEMA=${schema} cargo clippy --locked --release -p frontend \
+            --target wasm32-unknown-unknown --no-default-features -- -D warnings
         '';
         # every commit is formatted with `cargo fmt` (Z37)
         fmt = craneLib.cargoFmt {

@@ -11,8 +11,10 @@ keine; den Text einer Abfrage gibt `operation.query`.
 
 Der Server hat ein Schema an einem Endpunkt (`/graphql`, die WebSocket `/graphql/ws`).
 `frontend/build.rs` schreibt es nach `target/schema.graphql` und registriert es als Default
-(`graphql::schema`): Die Typen nennen kein `schema = "…"`, die Wurzeltypen heissen `Query`,
-`Mutation` und `Subscription`. Die Abfragen liegen nach Rolle:
+(`graphql::schema`). Dafür baut es das Backend mit (Feature `schema-from-backend`, Standard).
+Der Nix-Build schaltet das ab: Dort gibt `backend/src/bin/graphql-schema.rs` das Schema nach
+den Tests aus, und `build.rs` liest die Datei, die `PROVISIONER_SCHEMA` nennt. Die Typen
+nennen kein `schema = "…"`, die Wurzeltypen heissen `Query`, `Mutation` und `Subscription`. Die Abfragen liegen nach Rolle:
 
 - **authenticated** (Admins): `frontend/src/graphql/authenticated/<bereich>.rs` (`device`,
   `job`, `netbox_plan`, `helper_options`, `site_diff`, …). Typen, die mehrere Abfragen

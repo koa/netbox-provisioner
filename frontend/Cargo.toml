@@ -31,7 +31,13 @@ i18n = { path = "../i18n" }
 cynic = "3.14"
 qrcode = { version = "0.15.0", default-features = false }
 
+[features]
+# the build script writes the schema from the backend; without, it reads the file
+# PROVISIONER_SCHEMA names (the Nix build, which so doesn't build the backend twice more)
+default = ["schema-from-backend"]
+schema-from-backend = ["dep:backend"]
+
 [build-dependencies]
-backend = { path = "../backend" }
+backend = { path = "../backend", optional = true }
 anyhow = "1.0.104"
 cynic-codegen = { version = "3.14", default-features = false }

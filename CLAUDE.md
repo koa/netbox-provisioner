@@ -30,7 +30,12 @@ runs, `cargo fmt --check`, nothing but the binary in its closure) and is what CI
 runs by `magic-nix-cache-action`). It builds with crane: the crates' dependencies are
 derivations of their own (`deps`, from `dummySrc`: this repository's crates dummied, the
 two libraries whole), one for dev (tests, clippy), release (binary) and wasm (frontend), and the
-frontend is one derivation (`packages.frontend`) the binary and its clippy run copy in; a new
+frontend is one derivation (`packages.frontend`) the binary and its clippy run copy in. The
+frontend's build script gets the GraphQL schema from the backend it builds (feature
+`schema-from-backend`, default); Nix builds the frontend without it (`--no-default-features`,
+`TRUNK_BUILD_NO_DEFAULT_FEATURES`) and hands it the file the tests' derivation leaves
+(`backendTests`, `backend/src/bin/graphql-schema.rs`, `PROVISIONER_SCHEMA`), so the backend isn't
+built twice more; the dev builds there have `line-tables-only` debug info. A new
 check takes the fitting deps as `cargoArtifacts` and runs the same cargo command (profile,
 packages, target) the deps were built with, or cargo rebuilds them. `mikrotik-model` and
 `mikrotik-api` are git dependencies (GitHub, branch `master`), pinned by `Cargo.lock` and
