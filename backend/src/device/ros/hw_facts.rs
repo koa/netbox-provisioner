@@ -119,7 +119,9 @@ pub fn poe_groups(model: &[u8]) -> &'static [PoeGroup] {
 /// The package for the board's radios; `None` for a board without any.
 pub fn radio_package(model: &[u8]) -> Option<RadioPackage> {
     match model {
-        b"cAPGi-5HaxD2HaxD" | b"C52iG-5HaxD2HaxD" => Some(RadioPackage::WifiQcom),
+        b"cAPGi-5HaxD2HaxD" | b"C52iG-5HaxD2HaxD" | b"wAPG-5HaxD2HaxD" => {
+            Some(RadioPackage::WifiQcom)
+        }
         b"RBwAPG-5HacD2HnD" => Some(RadioPackage::WifiQcomAc),
         b"CRS109-8G-1S-2HnD"
         | b"RB962UiGS-5HacT2HnT"
@@ -545,6 +547,9 @@ pub fn build_ethernet_ports(model: &[u8]) -> Box<[InterfaceEthernetByDefaultName
             ports(Ether, &ADVERTISE_1G, 1568, 1),
             poe_out(PowerCycle, ports(Ether, &ADVERTISE_1G, 1568, 1)),
         ],
+        // wAP ax (ipq5000): two ports without PoE out, ether1 takes PoE in, no switch chip
+        // (`/interface/ethernet/switch` is empty), l2mtu 1600 (ap-aussen, 7.16.2)
+        b"wAPG-5HaxD2HaxD" => &[ports(Ether, &ADVERTISE_1G, 1600, 2)],
         b"CCR1009-7G-1C-1S+" => &[
             ports(Ether, &ADVERTISE_1G_FULL, 1580, 7),
             ports(Combo, &ADVERTISE_1G_FULL, 1580, 1),

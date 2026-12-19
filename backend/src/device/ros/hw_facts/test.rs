@@ -236,3 +236,17 @@ fn rb5009_has_a_2_5g_port_poe_out_on_ether2_to_8_and_one_sfp_plus_cage() {
     }
     assert_eq!(ports[8].data.poe_out, None);
 }
+
+#[test]
+fn wap_ax_has_two_ports_and_runs_wifi_qcom() {
+    let ports = build_ethernet_ports(b"wAPG-5HaxD2HaxD");
+    assert_eq!(ports.len(), 2);
+    assert_eq!(ports[0].default_name.to_string(), "ether1");
+    assert_eq!(ports[1].default_name.to_string(), "ether2");
+    assert!(ports.iter().all(|port| port.data.poe_out.is_none()));
+    assert!(ports.iter().all(|port| port.data.l_2_mtu == Some(1600)));
+    assert_eq!(
+        radio_package(b"wAPG-5HaxD2HaxD"),
+        Some(RadioPackage::WifiQcom)
+    );
+}
