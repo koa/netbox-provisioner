@@ -208,3 +208,31 @@ fn a_board_is_its_device_type_without_rb_and_spaces() {
     assert!(!same_board("SXT G-5HPacD r2", "RBSXTG-5HPacD"));
     assert!(!same_board("RBwAPG-5HacD2HnD", "Generic"));
 }
+
+#[test]
+fn rb5009_has_a_2_5g_port_poe_out_on_ether2_to_8_and_one_sfp_plus_cage() {
+    let ports = build_ethernet_ports(b"RB5009UPr+S+");
+    let names: Vec<_> = ports
+        .iter()
+        .map(|port| String::from_utf8_lossy(&port.default_name).into_owned())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "ether1",
+            "ether2",
+            "ether3",
+            "ether4",
+            "ether5",
+            "ether6",
+            "ether7",
+            "ether8",
+            "sfp-sfpplus1"
+        ]
+    );
+    assert_eq!(ports[0].data.poe_out, None);
+    for port in &ports[1..8] {
+        assert!(port.data.poe_out.is_some());
+    }
+    assert_eq!(ports[8].data.poe_out, None);
+}

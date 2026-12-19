@@ -398,6 +398,17 @@ const ADVERTISE_10G_WITHOUT_25G_5G: [EthernetSpeed; 10] = [
     EthernetSpeed::_10GBaseSrLr,
 ];
 
+/// A 2.5G copper port (`ether1` of an RB5009): 10M to 2.5G, no 5G.
+const ADVERTISE_2_5G: [EthernetSpeed; 7] = [
+    EthernetSpeed::_10MBaseTHalf,
+    EthernetSpeed::_10MBaseTFull,
+    EthernetSpeed::_100MBaseTHalf,
+    EthernetSpeed::_100MBaseTFull,
+    EthernetSpeed::_1GBaseTHalf,
+    EthernetSpeed::_1GBaseTFull,
+    EthernetSpeed::_25GBaseT,
+];
+
 /// A run of alike ports of a board, numbered on from the run before of the same name pattern
 /// (`sfpplus` on from `sfp-sfpplus`: RouterOS counts the SFP+ cages through, `numbering`).
 #[derive(Debug, Clone, Copy)]
@@ -511,6 +522,14 @@ pub fn build_ethernet_ports(model: &[u8]) -> Box<[InterfaceEthernetByDefaultName
         b"CRS309-1G-8S+" => &[
             ports(Ether, &ADVERTISE_1G, 1584, 1),
             ports(SfpSfpPlus, &ADVERTISE_10G, 1584, 8),
+        ],
+        // RB5009UPr+S+: ether1 is the 2.5G port and takes PoE in only, PoE out on ether2-8, one
+        // SFP+ cage. The l2mtu and the power cycling of the PoE ports are not read from a device
+        // yet (none in the lab): check them on the first one and fix them here.
+        b"RB5009UPr+S+" => &[
+            ports(Ether, &ADVERTISE_2_5G, 1592, 1),
+            poe_out(PowerCycle, ports(Ether, &ADVERTISE_1G, 1592, 7)),
+            ports(SfpSfpPlus, &ADVERTISE_10G, 1592, 1),
         ],
         b"CRS318-16P-2S+" => &[
             poe_out(PowerControl, ports(Ether, &ADVERTISE_1G, 1592, 16)),
