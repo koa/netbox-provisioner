@@ -699,7 +699,8 @@ Link-Local-Adressen der Ports.
 
 Loopback und Transfer vergibt der Helfer automatisch. Die Prefixe dafür tragen die **Tags**
 `loopback` (für IPv4 und IPv6) bzw. `transfer` (wie `ospf`/`dhcp` an Interfaces, Import:
-[3-tags.yaml](netbox-import/3-tags.yaml)). Die Abfrage liest Tags und Scope der Prefixe.
+[3-tags.yaml](netbox-import/3-tags.yaml)). Die Abfrage liest Tags und Scope der Prefixe (Site,
+Location, Region, Site-Gruppe) und Region und Site-Gruppe jeder Site.
 Kunden-Netze brauchen kein Tag: Angeboten werden die Prefixe mit Scope der Site des Geräts.
 
 ### Pools
@@ -717,10 +718,24 @@ für `transfer` `172.17.0.0/24` (Richtfunk) und `172.17.1.0/24` (direkt), für `
 - **Reihenfolge im Pool.** Die Prefixe werden nacheinander gefüllt (aufsteigend nach Adresse).
   Ist eines voll, kommt das nächste dran. Ein neues Prefix mit dem Tag erweitert den Pool, ohne
   dass sich am Provisioner etwas ändert.
-- **Netzweit.** Die Pools haben keinen Scope; Pools pro Standort oder Mandant gibt es nicht
-  (auch keine Aufgabe dafür).
-- **Befund.** Gibt es für eine IP-Version keinen Pool oder ist ein Pool fast voll, meldet das der
-  Befund (`PoolMissing`, `PoolNearlyFull`). Der Helfer vergibt dann nur, was noch geht.
+- **Pools pro Standort.** Ein Pool-Prefix kann einen Scope haben. Es gilt dann für die Sites,
+  die der Scope umfasst:
+  - eine Site oder eine Location darin: nur diese Site;
+  - eine Site-Gruppe oder eine Region: alle ihre Sites, auch die in Untergruppen oder
+    Unterregionen.
+
+  Hat das Prefix selbst keinen Scope, gilt der des nächsten Prefix darüber. So bekommt ein
+  Standort mit eigenem Internetanschluss sein ganzes IPv6-Aggregat als ein Prefix mit seinem
+  Scope (Site, Site-Gruppe oder Region), und der Loopback-Pool darunter braucht keinen eigenen.
+  Der Helfer nimmt für ein Gerät die Pools, deren Scope seine Site umfasst: zuerst die einer
+  Site oder Location, dann die einer Site-Gruppe oder Region, je nach Adresse. Bei einer
+  Verbindung zählen die Sites beider Router. Hat keine Site einen eigenen Pool, nimmt er die
+  Pools ohne Scope, nie den Pool einer anderen Site (`Topology::pool_prefixes_for`). Das gilt
+  für „Loopback“, „Verbindung“, „Funkbrücke“ und „Richtfunk“. Beim Abräumen zählt jede Adresse
+  in irgendeinem Pool.
+- **Befund.** Gibt es für eine IP-Version gar keinen Pool, meldet das `PoolMissing`. Ist ein Pool
+  fast voll, meldet das `PoolNearlyFull`; der Pool eines Scopes zählt dabei für sich und der
+  Befund nennt den Scope. Der Helfer vergibt dann nur, was noch geht.
 
 ## Technik
 

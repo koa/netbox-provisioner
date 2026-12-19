@@ -10,7 +10,8 @@ use crate::topology::interfaces::RowOf;
 use crate::{
     device::ros::{DEFAULT_MTU, dhcp_pool_v4, hw_facts::SwitchChips, wireguard::connects_out},
     topology::{
-        DeviceId, PortType, PrefixPool, ServiceId, SiteId, Topology, TunnelEnd, WatchdogTarget,
+        DeviceId, PortType, PrefixPool, Scope, ServiceId, SiteId, Topology, TunnelEnd,
+        WatchdogTarget,
         access::{
             AccessTopology, device::DeviceAccess, interface::InterfaceAccess,
             ip_addresses::IpAddressAccess, ip_prefix::IpPrefixAccess, vlan::VlanAccess,
@@ -24,7 +25,11 @@ use crate::{
 };
 use async_graphql::{Enum, SimpleObject, Union};
 use ipnet::IpNet;
-use std::{collections::HashSet, net::IpAddr, sync::Arc};
+use std::{
+    collections::{BTreeMap, HashSet},
+    net::IpAddr,
+    sync::Arc,
+};
 
 /// How bad a finding is; ordered from the worst.
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Enum)]
@@ -124,12 +129,63 @@ pub struct PoolMissing {
     pub version: IpVersion,
 }
 /// Less than a tenth of the pool is free (addresses for `loopback`, `/32`s for `transfer`).
+/// A site's own pool counts by itself (`Topology::pool_prefixes_for`).
 #[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
 pub struct PoolNearlyFull {
     pub pool: PrefixPool,
     pub version: IpVersion,
+    /// the scope whose pool it is (`Topology::scope_of_prefix`), none for the pool without
+    pub scope: Option<ScopeRef>,
     pub free: ScalarU64,
     pub size: ScalarU64,
+}
+/// What a prefix is scoped to, for a finding.
+#[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+pub struct ScopeRef {
+    pub kind: ScopeKind,
+    /// the NetBox id of the site, location, region or site group
+    pub id: u32,
+    pub name: Box<str>,
+}
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Enum)]
+pub enum ScopeKind {
+    Site,
+    Location,
+    Region,
+    SiteGroup,
+}
+impl ScopeRef {
+    fn of(topo: &Topology, scope: &Scope) -> Self {
+        let (kind, id, name) = match scope {
+            Scope::Site(site) => (
+                ScopeKind::Site,
+                site.0,
+                topo.sites.get(site).map(|site| site.name.clone()),
+            ),
+            Scope::Location(location) => (
+                ScopeKind::Location,
+                location.0,
+                topo.locations
+                    .get(location)
+                    .and_then(|location| location.path.last().cloned()),
+            ),
+            Scope::Region(region) => (
+                ScopeKind::Region,
+                region.0,
+                topo.regions.get(region).cloned(),
+            ),
+            Scope::SiteGroup(group) => (
+                ScopeKind::SiteGroup,
+                group.0,
+                topo.site_groups.get(group).cloned(),
+            ),
+        };
+        ScopeRef {
+            kind,
+            id,
+            name: name.unwrap_or_default(),
+        }
+    }
 }
 /// The device's radios need the country of its site (`radio::needs_country`), and its topmost
 /// region (`region`, none without a region) is none the generator knows: generating fails.
@@ -742,8 +798,8 @@ fn pools(topo: &Topology, findings: &mut Vec<Finding>) {
     ] {
         let prefixes = topo
             .ip_prefixes
-            .values()
-            .filter(|p| p.pool == Some(pool) && version_of(&p.prefix) == version)
+            .iter()
+            .filter(|(_, p)| p.pool == Some(pool) && version_of(&p.prefix) == version)
             .collect::<Vec<_>>();
         if prefixes.is_empty() {
             findings.push(Finding {
@@ -753,11 +809,12 @@ fn pools(topo: &Topology, findings: &mut Vec<Finding>) {
             });
             continue;
         }
-        let mut size = 0u128;
-        let mut used = 0u128;
-        for prefix in prefixes {
-            size = size.saturating_add(host_count(&prefix.prefix));
-            used = used.saturating_add(match pool {
+        // (size, used) per scope whose pool it is, none first
+        let mut by_scope = BTreeMap::<Option<&Scope>, (u128, u128)>::new();
+        for (id, prefix) in prefixes {
+            let (size, used) = by_scope.entry(topo.scope_of_prefix(*id)).or_default();
+            *size = size.saturating_add(host_count(&prefix.prefix));
+            *used = used.saturating_add(match pool {
                 PrefixPool::Loopback => topo
                     .ip_addresses
                     .values()
@@ -771,18 +828,21 @@ fn pools(topo: &Topology, findings: &mut Vec<Finding>) {
                     .sum(),
             });
         }
-        let free = size.saturating_sub(used);
-        if free * 10 < size {
-            findings.push(Finding {
-                severity: Severity::Warning,
-                devices: Box::new([]),
-                kind: FindingKind::PoolNearlyFull(PoolNearlyFull {
-                    pool,
-                    version,
-                    free: u64::try_from(free).unwrap_or(u64::MAX).into(),
-                    size: u64::try_from(size).unwrap_or(u64::MAX).into(),
-                }),
-            });
+        for (scope, (size, used)) in by_scope {
+            let free = size.saturating_sub(used);
+            if free * 10 < size {
+                findings.push(Finding {
+                    severity: Severity::Warning,
+                    devices: Box::new([]),
+                    kind: FindingKind::PoolNearlyFull(PoolNearlyFull {
+                        pool,
+                        version,
+                        scope: scope.map(|scope| ScopeRef::of(topo, scope)),
+                        free: u64::try_from(free).unwrap_or(u64::MAX).into(),
+                        size: u64::try_from(size).unwrap_or(u64::MAX).into(),
+                    }),
+                });
+            }
         }
     }
 }

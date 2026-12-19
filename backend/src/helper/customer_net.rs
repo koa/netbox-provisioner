@@ -181,7 +181,7 @@ pub async fn plan(topology: &Arc<Topology>, input: &CustomerNetInput) -> Result<
     let parent_of = |id: u32, v6: bool| {
         topology
             .prefix_data(IpPrefixId(id))
-            .filter(|parent| parent.site == Some(site.id()))
+            .filter(|parent| parent.site() == Some(site.id()))
             .map(|parent| parent.prefix)
             .filter(|prefix| matches!(prefix, IpNet::V6(_)) == v6)
             .ok_or(Error::UnknownPrefix(id))

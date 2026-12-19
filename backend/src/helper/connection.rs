@@ -13,7 +13,7 @@ use super::{
     flags::InterfaceTag, plan_device, plan_interface, port_name, routes::Routes,
 };
 use crate::helper::FreeNetwork;
-use crate::topology::PrefixRef;
+use crate::topology::{PrefixRef, SiteId};
 use crate::{
     Error,
     netbox::rest::NetboxRest,
@@ -96,7 +96,9 @@ pub async fn plan(topology: &Arc<Topology>, input: &ConnectionInput) -> Result<N
             let rest = NetboxRest::reader()?;
             let routes = Routes::read(topology).await?;
             plan.checked_with = Some(routes.router.clone());
-            let FreeNetwork { pool, net } = next_free(topology, &rest, &routes, &mut plan).await?;
+            let sites = super::sites_of([&a_device, &b_device]);
+            let FreeNetwork { pool, net } =
+                next_free(topology, &rest, &routes, &mut plan, &sites).await?;
             plan.steps.push(PlanStep::CreatePrefix(CreatePrefix {
                 prefix: net.to_string().into(),
                 pool: pool.to_string().into(),
@@ -212,7 +214,7 @@ fn ipv4(interface: &InterfaceAccess) -> Option<IpNet> {
 /// How many free `/31` of the pool are looked at, as `loopback::CANDIDATES`.
 const CANDIDATES: usize = 32;
 
-/// The first `/31` of the transfer pool that NetBox has free (`available-prefixes`, no
+/// The first `/31` of the transfer pool of `sites` (`Topology::pool_prefixes_for`) that NetBox has free (`available-prefixes`, no
 /// addresses in it either: an older link may have its addresses without a prefix) and the
 /// network doesn't route, and the pool prefix it is in. The routed ones passed over go into
 /// `plan.undocumented`.
@@ -221,9 +223,12 @@ async fn next_free(
     rest: &NetboxRest,
     routes: &Routes,
     plan: &mut NetboxPlan,
+    sites: &[SiteId],
 ) -> Result<FreeNetwork, Error> {
     let mut looked_at = 0;
-    for PrefixRef { id, net: pool } in topology.pool_prefixes(PrefixPool::Transfer, false) {
+    for PrefixRef { id, net: pool } in
+        topology.pool_prefixes_for(PrefixPool::Transfer, false, sites)
+    {
         let free = rest
             .get(&format!("ipam/prefixes/{}/available-prefixes/", id.0))
             .await?;

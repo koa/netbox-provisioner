@@ -23,6 +23,8 @@ fn net() -> Net {
             devices: Box::new([net.r1]),
             auto_rollout: false,
             asn: None,
+            regions: Box::new([]),
+            groups: Box::new([]),
         },
     );
     net.builder.devices.get_mut(&net.r1).unwrap().site = Some(site);

@@ -137,8 +137,9 @@ struct FreeAddress {
 /// documented, NetBox is too far off for a helper to pick one.
 const CANDIDATES: usize = 32;
 
-/// The first address of the loopback pool for the IP version that NetBox has free
-/// (`available-ips`) and the network doesn't route, and the prefix it is in. The routed ones
+/// The first address of the loopback pool for the IP version and the device's site
+/// (`Topology::pool_prefixes_for`) that NetBox has free (`available-ips`) and the network
+/// doesn't route, and the prefix it is in. The routed ones
 /// passed over go into `plan.undocumented`.
 async fn next_free(
     device: &DeviceAccess,
@@ -147,7 +148,16 @@ async fn next_free(
     plan: &mut NetboxPlan,
     v6: bool,
 ) -> Result<FreeAddress, Error> {
-    for PrefixRef { id, net: prefix } in device.topology().pool_prefixes(PrefixPool::Loopback, v6) {
+    let sites = device
+        .site()
+        .map(|site| site.id())
+        .into_iter()
+        .collect::<Vec<_>>();
+    for PrefixRef { id, net: prefix } in
+        device
+            .topology()
+            .pool_prefixes_for(PrefixPool::Loopback, v6, &sites)
+    {
         let free = rest
             .get(&format!(
                 "ipam/prefixes/{}/available-ips/?limit={CANDIDATES}",

@@ -37,6 +37,12 @@ einen fehlenden oder fast vollen Pool (unter 10 % frei):
 | `loopback` | daraus kommen die Loopback-Adressen (je ein Prefix für IPv4 und IPv6) |
 | `transfer` | daraus kommen die Transfernetze zwischen Routern (nur IPv4)          |
 
+Ein Pool gilt netzweit, solange er keinen Scope hat. Mit einem Scope (Site, Location, Region oder
+Site-Gruppe, am Prefix selbst oder an einem Prefix darüber) gilt er nur für die Sites, die der
+Scope umfasst, und diese nehmen nur noch ihre eigenen Pools. Ein Standort an einem anderen
+Internetanschluss bekommt so sein IPv6-Aggregat als Prefix mit seinem Scope und den
+Loopback-Pool darunter ([Pools](config-helper.md#pools)).
+
 Zwei weitere Tags am Prefix geben seinem Netz eine interne Firewall am Gateway
 ([Interne Firewall](#interne-firewall-gäste--und-geschützte-netze)):
 
@@ -174,7 +180,8 @@ Die Namen müssen exakt stimmen. Anlegen, Werte und Wirkung im Einzelnen:
 - **Regionen**: Die oberste Region einer Site ist das Land, mit dem ISO-3166-Code als Slug (z.B.
   Region „Schweiz“, Slug `ch`). Darunter dürfen beliebige weitere Regionen hängen; ausgewertet
   werden bis zu sechs Ebenen. Gebraucht wird das Land für die Funkregeln einer
-  [Funkbrücke](#funkbrücke).
+  [Funkbrücke](#funkbrücke). Regionen und Site-Gruppen (ebenfalls bis zu sechs Ebenen) können
+  auch der Scope eines Pools für mehrere Sites sein (siehe [Tags](#tags) am Prefix).
 
 ## Besitz (Anwohner)
 

@@ -27,6 +27,8 @@ fn partner(groups: &[&str], role: &str) -> (TopologyHolder, DeviceId, TunnelId) 
             devices: Box::new([device]),
             auto_rollout: false,
             asn: Some(65001),
+            regions: Box::new([]),
+            groups: Box::new([]),
         },
     );
     let prefix = builder.ip_prefixes.next_id();
@@ -39,7 +41,7 @@ fn partner(groups: &[&str], role: &str) -> (TopologyHolder, DeviceId, TunnelId) 
             parent: None,
             ranges: Box::new([]),
             pool: None,
-            site: Some(site),
+            scope: Some(crate::topology::Scope::Site(site)),
             dhcp_lease_time: None,
             firewall: Default::default(),
             bgp_groups: Box::new(["partner".into()]),

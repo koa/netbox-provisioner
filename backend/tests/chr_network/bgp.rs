@@ -117,7 +117,7 @@ async fn bgp_from_netbox_carries_the_groups_prefixes() {
                 parent: None,
                 ranges: Box::new([]),
                 pool: None,
-                site: Some(site),
+                scope: Some(backend::topology::Scope::Site(site)),
                 dhcp_lease_time: None,
                 firewall: Default::default(),
                 bgp_groups: groups.iter().map(|group| (*group).into()).collect(),
@@ -170,6 +170,8 @@ async fn bgp_from_netbox_carries_the_groups_prefixes() {
                 devices: Box::new([device]),
                 auto_rollout: false,
                 asn: Some(asn),
+                regions: Box::new([]),
+                groups: Box::new([]),
             },
         );
         for net in site_nets {

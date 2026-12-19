@@ -4,17 +4,19 @@ use crate::{
         NetboxError, WlanStatus, fetch_topology,
         fetch_topology::{
             CableTermination, ClusterScope, FetchTopology, PrefixScope, Region, ServiceParent,
+            SiteGroup,
         },
     },
     topology::{
         Cable, CableId, CablePort, CircuitTermination, CircuitTerminationId, Device, DeviceId,
         DeviceRole, Duplex, FrontPort, FrontPortId, Interface, InterfaceId, IpAddressData,
-        IpAddressId, IpPrefixData, IpPrefixId, IpRangeData, IpRangeId, LocationData, OwnerData,
-        OwnerId, PhysicalPortId, PoeMode, PortType, PrefixFirewall, PrefixPool, Radio, RadioLink,
-        RadioRole, RearPort, RearPortId, ServiceData, ServiceId, ServicePort, ServiceTags,
-        SiteData, SiteId, Topology, TunnelData, TunnelEnd, TunnelId, VlanData, VlanGroupData,
-        VlanGroupId, VlanId, VxlanData, VxlanId, WirelessLinkEnd, WlanAuth, WlanData,
-        WlanGroupData, WlanGroupId, WlanId, WlanOpenSettings, WlanWpaSettings,
+        IpAddressId, IpPrefixData, IpPrefixId, IpRangeData, IpRangeId, LocationData, LocationId,
+        OwnerData, OwnerId, PhysicalPortId, PoeMode, PortType, PrefixFirewall, PrefixPool, Radio,
+        RadioLink, RadioRole, RearPort, RearPortId, RegionId, Scope, ServiceData, ServiceId,
+        ServicePort, ServiceTags, SiteData, SiteGroupId, SiteId, Topology, TunnelData, TunnelEnd,
+        TunnelId, VlanData, VlanGroupData, VlanGroupId, VlanId, VxlanData, VxlanId,
+        WirelessLinkEnd, WlanAuth, WlanData, WlanGroupData, WlanGroupId, WlanId, WlanOpenSettings,
+        WlanWpaSettings,
     },
 };
 use ipnet::IpNet;
@@ -64,7 +66,7 @@ pub(crate) fn build_topology_from(
                     path: locations.path(location.id.inner()),
                     site: location.site.id.inner().parse().ok().map(SiteId),
                 };
-                Some((location.id.inner().parse().ok()?, data))
+                Some((LocationId(location.id.inner().parse().ok()?), data))
             })
             .collect(),
         ..Builder::default()
@@ -147,13 +149,17 @@ struct SiteGathered {
     devices: Vec<DeviceId>,
     auto_rollout: bool,
     asn: Option<u32>,
+    regions: Box<[RegionId]>,
+    groups: Box<[SiteGroupId]>,
 }
 
 /// The topology's maps while [`build_topology_from`] fills them, and what one pass gathers
 /// for a later one (the interfaces of an address, of a VLAN, the prefix of a network).
 #[derive(Default)]
 struct Builder {
-    locations: BTreeMap<u32, LocationData>,
+    locations: BTreeMap<LocationId, LocationData>,
+    regions: BTreeMap<RegionId, Box<str>>,
+    site_groups: BTreeMap<SiteGroupId, Box<str>>,
     devices: HashMap<DeviceId, Device>,
     sites: HashMap<SiteId, SiteGathered>,
     interfaces: HashMap<InterfaceId, Interface>,
@@ -275,7 +281,8 @@ impl Builder {
         let location_id = device
             .location
             .as_ref()
-            .and_then(|location| location.id.inner().parse().ok());
+            .and_then(|location| location.id.inner().parse().ok())
+            .map(LocationId);
         let Some(device_id) = device.id.inner().parse().ok().map(DeviceId) else {
             return;
         };
@@ -284,6 +291,22 @@ impl Builder {
         }
         let role = DeviceRole::from_slug(device.role.slug.as_str());
         let site = device.site.id.inner().parse().ok().map(SiteId);
+        for region in std::iter::successors(device.site.region.as_ref(), |region| {
+            region.parent.as_deref()
+        }) {
+            if let Ok(id) = region.id.inner().parse() {
+                self.regions
+                    .insert(RegionId(id), region.name.as_str().into());
+            }
+        }
+        for group in
+            std::iter::successors(device.site.group.as_ref(), |group| group.parent.as_deref())
+        {
+            if let Ok(id) = group.id.inner().parse() {
+                self.site_groups
+                    .insert(SiteGroupId(id), group.name.as_str().into());
+            }
+        }
         if let Some(site) = site {
             self.sites
                 .entry(site)
@@ -292,6 +315,8 @@ impl Builder {
                     devices: Vec::new(),
                     auto_rollout: device.site.custom_field_data.auto_rollout == Some(true),
                     asn: device.site.asns.first().and_then(|asn| asn.asn.as_u32()),
+                    regions: regions_of(device.site.region.as_ref()),
+                    groups: groups_of(device.site.group.as_ref()),
                 })
                 .devices
                 .push(device_id);
@@ -738,8 +763,29 @@ impl Builder {
                 guest_access: ids(&prefix_data.custom_field_data.guest_access),
                 protected_access: ids(&prefix_data.custom_field_data.protected_access),
             };
-            let site = prefix_data.scope.as_ref().and_then(|scope| match scope {
-                PrefixScope::Site(site) => site.id.inner().parse().ok().map(SiteId),
+            let scope = prefix_data.scope.as_ref().and_then(|scope| match scope {
+                PrefixScope::Site(site) => site
+                    .id
+                    .inner()
+                    .parse()
+                    .ok()
+                    .map(|id| Scope::Site(SiteId(id))),
+                PrefixScope::Location(location) => location
+                    .id
+                    .inner()
+                    .parse()
+                    .ok()
+                    .map(|id| Scope::Location(LocationId(id))),
+                PrefixScope::Region(region) => {
+                    let id = RegionId(region.id.inner().parse().ok()?);
+                    self.regions.insert(id, region.name.as_str().into());
+                    Some(Scope::Region(id))
+                }
+                PrefixScope::SiteGroup(group) => {
+                    let id = SiteGroupId(group.id.inner().parse().ok()?);
+                    self.site_groups.insert(id, group.name.as_str().into());
+                    Some(Scope::SiteGroup(id))
+                }
                 PrefixScope::Other => None,
             });
             self.ip_prefixes.insert(
@@ -751,7 +797,7 @@ impl Builder {
                     parent: None,
                     ranges: Box::new([]),
                     pool,
-                    site,
+                    scope,
                     dhcp_lease_time,
                     firewall,
                     bgp_groups: groups(&prefix_data.custom_field_data.bgp_groups),
@@ -880,6 +926,8 @@ impl Builder {
                         devices: site.devices.into_boxed_slice(),
                         auto_rollout: site.auto_rollout,
                         asn: site.asn,
+                        regions: site.regions,
+                        groups: site.groups,
                     };
                     (id, data)
                 })
@@ -921,6 +969,8 @@ impl Builder {
                 })
                 .collect(),
             locations: self.locations,
+            regions: self.regions,
+            site_groups: self.site_groups,
             findings: Box::default(),
         }
         .with_findings()
@@ -1088,6 +1138,18 @@ fn termination_2_cable_port(termination: CableTermination) -> Option<CablePort> 
     }
 }
 
+/// `region` and the regions above it, as far as the query reaches.
+fn regions_of(region: Option<&Region>) -> Box<[RegionId]> {
+    std::iter::successors(region, |region| region.parent.as_deref())
+        .filter_map(|region| region.id.inner().parse().ok().map(RegionId))
+        .collect()
+}
+/// `group` and the site groups above it, as far as the query reaches.
+fn groups_of(group: Option<&SiteGroup>) -> Box<[SiteGroupId]> {
+    std::iter::successors(group, |group| group.parent.as_deref())
+        .filter_map(|group| group.id.inner().parse().ok().map(SiteGroupId))
+        .collect()
+}
 /// The slug of the topmost region above (or being) `region`, as far as the query
 /// reaches (`Region`): the country.
 fn country_of_region(region: &Region) -> Box<str> {

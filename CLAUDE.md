@@ -272,7 +272,12 @@ shared segment (the harness's cables are point to point). RouterOS names the sta
 (`pool_range`: one address alone, a range covering exactly one network as that network, CHR
 7.24.5), else the diff never gets empty. The prefix tags
 `loopback`/`transfer` (`IpPrefixData::pool`) are used by the findings, the interface view and
-the helpers' pools, never by the generator. One L3 gateway per VLAN
+the helpers' pools, never by the generator. A helper hands out from the pools of its devices'
+sites (`Topology::pool_prefixes_for`): those whose scope (`IpPrefixData.scope`, a `Scope` of
+site, location, region or site group, else the nearest prefix above's, `scope_of_prefix`)
+covers one of them (`scope_covers`, `SiteData.regions`/`groups` with those above), a site's
+before a wider one, else those without any scope, never another site's; `PoolNearlyFull`
+counts each scope's pool by itself. One L3 gateway per VLAN
 counts per domain (`topology/vlan_domain.rs`): with a VNI every RouterOS device with the VLAN,
 without one the devices that cables carrying it join, so the same VLAN local on two devices is
 two networks. Two gateways are an error (`VlanWithSeveralGateways`), none a warning

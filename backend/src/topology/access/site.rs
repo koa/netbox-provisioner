@@ -107,6 +107,8 @@ mod test {
                 devices: Box::new([net.r1, net.r2]),
                 auto_rollout: true,
                 asn: None,
+                regions: Box::new([]),
+                groups: Box::new([]),
             },
         );
         let manual = net.builder.sites.next_id();
@@ -117,6 +119,8 @@ mod test {
                 devices: Box::new([net.b1]),
                 auto_rollout: false,
                 asn: None,
+                regions: Box::new([]),
+                groups: Box::new([]),
             },
         );
         for (device, site) in [(net.r1, automatic), (net.r2, automatic), (net.b1, manual)] {

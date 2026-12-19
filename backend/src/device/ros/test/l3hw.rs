@@ -43,7 +43,7 @@ fn router_of(model: &str) -> (TopologyHolder, crate::topology::DeviceId) {
             parent: None,
             ranges: Box::new([]),
             pool: None,
-            site: None,
+            scope: None,
             dhcp_lease_time: None,
             bgp_groups: Box::new([]),
             firewall: PrefixFirewall {

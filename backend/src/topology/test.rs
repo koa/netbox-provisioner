@@ -41,6 +41,31 @@ pub(crate) fn example_response() -> serde_json::Value {
         data.entry("aggregate_list")
             .or_insert_with(|| serde_json::json!([]));
     }
+    // Exports from before the sites' groups and the regions' ids were queried lack them: in
+    // no site group, each region an id of its own (by slug) and its slug for a name.
+    let mut region_ids = std::collections::BTreeMap::<String, usize>::new();
+    for device in raw["data"]["device_list"]
+        .as_array_mut()
+        .into_iter()
+        .flatten()
+    {
+        if let Some(site) = device["site"].as_object_mut() {
+            site.entry("group").or_insert(serde_json::Value::Null);
+        }
+        let mut region = &mut device["site"]["region"];
+        while let Some(object) = region.as_object_mut() {
+            let slug = object["slug"].as_str().unwrap_or_default().to_string();
+            let next = region_ids.len() + 1;
+            let id = *region_ids.entry(slug.clone()).or_insert(next);
+            object
+                .entry("id")
+                .or_insert_with(|| serde_json::json!(id.to_string()));
+            object
+                .entry("name")
+                .or_insert_with(|| serde_json::json!(slug));
+            region = &mut region["parent"];
+        }
+    }
     // Exports from before VLAN groups were queried with their custom fields lack
     // the field; treat those groups as having none (no VNI, nothing tunneled).
     for group in raw["data"]["vlan_group_list"]

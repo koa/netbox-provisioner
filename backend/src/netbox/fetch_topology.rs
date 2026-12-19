@@ -232,8 +232,20 @@ pub struct Site {
     pub name: String,
     pub tenant: Option<TenantRef>,
     pub region: Option<Region>,
+    /// a pool scoped to it or one above serves the site too (`Topology::pool_prefixes_for`)
+    pub group: Option<SiteGroup>,
     pub custom_field_data: JSON,
     pub asns: Vec<Asn>,
+}
+
+/// Up to six levels of a site's group hierarchy.
+#[derive(cynic::QueryFragment, Serialize, Debug, Clone)]
+#[cynic(graphql_type = "SiteGroupType", rename_all = "None")]
+pub struct SiteGroup {
+    pub id: Id,
+    pub name: String,
+    #[cynic(recurse = "5")]
+    pub parent: Option<Box<SiteGroup>>,
 }
 
 /// An ASN of a site: its routers speak BGP with it.
@@ -247,6 +259,8 @@ pub struct Asn {
 #[derive(cynic::QueryFragment, Serialize, Debug, Clone)]
 #[cynic(graphql_type = "RegionType", rename_all = "None")]
 pub struct Region {
+    pub id: Id,
+    pub name: String,
     pub slug: String,
     #[cynic(recurse = "5")]
     pub parent: Option<Box<Region>>,
@@ -408,8 +422,28 @@ pub struct Prefix {
 pub enum PrefixScope {
     #[serde(rename = "SiteType")]
     Site(SiteRef),
+    #[serde(rename = "LocationType")]
+    Location(LocationRef),
+    #[serde(rename = "RegionType")]
+    Region(RegionRef),
+    #[serde(rename = "SiteGroupType")]
+    SiteGroup(SiteGroupRef),
     #[cynic(fallback)]
     Other,
+}
+
+#[derive(cynic::QueryFragment, Serialize, Debug, Clone)]
+#[cynic(graphql_type = "RegionType", rename_all = "None")]
+pub struct RegionRef {
+    pub id: Id,
+    pub name: String,
+}
+
+#[derive(cynic::QueryFragment, Serialize, Debug, Clone)]
+#[cynic(graphql_type = "SiteGroupType", rename_all = "None")]
+pub struct SiteGroupRef {
+    pub id: Id,
+    pub name: String,
 }
 
 #[derive(cynic::QueryFragment, Serialize, Debug, Clone)]

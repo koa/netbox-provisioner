@@ -99,6 +99,8 @@ fn build() -> Net {
             devices: Box::new([router, client]),
             auto_rollout: false,
             asn: None,
+            regions: Box::new([]),
+            groups: Box::new([]),
         },
     );
     for id in [router, client] {

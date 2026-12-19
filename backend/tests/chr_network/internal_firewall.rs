@@ -65,7 +65,7 @@ fn build() -> Net {
                 parent: None,
                 ranges: Box::new([]),
                 pool: None,
-                site: None,
+                scope: None,
                 dhcp_lease_time: None,
                 bgp_groups: Box::new([]),
                 firewall,

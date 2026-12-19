@@ -912,6 +912,23 @@ pub(crate) fn port_name(interface: &InterfaceAccess) -> Box<str> {
     .into()
 }
 
+/// The sites of `devices`, each once: whose pools a helper takes from
+/// (`Topology::pool_prefixes_for`).
+pub(crate) fn sites_of<'a>(
+    devices: impl IntoIterator<Item = &'a DeviceAccess>,
+) -> Vec<crate::topology::SiteId> {
+    let mut sites = Vec::new();
+    for site in devices
+        .into_iter()
+        .filter_map(|device| device.site().map(|site| site.id()))
+    {
+        if !sites.contains(&site) {
+            sites.push(site);
+        }
+    }
+    sites
+}
+
 #[cfg(test)]
 mod test {
     use super::*;

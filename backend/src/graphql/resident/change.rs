@@ -194,7 +194,7 @@ fn room_helper(
     own_device(topology, owned, change.device)?;
     let location = topology
         .locations()
-        .get(&change.location)
+        .get(&crate::topology::LocationId(change.location))
         .ok_or(Error::UnknownLocation(change.location))?;
     if !location
         .site

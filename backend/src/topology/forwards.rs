@@ -11,8 +11,7 @@
 //! over the other one gets no answer. The generator writes them
 //! (`device::ros::firewall`), the findings name what doesn't work out.
 use crate::topology::{
-    DeviceId, IpAddressId, IpPrefixId, ServiceId, ServicePort, SiteId, Topology,
-    management::ManagementTree,
+    DeviceId, IpAddressId, ServiceId, ServicePort, SiteId, Topology, management::ManagementTree,
 };
 use ipnet::IpNet;
 use std::{
@@ -159,17 +158,6 @@ impl Topology {
         }
         forwards.dstnat.retain(|_, forwards| !forwards.is_empty());
         forwards
-    }
-    /// The site of a prefix, or of the nearest one above it that has one (a customer network is
-    /// scoped to its site's prefix).
-    fn site_of_prefix(&self, mut prefix: Option<IpPrefixId>) -> Option<SiteId> {
-        while let Some(data) = prefix.and_then(|id| self.ip_prefixes.get(&id)) {
-            if data.site.is_some() {
-                return data.site;
-            }
-            prefix = data.parent;
-        }
-        None
     }
     /// The routers with an interface `nat` that `take`, by id.
     fn nat_routers(&self, take: impl Fn(&super::Device) -> bool) -> Vec<DeviceId> {

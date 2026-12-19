@@ -141,6 +141,7 @@ pub struct PoolMissing {
 pub struct PoolNearlyFull {
     pub pool: PrefixPool,
     pub version: IpVersion,
+    pub scope: Option<ScopeRef>,
     pub free: WideInt,
     pub size: WideInt,
 }
@@ -381,6 +382,24 @@ pub struct HubRoleContradicts {
 pub enum CpuRoute {
     Uplink,
     InternalFirewall,
+    #[cynic(fallback)]
+    Other,
+}
+
+/// What a pool's prefixes are scoped to (`ScopeRef`).
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct ScopeRef {
+    pub kind: ScopeKind,
+    pub id: i32,
+    pub name: String,
+}
+
+#[derive(cynic::Enum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScopeKind {
+    Site,
+    Location,
+    Region,
+    SiteGroup,
     #[cynic(fallback)]
     Other,
 }

@@ -77,7 +77,7 @@ impl DeviceAccess {
         self.data().map(|d| &*d.location).unwrap_or_default()
     }
     /// the NetBox id of its location
-    pub fn location_id(&self) -> Option<u32> {
+    pub fn location_id(&self) -> Option<crate::topology::LocationId> {
         self.data().and_then(|d| d.location_id)
     }
     /// the `model` of its NetBox device type

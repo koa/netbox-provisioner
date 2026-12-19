@@ -270,7 +270,7 @@ pub fn resident(topology: &Arc<Topology>, owner: OwnerId) -> Option<Resident> {
                 true => ethernet_ports(&device),
                 false => Box::default(),
             },
-            location: device.location_id(),
+            location: device.location_id().map(|id| id.0),
         })
         .collect();
     devices.sort_by_cached_key(|device| naturalize(&device.name));
@@ -280,7 +280,7 @@ pub fn resident(topology: &Arc<Topology>, owner: OwnerId) -> Option<Resident> {
         .iter()
         .filter(|(_, location)| location.site.is_some_and(|site| sites.contains(&site)))
         .map(|(id, location)| ResidentLocation {
-            id: *id,
+            id: id.0,
             path: location.path.clone(),
             site: location.site.map(|id| Named {
                 id: id.0,

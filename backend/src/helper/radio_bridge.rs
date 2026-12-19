@@ -29,7 +29,7 @@ use super::{
     flags::InterfaceTag, loopback, new_psk, plan_device, plan_interface, port_name, routes::Routes,
 };
 use crate::helper::FreeNetwork;
-use crate::topology::PrefixRef;
+use crate::topology::{PrefixRef, SiteId};
 use crate::{
     Error,
     netbox::rest::NetboxRest,
@@ -559,8 +559,14 @@ async fn segment(
         Some(net) => (net, net.to_string()),
         None => {
             let routes = read(topology, plan, routes).await?;
-            let FreeNetwork { pool, net } =
-                next_free_network(topology, routes, plan, SEGMENT_LENGTH).await?;
+            let FreeNetwork { pool, net } = next_free_network(
+                topology,
+                routes,
+                plan,
+                SEGMENT_LENGTH,
+                &super::sites_of([&ends[0].device, &ends[1].device]),
+            )
+            .await?;
             plan.steps.push(PlanStep::CreatePrefix(CreatePrefix {
                 prefix: net.to_string().into(),
                 pool: pool.to_string().into(),
@@ -718,7 +724,8 @@ const SEGMENT_LENGTH: u8 = 29;
 /// How many free networks of the pool are looked at, as `connection::CANDIDATES`.
 const CANDIDATES: usize = 32;
 
-/// The first network of `length` in the transfer pool NetBox has free, without addresses in
+/// The first network of `length` in the transfer pool of `sites` (`Topology::pool_prefixes_for`)
+/// NetBox has free, without addresses in
 /// it, that neither the network routes nor the plan creates already, and the pool prefix it is
 /// in.
 pub(super) async fn next_free_network(
@@ -726,6 +733,7 @@ pub(super) async fn next_free_network(
     routes: &Routes,
     plan: &mut NetboxPlan,
     length: u8,
+    sites: &[SiteId],
 ) -> Result<FreeNetwork, Error> {
     let planned = plan
         .steps
@@ -737,7 +745,9 @@ pub(super) async fn next_free_network(
         .collect::<Vec<_>>();
     let rest = NetboxRest::reader()?;
     let mut looked_at = 0;
-    for PrefixRef { id, net: pool } in topology.pool_prefixes(PrefixPool::Transfer, false) {
+    for PrefixRef { id, net: pool } in
+        topology.pool_prefixes_for(PrefixPool::Transfer, false, sites)
+    {
         let free = rest
             .get(&format!("ipam/prefixes/{}/available-prefixes/", id.0))
             .await?;

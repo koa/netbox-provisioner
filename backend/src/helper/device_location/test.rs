@@ -67,7 +67,7 @@ fn topology() -> Moving {
 #[test]
 fn a_room_keeps_the_credentials() {
     let Moving { topology, device } = topology();
-    assert_eq!(device.location_id(), Some(1));
+    assert_eq!(device.location_id(), Some(crate::topology::LocationId(1)));
     let input = |location| DeviceLocationInput {
         device: device.id().0,
         location,
@@ -75,7 +75,7 @@ fn a_room_keeps_the_credentials() {
     let moved = plan(&topology, &input(Some(3))).expect("a plan");
     let after = moved.preview_topology().expect("a preview");
     let moved = after.get_device_by_id(&device.id()).expect("the device");
-    assert_eq!(moved.location_id(), Some(3));
+    assert_eq!(moved.location_id(), Some(crate::topology::LocationId(3)));
     assert_eq!(moved.location(), ["Keller".into()]);
     assert_eq!(moved.credentials(), device.credentials());
     assert!(matches!(

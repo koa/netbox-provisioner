@@ -229,10 +229,14 @@ async fn networks(
         .iter()
         .map(IpNet::trunc)
         .find(|net| nets[1].iter().any(|other| other.trunc() == *net));
+    let routers = ends
+        .each_ref()
+        .map(|end| end.device().expect("a router port"));
+    let sites = super::sites_of(routers.iter());
     if shared.is_none() {
         let routes = radio_bridge::read(topology, plan, routes).await?;
         let FreeNetwork { pool, net } =
-            radio_bridge::next_free_network(topology, routes, plan, 31).await?;
+            radio_bridge::next_free_network(topology, routes, plan, 31, &sites).await?;
         plan.steps.push(PlanStep::CreatePrefix(CreatePrefix {
             prefix: net.to_string().into(),
             pool: pool.to_string().into(),
@@ -266,7 +270,8 @@ async fn networks(
             [] => {
                 let routes = radio_bridge::read(topology, plan, routes).await?;
                 let FreeNetwork { pool, net } =
-                    radio_bridge::next_free_network(topology, routes, plan, DHCP_LENGTH).await?;
+                    radio_bridge::next_free_network(topology, routes, plan, DHCP_LENGTH, &sites)
+                        .await?;
                 plan.steps.push(PlanStep::CreatePrefix(CreatePrefix {
                     prefix: net.to_string().into(),
                     pool: pool.to_string().into(),

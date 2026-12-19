@@ -59,7 +59,7 @@ fn a_vlan_gets_its_interface_with_the_gateway() {
         .prefix()
         .and_then(|p| p.data().cloned())
         .unwrap();
-    assert_eq!(prefix.site, Some(site));
+    assert_eq!(prefix.site(), Some(site));
 }
 
 /// The choices leave out ports with their networks, links to routers and bridge ports, and
@@ -82,7 +82,7 @@ fn options_are_free_ports_and_site_prefixes() {
         for (parents, v6) in [(&options.parents, false), (&options.parents_v6, true)] {
             for parent in parents {
                 let data = topology.prefix_data(IpPrefixId(parent.id)).unwrap();
-                assert_eq!(data.site, site);
+                assert_eq!(data.site(), site);
                 assert!(data.addresses.is_empty() && data.pool.is_none());
                 assert_eq!(matches!(data.prefix, IpNet::V6(_)), v6, "{parent:?}");
             }

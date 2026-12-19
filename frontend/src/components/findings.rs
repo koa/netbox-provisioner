@@ -9,7 +9,7 @@ use crate::{
         authenticated::{
             findings::{
                 CpuRoute, Finding, FindingKind as Kind, Findings, FindingsVariables, PrefixPool,
-                RadioPathPart, TunnelRef,
+                RadioPathPart, ScopeKind, ScopeRef, TunnelRef,
             },
             types::{
                 AddressRef, DeviceRef, InterfaceRef, IpVersion, PrefixRef, ServiceRef, Severity,
@@ -216,13 +216,30 @@ impl Links<'_> {
         self.link(&format!("ipam/prefixes/?tag={tag}"), &format!("„{tag}“"))
     }
 
+    /// the site, location, region or site group a pool is scoped to
+    fn scope(&self, scope: &ScopeRef) -> Html {
+        let kind = match scope.kind {
+            ScopeKind::Site => "sites",
+            ScopeKind::Location => "locations",
+            ScopeKind::Region => "regions",
+            ScopeKind::SiteGroup => "site-groups",
+            ScopeKind::Other => return html!(&scope.name),
+        };
+        let path = format!("dcim/{kind}/{}/", scope.id);
+        t::scope(scope.kind, self.link(&path, &scope.name))
+    }
+
     fn describe(&self, kind: &Kind) -> Html {
         let version = |v: &IpVersion| t::version(matches!(v, IpVersion::V6));
         match kind {
             Kind::PoolMissing(f) => t::pool_missing(self.pool(&f.pool), version(&f.version)),
-            Kind::PoolNearlyFull(f) => {
-                t::pool_nearly_full(self.pool(&f.pool), version(&f.version), f.free.0, f.size.0)
-            }
+            Kind::PoolNearlyFull(f) => t::pool_nearly_full(
+                self.pool(&f.pool),
+                version(&f.version),
+                f.scope.as_ref().map(|scope| self.scope(scope)),
+                f.free.0,
+                f.size.0,
+            ),
             Kind::NoLoopback(f) => t::no_loopback(self.device(&f.device)),
             Kind::NoPrimaryIpv4(f) => t::no_primary_ipv4(self.device(&f.device)),
             Kind::NoCountry(f) => t::no_country(

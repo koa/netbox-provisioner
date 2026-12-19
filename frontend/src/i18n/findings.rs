@@ -1,4 +1,5 @@
 //! Scope: The words of the findings about NetBox; nothing else.
+use crate::graphql::authenticated::findings::ScopeKind;
 use yew::{Html, html};
 
 pub const TITLE: &str = "Befunde in NetBox";
@@ -60,8 +61,25 @@ pub fn version(v6: bool) -> &'static str {
 pub fn pool_missing(pool: Html, version: &str) -> Html {
     html!(<>{"Kein Prefix mit dem Tag "}{pool}{" für "}{version}{": Der Helfer hat nichts, woraus er vergeben kann."}</>)
 }
-pub fn pool_nearly_full(pool: Html, version: &str, free: u64, size: u64) -> Html {
-    html!(<>{"Der Pool "}{pool}{format!(" ({version}) ist fast voll: {free} von {size} Adressen frei.")}</>)
+pub fn pool_nearly_full(
+    pool: Html,
+    version: &str,
+    scope: Option<Html>,
+    free: u64,
+    size: u64,
+) -> Html {
+    let scope = scope.map(|scope| html!(<>{" "}{scope}</>));
+    html!(<>{"Der Pool "}{pool}{format!(" ({version})")}{scope}{format!(" ist fast voll: {free} von {size} Adressen frei.")}</>)
+}
+/// „der Site X“, „der Location X“, „der Region X“, „der Site-Gruppe X“
+pub fn scope(kind: ScopeKind, name: Html) -> Html {
+    let kind = match kind {
+        ScopeKind::Location => "der Location",
+        ScopeKind::Region => "der Region",
+        ScopeKind::SiteGroup => "der Site-Gruppe",
+        ScopeKind::Site | ScopeKind::Other => "der Site",
+    };
+    html!(<>{kind}{" "}{name}</>)
 }
 pub fn no_loopback(device: Html) -> Html {
     html!(<>{device}{" hat kein Interface „lo“ (Typ Virtual) für die Loopback."}</>)

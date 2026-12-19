@@ -24,13 +24,13 @@ pub fn plan(topology: &Arc<Topology>, input: &DeviceLocationInput) -> Result<Net
     let device = topology
         .get_device_by_id(&DeviceId(input.device))
         .ok_or(Error::UnknownDevice(input.device))?;
-    if device.location_id() == input.location {
+    if device.location_id().map(|id| id.0) == input.location {
         return Err(Error::NothingToChange);
     }
     let location = |id: u32| {
         let data = topology
             .locations()
-            .get(&id)
+            .get(&crate::topology::LocationId(id))
             .ok_or(Error::UnknownLocation(id))?;
         Ok::<_, Error>(LocationRef {
             id,
@@ -47,7 +47,7 @@ pub fn plan(topology: &Arc<Topology>, input: &DeviceLocationInput) -> Result<Net
         .push(PlanStep::UpdateDeviceLocation(UpdateDeviceLocation {
             device: plan_device(&device),
             location: input.location.map(location).transpose()?,
-            location_before: device.location_id().map(location).transpose()?,
+            location_before: device.location_id().map(|id| location(id.0)).transpose()?,
         }));
     if device.has_routeros()
         && credentials_after(&plan, &device)?.as_deref() != device.credentials()

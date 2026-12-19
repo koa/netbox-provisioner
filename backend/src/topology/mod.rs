@@ -154,7 +154,10 @@ pub struct Topology {
     /// the NetBox owners of devices, ports and VLANs, the residents (`ownership`)
     owners: HashMap<OwnerId, OwnerData>,
     /// NetBox's locations (rooms, flats, floors) by id
-    locations: BTreeMap<u32, LocationData>,
+    locations: BTreeMap<LocationId, LocationData>,
+    /// the names of the regions and site groups of the sites and prefixes' scopes
+    regions: BTreeMap<RegionId, Box<str>>,
+    site_groups: BTreeMap<SiteGroupId, Box<str>>,
     /// `findings::collect`, computed when the topology is built (`Topology::with_findings`)
     findings: Box<[findings::Finding]>,
     /// the NetBox response it is built from, which a helper's plan is tried on
@@ -211,6 +214,8 @@ impl Topology {
             aggregates,
             owners,
             locations,
+            regions,
+            site_groups,
             findings,
             source: _,
             planned: _,
@@ -245,6 +250,8 @@ impl Topology {
             ("aggregates", *aggregates == other.aggregates),
             ("owners", *owners == other.owners),
             ("locations", *locations == other.locations),
+            ("regions", *regions == other.regions),
+            ("site_groups", *site_groups == other.site_groups),
             ("findings", *findings == other.findings),
         ]
         .into_iter()
@@ -279,8 +286,6 @@ impl std::fmt::Debug for Source {
 }
 
 impl Topology {
-    /// The prefixes of `pool` for IPv6 or IPv4, in the order they are filled: ascending
-    /// (`docs/config-helper.md`, Pools).
     /// The hosts of the IP addresses NetBox has in `net`.
     pub(crate) fn addresses_in(&self, net: IpNet) -> Vec<std::net::IpAddr> {
         self.ip_addresses
@@ -306,6 +311,8 @@ impl Topology {
             .filter(|prefix| prefix.prefix.contains(&net))
             .max_by_key(|prefix| prefix.prefix.prefix_len())
     }
+    /// The prefixes of `pool` for IPv6 or IPv4 at every site, ascending: what is in a pool.
+    /// A helper handing out takes [`Self::pool_prefixes_for`] its devices' sites.
     pub(crate) fn pool_prefixes(&self, pool: PrefixPool, v6: bool) -> Vec<PrefixRef> {
         let mut prefixes = self
             .ip_prefixes
@@ -321,6 +328,78 @@ impl Topology {
         prefixes.sort_by_key(|prefix| (prefix.net.network(), prefix.net.prefix_len()));
         prefixes
     }
+    /// The prefixes of `pool` a helper takes from for devices at `sites`, in the order they
+    /// are filled: those whose scope ([`Self::scope_of_prefix`], own or inherited, as from an
+    /// aggregate's prefix for the site) covers one of the sites, a site's or location's before
+    /// a site group's or region's, else those without a scope; never those of other sites
+    /// only. A site with an internet connection of its own has its own IPv6 pools, as its
+    /// addresses must come from its provider's space (`docs/config-helper.md`, Pools).
+    pub(crate) fn pool_prefixes_for(
+        &self,
+        pool: PrefixPool,
+        v6: bool,
+        sites: &[SiteId],
+    ) -> Vec<PrefixRef> {
+        let all = self.pool_prefixes(pool, v6);
+        let mut own = all
+            .iter()
+            .filter_map(|prefix| {
+                let scope = self.scope_of_prefix(prefix.id)?;
+                let covers = sites.iter().any(|site| self.scope_covers(scope, *site));
+                let wide = matches!(scope, Scope::Region(_) | Scope::SiteGroup(_));
+                covers.then_some((wide, *prefix))
+            })
+            .collect::<Vec<_>>();
+        if !own.is_empty() {
+            // stable: by address within each
+            own.sort_by_key(|(wide, _)| *wide);
+            return own.into_iter().map(|(_, prefix)| prefix).collect();
+        }
+        all.into_iter()
+            .filter(|prefix| self.scope_of_prefix(prefix.id).is_none())
+            .collect()
+    }
+    /// The scope of a prefix, or of the nearest one above it that has one.
+    pub(crate) fn scope_of_prefix(&self, prefix: IpPrefixId) -> Option<&Scope> {
+        let mut prefix = Some(prefix);
+        while let Some(data) = prefix.and_then(|id| self.ip_prefixes.get(&id)) {
+            if data.scope.is_some() {
+                return data.scope.as_ref();
+            }
+            prefix = data.parent;
+        }
+        None
+    }
+    /// Whether `scope` covers `site`: it is the site, a location of it, its region or one
+    /// above, its site group or one above.
+    pub(crate) fn scope_covers(&self, scope: &Scope, site: SiteId) -> bool {
+        match scope {
+            Scope::Site(scoped) => *scoped == site,
+            Scope::Location(location) => self
+                .locations
+                .get(location)
+                .is_some_and(|location| location.site == Some(site)),
+            Scope::Region(region) => self
+                .sites
+                .get(&site)
+                .is_some_and(|data| data.regions.contains(region)),
+            Scope::SiteGroup(group) => self
+                .sites
+                .get(&site)
+                .is_some_and(|data| data.groups.contains(group)),
+        }
+    }
+    /// The site of a prefix, or of the nearest one above it that has one (a customer network is
+    /// scoped to its site's prefix).
+    pub(crate) fn site_of_prefix(&self, mut prefix: Option<IpPrefixId>) -> Option<SiteId> {
+        while let Some(data) = prefix.and_then(|id| self.ip_prefixes.get(&id)) {
+            if data.site().is_some() {
+                return data.site();
+            }
+            prefix = data.parent;
+        }
+        None
+    }
     /// The prefixes scoped to `site` that can hold networks, IPv4 or IPv6 (`v6`): no pool's,
     /// none that is a network itself (with an address of its own length), by address.
     pub(crate) fn customer_parents(&self, site: SiteId, v6: bool) -> Vec<PrefixRef> {
@@ -328,7 +407,7 @@ impl Topology {
             .ip_prefixes
             .iter()
             .filter(|(_, prefix)| {
-                prefix.site == Some(site)
+                prefix.site() == Some(site)
                     && prefix.pool.is_none()
                     && prefix.addresses.is_empty()
                     && matches!(prefix.prefix, IpNet::V6(_)) == v6
@@ -360,7 +439,7 @@ impl Topology {
                     .collect::<std::collections::BTreeSet<_>>();
                 (!groups.is_empty()).then_some(BgpPrefix {
                     net: prefix.prefix,
-                    site: prefix.site,
+                    site: prefix.site(),
                     own_groups: !prefix.bgp_groups.is_empty(),
                     groups,
                 })
@@ -374,7 +453,7 @@ impl Topology {
         let mut prefixes = self
             .ip_prefixes
             .values()
-            .filter(|prefix| prefix.site == Some(site))
+            .filter(|prefix| prefix.site() == Some(site))
             .map(|prefix| prefix.prefix)
             .collect::<Vec<_>>();
         prefixes.sort_by_key(|net| (net.network(), net.prefix_len()));
@@ -391,7 +470,7 @@ impl Topology {
         self.management_proxy.as_deref()
     }
     /// NetBox's locations (rooms, flats, floors) by id.
-    pub fn locations(&self) -> &BTreeMap<u32, LocationData> {
+    pub fn locations(&self) -> &BTreeMap<LocationId, LocationData> {
         &self.locations
     }
     /// It with `change` made to the NetBox response it is built from, holding the ids of
@@ -442,7 +521,7 @@ pub struct Device {
     /// floor, a flat, a room); empty without one
     pub location: Box<[Box<str>]>,
     /// the NetBox id of its location
-    pub location_id: Option<u32>,
+    pub location_id: Option<LocationId>,
     pub ports: HashSet<CablePort>,
     pub primary_ip: Option<IpAddressId>,
     pub primary_ip_v4: Option<IpAddressId>,
@@ -539,6 +618,10 @@ pub struct SiteData {
     /// The site's ASN in NetBox (the first one): its routers speak BGP with it
     /// (`device::ros::bgp`).
     pub asn: Option<u32>,
+    /// Its region and those above it, and its site group and those above: what a prefix may
+    /// be scoped to for the site ([`Topology::scope_covers`]).
+    pub regions: Box<[RegionId]>,
+    pub groups: Box<[SiteGroupId]>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -705,8 +788,9 @@ pub struct IpPrefixData {
     pub ranges: Box<[IpRangeId]>,
     /// NetBox tag `loopback` or `transfer`: the prefix is part of that pool.
     pub pool: Option<PrefixPool>,
-    /// its scope, if that is a site: a customer network's parent
-    pub site: Option<SiteId>,
+    /// its scope: a site's is a customer network's parent, and a pool serves the sites its
+    /// scope covers ([`Topology::scope_covers`])
+    pub scope: Option<Scope>,
     /// custom field `dhcp_lease_time` (seconds): the lease time of its DHCP server, else
     /// RouterOS's 30 min
     pub dhcp_lease_time: Option<Duration>,
@@ -715,6 +799,26 @@ pub struct IpPrefixData {
     /// custom field `bgp_groups`: the BGP groups it is in, with its children
     /// (`device::ros::bgp`)
     pub bgp_groups: Box<[Box<str>]>,
+}
+impl IpPrefixData {
+    /// the site it is scoped to, none for any other scope
+    pub fn site(&self) -> Option<SiteId> {
+        match self.scope {
+            Some(Scope::Site(site)) => Some(site),
+            _ => None,
+        }
+    }
+}
+/// What a prefix is scoped to in NetBox.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Scope {
+    Site(SiteId),
+    /// a location: its site
+    Location(LocationId),
+    /// a region: its sites and those of the regions in it
+    Region(RegionId),
+    /// a site group: its sites and those of the groups in it
+    SiteGroup(SiteGroupId),
 }
 /// A prefix in a BGP group ([`Topology::bgp_prefixes`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1154,6 +1258,14 @@ pub struct DeviceId(pub u32);
     Debug, Copy, Clone, PartialEq, Ord, PartialOrd, Eq, Hash, serde::Serialize, serde::Deserialize,
 )]
 pub struct SiteId(pub u32);
+#[derive(
+    Debug, Copy, Clone, PartialEq, Ord, PartialOrd, Eq, Hash, serde::Serialize, serde::Deserialize,
+)]
+pub struct LocationId(pub u32);
+#[derive(Debug, Copy, Clone, PartialEq, Ord, PartialOrd, Eq, Hash)]
+pub struct RegionId(pub u32);
+#[derive(Debug, Copy, Clone, PartialEq, Ord, PartialOrd, Eq, Hash)]
+pub struct SiteGroupId(pub u32);
 #[derive(Debug, Copy, Clone, PartialEq, Ord, PartialOrd, Eq, Hash)]
 pub struct VxlanId(pub u32);
 #[derive(Debug, Copy, Clone, PartialEq, Ord, PartialOrd, Eq, Hash)]

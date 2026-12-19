@@ -4,7 +4,7 @@ use crate::{
     topology::test::example_topology,
     topology::{
         Cable, CablePort, Device, Interface, InterfaceId, IpAddressData, IpPrefixData, IpPrefixId,
-        PhysicalPortId, VlanId, builder::TopologyBuilder,
+        PhysicalPortId, RegionId, SiteData, SiteGroupId, VlanId, builder::TopologyBuilder,
     },
 };
 use std::{collections::BTreeMap, str::FromStr};
@@ -132,7 +132,7 @@ fn pool(builder: &mut TopologyBuilder, prefix: &str, pool: PrefixPool) -> IpPref
             parent: None,
             ranges: Box::new([]),
             pool: Some(pool),
-            site: None,
+            scope: None,
             dhcp_lease_time: None,
             bgp_groups: Box::new([]),
             firewall: Default::default(),
@@ -877,7 +877,7 @@ fn missing_and_full_pools() {
                 parent: None,
                 ranges: Box::new([]),
                 pool: None,
-                site: None,
+                scope: None,
                 dhcp_lease_time: None,
                 bgp_groups: Box::new([]),
                 firewall: Default::default(),
@@ -892,6 +892,7 @@ fn missing_and_full_pools() {
             FindingKind::PoolNearlyFull(PoolNearlyFull {
                 pool: PrefixPool::Loopback,
                 version: IpVersion::V4,
+                scope: None,
                 free: 0.into(),
                 size: 8.into(),
             }),
@@ -902,6 +903,7 @@ fn missing_and_full_pools() {
             FindingKind::PoolNearlyFull(PoolNearlyFull {
                 pool: PrefixPool::Transfer,
                 version: IpVersion::V4,
+                scope: None,
                 free: 0.into(),
                 size: 16.into(),
             }),
@@ -1117,4 +1119,177 @@ fn a_role_against_vpn_hub_is_a_warning() {
     assert_eq!(contradicting(None, None, ("hub", None)), [r("r1", "hub")]);
     assert_eq!(contradicting(Some(10), None, ("spoke", None)), []);
     assert_eq!(contradicting(None, None, ("peer", Some("peer"))), []);
+}
+
+/// A prefix `net` of `site`, in `pool` or none.
+fn site_prefix(
+    builder: &mut TopologyBuilder,
+    net: &str,
+    pool: Option<PrefixPool>,
+    site: Option<SiteId>,
+) -> IpPrefixId {
+    let id = builder.ip_prefixes.next_id();
+    builder.ip_prefixes.insert(
+        id,
+        IpPrefixData {
+            prefix: net.parse().unwrap(),
+            addresses: Box::new([]),
+            children: Box::new([]),
+            parent: None,
+            ranges: Box::new([]),
+            pool,
+            scope: site.map(crate::topology::Scope::Site),
+            dhcp_lease_time: None,
+            bgp_groups: Box::new([]),
+            firewall: Default::default(),
+        },
+    );
+    id
+}
+
+fn add_site(builder: &mut TopologyBuilder, name: &str) -> SiteId {
+    let id = builder.sites.next_id();
+    builder.sites.insert(
+        id,
+        SiteData {
+            name: name.into(),
+            devices: Box::new([]),
+            auto_rollout: false,
+            asn: None,
+            regions: Box::new([]),
+            groups: Box::new([]),
+        },
+    );
+    id
+}
+
+#[test]
+fn a_site_takes_its_own_pool_else_the_pool_of_no_site() {
+    let mut builder = TopologyBuilder::default();
+    let main = add_site(&mut builder, "main");
+    let other = add_site(&mut builder, "other");
+    let bare = add_site(&mut builder, "bare");
+    let shared = site_prefix(
+        &mut builder,
+        "2001:db8::/120",
+        Some(PrefixPool::Loopback),
+        None,
+    );
+    let main_own = site_prefix(
+        &mut builder,
+        "2001:db8:1::/120",
+        Some(PrefixPool::Loopback),
+        Some(main),
+    );
+    // the other site's aggregate, its pool below it without a scope of its own
+    site_prefix(&mut builder, "2001:db9::/48", None, Some(other));
+    let other_own = site_prefix(
+        &mut builder,
+        "2001:db9::/120",
+        Some(PrefixPool::Loopback),
+        None,
+    );
+    let topo = builder.build();
+    let ids = |sites: &[SiteId]| {
+        topo.pool_prefixes_for(PrefixPool::Loopback, true, sites)
+            .into_iter()
+            .map(|prefix| prefix.id)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ids(&[main]), [main_own]);
+    assert_eq!(ids(&[other]), [other_own]);
+    assert_eq!(ids(&[bare]), [shared]);
+    assert_eq!(ids(&[]), [shared]);
+    assert_eq!(ids(&[main, other]), [main_own, other_own]);
+    assert!(
+        topo.pool_prefixes_for(PrefixPool::Loopback, false, &[main])
+            .is_empty()
+    );
+}
+
+#[test]
+fn a_pool_of_a_region_or_site_group_serves_its_sites() {
+    let mut builder = TopologyBuilder::default();
+    let east = add_site(&mut builder, "ost");
+    let west = add_site(&mut builder, "west");
+    let apart = add_site(&mut builder, "abseits");
+    let in_region = |site: &mut SiteData| {
+        site.regions = [RegionId(2), RegionId(1)].into();
+        site.groups = [SiteGroupId(1)].into();
+    };
+    for site in [east, west] {
+        in_region(builder.sites.get_mut(&site).unwrap());
+    }
+    let shared = site_prefix(
+        &mut builder,
+        "10.0.0.0/24",
+        Some(PrefixPool::Transfer),
+        None,
+    );
+    let site_scope = |builder: &mut TopologyBuilder, net: &str, scope: Scope| {
+        let id = site_prefix(builder, net, Some(PrefixPool::Transfer), None);
+        builder.ip_prefixes.get_mut(&id).unwrap().scope = Some(scope);
+        id
+    };
+    let region = site_scope(&mut builder, "10.1.0.0/24", Scope::Region(RegionId(1)));
+    let group = site_scope(
+        &mut builder,
+        "10.2.0.0/24",
+        Scope::SiteGroup(SiteGroupId(1)),
+    );
+    let own = site_scope(&mut builder, "10.3.0.0/24", Scope::Site(east));
+    let topo = builder.build();
+    let ids = |sites: &[SiteId]| {
+        topo.pool_prefixes_for(PrefixPool::Transfer, false, sites)
+            .into_iter()
+            .map(|prefix| prefix.id)
+            .collect::<Vec<_>>()
+    };
+    // the site's own first, then the wider ones by address
+    assert_eq!(ids(&[east]), [own, region, group]);
+    assert_eq!(ids(&[west]), [region, group]);
+    assert_eq!(ids(&[apart]), [shared]);
+}
+
+#[test]
+fn a_sites_own_pool_fills_by_itself() {
+    let mut builder = TopologyBuilder::default();
+    let site = add_site(&mut builder, "aussen");
+    site_prefix(
+        &mut builder,
+        "172.16.1.0/24",
+        Some(PrefixPool::Loopback),
+        None,
+    );
+    site_prefix(
+        &mut builder,
+        "172.16.9.0/29",
+        Some(PrefixPool::Loopback),
+        Some(site),
+    );
+    for ip in 0..8 {
+        address(&mut builder, &format!("172.16.9.{ip}/32"));
+    }
+    let findings = builder.build().findings().to_vec();
+    let full = findings
+        .into_iter()
+        .filter_map(|f| match f.kind {
+            FindingKind::PoolNearlyFull(full) => Some(full),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        full,
+        [PoolNearlyFull {
+            pool: PrefixPool::Loopback,
+            version: IpVersion::V4,
+            scope: Some(ScopeRef {
+                kind: ScopeKind::Site,
+                id: site.0,
+                name: "aussen".into(),
+            }),
+            free: 0.into(),
+            size: 8.into(),
+        }]
+    );
 }

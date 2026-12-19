@@ -45,11 +45,16 @@ fn net_with(partner_asn: Option<u32>) -> Net {
                 devices: Box::new([device]),
                 auto_rollout: false,
                 asn: Some(asn),
+                regions: Box::new([]),
+                groups: Box::new([]),
             },
         );
         devices.push((device, site));
     }
-    let prefix = |builder: &mut TopologyBuilder, net: &str, site, groups: &[&str]| {
+    let prefix = |builder: &mut TopologyBuilder,
+                  net: &str,
+                  site: Option<crate::topology::SiteId>,
+                  groups: &[&str]| {
         let id = builder.ip_prefixes.next_id();
         builder.ip_prefixes.insert(
             id,
@@ -60,7 +65,7 @@ fn net_with(partner_asn: Option<u32>) -> Net {
                 parent: None,
                 ranges: Box::new([]),
                 pool: None,
-                site,
+                scope: site.map(crate::topology::Scope::Site),
                 dhcp_lease_time: None,
                 firewall: Default::default(),
                 bgp_groups: groups.iter().map(|group| (*group).into()).collect(),

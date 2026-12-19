@@ -396,6 +396,8 @@ fn site_with(
                 .collect(),
             auto_rollout: false,
             asn: None,
+            regions: Box::new([]),
+            groups: Box::new([]),
         },
     );
     builder.sites.insert(
@@ -405,6 +407,8 @@ fn site_with(
             devices: routers[nat.len()..].into(),
             auto_rollout: false,
             asn: None,
+            regions: Box::new([]),
+            groups: Box::new([]),
         },
     );
     for (index, (addresses, ports)) in services.iter().enumerate() {
