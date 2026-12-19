@@ -31,6 +31,9 @@ Entscheidung erledigt, wandert sie nach [done.md](done.md#entscheidungen).
 | Z62 | Erzeugt der Provisioner die WireGuard-Tunnel aus NetBox (Schlüssel abgeleitet wie `ospf_auth`) oder dokumentiert NetBox sie nur und der Provisioner vergleicht? | erzeugen, die Schlüssel abgeleitet wie `ospf_auth`, NetBox hält keinen (2026-12-10) | C22 |
 | Z63 | Hubs der VPNs (C22)? | die beiden Standorte mit statischem IPv6-/48 und 10 Gbit/s (CCR2004, RB5009), untereinander über IPv6 mit IPsec/GRE; die übrigen fünf (RB1100AHx4, RB760iGS, drei Chateau an LTE hinter CGNAT) über IPv4 mit WireGuard zu beiden (2026-11-25) | C22 |
 | Z65 | Wird der Provisioner selbst Syslog-Server, etwa für eine Historie der OSPF-Meldungen („Funkbrücke 3-mal in der letzten Stunde weggefallen“)? Syslog über UDP geht verloren, wenn die Strecke ausfällt; den Zustand liest der Provisioner ohnehin ab ([Überwachung](concepts/monitoring.md#historie-über-syslog)) | **offen** | C8 |
+| Z66 | Web Push braucht Internet vom Provisioner aus: Wo läuft er im Verhältnis zum Uplink der Anwohner, und was passiert, wenn der Uplink selbst ausfällt (kein Push möglich)? | **offen** | C23 |
+| Z67 | Wer pflegt die Alert-Regeln, aus denen der Alertmanager Unterbrüche meldet: Prometheus von Hand, oder bringt das Helm-Chart eine `PrometheusRule` mit (`mikrotik_link_up`, Gerät ohne Antwort, Uplink ohne Default-Route)? | **offen** | C23 |
+| Z68 | Provider der Wartungen in `netbox-notices` (Pflichtfeld, auch intern): ein fester Provider für das eigene Netz, und wer installiert das Plugin in der produktiven NetBox (wie E39 von Hand)? | **offen** | C23 |
 
 ## A. Sicherheit
 
@@ -48,6 +51,7 @@ Entscheidung erledigt, wandert sie nach [done.md](done.md#entscheidungen).
 |---|---|---|---|---|---|
 | C18 | Reiner L2-Switch als „Extender“: Ein alter Switch ohne L3-Offload oder mit anderen Problemen (CRS2xx, CRS354) hängt an einem modernen Switch oder Router, der seine L3-Funktionen über einen Trunk übernimmt: Port oder Bridge, mit IP oder VLAN (Z39) | [Reiner L2-Switch](concepts/l2-extender.md) | M–L | ein Client an einem Port von lab-crs226 oder lab-crs125 (beide hängen an lab-np2, dem L3-Switch) | offen |
 | C22 | VPNs: OpenVPN- und IPsec-Verbindungen zwischen den Netzen (Routing über BGP), auch zu einem Netz ausserhalb NetBox, lesend erfassen, in NetBox dokumentieren und wo möglich auf WireGuard umstellen; sieben Standorte: alle IPv4 dynamisch, drei davon Mobilfunk hinter CGNAT, zwei mit statischem IPv6-/48 (Z59–Z63). Was die Geräte melden und was NetBox davon hat, zeigt die Seite „VPNs“, WireGuard und BGP erzeugt der Provisioner aus NetBox (in done.md); offen: der Umzug von router-faesigrund-keller (Betrieb) | [VPNs](concepts/vpn.md) | L | ein Lab-Router mit eigenem Internet ausserhalb des Lab-Uplinks (etwa LTE hinter CGNAT) und ein von dort erreichbarer Hub; Exporte der heutigen VPN-Konfigurationen ohne Schlüssel, falls nicht schon da | in Arbeit |
+| C23 | Meldungen über Wartungen und Unterbrüche: Wartungen aus NetBox (`netbox-notices`, REST) lesen, Auswirkung auf Anwohner rechnen (Weg nach draussen, Besitz), Alertmanager-Webhook für aktuelle Unterbrüche mit Abgleich gegen Wartungen, Anzeige in der Anwohner-Ansicht und Web Push mit wählbarem Umfang (eigene / ganzes Netz); ohne öffentliche Seite (Z66–Z68) | [Meldungen](concepts/notifications.md) | L | `netbox-notices` im Lab (`local/netbox/install-plugins.sh`, erledigt 2026-12-19); für den Alertmanager eine Prometheus-Regel auf `mikrotik_link_up` | offen |
 
 ## D. In Arbeit, Rest offen
 
