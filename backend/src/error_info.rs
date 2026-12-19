@@ -224,6 +224,7 @@ impl From<&Error> for ErrorInfo {
                 "NO_FREE_ADDRESS",
                 vec![("pool", pool.to_string()), ("version", version.to_string())],
             ),
+            Error::NoHostFree(address) => ("NO_HOST_FREE", vec![("address", address.to_string())]),
             Error::NoRouteCheck(reason) => ("NO_ROUTE_CHECK", vec![("reason", reason.to_string())]),
             Error::NothingToUndo(job) => ("NOTHING_TO_UNDO", vec![("job", job.to_string())]),
             Error::SameDevice(device) => ("SAME_DEVICE", vec![("device", device.to_string())]),

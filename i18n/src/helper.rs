@@ -394,6 +394,19 @@ pub fn wlan_group(name: &str, controller: &str) -> String {
 pub fn emptied_bridge(bridge: &str) -> String {
     format!("{bridge} hat danach keinen Port mehr")
 }
+/// an address NetBox takes on no interface, written as another host
+pub fn replaced_address(on_device: &str, in_netbox: &str) -> String {
+    format!("{in_netbox} statt {on_device}")
+}
+pub fn replaced_address_text(on_device: &str, in_netbox: &str) -> String {
+    let id = on_device.split('/').next().unwrap_or(on_device);
+    format!(
+        "NetBox nimmt {id} an keinem Interface an: Sie ist die Netz-ID oder die \
+        Broadcast-Adresse ihres Netzes. Eingetragen wird darum {in_netbox}, und das nächste \
+        Anwenden ersetzt {on_device} auf dem Gerät durch sie. Wo die alte Adresse fest \
+        eingetragen ist, braucht es dann die neue."
+    )
+}
 pub const EMPTIED_BRIDGE_TEXT: &str = "Ihr Netz erreicht dann niemanden. „Verbindung entfernen“ \
     auf ihrer Zeile nimmt es aus NetBox.";
 pub const CUSTOMER_DISCONNECT: &str = "Kunden-Anschluss abräumen";

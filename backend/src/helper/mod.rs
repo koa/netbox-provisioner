@@ -240,6 +240,9 @@ pub struct NetboxPlan {
     pub apply_together: Box<[DeviceRef]>,
     /// a bridge the plan takes the last port of: its network reaches nobody then
     pub emptied_bridge: Option<InterfaceRef>,
+    /// an address of the device NetBox takes on no interface (a network ID, an IPv4 broadcast),
+    /// written as another host of its network: the next apply replaces it on the device
+    pub replaced_address: Option<address_takeover::ReplacedAddress>,
     #[graphql(skip)]
     device: DeviceAccess,
     /// the number of its first step, counted over the plans it follows: the steps of the plan
@@ -296,6 +299,7 @@ impl NetboxPlan {
             cut_off: Vec::new(),
             apply_together: Box::default(),
             emptied_bridge: None,
+            replaced_address: None,
             device: device.clone(),
             first: device.topology().planned(),
         }
@@ -466,6 +470,9 @@ impl NetboxPlan {
         }
         if self.emptied_bridge.is_none() {
             self.emptied_bridge = part.emptied_bridge;
+        }
+        if self.replaced_address.is_none() {
+            self.replaced_address = part.replaced_address;
         }
         Ok(())
     }

@@ -213,6 +213,9 @@ pub enum Error {
     /// the pool (`loopback`, `transfer`) and the IP version
     #[error("No free address in the {0} pool for IPv{1}")]
     NoFreeAddress(&'static str, u8),
+    /// an address NetBox takes on no interface, whose network has no host left in NetBox
+    #[error("{0} can't go on an interface in NetBox, and its network has no free host")]
+    NoHostFree(Box<str>),
     /// why the routes couldn't be read, without which no address is handed out
     #[error("Cannot check which addresses the network routes: {0}")]
     NoRouteCheck(Box<str>),

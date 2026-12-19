@@ -205,6 +205,11 @@ impl NetboxHelper {
                             </ul>
                         </Alert>
                     }
+                    if let Some(replaced) = &plan.netbox_plan.replaced_address {
+                        <Alert inline=true title={t::replaced_address(&replaced.on_device, &replaced.in_netbox)} r#type={AlertType::Warning}>
+                            <p>{t::replaced_address_text(&replaced.on_device, &replaced.in_netbox)}</p>
+                        </Alert>
+                    }
                     if let Some(bridge) = &plan.netbox_plan.emptied_bridge {
                         <Alert inline=true title={t::emptied_bridge(&bridge.name)} r#type={AlertType::Warning}>
                             <p>{t::EMPTIED_BRIDGE_TEXT}</p>

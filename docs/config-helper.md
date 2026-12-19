@@ -539,7 +539,18 @@ Plan (`helper::address_takeover`): `CreateAddress` am Interface, davor `CreatePr
 wenn NetBox weder dieses Prefix noch eine Adresse darin hat und die Länge keine Host-Länge ist
 (`/32`, `/128`), mit dem kleinsten Prefix, das es enthält, als „aus“ und der Site des Geräts
 (ausser in einem Pool, wie bei den anderen Helfern). Hat NetBox die IP schon, ist das
-`ADDRESS_IN_NETBOX`. Im Lab geprüft an lab-np1 `ether6`: `192.168.199.1/30` über NetBox und
+`ADDRESS_IN_NETBOX`.
+
+Eine Adresse, die NetBox an keinem Interface annimmt, trägt der Plan als andere Adresse ein. Das
+betrifft die Netz-ID ihres Netzes (ausser IPv4 `/31`, `/32` und IPv6 `/127`, `/128`) und bei IPv4
+die Broadcast-Adresse (NetBox' `IPAddress.clean`, 4.7: „is a network ID, which may not be
+assigned to an interface“). RouterOS hat so etwas, wo eine IPv6-Adresse ohne Host-Teil gesetzt
+wurde (`2a02:16a:fe01:1::/64` auf router-loch `vlan-home`). Eingetragen wird der erste Host
+ihres Netzes, den NetBox nirgends hat (hier `2a02:16a:fe01:1::1/64`). Der Plan nennt das als
+Warnung (`NetboxPlan.replaced_address`), denn das nächste Anwenden ersetzt die Adresse auf dem
+Gerät durch die neue. Ist im Netz kein Host frei, ist das `NO_HOST_FREE`.
+
+Im Lab geprüft an lab-np1 `ether6`: `192.168.199.1/30` über NetBox und
 Anwenden aufs Gerät gebracht, in NetBox gelöscht; die Live-Prüfung zeigte sie, der Plan legte
 Prefix und Adresse an, danach war der Diff leer; Rückgängig und Anwenden nahmen sie wieder weg.
 

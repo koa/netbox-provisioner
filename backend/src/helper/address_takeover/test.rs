@@ -98,3 +98,49 @@ fn the_preview_has_the_address() {
             .any(|ip| ip.addr() == Some("198.51.100.7".parse().unwrap()))
     );
 }
+
+/// What NetBox takes on an interface: not a network's ID nor an IPv4 broadcast, but for the
+/// point to point lengths.
+#[test]
+fn netbox_takes_no_network_id_on_an_interface() {
+    for (address, takes) in [
+        ("2a02:16a:fe01:1::/64", false),
+        ("2a02:16a:fe01:1::1/64", true),
+        ("2a02:16a:fe01:1::/127", true),
+        ("2a02:16a:fe01:1::/128", true),
+        ("192.168.5.0/24", false),
+        ("192.168.5.255/24", false),
+        ("192.168.5.1/24", true),
+        ("192.168.5.0/31", true),
+        ("192.168.5.1/31", true),
+        ("192.168.5.0/32", true),
+    ] {
+        assert_eq!(netbox_takes(address.parse().unwrap()), takes, "{address}");
+    }
+}
+
+/// A network's ID (RouterOS' `2a02:…::/64` set without a host) goes to NetBox as the first host
+/// it has nowhere, and the plan says so: the next apply replaces the device's.
+#[test]
+fn a_network_id_is_written_as_its_first_free_host() {
+    let net = Net::new();
+    let network_id = input(&net, "ether2", "2001:db8:5::/64");
+    let host = input(&net, "ether2", "192.168.5.1/24");
+    let topology = Arc::new(net.builder.build());
+    let plan = plan(&topology, &network_id).expect("plan");
+    assert!(
+        matches!(&plan.steps[..], [PlanStep::CreatePrefix(prefix), PlanStep::CreateAddress(address)]
+            if &*prefix.prefix == "2001:db8:5::/64" && &*address.address == "2001:db8:5::1/64"),
+        "{:?}",
+        plan.steps
+    );
+    assert_eq!(
+        plan.replaced_address,
+        Some(ReplacedAddress {
+            on_device: "2001:db8:5::/64".into(),
+            in_netbox: "2001:db8:5::1/64".into(),
+        })
+    );
+    let plan = super::plan(&topology, &host).expect("plan");
+    assert!(plan.replaced_address.is_none());
+}

@@ -36,7 +36,15 @@ pub struct NetboxPlan {
     pub cut_off: Vec<DeviceRef>,
     pub apply_together: Vec<DeviceRef>,
     pub emptied_bridge: Option<InterfaceRef>,
+    pub replaced_address: Option<ReplacedAddress>,
     pub steps: Vec<PlanStep>,
+}
+
+/// An address of the device NetBox takes on no interface, and the one written instead.
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct ReplacedAddress {
+    pub on_device: String,
+    pub in_netbox: String,
 }
 
 /// A step of a plan; one this page doesn't know yet is `Unknown`.

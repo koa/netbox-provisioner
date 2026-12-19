@@ -254,6 +254,10 @@ pub fn server(problem: &impl Problem) -> String {
             p("pool"),
             p("version")
         ),
+        "NO_HOST_FREE" => format!(
+            "NetBox nimmt {} an keinem Interface an, und in seinem Netz ist kein Host mehr frei",
+            p("address")
+        ),
         "NO_ROUTE_CHECK" => format!(
             "Keine Adresse vergeben: ob sie im Netz schon belegt ist, lässt sich nicht \
             prüfen ({})",
