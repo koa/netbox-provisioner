@@ -1,8 +1,14 @@
 # NetBox configuration of the local lab instance (local/netbox/run-netbox.sh), not for
 # production: fixed secrets, debug, everything on localhost.
 import os
+import sys
 
 _data = os.environ["LAB_NETBOX_DATA"]
+
+# Plugins that nixpkgs' NetBox doesn't ship: their wheels, unpacked (pip-less, from PyPI) into
+# $LAB_NETBOX_DATA/plugins; PYTHONPATH isn't enough, the nix wrapper sets its own.
+_plugins = os.path.join(_data, "plugins")
+sys.path.insert(0, _plugins)
 
 ALLOWED_HOSTS = ["*"]
 DATABASE = {
@@ -39,3 +45,7 @@ if os.environ.get("LAB_OIDC") == "pocket-id":
 else:
     SOCIAL_AUTH_OIDC_OIDC_ENDPOINT = "http://localhost:8180/realms/lab"
     SOCIAL_AUTH_OIDC_SECRET = "lab-only-netbox-client-secret"
+
+# Maintenance and outage events with the devices and sites they affect (netbox-notices).
+# Only where the wheel is unpacked, so a lab without it still starts.
+PLUGINS = ["notices"] if os.path.isdir(os.path.join(_plugins, "notices")) else []

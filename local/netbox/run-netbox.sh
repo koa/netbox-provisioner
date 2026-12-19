@@ -15,6 +15,8 @@ export LAB_NETBOX_DATA="${LAB_NETBOX_DATA:-$here/../../.lab-netbox}"
 export LAB_REDIS_PORT="${LAB_REDIS_PORT:-6380}"
 mkdir -p "$LAB_NETBOX_DATA"
 export LAB_NETBOX_DATA="$(cd "$LAB_NETBOX_DATA" && pwd)"
+# the plugins nixpkgs' NetBox lacks (netbox-notices); a failed download only leaves them out
+[ -n "${IN_LAB_NIX_SHELL:-}" ] || "$here/install-plugins.sh" || echo "run-netbox: plugins missing, going on without" >&2
 export PYTHONPATH="$here"
 export NETBOX_CONFIGURATION=configuration
 
