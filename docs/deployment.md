@@ -207,7 +207,14 @@ hängt bei Bedarf einen ephemeren Debug-Container an.
   Snapshot und löscht alle anderen samt unversionierten Resten (`.github/scripts/cleanup.sh`, von
   Hand mit `dry_run`). GHCR löscht eine Version mit allen Tags, und ein Release-Image teilt den
   Digest mit dem Snapshot seines Commits: gelöscht wird nur, was ausschliesslich Snapshot-Tags
-  trägt.
+  trägt. Derselbe Workflow löscht die Einträge des Actions-Caches ab 1 MiB, die zwei Tage kein
+  Lauf benutzt hat, die grössten zuerst (`.github/scripts/cleanup-caches.sh`, Job `caches` mit
+  `actions: write`). magic-nix-cache legt dort den Nix-Store Pfad für Pfad ab, und das Repository
+  hat 10 GB. Jede Änderung an `Cargo.lock` hinterliess einen Satz Dependencies (Dev, Release und
+  Wasm zusammen etwa 1,3 GB), den GitHub erst nach sieben Tagen ohne Zugriff verwirft. Bis dahin
+  war der Cache voll (2026-12-19: 10,7 GB), die aktuellen Dependencies passten nicht mehr hinein,
+  und jeder Lauf baute sie neu (gut 6 Minuten). Die vielen kleinen Pfade bleiben GitHubs eigenem
+  Aufräumen überlassen: Sie einzeln zu löschen, bräuchte das API-Limit für wenig Platz.
 - Die CHR-Tests (`#[ignore]`) laufen nicht in der CI: Sie brauchen KVM-lose QEMU-Läufe von
   mehreren Minuten.
 - **Rollout mit Argo CD:** Argo CD deployt das Helm-Chart mit dem Image-Tag; es führt kein Nix aus.

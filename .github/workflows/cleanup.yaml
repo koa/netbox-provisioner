@@ -1,5 +1,6 @@
 # Removes every snapshot image and chart but the newest, daily; releases stay
-# (.github/scripts/cleanup.sh).
+# (.github/scripts/cleanup.sh). And the Actions cache entries no run used for two days, the
+# large ones (.github/scripts/cleanup-caches.sh): the Nix store of ci.yaml has to fit in 10 GB.
 name: cleanup
 
 on:
@@ -12,16 +13,28 @@ on:
         type: boolean
         default: true
 
-permissions:
-  packages: write
+permissions: {}
 
 jobs:
   snapshots:
     runs-on: ubuntu-latest
+    permissions:
+      packages: write
     steps:
       - uses: actions/checkout@v5
       - run: .github/scripts/cleanup.sh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OWNER: ${{ github.repository_owner }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+  caches:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - uses: actions/checkout@v5
+      - run: .github/scripts/cleanup-caches.sh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
