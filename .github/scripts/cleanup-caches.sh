@@ -14,8 +14,10 @@ days="${DAYS:-2}"
 min_bytes=$(( ${MIN_MIB:-1} * 1048576 ))
 cutoff="$(date -u -d "$days days ago" +%Y-%m-%dT%H:%M:%SZ)"
 
-# the entries first, then the deletions: deleting while paging would shift the pages
+# the entries first, then the deletions: deleting while paging would shift the pages. Entries
+# of the same size come in no fixed order, so one may come on two pages: each id once.
 stale=()
+declare -A seen=()
 page=1
 while :; do
   rows="$(gh api "repos/$repo/actions/caches?sort=size_in_bytes&direction=desc&per_page=100&page=$page" \
@@ -28,7 +30,8 @@ while :; do
       break
     fi
     # ISO times of one format compare as strings
-    if [[ "$accessed" < "$cutoff" ]]; then
+    if [[ "$accessed" < "$cutoff" && -z "${seen[$id]:-}" ]]; then
+      seen[$id]=1
       stale+=("$id $size $accessed $key")
     fi
   done <<<"$rows"
@@ -41,6 +44,13 @@ for entry in "${stale[@]}"; do
   read -r id size accessed key <<<"$entry"
   echo "$key: $((size / 1048576)) MiB, last used $accessed ($id)"
   freed=$((freed + size))
-  [ "$dry_run" = true ] || gh api -X DELETE "repos/$repo/actions/caches/$id" >/dev/null
+  [ "$dry_run" = true ] && continue
+  # gone meanwhile (GitHub's own eviction) is as good as deleted
+  if ! out="$(gh api -X DELETE "repos/$repo/actions/caches/$id" 2>&1)"; then
+    case "$out" in
+      *"HTTP 404"*) echo "  already gone" ;;
+      *) echo "$out" >&2; exit 1 ;;
+    esac
+  fi
 done
 echo "${#stale[@]} entries, $((freed / 1048576)) MiB$([ "$dry_run" = true ] && echo " (dry run)")"
