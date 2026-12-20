@@ -55,19 +55,41 @@ impl RadioPackage {
 }
 
 /// Names a NetBox device type may give a board that RouterOS reports otherwise, as (NetBox's
-/// `model`, the board `/system/routerboard` reports): the sales variants of one board (the
-/// outdoor case of an RB5009, `RB5009UPr+S+OUT`) and names the operator prefers. Compared like
-/// [`same_board`] does: case, spaces and a leading `RB` don't count.
+/// `model`, the board `/system/routerboard` reports): MikroTik's product names (`hAP ac`), the
+/// sales variants of one board (the outdoor case of an RB5009, `RB5009UPr+S+OUT`, the rack
+/// version `…+RM`) and kits. Compared like [`same_board`] does: case, spaces and a leading `RB`
+/// don't count. One name may list several boards (a kit's revisions). A name NetBox gives with
+/// `&` and a modem's part number after it (`S53UG+5HaxD2HaxD&FG621-EA`) is the board before it.
 const BOARD_ALIASES: &[(&str, &str)] = &[
     ("RB5009UPr+S+IN", "RB5009UPr+S+"),
     ("RB5009UPr+S+OUT", "RB5009UPr+S+"),
+    ("CCR1009-7G-1C-1S+PC", "CCR1009-7G-1C-1S+"),
+    ("CRS326-24G-2S+RM", "CRS326-24G-2S+"),
+    ("CRS354-48G-4S+2Q+RM", "CRS354-48G-4S+2Q+"),
+    ("cAP RBcAP2nD", "RBcAP2n"),
+    ("cAP ac", "RBcAPGi-5acD2nD"),
+    ("cAP ax", "cAPGi-5HaxD2HaxD"),
+    ("hAP ac", "RB962UiGS-5HacT2HnT"),
+    ("hAP ac2", "RBD52G-5HacD2HnD"),
+    ("hAP ax²", "C52iG-5HaxD2HaxD"),
+    ("hEX", "RB750Gr3"),
+    ("hEX PoE", "RB960PGS"),
+    ("PowerBox Pro", "RB960PGS-PB"),
+    ("wAP ac", "RBwAPG-5HacD2HnD"),
+    ("wAP ax", "wAPG-5HaxD2HaxD"),
+    ("DynaDish 5", "RBDynaDishG-5HacDr3"),
+    ("Wireless Wire", "RBwAPG-60ad"),
+    ("Wireless Wire", "RBwAPG-60ad-A"),
+    ("Wireless Wire Dish", "RBLHGG-60ad"),
 ];
 
 /// Whether `a` and `b` name the same board: case, spaces and a leading `RB` don't count, as
 /// RouterOS 6 reports some boards without it (`912UAG-2HPnD`). A revision does
-/// (`SXT G-5HPacD r2` is not `RBSXTG-5HPacD`). A name in [`BOARD_ALIASES`] is the board it maps to.
+/// (`SXT G-5HPacD r2` is not `RBSXTG-5HPacD`). A name in [`BOARD_ALIASES`] is the board(s) it
+/// maps to.
 pub fn same_board(a: &str, b: &str) -> bool {
     fn plain(model: &str) -> String {
+        let model = model.split('&').next().unwrap_or(model);
         let model = model
             .chars()
             .filter(|c| !c.is_whitespace())
@@ -75,15 +97,19 @@ pub fn same_board(a: &str, b: &str) -> bool {
             .to_ascii_uppercase();
         model.strip_prefix("RB").map(str::to_owned).unwrap_or(model)
     }
-    let canonical = |model: &str| {
+    // the model itself and every board it is an alias of
+    let boards = |model: &str| -> Vec<String> {
         let model = plain(model);
-        BOARD_ALIASES
+        let mut boards: Vec<String> = BOARD_ALIASES
             .iter()
-            .find(|(alias, _)| plain(alias) == model)
+            .filter(|(alias, _)| plain(alias) == model)
             .map(|(_, board)| plain(board))
-            .unwrap_or(model)
+            .collect();
+        boards.push(model);
+        boards
     };
-    canonical(a) == canonical(b)
+    let b_boards = boards(b);
+    boards(a).iter().any(|board| b_boards.contains(board))
 }
 
 /// A port's PoE out counts as high voltage from this on (`poe-out-voltage`): the boards' limits
@@ -542,11 +568,12 @@ pub fn build_ethernet_ports(model: &[u8]) -> Box<[InterfaceEthernetByDefaultName
             ports(Ether, &ADVERTISE_1G, 1584, 1),
             ports(SfpSfpPlus, &ADVERTISE_10G, 1584, 8),
         ],
-        // RB5009UPr+S+: ether1 is the 2.5G port and takes PoE in only, PoE out on ether2-8, one
-        // SFP+ cage. The l2mtu and the power cycling of the PoE ports are not read from a device
-        // yet (none in the lab): check them on the first one and fix them here.
+        // RB5009UPr+S+: ether1 is the 2.5G port and takes PoE in, PoE out on all eight, one SFP+
+        // cage. ether1 reports poe-out and the power cycling like the others (the first one in
+        // production, 2026-12-20: without them here the apply cleared them, `poe-out=""`, which
+        // RouterOS refuses as ambiguous). The l2mtu is not read from a device yet.
         b"RB5009UPr+S+" => &[
-            ports(Ether, &ADVERTISE_2_5G, 1592, 1),
+            poe_out(PowerCycle, ports(Ether, &ADVERTISE_2_5G, 1592, 1)),
             poe_out(PowerCycle, ports(Ether, &ADVERTISE_1G, 1592, 7)),
             ports(SfpSfpPlus, &ADVERTISE_10G, 1592, 1),
         ],

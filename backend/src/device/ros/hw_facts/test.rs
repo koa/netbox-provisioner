@@ -218,8 +218,23 @@ fn a_sales_variant_in_netbox_is_its_board() {
     assert!(!same_board("RB5009UG+S+", "RB5009UPr+S+OUT"));
 }
 
+/// The product names the lab's NetBox has as device types.
 #[test]
-fn rb5009_has_a_2_5g_port_poe_out_on_ether2_to_8_and_one_sfp_plus_cage() {
+fn a_product_name_in_netbox_is_its_board() {
+    assert!(same_board("RB962UiGS-5HacT2HnT", "hAP ac"));
+    assert!(same_board("wAPG-5HaxD2HaxD", "wAP ax"));
+    assert!(same_board("C52iG-5HaxD2HaxD", "hAP ax²"));
+    assert!(same_board("CRS326-24G-2S+", "CRS326-24G-2S+RM"));
+    // a kit of two revisions
+    assert!(same_board("RBwAPG-60ad", "Wireless Wire"));
+    assert!(same_board("RBwAPG-60ad-A", "Wireless Wire"));
+    // the modem's part number after `&` isn't the board's
+    assert!(same_board("S53UG+5HaxD2HaxD", "S53UG+5HaxD2HaxD&FG621-EA"));
+    assert!(!same_board("RBwAPG-5HacD2HnD", "hAP ac"));
+}
+
+#[test]
+fn rb5009_has_a_2_5g_port_poe_out_on_all_eight_and_one_sfp_plus_cage() {
     let ports = build_ethernet_ports(b"RB5009UPr+S+");
     let names: Vec<_> = ports
         .iter()
@@ -239,8 +254,7 @@ fn rb5009_has_a_2_5g_port_poe_out_on_ether2_to_8_and_one_sfp_plus_cage() {
             "sfp-sfpplus1"
         ]
     );
-    assert_eq!(ports[0].data.poe_out, None);
-    for port in &ports[1..8] {
+    for port in &ports[..8] {
         assert!(port.data.poe_out.is_some());
     }
     assert_eq!(ports[8].data.poe_out, None);
