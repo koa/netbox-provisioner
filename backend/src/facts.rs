@@ -722,7 +722,7 @@ async fn run<T, F>(
             .with_label_values(&[label, each, key.path, key.command]);
         METRICS
             .total
-            .with_label_values(&[device.as_str(), label, each]);
+            .with_label_values(&[device.as_str(), label, each, key.path]);
     }
     METRICS
         .duration
@@ -730,7 +730,7 @@ async fn run<T, F>(
         .observe(took.as_secs_f64());
     METRICS
         .total
-        .with_label_values(&[device.as_str(), label, outcome])
+        .with_label_values(&[device.as_str(), label, outcome, key.path])
         .inc();
     let value: Stored = Arc::new(result.map(Arc::new).map_err(Arc::new));
     let kept = {
@@ -921,7 +921,7 @@ fn note_streak<T>(key: &FactKey, outcome: &str, result: &Result<T, Error>) {
 struct Metrics {
     /// how long askings took, by kind, outcome, way and command
     duration: HistogramVec,
-    /// askings by device, kind and outcome
+    /// askings by device, kind, outcome and way (`device::AccessWay`)
     total: IntCounterVec,
     /// users by kind, how they got the fact and command
     requests: IntCounterVec,
@@ -947,7 +947,7 @@ static METRICS: LazyLock<Metrics> = LazyLock::new(|| Metrics {
     .expect("histogram"),
     total: IntCounterVec::new(
         Opts::new("device_query_total", "Askings of a device or MikroTik"),
-        &["device", "kind", "outcome"],
+        &["device", "kind", "outcome", "path"],
     )
     .expect("counter"),
     requests: IntCounterVec::new(

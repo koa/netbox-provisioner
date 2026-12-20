@@ -4,9 +4,9 @@ use crate::error_info::ErrorInfo;
 use crate::{
     Error,
     device::{
-        AccessibleDevice, Credentials, Path,
+        AccessWay, AccessibleDevice, Credentials, Path,
         bootstrap::{self, BootstrapPlan},
-        login, went_lately,
+        login, manual_address, went_lately,
     },
     facts::{self, FactKey, FactKind, Freshness},
     topology::{
@@ -151,18 +151,29 @@ impl DeviceAccess {
         }
     }
 
-    /// The address and way `connect` reaches the device at: `target`, or else the primary IP
-    /// and the addresses of [`bootstrap::plans`] (directly, then over the neighbor). A way that
-    /// went lately goes first; logins refused or unanswered lately fail at once
-    /// ([`device::login`](crate::device::login)).
+    /// The address and way `connect` reaches the device at: `target`, or else the primary IP,
+    /// the address kept for it ([`manual_address`]) and the addresses of [`bootstrap::plans`]
+    /// (directly, then over the neighbor). A way that went lately goes first; logins refused or
+    /// unanswered lately fail at once ([`device::login`](crate::device::login)). A `target`
+    /// NetBox doesn't have on the device that goes is kept for every access; the kept one goes
+    /// once the primary IP answers, which is tried now and then while the kept one is taken.
     async fn find_way(
         self,
         target: Option<IpAddr>,
         credentials: Credentials,
     ) -> Result<Option<Way>, Error> {
+        let primary = bootstrap::reachable_address(&self);
+        let kept = target
+            .is_none()
+            .then(|| manual_address::kept(self.id()))
+            .flatten()
+            .filter(|kept| Some(*kept) != primary);
         let mut ways = Vec::new();
-        if let Some(address) = target.or(bootstrap::reachable_address(&self)) {
+        if let Some(address) = target.or(primary) {
             ways.push((address, Path::Routed));
+        }
+        if let Some(kept) = kept {
+            ways.push((kept, Path::Routed));
         }
         if target.is_none() {
             for plan in bootstrap::plans(&self).unwrap_or_default() {
@@ -187,7 +198,29 @@ impl DeviceAccess {
             let fact = login(&self, address, &path, &credentials).await;
             let age = fact.age();
             match fact.value {
-                Ok(_) => return Ok(Some(Way { address, path })),
+                Ok(_) => {
+                    let way = AccessWay::of(&self, address, &path);
+                    if target == Some(address) && way == AccessWay::Manual {
+                        manual_address::went(self.id(), self.name(), address);
+                    }
+                    if kept.is_some() && way == AccessWay::Primary {
+                        manual_address::forget(self.id(), self.name());
+                    }
+                    if kept == Some(address)
+                        && let Some(primary) = primary
+                        && manual_address::probe_due(self.id())
+                    {
+                        // in the background: the access goes on over the kept address
+                        let (device, credentials) = (self.clone(), credentials.clone());
+                        tokio::spawn(async move {
+                            let probe = login(&device, primary, &Path::Routed, &credentials).await;
+                            if probe.value.is_ok() {
+                                manual_address::forget(device.id(), device.name());
+                            }
+                        });
+                    }
+                    return Ok(Some(Way { address, path }));
+                }
                 Err(e) => {
                     info!(
                         "{}: {address} {} not reachable ({e}{})",

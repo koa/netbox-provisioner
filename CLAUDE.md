@@ -1170,6 +1170,13 @@ the identity isn't the NetBox name, so the operator sees what an apply would lan
 device couldn't be reached is an error at `topology/deviceById/access` (`nullable`: a returned
 error would null the whole `deviceById`), which the page shows in its "unreachable" warning
 instead of the banner.
+A typed-in address (`DeviceTarget.address`) NetBox hasn't on the device that logs in is kept
+(`device::manual_address`, `state_dir/manual_addresses.json`): `find_way` adds it to the ways of
+every access without its own address, the one that went lately first; while it is taken the
+primary IP is tried in the background every `PROBE_EVERY` (5 min) at most, and a login there
+forgets it, as does `forgetDeviceAddress`. Which kind of way a connection goes
+(`device::AccessWay`: `primary`, `netbox`, `manual`, `neighbor`, `AccessWay::of`) is the
+facts' `path` label, also of `device_query_total`, and `Connected.way`/`kept`.
 
 A credentials entry may have a `previous_password` besides `password` (A9, a password change
 under way): `device::connect_any` logs in with the current one and, refused (`LoginFailed`),

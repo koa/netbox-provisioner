@@ -132,3 +132,16 @@ anderes Passwort hat (für einen Passwortwechsel siehe `previous_password` in
 [Betrieb](deployment.md)). Das Formular steht in der Meldung „nicht erreichbar“ und, für ein
 erreichbares Gerät, im Kopf über ⋮ „Zugang ändern“. Der Kopf zeigt immer, welcher Zugang gilt, damit niemand
 vergisst, dass er nicht über NetBox zugreift.
+
+Geht die Anmeldung an einer eingetragenen Adresse, die NetBox für das Gerät nicht hat, merkt sich
+der Provisioner sie (`device::manual_address`, `state_dir/manual_addresses.json`): Jeder Zugriff
+ohne eigene Adresse probiert sie dann neben der Primary IP (die Netz-Ansicht, die Metriken, der
+Rollout, die automatische Runde), nicht nur diese Seite. Ein Router mit einer Konfiguration von
+Hand und ohne die Loopback aus NetBox (442 bis 444, 2026-12-20) war vorher nur für die eine
+Abfrage erreichbar, alles andere fiel auf die Primary IP zurück, die nicht antwortete. Der Weg,
+der zuletzt ging, kommt zuerst, so bleibt die Adresse, solange sie antwortet. Solange die
+Verbindungen über sie gehen, versucht der Provisioner höchstens alle 5 Minuten im Hintergrund die
+Primary IP; antwortet sie (das Gerät läuft mit der Konfiguration aus NetBox), vergisst er die
+Adresse. „Verbunden mit“ im Kopf nennt die Art des Wegs (primäre IP, Adresse aus NetBox,
+eingetragene Adresse, Tunnel über den Nachbarn, `Connected.way`) und bei der gemerkten Adresse
+„gemerkt“ mit dem Knopf „vergessen“ (`forgetDeviceAddress`).

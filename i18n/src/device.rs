@@ -12,6 +12,18 @@ pub fn connected(address: &str, neighbor: Option<&str>, identity: &str) -> Strin
         None => format!("„{identity}“ an {address}"),
     }
 }
+/// which kind of way the connection went; `kept`: the address kept for the device
+pub fn access_way(way: &str, kept: bool) -> String {
+    match kept {
+        true => format!("({way}, gemerkt: jeder Zugriff nimmt sie, bis die primäre IP antwortet)"),
+        false => format!("({way})"),
+    }
+}
+pub const WAY_PRIMARY: &str = "primäre IP";
+pub const WAY_NETBOX: &str = "Adresse aus NetBox";
+pub const WAY_MANUAL: &str = "eingetragene Adresse";
+pub const WAY_NEIGHBOR: &str = "Tunnel über den Nachbarn";
+pub const FORGET_ADDRESS: &str = "vergessen";
 pub const INTERNAL_FIREWALL: &str = "Interne Firewall";
 /// why the head names it
 pub const INTERNAL_FIREWALL_COST: &str = "Für die Regeln dieser Netze verfolgt der Router \

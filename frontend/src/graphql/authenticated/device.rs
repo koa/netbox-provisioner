@@ -110,6 +110,28 @@ pub struct Connected {
     pub identity: String,
     pub same_name: bool,
     pub confirmed: bool,
+    pub way: AccessWay,
+    /// the address kept for the device, which every access takes
+    pub kept: bool,
+}
+
+/// Which kind of way reaches a device (`AccessWay`).
+#[derive(cynic::Enum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AccessWay {
+    Primary,
+    Netbox,
+    Manual,
+    Neighbor,
+    #[cynic(fallback)]
+    Other,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "Mutation", variables = "DeviceVariables")]
+pub struct ForgetDeviceAddress {
+    #[arguments(id: $id)]
+    #[expect(dead_code, reason = "selected because a mutation needs a field")]
+    pub forget_device_address: bool,
 }
 
 #[derive(cynic::QueryFragment, Debug)]

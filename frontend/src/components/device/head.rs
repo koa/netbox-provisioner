@@ -21,7 +21,10 @@ use crate::{
     graphql::{
         Response, ask_allow_apply,
         authenticated::{
-            device::{ApplyDeviceCfg, Connected, RefreshDevice, TargetVariables, WwwCertificate},
+            device::{
+                AccessWay, ApplyDeviceCfg, Connected, ForgetDeviceAddress, RefreshDevice,
+                TargetVariables, WwwCertificate,
+            },
             device_head::{DeviceHeadWatch, HeadDevice},
             types::{DeviceVariables, JobState},
         },
@@ -116,6 +119,8 @@ pub enum DeviceHeadMsg {
     Apply,
     Started(Result<(), FrontendError>),
     Reload,
+    /// the address kept for the device goes
+    ForgetAddress,
     ShowTarget(bool),
     Target(SelectedTarget),
     Rename(bool),
@@ -192,6 +197,16 @@ impl Component for DeviceHead {
                 });
                 return false;
             }
+            DeviceHeadMsg::ForgetAddress => {
+                let scope = ctx.link().clone();
+                spawn_local(async move {
+                    let forget = ForgetDeviceAddress::build(DeviceVariables { id: id as i32 });
+                    if let Err(error) = request(scope.clone(), forget).await {
+                        scope.send_message(DeviceHeadMsg::Error(error));
+                    }
+                });
+                return false;
+            }
             DeviceHeadMsg::ShowTarget(show) => self.show_target = show,
             DeviceHeadMsg::Target(target) => choose(id, target),
             DeviceHeadMsg::Rename(open) => self.renaming = open,
@@ -263,7 +278,16 @@ impl Component for DeviceHead {
                 <span>{t::BOARD}{" "}<b>{ board.reported.clone() }</b></span>
             }
             if let Some(connected) = seen.and_then(|seen| seen.connected.as_ref()) {
-                <span>{t::CONNECTED}{" "}<b>{ t::connected(&connected.address, connected.neighbor.as_deref(), &connected.identity) }</b></span>
+                <span>
+                    {t::CONNECTED}{" "}
+                    <b>{ t::connected(&connected.address, connected.neighbor.as_deref(), &connected.identity) }</b>
+                    {" "}{ t::access_way(way_name(connected.way), connected.kept) }
+                    if connected.kept {
+                        {" "}
+                        <Button variant={ButtonVariant::Link} label={t::FORGET_ADDRESS}
+                            onclick={ctx.link().callback(|_| DeviceHeadMsg::ForgetAddress)}/>
+                    }
+                </span>
             }
             <span>{target::ACCESS}{" "}<b>{ target::describe(&target) }</b></span>
             if let Some(seen) = seen.filter(|seen| !seen.internal_firewall.is_empty()) {
@@ -331,6 +355,16 @@ impl DeviceHead {
     fn go(&self, ctx: &Context<Self>, view: DeviceView) {
         let props = ctx.props();
         routes::go(ctx.link(), AppRoute::device_tab(props.site, props.id, view));
+    }
+}
+
+fn way_name(way: AccessWay) -> &'static str {
+    match way {
+        AccessWay::Primary => t::WAY_PRIMARY,
+        AccessWay::Netbox => t::WAY_NETBOX,
+        AccessWay::Manual => t::WAY_MANUAL,
+        AccessWay::Neighbor => t::WAY_NEIGHBOR,
+        AccessWay::Other => "",
     }
 }
 

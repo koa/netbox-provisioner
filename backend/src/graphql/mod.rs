@@ -883,6 +883,14 @@ impl MutationAdmin {
         crate::facts::invalidate(device.id(), &[crate::facts::FactKind::Login]);
         Ok(true)
     }
+    /// Forgets the address kept for device `id` (`device::manual_address`): every access goes
+    /// the ways NetBox gives again.
+    async fn forget_device_address(&self, id: u32) -> Result<bool, ApiError> {
+        let device = self.device(id).await?;
+        crate::device::manual_address::forget(device.id(), device.name());
+        crate::facts::invalidate(device.id(), crate::facts::FactKind::ABOUT_DEVICES);
+        Ok(true)
+    }
     /// Starts applying the generated config to a device (`allow_apply` must be set). Target
     /// and credentials as for `DeviceAccess.access`.
     #[graphql(guard = "Admin.and(WritesAllowed)")]

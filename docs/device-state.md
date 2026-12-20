@@ -299,7 +299,7 @@ an, das Binary registriert sie in der Registry von `/metrics` am Management-Port
 | Metrik | Typ | Labels | wofür |
 |---|---|---|---|
 | `device_query_duration_seconds` | Histogram | `kind`, `outcome`, `path`, `command` | Verteilung der Dauer der echten Abfragen (nicht der Treffer im Cache) |
-| `device_query_total` | Counter | `device`, `kind`, `outcome` | Erfolgsrate pro Gerät (NetBox-ID) |
+| `device_query_total` | Counter | `device`, `kind`, `outcome`, `path` | Erfolgsrate pro Gerät (NetBox-ID) und Weg |
 | `fact_cache_requests_total` | Counter | `kind`, `result`, `command` | Treffer, angehängt, neu gefragt |
 | `fact_cache_entries` | Gauge | `kind` | Grösse des Caches |
 | `fact_queries_running` | Gauge | `kind` | laufende Abfragen, z.B. hängende Verbindungen |
@@ -318,8 +318,13 @@ an, das Binary registriert sie in der Registry von `/metrics` am Management-Port
   und ihr Ende (`info`, „answers again“), nicht jeden einzelnen. So steht im Log, welcher Befehl
   bei einem Gerät mit gleichbleibendem Anteil `error` scheitert (sat-switch, groove-38,
   ap-buero-1og, 2026-12-20).
-- `path`: `routed` oder `neighbor`, damit man sieht, was der Umweg über einen Nachbarn kostet;
-  leer für Abfragen, die an keinem Gerät hängen (`route`, `newest_version`).
+- `path`: die Art des Wegs zum Gerät (`device::AccessWay`): `primary` (Primary IP, beim Gerät des
+  Management-Proxys dessen Adresse), `netbox` (eine andere Adresse, die NetBox am Gerät hat,
+  etwa am Kabel einer Ersteinrichtung), `manual` (eine Adresse, die NetBox nicht hat:
+  eingetragen oder gemerkt, [Zugang](device-page.md#zugang)), `neighbor` (Tunnel über den
+  Nachbarn). Leer für Abfragen, die an keinem Gerät hängen (`route`, `newest_version`). Auch an
+  `device_query_total`: So zeigt sich, ob ein Gerät über den Weg aus NetBox antwortet oder nur
+  über einen Umweg.
 - `result`: `hit`, `joined`, `pinned` (der Stand, den die GraphQL-Operation zuerst bekam), `miss`.
 - `command`: bei `table` der Befehl, der letzte Teil des Pfads (`print`, `monitor`, `ping`,
   sonst `other`), leer bei den anderen Arten. Nach Pfad wären es sehr viele Reihen, so trennt es

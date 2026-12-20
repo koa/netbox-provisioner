@@ -41,6 +41,7 @@ pub mod interface_live;
 pub mod internet;
 pub mod leftovers;
 pub mod link_check;
+pub mod manual_address;
 pub mod metrics;
 pub mod neighbors;
 pub mod ospf_auth;
@@ -105,14 +106,66 @@ pub enum Path {
     Neighbor(Arc<bootstrap::BootstrapPlan>),
 }
 
-impl Path {
-    /// the label of the metrics
-    fn label(&self) -> &'static str {
-        match self {
-            Path::Routed => "routed",
-            Path::Neighbor(_) => "neighbor",
+/// Which kind of way reaches a device, for the metrics (`path`) and the device page: the
+/// variant, not the address.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, async_graphql::Enum)]
+pub enum AccessWay {
+    /// its primary IP (the loopback), or the management proxy's address for its device
+    Primary,
+    /// another address NetBox has on it (on the cable of an initial setup)
+    Netbox,
+    /// an address NetBox doesn't have on it: typed in, or kept from that (`manual_address`)
+    Manual,
+    /// a tunnel through a neighbor on its cable
+    Neighbor,
+}
+
+impl AccessWay {
+    /// How `address` along `path` reaches `device`.
+    pub fn of(device: &DeviceAccess, address: IpAddr, path: &Path) -> AccessWay {
+        Self::classify(device, address, path, || {
+            bootstrap::reachable_address(device)
+        })
+    }
+    /// [`Self::of`], with the address the device is reached at in place of its primary IP
+    /// (the management proxy's, for its device) asked only for an address NetBox hasn't.
+    fn classify(
+        device: &DeviceAccess,
+        address: IpAddr,
+        path: &Path,
+        reachable: impl FnOnce() -> Option<IpAddr>,
+    ) -> AccessWay {
+        if let Path::Neighbor(_) = path {
+            return AccessWay::Neighbor;
+        }
+        if device.primary_ip() == Some(address) {
+            return AccessWay::Primary;
+        }
+        let in_netbox = device
+            .interfaces()
+            .iter()
+            .flat_map(|interface| interface.ips())
+            .any(|ip| ip.addr() == Some(address));
+        if in_netbox {
+            AccessWay::Netbox
+        } else if reachable() == Some(address) {
+            AccessWay::Primary
+        } else {
+            AccessWay::Manual
         }
     }
+    /// the label of the metrics
+    pub fn label(self) -> &'static str {
+        match self {
+            AccessWay::Primary => "primary",
+            AccessWay::Netbox => "netbox",
+            AccessWay::Manual => "manual",
+            AccessWay::Neighbor => "neighbor",
+        }
+    }
+}
+
+impl Path {
     /// what tells it apart in a fact's key
     fn fact_key(&self) -> String {
         match self {
@@ -176,7 +229,7 @@ pub(crate) async fn login(
         Some(device.id()),
         format!("{address} {} {}", path.fact_key(), credentials.fact_key()),
     )
-    .via(path.label());
+    .via(AccessWay::of(device, address, path).label());
     let ask = || {
         let (device, path, credentials) = (device.clone(), path.clone(), credentials.clone());
         async move {
@@ -188,7 +241,11 @@ pub(crate) async fn login(
                     access::generation(device.id()),
                 )
                 .await?;
-                let client = Reader::new(client, Some(device.id()), scope(&path, &credentials));
+                let client = Reader::new(
+                    client,
+                    Some(device.id()),
+                    scope(AccessWay::of(&device, address, &path), &credentials),
+                );
                 // through the facts: the page asking next takes it from there
                 let identity: Box<str> = SystemIdentityCfg::fetch(&checking(&client))
                     .await?
@@ -387,6 +444,10 @@ pub struct Connected {
     /// it is another device's name in NetBox, and an admin confirmed this is the right one
     /// all the same (`identity_confirmed`)
     pub confirmed: bool,
+    /// which kind of way it went
+    pub way: AccessWay,
+    /// the address is the one kept for the device (`manual_address`), which every access takes
+    pub kept: bool,
 }
 
 /// A job connects to `device`: the one it works on, or one powering it.
@@ -491,6 +552,8 @@ impl AccessibleDevice {
             same_name: *self.login.identity == *self.device_config.name(),
             confirmed: identity_confirmed::confirmed(self.device_config.id())
                 .is_some_and(|confirmed| confirmed == self.login.identity),
+            way: AccessWay::of(&self.device_config, self.address, &self.path),
+            kept: manual_address::kept(self.device_config.id()) == Some(self.address),
         }
     }
     /// What reads over the login, shared by everyone reading the device in this request.
@@ -511,7 +574,10 @@ impl AccessibleDevice {
         Ok(Session::of(
             connection,
             self.device_config.id(),
-            scope(&self.path, &self.credentials),
+            scope(
+                AccessWay::of(&self.device_config, self.address, &self.path),
+                &self.credentials,
+            ),
         ))
     }
     /// Which password the login went with: [`Password::Previous`] is a deviation an apply
@@ -655,15 +721,15 @@ pub(crate) async fn connect(
             .await?
             .client,
         device.id(),
-        scope(path, credentials),
+        scope(AccessWay::of(device, address, path), credentials),
     ))
 }
 
 /// Whose facts what is read along `path` with `credentials` is (`access::Scope`).
-fn scope(path: &Path, credentials: &Credentials) -> access::Scope {
+fn scope(way: AccessWay, credentials: &Credentials) -> access::Scope {
     access::Scope {
         credentials: credentials.fact_key().into(),
-        way: path.label(),
+        way: way.label(),
     }
 }
 
@@ -959,6 +1025,75 @@ mod tests {
             1,
             "no connection trouble, no try again"
         );
+    }
+
+    /// The primary IP, another NetBox address of the device and one NetBox doesn't have are
+    /// told apart: the metrics' `path`.
+    #[tokio::test]
+    async fn the_kind_of_way_follows_netbox() {
+        use super::{AccessWay, Path};
+        use crate::topology::{Interface, IpAddressData};
+        let mut builder = TopologyBuilder::default();
+        let device = builder.devices.next_id();
+        let ip = |builder: &mut TopologyBuilder, address: &str| {
+            let id = builder.ip_addresses.next_id();
+            builder.ip_addresses.insert(
+                id,
+                IpAddressData {
+                    ip: address.parse().unwrap(),
+                    interface: None,
+                    prefix: None,
+                },
+            );
+            id
+        };
+        let loopback = ip(&mut builder, "10.0.0.1/32");
+        let cable = ip(&mut builder, "10.9.0.2/30");
+        builder.devices.insert(
+            device,
+            Device {
+                name: "router".into(),
+                primary_ip: Some(loopback),
+                ..Default::default()
+            },
+        );
+        for (name, address) in [("lo", loopback), ("ether2", cable)] {
+            let id = builder.interfaces.next_id();
+            builder.interfaces.insert(
+                id,
+                Interface {
+                    name: name.into(),
+                    device,
+                    ips: Box::new([address]),
+                    ..Interface::default()
+                },
+            );
+        }
+        let holder = Into::<TopologyHolder>::into(builder);
+        let device = holder.devices_by_id(device).await.unwrap();
+        let way = |address: &str| {
+            AccessWay::classify(&device, address.parse().unwrap(), &Path::Routed, || None)
+        };
+        assert_eq!(way("10.0.0.1"), AccessWay::Primary);
+        assert_eq!(way("10.9.0.2"), AccessWay::Netbox);
+        assert_eq!(way("192.168.88.1"), AccessWay::Manual);
+    }
+
+    /// An address kept goes when forgotten; the primary IP is tried again only after a while.
+    #[test]
+    fn a_kept_address_holds_until_forgotten() {
+        use super::manual_address::{forget, kept, probe_due, went};
+        use crate::topology::DeviceId;
+        let device = DeviceId(990_001);
+        let address = "192.168.88.1".parse().unwrap();
+        assert_eq!(kept(device), None);
+        went(device, "router", address);
+        assert_eq!(kept(device), Some(address));
+        assert!(probe_due(device));
+        assert!(!probe_due(device), "not again right away");
+        forget(device, "router");
+        assert_eq!(kept(device), None);
+        assert!(probe_due(device), "forgotten, its probe went too");
     }
 
     /// What the connection did, apart from what the device answered.
