@@ -592,7 +592,7 @@ pub fn build_ethernet_ports(model: &[u8]) -> Box<[InterfaceEthernetByDefaultName
             poe_out(PowerCycle, ports(Ether, &ADVERTISE_1G, 1568, 1)),
         ],
         // wAP ax (ipq5000): two ports without PoE out, ether1 takes PoE in, no switch chip
-        // (`/interface/ethernet/switch` is empty), l2mtu 1600 (ap-aussen, 7.16.2)
+        // (`/interface/ethernet/switch` is empty), l2mtu 1600 (ap-aussen)
         b"wAPG-5HaxD2HaxD" => &[ports(Ether, &ADVERTISE_1G, 1600, 2)],
         b"CCR1009-7G-1C-1S+" => &[
             ports(Ether, &ADVERTISE_1G_FULL, 1580, 7),
