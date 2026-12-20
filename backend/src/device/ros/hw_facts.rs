@@ -54,19 +54,36 @@ impl RadioPackage {
     }
 }
 
+/// Names a NetBox device type may give a board that RouterOS reports otherwise, as (NetBox's
+/// `model`, the board `/system/routerboard` reports): the sales variants of one board (the
+/// outdoor case of an RB5009, `RB5009UPr+S+OUT`) and names the operator prefers. Compared like
+/// [`same_board`] does: case, spaces and a leading `RB` don't count.
+const BOARD_ALIASES: &[(&str, &str)] = &[
+    ("RB5009UPr+S+IN", "RB5009UPr+S+"),
+    ("RB5009UPr+S+OUT", "RB5009UPr+S+"),
+];
+
 /// Whether `a` and `b` name the same board: case, spaces and a leading `RB` don't count, as
 /// RouterOS 6 reports some boards without it (`912UAG-2HPnD`). A revision does
-/// (`SXT G-5HPacD r2` is not `RBSXTG-5HPacD`).
+/// (`SXT G-5HPacD r2` is not `RBSXTG-5HPacD`). A name in [`BOARD_ALIASES`] is the board it maps to.
 pub fn same_board(a: &str, b: &str) -> bool {
-    let plain = |model: &str| {
+    fn plain(model: &str) -> String {
         let model = model
             .chars()
             .filter(|c| !c.is_whitespace())
             .collect::<String>()
             .to_ascii_uppercase();
         model.strip_prefix("RB").map(str::to_owned).unwrap_or(model)
+    }
+    let canonical = |model: &str| {
+        let model = plain(model);
+        BOARD_ALIASES
+            .iter()
+            .find(|(alias, _)| plain(alias) == model)
+            .map(|(_, board)| plain(board))
+            .unwrap_or(model)
     };
-    plain(a) == plain(b)
+    canonical(a) == canonical(b)
 }
 
 /// A port's PoE out counts as high voltage from this on (`poe-out-voltage`): the boards' limits

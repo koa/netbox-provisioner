@@ -209,6 +209,15 @@ fn a_board_is_its_device_type_without_rb_and_spaces() {
     assert!(!same_board("RBwAPG-5HacD2HnD", "Generic"));
 }
 
+/// NetBox' device type of the outdoor RB5009 is `RB5009UPr+S+OUT`, the board reports none of it.
+#[test]
+fn a_sales_variant_in_netbox_is_its_board() {
+    assert!(same_board("RB5009UPr+S+", "RB5009UPr+S+OUT"));
+    assert!(same_board("rb5009upr+s+out", "RB5009UPr+S+"));
+    assert!(same_board("RB5009UPr+S+", "RB5009UPr+S+IN"));
+    assert!(!same_board("RB5009UG+S+", "RB5009UPr+S+OUT"));
+}
+
 #[test]
 fn rb5009_has_a_2_5g_port_poe_out_on_ether2_to_8_and_one_sfp_plus_cage() {
     let ports = build_ethernet_ports(b"RB5009UPr+S+");
