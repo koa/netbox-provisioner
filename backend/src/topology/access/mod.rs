@@ -92,7 +92,7 @@ impl Topology {
     }
 }
 
-#[derive(InputObject)]
+#[derive(InputObject, Clone)]
 pub struct AdhocCredentials {
     username: Option<Box<str>>,
     #[graphql(secret)]
@@ -102,7 +102,7 @@ pub struct AdhocCredentials {
 /// How to reach a device (`DeviceAccess::connect`): at `address`, else its primary IP; with
 /// the credentials named `credentialName` or the ad-hoc ones, else those of its tenant. Empty,
 /// the way NetBox gives.
-#[derive(InputObject, Default)]
+#[derive(InputObject, Default, Clone)]
 pub struct DeviceTarget {
     address: Option<String>,
     credential_name: Option<Box<str>>,

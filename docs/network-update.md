@@ -121,6 +121,16 @@ sich in die Quere (2026-11-07).
   normal. Die Seite zeigt, welches Gerät warum scheiterte (dasselbe `ErrorInfo` wie beim
   einzelnen Update). Nichts wird von selbst wiederholt; „Weiter“ lässt das Gerät, wie es ist,
   und nimmt die übrigen dran, oder der Benutzer beendet den Rollout.
+- **Verbindung gestört:** Ein Update versucht einen Schritt, der auf dem Gerät nichts ändert,
+  noch zweimal mit 10 s Pause, wenn seine Verbindung scheitert (`device::retrying`, Event
+  `ConnectionRetried` mit Grund): das Verbinden am Anfang jedes Jobs, jede neue API-Verbindung
+  ausser beim Warten auf den Neustart (dort scheitert sie, bis das Gerät zurück ist), das Lesen
+  der Version und den Upload eines Pakets (die Datei wird neu von vorn geschrieben). Als gestört
+  gilt ein Timeout, „Host/Network unreachable“, eine abgewiesene und eine abgerissene Verbindung
+  (`Error::connection_trouble`), nicht ein verweigertes Login oder eine Antwort des Geräts.
+  Hinter Funkstrecken scheitert etwa jede 200. Abfrage so (Berg 925, Fäsigrund 1199,
+  2026-12-20); ein Update baut viele Verbindungen auf, und schon eine liess es scheitern
+  (ap-mimi-buero, ap-mimi-schlafzimmer im Rollout vom 2026-12-19).
 - `skipRolloutDevice` lässt ein noch nicht gestartetes Gerät aus; `cancelJob` bricht auch die
   laufenden Updates ab, an ihren sicheren Stellen.
 - **Neustart des Provisioners:** Der Rollout ist danach weg. Ein neuer überspringt, was schon

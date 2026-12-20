@@ -53,6 +53,7 @@ const KEEP: usize = 50;
 #[derive(Debug, Clone, PartialEq, Union)]
 pub enum Event {
     Connecting(device::Connecting),
+    ConnectionRetried(device::ConnectionRetried),
     Connected(device::Connected),
     PoeChain(dependency::PoeChain),
     WaitingForDevice(dependency::WaitingForDevice),

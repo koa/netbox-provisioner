@@ -662,6 +662,15 @@ pub mod event {
     pub fn connecting(device: &str) -> String {
         format!("Verbinde mit {device}")
     }
+    /// a step tried again (`attempt` of `tries`), its connection having failed in passing
+    pub fn connection_retried(step: &str, attempt: i32, tries: i32, cause: &str) -> String {
+        format!("{step}: Verbindung gestört ({cause}), Versuch {attempt} von {tries} in 10 s")
+    }
+    pub const RETRY_CONNECT: &str = "Verbinden";
+    pub const RETRY_SESSION: &str = "Neue Verbindung";
+    pub const RETRY_READ_STATE: &str = "Version lesen";
+    pub const RETRY_UPLOAD: &str = "Hochladen";
+    pub const RETRY_OTHER: &str = "Schritt";
     pub fn connected(
         device: &str,
         address: &str,

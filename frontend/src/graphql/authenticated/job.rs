@@ -47,6 +47,7 @@ pub struct Logged {
 #[derive(cynic::InlineFragments, Debug, Clone, PartialEq)]
 pub enum Event {
     Connecting(Connecting),
+    ConnectionRetried(ConnectionRetried),
     Connected(Connected),
     UpdateTarget(UpdateTarget),
     WatchdogNotSet(WatchdogNotSet),
@@ -115,6 +116,25 @@ pub enum Event {
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
 pub struct Connecting {
     pub device: String,
+}
+
+/// A step tried again, its connection having failed in passing.
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct ConnectionRetried {
+    pub step: RetryStep,
+    pub attempt: i32,
+    pub tries: i32,
+    pub cause: String,
+}
+
+#[derive(cynic::Enum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RetryStep {
+    Connect,
+    Session,
+    ReadState,
+    Upload,
+    #[cynic(fallback)]
+    Other,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]

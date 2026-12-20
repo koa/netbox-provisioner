@@ -15,12 +15,13 @@
 use crate::{
     Error,
     device::{
+        RetryStep,
         access::act,
         dependency::{PowerChain, RebootLease},
         reboot::{
             REBOOT_TIMEOUT, RebootReason, reboot_and_wait, restart_and_wait, wait_until_back,
         },
-        update_fallback,
+        retrying, update_fallback,
     },
     device_state::UpdateState,
     graphql::scalars::ScalarU64,
@@ -718,7 +719,7 @@ pub async fn update_keeping(
     keep: &(impl Fn(&UpdateRun) + Sync),
     log: &Log,
 ) -> Result<(), Error> {
-    let mut state = read_state(&link.api().await?).await?;
+    let mut state = state_of(link, log).await?;
     let from: Box<str> = state.version.to_string().into();
     log.emit(UpdateStart {
         version: from.clone(),
@@ -737,7 +738,7 @@ pub async fn update_keeping(
     if next_step(&state, target, newest_v6, wanted).is_some() {
         log.check()?;
         log.enter(UpdateState::RememberingNeighbors);
-        let device = link.api().await?;
+        let device = api(link, log).await?;
         let ospf = update_fallback::ospf_up(&device).await?;
         log.enter(UpdateState::ArmingFallback);
         // RouterOS 6 has no partitions to copy to with this table
@@ -825,7 +826,7 @@ pub async fn resume(
                     })
                     .await?;
                 drop(rebooting);
-                if update_fallback::running(&link.api().await?)
+                if update_fallback::running(&api(link, log).await?)
                     .await
                     .as_deref()
                     == Some(&*run.partition)
@@ -860,7 +861,7 @@ pub async fn resume(
         UpdateState::NotUpdated => Err(Error::UpdateFailedBefore(
             run.failed.clone().unwrap_or_default(),
         )),
-        _ => read_state(&link.api().await?).await,
+        _ => state_of(link, log).await,
     };
     let state = after_steps(link, stepped, Some(run), keep, &run.ospf, log).await?;
     firmware_and_done(link, power, state, run.from.clone(), log).await
@@ -884,7 +885,7 @@ async fn after_steps(
                 ..run.clone()
             });
             log.enter(UpdateState::StoppingFallback);
-            update_fallback::disarm(&link.api().await?, &run.partition, log).await?;
+            update_fallback::disarm(&api(link, log).await?, &run.partition, log).await?;
             state
         }
         (Ok(state), None) => state,
@@ -900,7 +901,7 @@ async fn after_steps(
         (Err(error), None) => return Err(error),
     };
     log.enter(UpdateState::WaitingForNeighbors);
-    let missing = update_fallback::wait_for_ospf(&link.api().await?, ospf, log).await?;
+    let missing = update_fallback::wait_for_ospf(&api(link, log).await?, ospf, log).await?;
     if !missing.is_empty() {
         return Err(Error::OspfNeighborsMissing(missing.join(", ").into()));
     }
@@ -932,7 +933,7 @@ async fn firmware_and_done(
         log.enter(UpdateState::Firmware);
         log.emit(upgrade_event(false));
         // the firmware loads at the next boot, whenever that is
-        act(&link.api().await?, &RouterboardUpgrade).await?;
+        act(&api(link, log).await?, &RouterboardUpgrade).await?;
         log.enter(UpdateState::WaitingToRebootFirmware);
         let rebooting = log.unless_cancelled(power.rebooting(log)).await?;
         log.enter(UpdateState::RebootingFirmware);
@@ -972,7 +973,7 @@ pub async fn downgrade(
     way_back: &update_fallback::WayBack,
     log: &Log,
 ) -> Result<(), Error> {
-    let state = read_state(&link.api().await?).await?;
+    let state = state_of(link, log).await?;
     let from: Box<str> = state.version.to_string().into();
     log.emit(UpdateStart {
         version: from.clone(),
@@ -983,7 +984,7 @@ pub async fn downgrade(
     log.enter(UpdateState::WaitingForChain);
     let _updating = log.unless_cancelled(power.updating(log)).await?;
     log.enter(UpdateState::RememberingNeighbors);
-    let device = link.api().await?;
+    let device = api(link, log).await?;
     let ospf = update_fallback::ospf_up(&device).await?;
     update_fallback::check_downgrade(&device, way_back, log).await?;
     drop(device);
@@ -1008,7 +1009,7 @@ pub async fn downgrade(
         Ok(state) => state,
         Err(error @ Error::Refused(_)) => {
             // refused before the reboot: the packages must not install at some later boot
-            if let Err(remove) = remove_files(&link.api().await?, &step.files).await {
+            if let Err(remove) = remove_files(&api(link, log).await?, &step.files).await {
                 warn!("uploaded packages not removed: {remove}");
             }
             return Err(error);
@@ -1019,7 +1020,7 @@ pub async fn downgrade(
         version: state.version.to_string().into(),
     });
     log.enter(UpdateState::WaitingForNeighbors);
-    let missing = update_fallback::wait_for_ospf(&link.api().await?, &ospf, log).await?;
+    let missing = update_fallback::wait_for_ospf(&api(link, log).await?, &ospf, log).await?;
     if !missing.is_empty() {
         return Err(Error::OspfNeighborsMissing(missing.join(", ").into()));
     }
@@ -1068,7 +1069,7 @@ async fn steps(
             });
         }
         log.enter(UpdateState::Rebooting);
-        uninstall(&link.api().await?, &step.uninstall).await?;
+        uninstall(&api(link, log).await?, &step.uninstall).await?;
         let expected = step.version.clone();
         state = reboot_and_wait(
             link,
@@ -1081,7 +1082,7 @@ async fn steps(
         .await?;
         // back from the fallback, with the version a package-only step expects too
         if let Some(partition) = armed
-            && update_fallback::running(&link.api().await?)
+            && update_fallback::running(&api(link, log).await?)
                 .await
                 .as_deref()
                 == Some(partition)
@@ -1123,7 +1124,7 @@ async fn put_packages(
     }
     log.check()?;
     log.enter(UpdateState::Uploading);
-    let relaxed = allow_password_login(&link.api().await?, Some(log)).await?;
+    let relaxed = allow_password_login(&api(link, log).await?, Some(log)).await?;
     let uploaded = async {
         for &(file, ref data) in &packages {
             let total = (data.len() as u64).into();
@@ -1134,10 +1135,14 @@ async fn put_packages(
                     total,
                 })
             };
-            link.upload(file, data, &progress).await?;
+            // the file is written anew from its start: a try cut off is no matter
+            retrying(log, RetryStep::Upload, || {
+                link.upload(file, data, &progress)
+            })
+            .await?;
             // the size shows up while the file is still being written out (on 16 MB devices the
             // root directory is in RAM, there it settles within seconds)
-            let device = link.api().await?;
+            let device = api(link, log).await?;
             let expected = data.len().to_string();
             let deadline = Instant::now() + Duration::from_secs(60);
             loop {
@@ -1166,7 +1171,7 @@ async fn put_packages(
         Ok::<_, Error>(())
     }
     .await;
-    restore_password_login(&link.api().await?, relaxed, Some(log)).await?;
+    restore_password_login(&api(link, log).await?, relaxed, Some(log)).await?;
     // what is uploaded installs at the next boot, also when the update stops before it
     let rebooting = match uploaded {
         Ok(()) => {
@@ -1178,12 +1183,27 @@ async fn put_packages(
     match rebooting {
         Ok(rebooting) => Ok(rebooting),
         Err(error) => {
-            if let Err(remove) = remove_files(&link.api().await?, &step.files).await {
+            if let Err(remove) = remove_files(&api(link, log).await?, &step.files).await {
                 warn!("uploaded packages not removed: {remove}");
             }
             Err(error)
         }
     }
+}
+
+/// A new API connection to the device, tried again where it fails in passing: connecting
+/// changes nothing ([`retrying`]). Not where the update waits for a reboot: there it fails
+/// until the device is back.
+async fn api(link: &impl DeviceLink, log: &Log) -> Result<crate::device::access::Session, Error> {
+    retrying(log, RetryStep::Session, || link.api()).await
+}
+
+/// What the device runs, read anew where its connection fails in passing: it only reads.
+async fn state_of(link: &impl DeviceLink, log: &Log) -> Result<DeviceState, Error> {
+    retrying(log, RetryStep::ReadState, || async {
+        read_state(&link.api().await?).await
+    })
+    .await
 }
 
 /// The update failed with `error` while the device can switch back to `partition`: back on it

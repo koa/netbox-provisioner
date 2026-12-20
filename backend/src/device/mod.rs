@@ -819,18 +819,173 @@ pub(crate) async fn connect_for_job(
     log.emit(Connecting {
         device: device.name().into(),
     });
-    let link = log
-        .unless_cancelled(device.connect(target))
-        .await??
-        .ok_or(Error::MissingCredentials)?;
+    // connecting changes nothing: a connection failing in passing is tried again
+    let link = retrying(log, RetryStep::Connect, || async {
+        log.unless_cancelled(device.connect(target.clone())).await?
+    })
+    .await?
+    .ok_or(Error::MissingCredentials)?;
     log.emit(link.connected_device());
     Ok(link)
 }
 
+/// How often [`retrying`] tries a step.
+pub(crate) const TRIES: u32 = 3;
+/// How long [`retrying`] waits before the next try.
+const RETRY_PAUSE: Duration = Duration::from_secs(10);
+
+/// `attempt` again, up to [`TRIES`] in all, while its connection fails in passing
+/// ([`Error::connection_trouble`]: no answer in time, the network not reaching the device for a
+/// moment, the connection going away): a radio link losing packets now and then failed whole
+/// updates (Berg 925, 2026-12-19; about one asking in 200 to the devices behind it). Only for a
+/// step that changes nothing on the device or may be done again as it is. Each try again is a
+/// [`ConnectionRetried`] in the job.
+pub(crate) async fn retrying<T, F, Fut>(
+    log: &Log,
+    step: RetryStep,
+    mut attempt: F,
+) -> Result<T, Error>
+where
+    F: FnMut() -> Fut,
+    Fut: std::future::Future<Output = Result<T, Error>>,
+{
+    let mut tried = 1;
+    loop {
+        match attempt().await {
+            Err(error) if tried < TRIES && error.connection_trouble().is_some() => {
+                tried += 1;
+                log.emit(ConnectionRetried {
+                    step,
+                    attempt: tried,
+                    tries: TRIES,
+                    cause: error.to_string().into(),
+                });
+                log.unless_cancelled(tokio::time::sleep(RETRY_PAUSE))
+                    .await?;
+            }
+            result => return result,
+        }
+    }
+}
+
+/// A step of a job tried again, its connection having failed in passing ([`retrying`]).
+#[derive(Debug, Clone, PartialEq, SimpleObject)]
+pub struct ConnectionRetried {
+    pub step: RetryStep,
+    /// the try about to start, from 2
+    pub attempt: u32,
+    /// how many tries there are in all
+    pub tries: u32,
+    /// why the try before failed
+    pub cause: Box<str>,
+}
+
+/// What [`retrying`] tries again.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, async_graphql::Enum)]
+pub enum RetryStep {
+    /// connecting to the device at the start of the job
+    Connect,
+    /// a new API connection during the job
+    Session,
+    /// reading what the device runs
+    ReadState,
+    /// uploading a package
+    Upload,
+}
+
 #[cfg(test)]
 mod tests {
-    use super::other_device_named;
-    use crate::topology::{Device, TopologyHolder, builder::TopologyBuilder};
+    use super::{RetryStep, TRIES, other_device_named, retrying};
+    use crate::{
+        ConnectionTrouble, Error,
+        job::{Event, Log},
+        topology::{Device, TopologyHolder, builder::TopologyBuilder},
+    };
+    use std::{
+        io,
+        net::{IpAddr, Ipv6Addr},
+        sync::atomic::{AtomicU32, Ordering},
+    };
+
+    fn unreachable() -> Error {
+        Error::Terminal(super::terminal::TerminalError::Ssh(
+            io::Error::from(io::ErrorKind::HostUnreachable).into(),
+        ))
+    }
+
+    /// A connection failing in passing is tried again, the cause in the job, until a try goes
+    /// through; an answer of the device isn't.
+    #[tokio::test(start_paused = true)]
+    async fn a_connection_failing_in_passing_is_tried_again() {
+        let log = Log::new("retry");
+        let tried = AtomicU32::new(0);
+        let result = retrying(&log, RetryStep::Upload, || async {
+            match tried.fetch_add(1, Ordering::SeqCst) {
+                0 => Err(Error::Timeout(IpAddr::V6(Ipv6Addr::LOCALHOST))),
+                1 => Err(unreachable()),
+                _ => Ok("through"),
+            }
+        })
+        .await;
+        assert_eq!(result.ok(), Some("through"));
+        let retried = log
+            .events()
+            .into_iter()
+            .filter_map(|event| match event {
+                Event::ConnectionRetried(retried) => Some((retried.step, retried.attempt)),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(retried, [(RetryStep::Upload, 2), (RetryStep::Upload, 3)]);
+
+        let tried = AtomicU32::new(0);
+        let result: Result<(), Error> = retrying(&log, RetryStep::Connect, || async {
+            tried.fetch_add(1, Ordering::SeqCst);
+            Err(unreachable())
+        })
+        .await;
+        assert!(result.is_err());
+        assert_eq!(tried.load(Ordering::SeqCst), TRIES);
+
+        let tried = AtomicU32::new(0);
+        let result: Result<(), Error> = retrying(&log, RetryStep::Connect, || async {
+            tried.fetch_add(1, Ordering::SeqCst);
+            Err(Error::MissingCredentials)
+        })
+        .await;
+        assert!(result.is_err());
+        assert_eq!(
+            tried.load(Ordering::SeqCst),
+            1,
+            "no connection trouble, no try again"
+        );
+    }
+
+    /// What the connection did, apart from what the device answered.
+    #[test]
+    fn connection_troubles_are_told_apart() {
+        let api = |error| Error::MikrotikApi(error);
+        assert_eq!(
+            Error::Timeout(IpAddr::V6(Ipv6Addr::LOCALHOST)).connection_trouble(),
+            Some(ConnectionTrouble::Timeout)
+        );
+        assert_eq!(
+            unreachable().connection_trouble(),
+            Some(ConnectionTrouble::Unreachable)
+        );
+        assert_eq!(
+            api(mikrotik_api::error::Error::ConnectionClosed).connection_trouble(),
+            Some(ConnectionTrouble::Closed)
+        );
+        assert_eq!(
+            api(mikrotik_api::error::Error::LoginFailed).connection_trouble(),
+            None
+        );
+        assert_eq!(
+            Error::Shared(std::sync::Arc::new(unreachable())).connection_trouble(),
+            Some(ConnectionTrouble::Unreachable)
+        );
+    }
 
     /// a factory identity or one NetBox doesn't know only shows; the name of another NetBox
     /// device is that device (berghof-haus-stall's address answered by another one)

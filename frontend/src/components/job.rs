@@ -9,7 +9,7 @@ use crate::{
         authenticated::{
             job::{
                 CancelJob, CancelJobVariables, DeviceWait, Event, FallbackLeftReason, Job,
-                JobEvents, JobEventsVariables, Logged, RebootReason, ScriptProgress,
+                JobEvents, JobEventsVariables, Logged, RebootReason, RetryStep, ScriptProgress,
             },
             types::{ErrorInfo, JobKind, JobState, LeftoverAction, UpdateState},
         },
@@ -518,6 +518,18 @@ fn describe(event: &Logged) -> Html {
             Some(error) => e::password_not_set(&set.user, &problem(error)),
         },
         Event::Connecting(connecting) => e::connecting(&connecting.device),
+        Event::ConnectionRetried(retried) => e::connection_retried(
+            match retried.step {
+                RetryStep::Connect => e::RETRY_CONNECT,
+                RetryStep::Session => e::RETRY_SESSION,
+                RetryStep::ReadState => e::RETRY_READ_STATE,
+                RetryStep::Upload => e::RETRY_UPLOAD,
+                RetryStep::Other => e::RETRY_OTHER,
+            },
+            retried.attempt,
+            retried.tries,
+            &retried.cause,
+        ),
         Event::Connected(connected) => e::connected(
             &connected.device,
             &connected.address,
