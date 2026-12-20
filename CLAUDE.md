@@ -1562,7 +1562,10 @@ controller's SSID (lab-wap, 7.24.6: only in its comment), so that is no sign. Fl
 with a configuration that is an id without entry is no binding (lab-wap, wAP ac with
 `wifi-qcom-ac` freshly installed: `configuration=*2`, inactive, „SSID not set“): such a
 radio offers itself to no controller, whose `/interface/wifi/radio` stays empty though the
-CAP is `Ok`; it gets NetBox's configuration like any other (E34).
+CAP is `Ok`; it gets NetBox's configuration like any other (E34). So does one flagged bound
+without any configuration (ap-wohnzimmer, hAP ax², 7.24.8: `MBX`, the controller's radios
+empty), and a CAP's radio NetBox has gets `disabled=no`: a disabled one offers itself to no
+controller either.
 A legacy radio (`wireless`) CAPsMAN manages refuses any change too (ap-klr-solar, 7.23.7:
 `interface managed by CAPsMAN`), and the API has no flag for it: one the enabled CAP lists
 (`WirelessDeviceDataCurrent::managed_radios`) keeps its name, which L2 uses for it

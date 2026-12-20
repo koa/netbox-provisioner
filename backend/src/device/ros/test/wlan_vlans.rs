@@ -197,12 +197,17 @@ fn wifi(
     package: RadioPackage,
 ) -> Result<WifiDeviceDataTarget, SetupError> {
     let setup = L2Setup::new(device, KeepNameGenerator)?;
+    // disabled, as a CAP may have them (ap-wohnzimmer)
+    let mut radios = build_wifi_ports(b"C52iG-5HaxD2HaxD").into_vec();
+    for radio in &mut radios {
+        radio.data.disabled = true;
+    }
     let current = WifiDeviceDataCurrent {
         provisioning: Box::new([]),
         datapath: Box::new([]),
         cap: Default::default(),
         capsman: Default::default(),
-        wifi: build_wifi_ports(b"C52iG-5HaxD2HaxD"),
+        wifi: radios.into(),
         configuration: Box::new([]),
         certificate: Box::new([]),
     };
@@ -287,6 +292,10 @@ async fn ax_cap_tags_the_vlans_of_the_controller() {
     let radio = &target.wifi[&Some(AsciiString::from("wifi1"))];
     assert_eq!(radio.name, AsciiString::from("wifi1"));
     assert_eq!(radio.configuration, Some("capsman".into()));
+    assert!(
+        !radio.disabled,
+        "a disabled radio offers itself to no controller"
+    );
     assert_eq!(radio.datapath, None);
     assert_eq!(radio.datapath_vlan_id, None);
 }
@@ -773,7 +782,8 @@ async fn controller_without_radios_leaves_the_bridge_to_the_caps() {
 
 /// A radio CAPsMAN bound names its configuration (lab-wap, 7.24.6: `capsman`, no SSID
 /// reported); one flagged bound whose configuration is an id without entry (lab-wap before,
-/// `*2`) isn't bound: it gets NetBox's configuration. A dynamic one is always.
+/// `*2`) or without any (ap-wohnzimmer, 7.24.8) isn't bound: it gets NetBox's configuration. A
+/// dynamic one is always.
 #[test]
 fn a_radio_flagged_bound_with_a_dangling_configuration_is_not_bound() {
     let mut wifi = build_wifi_ports(b"C52iG-5HaxD2HaxD").into_vec();
@@ -806,4 +816,8 @@ fn a_radio_flagged_bound_with_a_dangling_configuration_is_not_bound() {
     assert_eq!(bound.as_ref(), [AsciiString::from("wifi1")]);
     let bound = crate::device::ros::cfg::bound(&[radio("wifi2", true, false)], &current);
     assert_eq!(bound.as_ref(), [AsciiString::from("wifi2")]);
+    let mut without = current.clone();
+    without.wifi = build_wifi_ports(b"C52iG-5HaxD2HaxD");
+    let bound = crate::device::ros::cfg::bound(&[radio("wifi1", false, true)], &without);
+    assert!(bound.is_empty(), "no configuration, no binding");
 }

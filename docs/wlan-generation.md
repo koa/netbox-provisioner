@@ -57,8 +57,18 @@ CAP bridged den Verkehr lokal.
   WLANs, das eine hat (`L2Setup::bridge_of_wlan`, auf einem AP die Standard-Bridge `bridge-caps`).
   RouterOS legt die Radios damit selbst als dynamische Bridge-Ports an, `setup_l2` lässt ihren
   statischen Bridge-Port deshalb weg. Die Radios werden wie Ethernet-Ports nach L2 benannt (`w01`,
-  `w02`). Alle übrigen Felder eines Radios bleiben, wie das Gerät sie hat, ebenso alle Radios eines
-  Geräts, das kein CAP ist.
+  `w02`). Jedes Radio des CAPs, das NetBox hat, wird eingeschaltet (`disabled=no`): Ein
+  ausgeschaltetes bietet sich keinem Controller an. Alle übrigen Felder eines Radios bleiben, wie
+  das Gerät sie hat, ebenso alle Radios eines Geräts, das kein CAP ist.
+
+  Ein Radio, das CAPsMAN gebunden hat, lehnt jede Änderung ab und bleibt, wie es ist
+  (`cfg::bound`). Gebunden ist ein dynamisches Radio oder eines mit Flag „bound“, das seine
+  Konfiguration mit Namen meldet (`capsman`). Meldet es dabei nur eine ID ohne Eintrag (`*2`,
+  lab-wap nach der Installation von `wifi-qcom-ac`, E34) oder gar keine Konfiguration
+  (ap-wohnzimmer, hAP ax², 7.24.8: `MBX`, also auch ausgeschaltet), ist es nicht gebunden. Es
+  bietet sich keinem Controller an: Der Controller zeigt die CAPs als `Ok`, aber unter
+  `/interface/wifi/radio` nichts. Ein solches Radio bekommt die Konfiguration aus NetBox wie jedes
+  andere.
 - **WLAN mit VLAN** (`WlanVlans`): Haben die WLANs der Gruppe höchstens eine VLAN, setzt der CAP
   sie (`WlanVlans::One`, der Controller kennt die Boards seiner CAPs nicht). Wie, hängt vom
   Radio-Paket ab (`RadioPackage::tags_vlans` in `hw_facts.rs`):

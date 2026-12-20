@@ -189,6 +189,9 @@ impl WifiDeviceDataTarget {
                 // under the name L2 gives it; the configuration has it all, which the radio
                 // reports as its own
                 radio.name = default_name;
+                // a disabled radio offers itself to no controller (ap-wohnzimmer, 7.24.8),
+                // as `wireless` installs its radios disabled
+                radio.disabled = false;
                 radio.configuration = Some(configuration_name);
                 radio.configuration_manager = Some(WifiManagement::Capsman);
                 radio.datapath = None;

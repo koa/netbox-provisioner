@@ -1231,25 +1231,28 @@ pub(super) fn following_renames(
 /// by name (`capsman`, also where no such entry is). One flagged bound whose configuration is
 /// an id without entry (lab-wap, wAP ac with `wifi-qcom-ac` freshly installed: `*2`, inactive,
 /// „SSID not set“) offers itself to no controller, which then sees no radio of the CAP: it
-/// gets NetBox's configuration like any other.
+/// gets NetBox's configuration like any other. So does one flagged bound without any
+/// configuration (ap-wohnzimmer, hAP ax², 7.24.8: `MBX`, disabled, the controller's radios
+/// empty though both CAPs were `Ok`).
 pub(super) fn bound(
     radios: &[InterfaceWifiState],
     current: &WifiDeviceDataCurrent,
 ) -> Box<[AsciiString]> {
-    // a reference RouterOS can't resolve shows as the entry's id
-    let dangling = |radio: &InterfaceWifiState| {
+    // a binding names its configuration; a reference RouterOS can't resolve shows as the
+    // entry's id
+    let named = |radio: &InterfaceWifiState| {
         current.wifi.iter().any(|port| {
             port.default_name == radio.default_name
                 && port
                     .data
                     .configuration
                     .as_ref()
-                    .is_some_and(|configuration| configuration.0.starts_with(b"*"))
+                    .is_some_and(|configuration| !configuration.0.starts_with(b"*"))
         })
     };
     radios
         .iter()
-        .filter(|radio| radio.dynamic == Some(true) || radio.bound && !dangling(radio))
+        .filter(|radio| radio.dynamic == Some(true) || radio.bound && named(radio))
         .filter_map(|radio| radio.default_name.clone())
         .collect()
 }
