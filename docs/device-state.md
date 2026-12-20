@@ -306,10 +306,18 @@ an, das Binary registriert sie in der Registry von `/metrics` am Management-Port
 | `config_compute_seconds` | Histogram | `part` (`generate`, `sort`) | Rechenzeit der Konfiguration eines Geräts ohne das Lesen: das Ziel aus NetBox, die sortierten Mutationen (`device::ros::cfg::register`) |
 
 - `kind`: die Art in snake_case (`table`, `login`, `route`, `newest_version`).
-- `outcome`: `ok`, `refused` (Login verweigert), `timeout`, `wrong_device`, `error` (alles
-  andere). Jede dieser Zeitreihen entsteht mit 0, sobald eine Art über einen Weg zum ersten Mal
-  gefragt wird: Prometheus' `increase` zählt den ersten Wert einer neuen Zeitreihe nicht, und der
-  erste Fehlschlag fehlte sonst.
+- `outcome`: `ok`, `refused` (Login verweigert), `wrong_device`, die Fehler der Verbindung
+  (`Error::connection_trouble`) `timeout` (keine Antwort in der Zeit), `unreachable` (das Netz
+  meldet das Gerät unerreichbar, „Host is unreachable“, abgewiesene Verbindung) und `closed`
+  (Verbindung mitten drin weg), und `error` für den Rest: meist eine Antwort des Geräts, etwa
+  ein Befehl, den es nicht kennt. Jede dieser Zeitreihen entsteht mit 0, sobald eine Art über
+  einen Weg zum ersten Mal gefragt wird: Prometheus' `increase` zählt den ersten Wert einer neuen
+  Zeitreihe nicht, und der erste Fehlschlag fehlte sonst.
+- Der Server-Log nennt den Anfang jeder Serie von Fehlschlägen einer Abfrage (`warn`, mit
+  Ausgang und Fehler: `table of 320 (<Zugang> /interface/ethernet/print …) failed (error): …`)
+  und ihr Ende (`info`, „answers again“), nicht jeden einzelnen. So steht im Log, welcher Befehl
+  bei einem Gerät mit gleichbleibendem Anteil `error` scheitert (sat-switch, groove-38,
+  ap-buero-1og, 2026-12-20).
 - `path`: `routed` oder `neighbor`, damit man sieht, was der Umweg über einen Nachbarn kostet;
   leer für Abfragen, die an keinem Gerät hängen (`route`, `newest_version`).
 - `result`: `hit`, `joined`, `pinned` (der Stand, den die GraphQL-Operation zuerst bekam), `miss`.

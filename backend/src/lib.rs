@@ -439,6 +439,75 @@ impl Error {
             error => error,
         }
     }
+    /// What went wrong with the connection, where the error is the connection failing: it may
+    /// pass, the next try may go through (a radio link losing packets, a route away for a
+    /// moment). None for an answer of the device, a refused login, the wrong device.
+    pub fn connection_trouble(&self) -> Option<ConnectionTrouble> {
+        use ConnectionTrouble::{Closed, Timeout, Unreachable};
+        use device::terminal::TerminalError as Terminal;
+        use mikrotik_api::error::Error as Api;
+        match self.root() {
+            Error::Timeout(_) | Error::NeighborNoAnswer(..) => Some(Timeout),
+            Error::MikrotikApi(Api::LoginTimeout(_) | Api::ReplyTimeout(_)) => Some(Timeout),
+            Error::MikrotikApi(Api::ConnectionClosed | Api::ClosedAtLogin) => Some(Closed),
+            Error::MikrotikApi(Api::Io(io)) => io_trouble(io),
+            Error::Terminal(Terminal::Ssh(ssh)) => match ssh {
+                russh::Error::IO(io) => io_trouble(io),
+                russh::Error::ConnectionTimeout
+                | russh::Error::KeepaliveTimeout
+                | russh::Error::InactivityTimeout => Some(Timeout),
+                russh::Error::Disconnect | russh::Error::HUP | russh::Error::SendError => {
+                    Some(Closed)
+                }
+                _ => None,
+            },
+            Error::Terminal(
+                Terminal::LoginTimeout(_)
+                | Terminal::UploadNoAnswer { .. }
+                | Terminal::UploadStalled { .. },
+            ) => Some(Timeout),
+            Error::Terminal(Terminal::Closed(_)) => Some(Closed),
+            Error::Proxy(_, socks) => match socks {
+                // RouterOS answers it for a target it doesn't reach
+                tokio_socks::Error::GeneralSocksServerFailure
+                | tokio_socks::Error::NetworkUnreachable
+                | tokio_socks::Error::HostUnreachable
+                | tokio_socks::Error::ConnectionRefused => Some(Unreachable),
+                tokio_socks::Error::TtlExpired => Some(Timeout),
+                tokio_socks::Error::Io(io) => io_trouble(io),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+}
+
+/// How a connection to a device failed ([`Error::connection_trouble`]).
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+pub enum ConnectionTrouble {
+    /// no answer in time
+    Timeout,
+    /// the network said it doesn't reach the device (host or network unreachable, refused)
+    Unreachable,
+    /// the connection went away in the middle
+    Closed,
+}
+
+fn io_trouble(io: &std::io::Error) -> Option<ConnectionTrouble> {
+    use std::io::ErrorKind;
+    match io.kind() {
+        ErrorKind::TimedOut => Some(ConnectionTrouble::Timeout),
+        ErrorKind::HostUnreachable
+        | ErrorKind::NetworkUnreachable
+        | ErrorKind::ConnectionRefused
+        | ErrorKind::AddrNotAvailable => Some(ConnectionTrouble::Unreachable),
+        ErrorKind::ConnectionReset
+        | ErrorKind::ConnectionAborted
+        | ErrorKind::BrokenPipe
+        | ErrorKind::UnexpectedEof
+        | ErrorKind::NotConnected => Some(ConnectionTrouble::Closed),
+        _ => None,
+    }
 }
 
 impl From<ResourceMutationError> for Error {

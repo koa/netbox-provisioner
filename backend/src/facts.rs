@@ -19,7 +19,7 @@ use prometheus::{
 };
 use std::{
     any::Any,
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fmt::{self, Display},
     sync::{
         Arc, LazyLock, Mutex,
@@ -712,6 +712,7 @@ async fn run<T, F>(
     let took = started.elapsed();
     METRICS.running.with_label_values(&[label]).dec();
     let outcome = outcome(&result);
+    note_streak(&key, outcome, &result);
     let device = key.device.map(|d| d.0.to_string()).unwrap_or_default();
     // every outcome's series is there from the first asking on, at 0: Prometheus' `increase`
     // doesn't count the first sample of a new series, so the first failure would be lost
@@ -862,24 +863,57 @@ pub fn forget(key: &FactKey) {
 }
 
 /// What [`outcome`] gives.
-const OUTCOMES: [&str; 5] = ["ok", "refused", "timeout", "wrong_device", "error"];
+const OUTCOMES: [&str; 7] = [
+    "ok",
+    "refused",
+    "timeout",
+    "unreachable",
+    "closed",
+    "wrong_device",
+    "error",
+];
 
-/// The few kinds of outcome the metrics tell apart.
+/// The few kinds of outcome the metrics tell apart: a connection failing
+/// ([`Error::connection_trouble`]: `timeout`, `unreachable`, `closed`) apart from an answer the
+/// device gave (`error`: a command it doesn't know, a table it hasn't).
 fn outcome<T>(result: &Result<T, Error>) -> &'static str {
-    use crate::device::terminal::TerminalError;
+    use crate::{ConnectionTrouble, device::terminal::TerminalError};
     use mikrotik_api::error::Error as ApiError;
     let Err(error) = result else {
         return "ok";
     };
+    match error.connection_trouble() {
+        Some(ConnectionTrouble::Timeout) => return "timeout",
+        Some(ConnectionTrouble::Unreachable) => return "unreachable",
+        Some(ConnectionTrouble::Closed) => return "closed",
+        None => {}
+    }
     match error.root() {
-        Error::Timeout(_)
-        | Error::NeighborNoAnswer(..)
-        | Error::MikrotikApi(ApiError::LoginTimeout(_) | ApiError::ReplyTimeout(_)) => "timeout",
         Error::MikrotikApi(ApiError::LoginFailed)
         | Error::Terminal(TerminalError::LoginRefused(_))
         | Error::MissingCredentials => "refused",
         Error::WrongDevice { .. } => "wrong_device",
         _ => "error",
+    }
+}
+
+/// The askings failing now, by fact: a run of failures is logged at its start, with why, and
+/// at its end, so the log names what fails without a line for every asking.
+static FAILING: LazyLock<Mutex<HashSet<FactKey>>> = LazyLock::new(Default::default);
+
+fn note_streak<T>(key: &FactKey, outcome: &str, result: &Result<T, Error>) {
+    let mut failing = FAILING.lock_anyway();
+    match result {
+        Ok(_) => {
+            if failing.remove(key) {
+                log::info!("{key} answers again");
+            }
+        }
+        Err(error) => {
+            if failing.insert(key.clone()) {
+                warn!("{key} failed ({outcome}): {error}");
+            }
+        }
     }
 }
 
