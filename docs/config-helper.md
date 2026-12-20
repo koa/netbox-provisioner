@@ -777,6 +777,10 @@ für `transfer` `172.17.0.0/24` (Richtfunk) und `172.17.1.0/24` (direkt), für `
   gezeigten (`fingerprint`). Vor jedem Schritt prüft er den Wert, auf dem der Schritt aufbaut:
   `lo` fehlt noch, die Adresse ist noch frei, die Primary IP ist noch die alte. Das erkennt genau
   die Änderungen, die der Plan überschreiben würde, und nicht jede andere an denselben Objekten.
+  PoE-Modus und MTU eines Interfaces dürfen auch schon so sein, wie der Plan sie setzt
+  (`write::as_planned`): NetBox legt die Ports eines neuen Geräts nach den Vorlagen seines Device
+  Types an, und eine Vorlage mit `poe_mode=pd` liess „Neues Gerät“ an einem `pse`-Port scheitern
+  (lab-ap1, 2026-12-20: „NetBox changed since the plan“ nach dem Anlegen des Geräts).
 - **Eigene Ids getrennt von NetBox'.** Ein Schritt verweist auf ein Objekt als
   `ObjectId::Netbox(id)` oder als `ObjectId::Planned(n)`: das Objekt, das Schritt `n` anlegt und
   das in NetBox noch keine Id hat. `n` zählt über die Pläne, auf deren Vorschau ein Plan

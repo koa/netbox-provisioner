@@ -831,7 +831,14 @@ impl Recreated {
     }
 }
 
-/// Writes `update` once the interface is still as the plan found it.
+/// Whether a field is as the plan found it (`before`), or as it sets it already (`target`):
+/// NetBox gives a new device's port the PoE mode or MTU of its device type's template (lab-ap1,
+/// 2026-12-20: `pd` on `ether1`, which the plan of „Neues Gerät“ at a `pse` port set too).
+fn as_planned<T: PartialEq>(current: T, before: T, target: Option<T>) -> bool {
+    current == before || target.is_some_and(|target| target == current)
+}
+
+/// Writes `update` once the interface is still as the plan found it, or as it makes it.
 async fn update_interface(
     rest: &NetboxRest,
     update: &UpdateInterface,
@@ -850,9 +857,15 @@ async fn update_interface(
         Some("pd") => Some(PoeMode::Pd),
         _ => None,
     };
+    // what the plan sets the PoE mode to, `Some(None)`: off; none: it leaves it
+    let poe_set = match (update.poe, update.poe_removed) {
+        (_, true) => Some(None),
+        (Some(poe), false) => Some(Some(poe)),
+        (None, false) => None,
+    };
     if label != update.label_before.as_deref()
-        || mtu != update.mtu_before
-        || ((update.poe.is_some() || update.poe_removed) && poe != update.poe_before)
+        || !as_planned(mtu, update.mtu_before, update.mtu.map(Some))
+        || (poe_set.is_some() && !as_planned(poe, update.poe_before, poe_set))
         || update.tags_added.iter().any(has)
         || !update.tags_removed.iter().all(has)
     {
@@ -1422,6 +1435,23 @@ fn logged_create(log: &Log, path: &str, object: &Value) -> Result<u32, Error> {
 #[cfg(test)]
 mod test {
     use super::*;
+
+    /// A field may be as the plan found it or as it sets it, nothing else.
+    #[test]
+    fn a_field_is_as_planned_before_or_as_set_already() {
+        let (none, pd, pse) = (None, Some(PoeMode::Pd), Some(PoeMode::Pse));
+        assert!(as_planned(none, none, Some(pd)), "as found");
+        assert!(
+            as_planned(pd, none, Some(pd)),
+            "the template gave it already"
+        );
+        assert!(!as_planned(pse, none, Some(pd)), "someone else changed it");
+        assert!(as_planned(Some(1500u16), Some(1500), None));
+        assert!(
+            !as_planned(Some(1600u16), Some(1500), None),
+            "not set by the plan"
+        );
+    }
 
     /// A new device's port fed over PoE and a new link deleted again in the same job: undo
     /// deletes the device, the port's change goes with it, and the link is gone already; the
