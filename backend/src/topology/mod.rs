@@ -556,6 +556,10 @@ pub struct Device {
     /// Custom field `auto_rollout`: `Some(false)` leaves it to the operator in a site that
     /// rolls out automatically.
     pub auto_rollout: Option<bool>,
+    /// NetBox tag `provisioner`: the provisioner runs on it (a server), so the devices its
+    /// cables go to and those between them and the network cut the provisioner off when they
+    /// reboot (`device::dependency::Paths`)
+    pub provisioner_host: bool,
 }
 
 /// What a device's ping watchdog watches (custom field `watchdog_target`, `docs/watchdog.md`).

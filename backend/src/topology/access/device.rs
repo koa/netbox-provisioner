@@ -218,6 +218,10 @@ impl DeviceAccess {
     pub fn has_routeros(&self) -> bool {
         self.data().map(|d| d.has_routeros).unwrap_or(false)
     }
+    /// NetBox tag `provisioner`: the provisioner runs on it (`device::dependency::Paths`).
+    pub fn is_provisioner_host(&self) -> bool {
+        self.data().is_some_and(|d| d.provisioner_host)
+    }
     /// Why the device couldn't be reached the last time someone tried (`connect`), without
     /// trying; none when it was, or nobody tried lately.
     pub fn unreached(&self) -> Option<Arc<Error>> {

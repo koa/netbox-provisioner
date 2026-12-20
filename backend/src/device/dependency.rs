@@ -80,10 +80,14 @@ static LEASES: LazyLock<(Mutex<Leases>, Notify)> = LazyLock::new(Default::defaul
 /// (`ManagementTree`: the management proxy's device and those announcing the default route)
 /// over NetBox's cables and wireless links, without those OSPF says are down now. A way over
 /// a device without OSPF (a switch carrying a link) counts, the LSDB says nothing about it.
+/// Before them lies the provisioner's own way (`own_way`): the devices the hosts tagged
+/// `provisioner` are cabled to and every device they reach the roots only through. One of them
+/// away, the provisioner reaches nothing.
 #[derive(Debug, Default, Clone)]
 pub struct Paths {
     roots: BTreeSet<Box<str>>,
     links: HashMap<Box<str>, BTreeSet<Box<str>>>,
+    own_way: BTreeSet<Box<str>>,
 }
 
 impl Paths {
@@ -107,6 +111,7 @@ impl Paths {
                 .map(|device| device.name().into())
                 .collect(),
             links: HashMap::new(),
+            own_way: BTreeSet::new(),
         };
         let answered = lsdb.is_some();
         for edge in edges(&devices, &lsdb.unwrap_or_default()) {
@@ -123,13 +128,153 @@ impl Paths {
                 paths.link(a.name(), b.name());
             }
         }
+        let attached = devices
+            .iter()
+            .filter(|device| device.is_provisioner_host())
+            .flat_map(|host| {
+                host.interfaces()
+                    .iter()
+                    .flat_map(|interface| interface.connected_interfaces().into_vec())
+                    .filter_map(|far| far.device())
+                    .chain(host.has_routeros().then(|| host.clone()))
+                    .map(|device| Box::<str>::from(device.name()))
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        paths.provisioner_at(attached);
         paths
+    }
+    /// The provisioner's hosts are cabled to `attached`: they and every device they reach the
+    /// roots only through are its own way. When they reach no root at all, only they are.
+    pub fn provisioner_at(&mut self, attached: BTreeSet<Box<str>>) {
+        let reach_a_root = |without: Option<&str>| {
+            let mut seen = attached
+                .iter()
+                .map(|device| &**device)
+                .filter(|device| Some(*device) != without)
+                .collect::<HashSet<_>>();
+            let mut todo = seen.iter().copied().collect::<VecDeque<_>>();
+            while let Some(near) = todo.pop_front() {
+                if self.roots.contains(near) {
+                    return true;
+                }
+                for far in self.links.get(near).into_iter().flatten() {
+                    if Some(&**far) != without && seen.insert(far) {
+                        todo.push_back(far);
+                    }
+                }
+            }
+            false
+        };
+        let between = if attached.is_empty() || !reach_a_root(None) {
+            BTreeSet::new()
+        } else {
+            self.links
+                .keys()
+                .filter(|device| !attached.contains(*device) && !reach_a_root(Some(device)))
+                .cloned()
+                .collect()
+        };
+        self.own_way = attached.into_iter().chain(between).collect();
+    }
+    /// Whether `device` is on the provisioner's own way: its reboot cuts the provisioner off
+    /// from every device.
+    pub fn on_own_way(&self, device: &str) -> bool {
+        self.own_way.contains(device)
+    }
+    /// The devices sharing a ring with `device`: a part of the ways (a block of at least three
+    /// devices) where every two are joined twice, without a device in common. Either way around
+    /// the ring holds while one of them is away, not while two are.
+    pub fn ring_mates(&self, device: &str) -> BTreeSet<Box<str>> {
+        self.rings()
+            .into_iter()
+            .filter(|ring| ring.contains(device))
+            .flatten()
+            .filter(|mate| &**mate != device)
+            .collect()
+    }
+    /// The rings of the ways: their blocks (Tarjan's biconnected components) of at least three
+    /// devices.
+    fn rings(&self) -> Vec<BTreeSet<Box<str>>> {
+        #[derive(Default)]
+        struct Search<'a> {
+            index: HashMap<&'a str, usize>,
+            low: HashMap<&'a str, usize>,
+            edges: Vec<(&'a str, &'a str)>,
+            blocks: Vec<BTreeSet<Box<str>>>,
+        }
+        fn visit<'a>(
+            paths: &'a Paths,
+            search: &mut Search<'a>,
+            at: &'a str,
+            from: Option<&'a str>,
+        ) {
+            let index = search.index.len();
+            search.index.insert(at, index);
+            search.low.insert(at, index);
+            let mut nexts = paths
+                .links
+                .get(at)
+                .into_iter()
+                .flatten()
+                .map(|next| &**next)
+                .collect::<Vec<_>>();
+            nexts.sort_unstable();
+            for next in nexts {
+                if Some(next) == from {
+                    continue;
+                }
+                match search.index.get(next).copied() {
+                    None => {
+                        search.edges.push((at, next));
+                        visit(paths, search, next, Some(at));
+                        let low = search.low[next].min(search.low[at]);
+                        search.low.insert(at, low);
+                        if search.low[next] >= search.index[at] {
+                            let mut block = BTreeSet::new();
+                            while let Some((a, b)) = search.edges.pop() {
+                                block.insert(Box::from(a));
+                                block.insert(Box::from(b));
+                                if (a, b) == (at, next) {
+                                    break;
+                                }
+                            }
+                            search.blocks.push(block);
+                        }
+                    }
+                    Some(index) if index < search.index[at] => {
+                        search.edges.push((at, next));
+                        let low = search.low[at].min(index);
+                        search.low.insert(at, low);
+                    }
+                    Some(_) => {}
+                }
+            }
+        }
+        let mut search = Search::default();
+        let mut devices = self
+            .links
+            .keys()
+            .map(|device| &**device)
+            .collect::<Vec<_>>();
+        devices.sort_unstable();
+        for device in devices {
+            if !search.index.contains_key(device) {
+                visit(self, &mut search, device, None);
+            }
+        }
+        search
+            .blocks
+            .into_iter()
+            .filter(|block| block.len() >= 3)
+            .collect()
     }
     /// Ways from `roots` only, the links added with [`Self::link`] (a test's network).
     pub fn rooted(roots: &[&str]) -> Paths {
         Paths {
             roots: roots.iter().map(|&root| root.into()).collect(),
             links: HashMap::new(),
+            own_way: BTreeSet::new(),
         }
     }
     /// A link between `a` and `b`, both ways.
@@ -147,8 +292,12 @@ impl Paths {
         }
         paths
     }
-    /// Whether a root reaches `device` without passing `away`.
+    /// Whether a root reaches `device` without passing `away`. With a device of its own way
+    /// away the provisioner reaches none.
     fn reaches(&self, device: &str, away: &BTreeSet<&str>) -> bool {
+        if away.iter().any(|away| self.own_way.contains(*away)) {
+            return false;
+        }
         let mut seen = self
             .roots
             .iter()

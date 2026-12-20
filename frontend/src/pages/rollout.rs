@@ -393,7 +393,8 @@ impl Rollout {
     fn plan_view(&self, ctx: &Context<Self>, plan: &RolloutPlan) -> Html {
         let updated = plan.devices.iter().filter(|d| d.skip.is_none()).count();
         let pilot = |device: &PlannedDevice| {
-            if device.skip.is_some() {
+            // the provisioner's own way is never a pilot
+            if device.skip.is_some() || device.provisioner_way {
                 return Html::default();
             }
             let id = device.id;
@@ -579,7 +580,13 @@ fn row(
     last: Html,
 ) -> Html {
     let position = match &device.skip {
-        None => t::position(index + 1, device.pilot, device.depth),
+        None => t::position(
+            index + 1,
+            device.pilot,
+            device.depth,
+            device.provisioner_way,
+            device.ring.len(),
+        ),
         Some(skip) => rollout_plan::skip(skip).into(),
     };
     let version = match (&device.version, &device.skip) {

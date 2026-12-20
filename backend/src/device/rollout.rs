@@ -74,10 +74,19 @@ pub struct PlannedDevice {
     pub error: Option<ErrorInfo>,
     /// first of its architecture: the rollout stops after the pilots
     pub pilot: bool,
+    /// on the provisioner's own way (`dependency::Paths::on_own_way`): its reboot cuts the
+    /// provisioner off from every device, so it comes last and alone, never as a pilot
+    pub provisioner_way: bool,
+    /// the devices of the plan sharing a ring of the ways with it (ids): one of a ring at a time
+    pub ring: Box<[u32]>,
+    /// its place in the order without pilots, where it goes when it is no pilot
+    #[graphql(skip)]
+    pub rank: usize,
     /// hops from the nearest management root; `null` off NetBox's ways
     pub depth: Option<u32>,
     /// the devices of the plan it doesn't update at the same time as (ids): those behind it on
-    /// the ways, those it powers and those powering it
+    /// the ways, those it powers and those powering it, those sharing a ring with it, every
+    /// other one for a device on the provisioner's own way
     pub related: Box<[u32]>,
     /// the devices of the plan whose reboot takes it offline (ids): those it is behind on the
     /// ways and those powering it
@@ -156,6 +165,8 @@ pub async fn plan(sites: &[SiteAccess], channel: Channel) -> Result<RolloutPlan,
         .map(|(index, device)| {
             let result = read.remove(&index).unwrap_or(Err(Error::Cancelled));
             let mut planned = planned_device(device, result, depths.get(device.name()).copied());
+            planned.provisioner_way = paths.on_own_way(device.name());
+            planned.ring = of_plan(paths.ring_mates(device.name()), &ids).into();
             planned.related = related(device, &paths, &ids).into();
             planned.cut_by = cut_by(device, &behind, &ids).into();
             planned
@@ -171,16 +182,21 @@ pub async fn plan(sites: &[SiteAccess], channel: Channel) -> Result<RolloutPlan,
             leaf: paths.behind(device.name()).is_empty() && consumer_devices(device).is_empty(),
             caps: caps_of(device),
             update: planned.skip.is_none(),
+            proven: planned.skip == Some(RolloutSkip::UpToDate),
+            provisioner_way: planned.provisioner_way,
         })
         .collect::<Vec<_>>();
-    let order = order(&candidates);
-    for in_order in &order {
-        planned[in_order.index].pilot = in_order.pilot;
+    let pilots = proposed_pilots(&candidates);
+    for (rank, index) in order(&candidates, &[]).into_iter().enumerate() {
+        planned[index].rank = rank;
     }
-    let positions = order
-        .iter()
+    for index in &pilots {
+        planned[*index].pilot = true;
+    }
+    let positions = order(&candidates, &pilots)
+        .into_iter()
         .enumerate()
-        .map(|(position, in_order)| (in_order.index, position))
+        .map(|(position, index)| (index, position))
         .collect::<HashMap<_, _>>();
     let mut sorted = planned.into_iter().enumerate().collect::<Vec<_>>();
     sorted.sort_by_key(|(index, _)| positions.get(index).copied().unwrap_or(usize::MAX));
@@ -193,37 +209,55 @@ pub async fn plan(sites: &[SiteAccess], channel: Channel) -> Result<RolloutPlan,
 
 /// Makes `pilots` (device ids) the pilots, those of them to be updated, in place of the
 /// proposed ones, first in their order.
+/// One no longer a pilot goes back to its place in the order without pilots (`rank`); a device
+/// on the provisioner's own way is never one.
 pub fn choose_pilots(plan: &mut RolloutPlan, pilots: &[u32]) {
     for device in &mut plan.devices {
-        device.pilot = device.skip.is_none() && pilots.contains(&device.id);
+        device.pilot =
+            device.skip.is_none() && !device.provisioner_way && pilots.contains(&device.id);
     }
-    // stable: the pilots keep their order, so do the rest
-    plan.devices
-        .sort_by_key(|device| match (device.pilot, device.skip.is_some()) {
+    plan.devices.sort_by_key(|device| {
+        let group = match (device.pilot, device.skip.is_some()) {
             (true, _) => 0,
             (false, false) => 1,
             (false, true) => 2,
-        });
+        };
+        (group, device.rank)
+    });
 }
 
 /// The devices of the plan (`ids`, by name) `device` doesn't update at the same time as: those
 /// behind it on the ways, those it powers, those powering it. Updating them together, the one
 /// in front is away while the other uploads, and both suspend the same watchdogs (Berg 925,
 /// 2026-11-07: switch-mimi with the three APs behind it, two of them powered by it).
+/// Two of a ring at once cut off what lies between them on it (berg's ring, 2026-12-19), and one
+/// on the provisioner's own way cuts off every device.
 fn related(device: &DeviceAccess, paths: &Paths, ids: &HashMap<Box<str>, u32>) -> Vec<u32> {
+    if paths.on_own_way(device.name()) {
+        return of_plan(ids.keys().cloned().collect(), ids)
+            .into_iter()
+            .filter(|id| *id != device.id().0)
+            .collect();
+    }
     let names = paths
         .behind(device.name())
         .into_iter()
         .chain(consumer_devices(device).iter().map(|d| d.name().into()))
         .chain(supplier_devices(device).iter().map(|d| d.name().into()))
+        .chain(paths.ring_mates(device.name()))
+        .filter(|name| &**name != device.name())
         .collect::<BTreeSet<Box<str>>>();
-    let mut related = names
+    of_plan(names, ids)
+}
+
+/// The ids of those of `names` in the plan (`ids`), ascending.
+fn of_plan(names: BTreeSet<Box<str>>, ids: &HashMap<Box<str>, u32>) -> Vec<u32> {
+    let mut of_plan = names
         .iter()
-        .filter(|name| &***name != device.name())
         .filter_map(|name| ids.get(name).copied())
         .collect::<Vec<_>>();
-    related.sort_unstable();
-    related
+    of_plan.sort_unstable();
+    of_plan
 }
 
 /// The devices of `devices` whose reboot takes `device` offline, by their ids: it is behind
@@ -362,6 +396,9 @@ fn planned_device(
         skip: None,
         error: None,
         pilot: false,
+        provisioner_way: false,
+        ring: Box::default(),
+        rank: 0,
         depth,
         related: Box::default(),
         cut_by: Box::default(),
@@ -424,45 +461,59 @@ struct Candidate {
     caps: BTreeSet<Box<str>>,
     /// it is to be updated
     update: bool,
+    /// it runs the target already: its architecture is proven
+    proven: bool,
+    /// on the provisioner's own way: last, never a pilot
+    provisioner_way: bool,
 }
 
-/// A candidate in the [`order`] of the update.
-struct InOrder {
-    /// its place in the candidates
-    index: usize,
-    pilot: bool,
-}
-
-/// The order of the candidates to update, by index, with whether each is a pilot: one per
-/// architecture first (one nothing depends on where there is one), then the rest from the
-/// outside in (the farthest from a root first, one off the ways first of all), a controller
-/// after its access points.
-fn order(candidates: &[Candidate]) -> Vec<InOrder> {
-    let mut rest = (0..candidates.len())
-        .filter(|index| candidates[*index].update)
-        .collect::<Vec<_>>();
-    // stable: ties stay in NetBox's order of the names
-    rest.sort_by_key(|index| std::cmp::Reverse(candidates[*index].depth.unwrap_or(u32::MAX)));
-    let mut pilots = Vec::new();
-    let architectures = rest
+/// The pilots proposed, by index: one per architecture to update, one nothing depends on where
+/// there is one, the farthest out first; none for an architecture a device runs the target on
+/// already (a rollout before proved it), none on the provisioner's own way.
+fn proposed_pilots(candidates: &[Candidate]) -> Vec<usize> {
+    let proven = candidates
+        .iter()
+        .filter(|candidate| candidate.proven)
+        .map(|candidate| candidate.architecture.clone())
+        .collect::<BTreeSet<_>>();
+    let in_order = order(candidates, &[]);
+    let architectures = in_order
         .iter()
         .map(|index| candidates[*index].architecture.clone())
+        .filter(|architecture| !proven.contains(architecture))
         .collect::<BTreeSet<_>>();
+    let mut pilots = Vec::new();
     for architecture in architectures {
-        let of_it = rest
+        let of_it = in_order
             .iter()
             .copied()
-            .filter(|index| candidates[*index].architecture == architecture)
+            .filter(|index| {
+                candidates[*index].architecture == architecture
+                    && !candidates[*index].provisioner_way
+            })
             .collect::<Vec<_>>();
-        let pilot = of_it
+        if let Some(pilot) = of_it
             .iter()
             .copied()
             .find(|index| candidates[*index].leaf)
-            .unwrap_or(of_it[0]);
-        pilots.push(pilot);
+            .or(of_it.first().copied())
+        {
+            pilots.push(pilot);
+        }
     }
-    pilots.sort_by_key(|pilot| rest.iter().position(|index| index == pilot));
-    rest.retain(|index| !pilots.contains(index));
+    pilots.sort_by_key(|pilot| in_order.iter().position(|index| index == pilot));
+    pilots
+}
+
+/// The order of the candidates to update, by index: `pilots` first, then the rest from the
+/// outside in (the farthest from a root first, one off the ways first of all), a controller
+/// after its access points, those on the provisioner's own way last.
+fn order(candidates: &[Candidate], pilots: &[usize]) -> Vec<usize> {
+    let mut rest = (0..candidates.len())
+        .filter(|index| candidates[*index].update && !pilots.contains(index))
+        .collect::<Vec<_>>();
+    // stable: ties stay in NetBox's order of the names
+    rest.sort_by_key(|index| std::cmp::Reverse(candidates[*index].depth.unwrap_or(u32::MAX)));
     // a controller after the last of its access points
     let mut ordered: Vec<usize> = Vec::new();
     let mut waiting = Vec::new();
@@ -490,14 +541,9 @@ fn order(candidates: &[Candidate]) -> Vec<InOrder> {
         }
     }
     ordered.extend(waiting);
-    pilots
-        .into_iter()
-        .map(|index| InOrder { index, pilot: true })
-        .chain(ordered.into_iter().map(|index| InOrder {
-            index,
-            pilot: false,
-        }))
-        .collect()
+    // stable: the provisioner's own way last, in its order
+    ordered.sort_by_key(|index| candidates[*index].provisioner_way);
+    pilots.iter().copied().chain(ordered).collect()
 }
 
 pub mod run;

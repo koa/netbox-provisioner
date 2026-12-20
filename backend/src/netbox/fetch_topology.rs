@@ -99,6 +99,8 @@ pub struct Device {
     pub config_context: JSON,
     /// a resident's (`topology::ownership`)
     pub owner: Option<OwnerRef>,
+    /// `provisioner`: the provisioner runs on it (`device::dependency::Paths`)
+    pub tags: Vec<Tag>,
 }
 
 #[derive(cynic::QueryFragment, Serialize, Debug, Clone)]

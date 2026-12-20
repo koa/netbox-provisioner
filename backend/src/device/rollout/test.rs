@@ -1,5 +1,5 @@
 //! Scope: Tests of `device::rollout`; nothing else.
-use super::{Candidate, order};
+use super::{Candidate, choose_pilots, order, proposed_pilots, run::test::device};
 
 fn candidate(name: &str, architecture: &str, depth: u32, leaf: bool) -> Candidate {
     Candidate {
@@ -12,10 +12,12 @@ fn candidate(name: &str, architecture: &str, depth: u32, leaf: bool) -> Candidat
     }
 }
 
+/// The order with the pilots proposed, by name, each with whether it is a pilot.
 fn names(candidates: &[Candidate]) -> Vec<(&str, bool)> {
-    order(candidates)
+    let pilots = proposed_pilots(candidates);
+    order(candidates, &pilots)
         .into_iter()
-        .map(|in_order| (&*candidates[in_order.index].name, in_order.pilot))
+        .map(|index| (&*candidates[index].name, pilots.contains(&index)))
         .collect()
 }
 
@@ -71,4 +73,56 @@ fn devices_left_out_have_no_place() {
     up_to_date.update = false;
     let candidates = [up_to_date, candidate("todo", "arm", 1, false)];
     assert_eq!(names(&candidates), [("todo", true)]);
+}
+
+/// An architecture a device runs the target on already gets no pilot: a rollout before proved
+/// it.
+#[test]
+fn a_proven_architecture_gets_no_pilot() {
+    let mut done = candidate("done", "arm", 2, true);
+    done.update = false;
+    done.proven = true;
+    let candidates = [
+        done,
+        candidate("ap", "arm", 2, true),
+        candidate("cap", "mipsbe", 3, true),
+    ];
+    assert_eq!(names(&candidates), [("cap", true), ("ap", false)]);
+}
+
+/// The provisioner's own way comes last, never as a pilot, even the farthest out of its
+/// architecture.
+#[test]
+fn the_provisioners_way_comes_last_and_is_no_pilot() {
+    let mut server_switch = candidate("server-switch", "arm64", 5, true);
+    server_switch.provisioner_way = true;
+    let candidates = [
+        server_switch,
+        candidate("core", "arm64", 0, false),
+        candidate("ap", "arm64", 2, true),
+    ];
+    assert_eq!(
+        names(&candidates),
+        [("ap", true), ("core", false), ("server-switch", false)]
+    );
+}
+
+/// A pilot taken off goes back to its place without pilots, not to the front.
+#[test]
+fn a_pilot_taken_off_goes_back_to_its_place() {
+    let mut plan =
+        super::run::test::plan(vec![device(1, true), device(2, false), device(3, false)]);
+    for (rank, id) in [(2, 1), (0, 2), (1, 3)] {
+        plan.devices.iter_mut().find(|d| d.id == id).unwrap().rank = rank;
+    }
+    choose_pilots(&mut plan, &[]);
+    let ids = plan.devices.iter().map(|d| d.id).collect::<Vec<_>>();
+    assert_eq!(ids, [2, 3, 1]);
+    choose_pilots(&mut plan, &[3]);
+    let ids = plan
+        .devices
+        .iter()
+        .map(|d| (d.id, d.pilot))
+        .collect::<Vec<_>>();
+    assert_eq!(ids, [(3, true), (2, false), (1, false)]);
 }

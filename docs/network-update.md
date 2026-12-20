@@ -27,6 +27,18 @@ Ein speisendes Gerät darf ausserdem nicht neu starten, während ein gespeistes 
   NetBox steht, aber tot ist, zählt nicht als Ausweichweg. Antwortet kein Router in 10 s,
   gelten alle Kanten aus NetBox. Ein Gerät, das die Wege aus NetBox gar nicht erreichen, hält
   niemanden auf.
+- **Weg des Provisioners:** Vor den Wurzeln liegt der Weg vom Provisioner selbst ins Netz. Die
+  Geräte mit dem Tag `provisioner` (die Server, auf denen er läuft) und ihre Kabel sagen, wo er
+  hängt ([NetBox-Modellierung](netbox-modeling.md#tags)). Die Geräte am anderen Ende dieser
+  Kabel und jedes, ohne das diese keine Wurzel mehr erreichen (`Paths::provisioner_at`),
+  schneiden beim Neustart jedes Gerät ab. Dazu gehört auch eine Wurzel, wenn sie die einzige
+  ist. Im Rollout vom 2026-12-19 startete klr-sw-3, an dem alle Server hängen, neu, während
+  andere Geräte Updates machten. Diese scheiterten mit „Keine Antwort“ oder „Host is
+  unreachable“. Ohne den Tag ist dieser Weg leer, wie vorher.
+- **Ringe:** Ein Teil der Wege, in dem je zwei Geräte über zwei Wege ohne gemeinsames Gerät
+  verbunden sind (ein zweifach zusammenhängender Block aus mindestens drei Geräten), ist ein
+  Ring (`Paths::ring_mates`). Fällt ein Gerät aus, hält der andere Weg; fallen zwei aus, ist
+  abgeschnitten, was zwischen ihnen liegt.
 
 ### Regel beim Neustart
 
@@ -75,10 +87,15 @@ Die Reihenfolge (`order`):
 
 1. **Pilot:** je Architektur (`arm`, `arm64`, `mipsbe`, `mmips`, …) ein Gerät, hinter dem auf
    den Wegen niemand hängt und das nichts über PoE speist, das am weitesten aussen. Neue Pakete
-   fallen meist pro Architektur oder Board aus. Den Vorschlag kann der Benutzer im Plan ändern.
+   fallen meist pro Architektur oder Board aus. Läuft schon ein Gerät der Architektur auf dem
+   Ziel (ein früherer Rollout hat sie geprüft), schlägt der Plan für sie keinen Piloten vor. Ein
+   Gerät auf dem Weg des Provisioners ist nie Pilot. Den Vorschlag kann der Benutzer im Plan
+   ändern. Ein abgewählter Pilot rückt an seinen Platz in der Reihenfolge ohne Piloten
+   (`PlannedDevice.rank`); vorher blieb er vorne, weil der Plan beim Start neu gerechnet wird.
 2. **Danach von aussen nach innen:** nach Abstand zur Wurzel absteigend (abseits der Wege
    zuerst, bei Gleichstand nach Namen). So wartet selten etwas auf die Regel, und ein Problem
-   tritt zuerst an einem Gerät auf, hinter dem niemand hängt.
+   tritt zuerst an einem Gerät auf, hinter dem niemand hängt. Die Geräte auf dem Weg des
+   Provisioners kommen ganz zum Schluss.
 3. **WLAN:** Die generierte Konfiguration setzt am CAPsMAN `upgrade-policy=suggest-same-version`:
    Ein CAP mit anderer Version als der Controller verbindet sich weiter. Ein CAPsMAN-Controller
    kommt nach dem letzten seiner APs dran.
@@ -91,7 +108,10 @@ einmal und startet für jedes Gerät einen gewöhnlichen Update-Job mit ausgeset
 Speiser, sodass die Geräteseite das Update wie sonst zeigt und abbrechen kann. Ein Gerät mit
 laufendem Job wartet im Rollout. Bis zu `PARALLEL` (4) laufen zugleich, aber nie zwei
 verwandte: Ein Gerät startet nicht, solange eines läuft, das hinter ihm hängt, von ihm gespeist
-wird oder es speist (`PlannedDevice::related`). Die Leases verhindern nur gefährliche
+wird, es speist oder mit ihm in einem Ring liegt (`PlannedDevice::related`, `ring`). Ein Gerät
+auf dem Weg des Provisioners ist mit allen verwandt: Es läuft allein. Ein Ring ist so höchstens
+mit einem Gerät zugleich dran, auch wenn die Leases zwei Neustarts darin auseinanderhalten
+würden. Die Leases verhindern nur gefährliche
 Neustarts, nicht gleichzeitige Updates; auf Berg 925 liefen switch-mimi und die drei APs
 dahinter (zwei davon gespeist) als Piloten gleichzeitig, und ihre Watchdog-Aussetzungen kamen
 sich in die Quere (2026-11-07).
@@ -136,7 +156,10 @@ aktuell, ein Rollout hätte nichts zu tun).
 
 ## Tests
 
-- Unit-Tests der Regel in `dependency.rs`: Kette, zwei Wege, Gerät abseits der Wege, PoE.
+- Unit-Tests der Regel in `dependency.rs`: Kette, zwei Wege, Gerät abseits der Wege, PoE,
+  Ringe (zwei an einer Wurzel, ein Ausläufer), der Weg des Provisioners (mit einer und mit zwei
+  Wurzeln). In `rollout/test.rs`: kein Pilot für eine geprüfte Architektur, der Weg des
+  Provisioners zuletzt und nie Pilot, ein abgewählter Pilot an seinem Platz.
 - CHR-Test `rollout_chain.rs` mit der Kette `entry -- a -- target` (`a` und `target` aus dem
   älteren Release, über mac-telnet eingerichtet; `target` nur durch einen Tunnel über `a`
   erreicht): Beide machen ein echtes Update zugleich, `a` zuerst gestartet. `a` wartet mit

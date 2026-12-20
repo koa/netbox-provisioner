@@ -42,6 +42,8 @@ pub struct PlannedDevice {
     pub skip: Option<RolloutSkip>,
     pub error: Option<ErrorInfo>,
     pub pilot: bool,
+    pub provisioner_way: bool,
+    pub ring: Vec<i32>,
     pub depth: Option<i32>,
 }
 

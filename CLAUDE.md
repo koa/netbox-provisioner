@@ -1587,8 +1587,16 @@ rebooting devices cut it off (`BehindRebooting`), all under one lock. A device N
 don't reach at all holds nothing back. `rolloutPlan` (`device::rollout`, page `/rollout`)
 plans an update across sites, reading only: per RouterOS device the step, the download against
 `free-hdd-space` (`free-memory` where the root directory is in RAM, `progress::root_in_ram`:
-16 MiB of flash, the uploads take memory), the way back, leftovers; a pilot per architecture, then the farthest from a
-root first, a CAPsMAN controller after its APs (`docs/network-update.md`).
+16 MiB of flash, the uploads take memory), the way back, leftovers; a pilot per architecture
+(none for one a device runs the target on already, none on the provisioner's own way), then the farthest from a
+root first, a CAPsMAN controller after its APs, the provisioner's own way last
+(`docs/network-update.md`); a pilot taken off goes back to its place without pilots
+(`PlannedDevice.rank`, `choose_pilots`). The provisioner's own way (`Paths::provisioner_at`,
+`on_own_way`): the devices the hosts tagged `provisioner` (`Device.provisioner_host`, its
+servers) are cabled to and every device they reach no root without; one of them away, `reaches`
+gives nothing, so it is behind none and every device is behind it, and in the rollout it is
+related to every device. Devices sharing a ring (`Paths::ring_mates`, a biconnected block of
+three or more, Tarjan) are related too: one of a ring at a time.
 `startRollout` (`device::rollout::run`, `JobKind::Rollout`, `JobSubject::Network`, one at a
 time) plans again and starts an ordinary update job per device (`start_update`, the suppliers'
 watchdogs suspended), up to `PARALLEL` (4) at once but never two related ones

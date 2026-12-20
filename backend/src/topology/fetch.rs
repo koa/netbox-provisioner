@@ -457,6 +457,7 @@ impl Builder {
                 ),
                 auto_rollout: device.custom_field_data.auto_rollout,
                 vpn_hub: device.custom_field_data.vpn_hub,
+                provisioner_host: device.tags.iter().any(|tag| tag.slug == "provisioner"),
             },
         );
     }

@@ -398,4 +398,4 @@ fn related(a: &PlannedDevice, b: &PlannedDevice) -> bool {
 }
 
 #[cfg(test)]
-pub(super) mod test;
+pub(in crate::device::rollout) mod test;

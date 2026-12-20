@@ -221,3 +221,82 @@ async fn a_device_off_the_ways_holds_nothing_back() {
     .await
     .expect("no wait");
 }
+
+/// The devices of a ring share it, a tail hanging off it doesn't, nor do two rings joined at
+/// one device.
+#[test]
+fn the_devices_of_a_ring_are_its_mates() {
+    let paths = Paths::new(
+        &["root"],
+        &[
+            ("root", "a"),
+            ("a", "b"),
+            ("b", "c"),
+            ("c", "root"),
+            ("c", "tail"),
+            ("tail", "end"),
+            ("root", "x"),
+            ("x", "y"),
+            ("y", "root"),
+        ],
+    );
+    let mates = |device| {
+        paths
+            .ring_mates(device)
+            .into_iter()
+            .map(String::from)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(mates("a"), ["b", "c", "root"]);
+    assert_eq!(mates("root"), ["a", "b", "c", "x", "y"]);
+    assert_eq!(mates("x"), ["root", "y"]);
+    assert!(mates("tail").is_empty());
+    assert!(mates("end").is_empty());
+}
+
+/// The switch the provisioner's hosts hang at, and what lies between it and the roots only, cut
+/// every device off; a device beside that way doesn't.
+#[test]
+fn the_provisioners_own_way_cuts_every_device_off() {
+    let mut paths = Paths::new(
+        &["root"],
+        &[
+            ("root", "core"),
+            ("core", "server-switch"),
+            ("root", "ap"),
+            ("core", "beside"),
+        ],
+    );
+    paths.provisioner_at(["server-switch".into()].into());
+    assert!(paths.on_own_way("server-switch"));
+    assert!(paths.on_own_way("core"));
+    assert!(
+        paths.on_own_way("root"),
+        "the only root: nothing is reached without it"
+    );
+    assert!(!paths.on_own_way("beside"));
+    assert!(!paths.on_own_way("ap"));
+    let behind = |device| {
+        paths
+            .behind(device)
+            .into_iter()
+            .map(String::from)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(behind("server-switch"), ["ap", "beside", "core", "root"]);
+    assert_eq!(behind("core"), ["ap", "beside", "root", "server-switch"]);
+    assert!(behind("ap").is_empty());
+    // with a second way to a root, the core is no longer in the way
+    let mut paths = Paths::new(
+        &["root", "other-root"],
+        &[
+            ("root", "core"),
+            ("core", "server-switch"),
+            ("server-switch", "other-root"),
+        ],
+    );
+    paths.provisioner_at(["server-switch".into()].into());
+    assert!(paths.on_own_way("server-switch"));
+    assert!(!paths.on_own_way("core"));
+    assert!(!paths.on_own_way("root"));
+}

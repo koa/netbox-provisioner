@@ -44,15 +44,28 @@ pub fn summary(updated: usize, left_out: usize) -> String {
 pub fn version_change(from: &str, to: &str) -> String {
     format!("{from} → {to}")
 }
-/// `position`: the device's place in the order, from 1
-pub fn position(position: usize, pilot: bool, depth: Option<i32>) -> String {
-    let why = match (pilot, depth) {
-        (true, _) => "Pilot seiner Architektur".to_string(),
-        (false, Some(1)) => "1 Schritt von der Wurzel".to_string(),
-        (false, Some(depth)) => format!("{depth} Schritte von der Wurzel"),
-        (false, None) => "abseits der Wege aus NetBox".to_string(),
+/// `position`: the device's place in the order, from 1; `provisioner_way`: it is on the
+/// provisioner's own way; `ring`: how many devices of the plan share a ring with it
+pub fn position(
+    position: usize,
+    pilot: bool,
+    depth: Option<i32>,
+    provisioner_way: bool,
+    ring: usize,
+) -> String {
+    let why = match (provisioner_way, pilot, depth) {
+        (true, ..) => "Weg des Provisioners: zuletzt und allein".to_string(),
+        (false, true, _) => "Pilot seiner Architektur".to_string(),
+        (false, false, Some(1)) => "1 Schritt von der Wurzel".to_string(),
+        (false, false, Some(depth)) => format!("{depth} Schritte von der Wurzel"),
+        (false, false, None) => "abseits der Wege aus NetBox".to_string(),
     };
-    format!("{position}. ({why})")
+    let ring = match ring {
+        0 => String::new(),
+        1 => "; im Ring mit 1 Gerät, eines zur Zeit".to_string(),
+        n => format!("; im Ring mit {n} Geräten, eines zur Zeit"),
+    };
+    format!("{position}. ({why}{ring})")
 }
 /// download and free space in bytes; `in_ram`: the free space is memory (the root directory
 /// is in RAM on devices with 16 MiB of flash)

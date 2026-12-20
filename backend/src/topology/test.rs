@@ -52,6 +52,12 @@ pub(crate) fn example_response() -> serde_json::Value {
         if let Some(site) = device["site"].as_object_mut() {
             site.entry("group").or_insert(serde_json::Value::Null);
         }
+        // nor the devices' tags: none is the provisioner's host
+        if let Some(device) = device.as_object_mut() {
+            device
+                .entry("tags")
+                .or_insert_with(|| serde_json::json!([]));
+        }
         let mut region = &mut device["site"]["region"];
         while let Some(object) = region.as_object_mut() {
             let slug = object["slug"].as_str().unwrap_or_default().to_string();

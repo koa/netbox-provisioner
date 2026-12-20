@@ -28,6 +28,13 @@ Die Slugs müssen exakt so heißen:
 |               | Delegation, siehe Rezept unten); setzt `internet` voraus      |
 | `internet`    | Interface zum Internet (Uplink, auch ohne `nat`)              |
 
+An einem Gerät sagt der Tag `provisioner`, dass der Provisioner darauf läuft (die Server, auf
+denen sein Kubernetes läuft, z.B. sr02 bis sr04). Die Config ändert er nicht. Der Rollout von
+Updates nimmt die Geräte, an die deren Kabel gehen (klr-sw-3), und alle, ohne die diese das
+Netz nicht erreichen, als Weg des Provisioners: Startet eines davon neu, erreicht der
+Provisioner kein Gerät mehr. Diese kommen zuletzt und allein dran, nie als Pilot
+([Updates im ganzen Netz](network-update.md)).
+
 An Prefixen markieren zwei Tags, woraus der Config-Helper Adressen vergibt
 ([Config-Helper](config-helper.md#prefixe)). Die Config ändern sie nicht; die Befunde melden
 einen fehlenden oder fast vollen Pool (unter 10 % frei):

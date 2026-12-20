@@ -78,3 +78,10 @@ color: f44336
 description: Protected network - from inside only its protected_access and services with protected in it
 weight: 1000
 object_types: ipam.prefix,ipam.service
+---
+name: provisioner
+slug: provisioner
+color: 3f51b5
+description: The provisioner runs on this host - the devices it is cabled to are updated last and alone
+weight: 1000
+object_types: dcim.device
