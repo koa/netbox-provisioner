@@ -61,8 +61,8 @@ fn disabled_by_hand_is_enabled_again() {
             format!("{} {fields}", String::from_utf8_lossy(m.resource))
         })
         .collect::<Vec<_>>();
-    // two resources that don't depend on each other: mikrotik-model builds them in no fixed
-    // order (its generator walks hash maps), so the order is not what is asserted
+    // the address and the client depend on nothing of each other, so their order is not defined
+    // (it differs between builds): both have to be there, nothing more
     let mut changes = changes;
     changes.sort();
     assert_eq!(
