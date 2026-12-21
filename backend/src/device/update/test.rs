@@ -194,3 +194,22 @@ fn a_downgrade_takes_the_packages_the_device_runs() {
         );
     }
 }
+
+/// A hAP lite (RB941-2nD) is `smips`: its packages carry that name.
+#[test]
+fn a_smips_device_gets_smips_packages() {
+    let target = v("7.24.8");
+    assert_eq!(
+        next_step(
+            &state("7.20.8", Architecture::Smips, &["routeros", "wireless"]),
+            &target,
+            &v("6.49.19"),
+            &names(&["wireless"])
+        ),
+        Some(UpdateStep {
+            version: target.clone(),
+            files: names(&["routeros-7.24.8-smips.npk", "wireless-7.24.8-smips.npk"]),
+            uninstall: names(&[]),
+        })
+    );
+}

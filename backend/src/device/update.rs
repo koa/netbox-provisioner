@@ -407,6 +407,8 @@ pub(crate) fn architecture_name(architecture: Architecture) -> &'static str {
         Architecture::X86 => "x86",
         Architecture::X8664 => "x86_64",
         Architecture::Mmips => "mmips",
+        Architecture::Smips => "smips",
+        Architecture::Ppc => "ppc",
     }
 }
 
