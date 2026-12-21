@@ -3,7 +3,8 @@
 //!
 //! What can't be tried in the lab goes wrong in production first, so each job keeps every
 //! frame of its tunnel, both ways, as Wireshark reads them (pcap, Ethernet). Left out: the
-//! license key in `DSCV` and `OFFR` (overwritten with `x`), the data of the files sent (the
+//! license key in `DSCV` and `OFFR` (overwritten with `x`) on whatever port (the device sends
+//! each `DSCV` to port 5000 and once more to a random one), the data of the files sent (the
 //! start script holds the device's password; the packages are only big), of TFTP blocks only
 //! their header is kept. A frame is cut to [`SNAP`] bytes; after [`MAX_FRAMES`] the rest are
 //! only counted.
@@ -73,22 +74,29 @@ fn redacted(frame: &[u8]) -> Vec<u8> {
     };
     // where the UDP payload starts: after Ethernet, IPv4 with its options and UDP
     let payload_at = 14 + usize::from(frame[14] & 0x0f) * 4 + 8;
-    if udp.source.1 == protocol::PORT || udp.destination.1 == protocol::PORT {
-        let Some(packet) = protocol::parse(udp.payload) else {
-            return kept;
-        };
-        let body_at = payload_at + 20;
-        match protocol::command(packet.payload) {
-            "DSCV" => blank_line(&mut kept, body_at, 2),
-            "OFFR" => blank_line(&mut kept, body_at, 1),
-            "YACK" | "STRT" | "RETR" | "WTRM" | "TERM" | "FILE" | "PING" | "PONG" => {}
-            _ => kept.truncate(body_at.min(kept.len())),
-        }
-    } else if udp.source.1 == 69 || udp.destination.1 == 69 {
+    let ports = [udp.source.1, udp.destination.1];
+    if ports.contains(&69) {
         // a TFTP data block: its opcode and number only
         if udp.payload.starts_with(&[0, 3]) {
             kept.truncate((payload_at + 4).min(kept.len()));
         }
+        return kept;
+    }
+    if ports.contains(&67) || ports.contains(&68) {
+        return kept;
+    }
+    let Some(packet) = protocol::parse(udp.payload) else {
+        return kept;
+    };
+    let body_at = payload_at + 20;
+    match protocol::command(packet.payload) {
+        "DSCV" => blank_line(&mut kept, body_at, 2),
+        "OFFR" => blank_line(&mut kept, body_at, 1),
+        "YACK" | "STRT" | "RETR" | "WTRM" | "TERM" | "FILE" | "PING" | "PONG" => {}
+        // file data
+        _ if ports.contains(&protocol::PORT) => kept.truncate(body_at.min(kept.len())),
+        // another protocol (MNDP)
+        _ => {}
     }
     kept
 }
@@ -140,14 +148,27 @@ mod test {
     use std::net::Ipv4Addr;
 
     fn netinstall_frame(payload: &[u8]) -> Vec<u8> {
+        frame_at(protocol::PORT, payload)
+    }
+
+    fn frame_at(port: u16, payload: &[u8]) -> Vec<u8> {
         let packet = protocol::packet([1; 6], [0; 6], 1, 0, payload);
         wire::udp_frame(&wire::Udp {
             source_mac: [1; 6],
             destination_mac: wire::BROADCAST,
-            source: (Ipv4Addr::UNSPECIFIED, protocol::PORT),
-            destination: (Ipv4Addr::BROADCAST, protocol::PORT),
+            source: (Ipv4Addr::UNSPECIFIED, port),
+            destination: (Ipv4Addr::BROADCAST, port),
             payload: &packet,
         })
+    }
+
+    /// As a hAP lite sends it, besides the one to port 5000 (production, 7.24.8).
+    #[test]
+    fn the_key_stays_out_on_another_port_too() {
+        let dscv = frame_at(59813, b"DSCV\nID\nSECRETKEY\nRB941-2nD\nsmips\n");
+        let text = String::from_utf8_lossy(&redacted(&dscv)).into_owned();
+        assert!(!text.contains("SECRETKEY"), "{text}");
+        assert!(text.contains("RB941-2nD"));
     }
 
     #[test]
