@@ -160,10 +160,11 @@ l2mtu der Ports am Gerät bestätigt (2026-12-21), der des Radios noch nicht.
 
 1. **Schema und Lesen:** Felder am Device Type, `hw_profile` lesen und prüfen; erst NetBox, dann
    der eingebaute Stand in `hw_facts.rs`, sonst die Meldung wie heute (ein Board fehlt nie
-   mehr als bisher). **Gebaut (2026-12-21)** für Ethernet-Ports und Switch-Chips
-   (`hw_facts/profile.rs`, `DeviceAccess::hw_profile`, Fehler `BOARD_PROFILE_INVALID`). Noch
-   nicht: Radios, Funkpaket, PoE-Gruppen, `hw_features`, `routerboard_models`, der Abgleich mit
-   den Interface Templates.
+   mehr als bisher). **Gebaut (2026-12-21)** für Ethernet-Ports, Switch-Chips,
+   Funkpaket (`radio_package`, `runs_wireless`), Radios (`wireless`, `w60g`) und PoE-Gruppen
+   (`hw_facts/profile.rs`, `DeviceAccess::hw_profile`, Fehler `BOARD_PROFILE_INVALID`); überall,
+   wo der Code das Board nach dem Modell fragte, fragt er zuerst das Profil. Noch nicht:
+   `hw_features`, `routerboard_models`, der Abgleich mit den Interface Templates.
 2. **Befund und Export:** „Profil ungültig“/„fehlt“ am Device Type; die vorhandenen etwa 40 Boards
    aus `hw_facts.rs` einmal als JSON ausgeben und in NetBox eintragen. **Befunde gebaut
    (2026-12-21)**: `DeviceTypeWithoutProfile` (RouterOS-Gerät, Device Type ohne Profil und ohne
@@ -173,7 +174,11 @@ l2mtu der Ports am Gerät bestätigt (2026-12-21), der des Radios noch nicht.
    (`helper/board_profile.rs`, `hw_facts/capture.rs`): Menü „Mehr Aktionen“ der Geräteseite,
    liest `/interface/ethernet` und `/interface/ethernet/switch`, zeigt das Profil als Schritt des
    Plans und schreibt es an den Device Type (`dcim/device-types/<id>`, Feld `hw_profile`),
-   rückgängig wie die übrigen Helper. Das Profil muss die Ports des Geräts genau
+   rückgängig wie die übrigen Helper. Er liest auch die installierten Pakete und die Funkmodule
+   (`/interface/wireless`, `/interface/wifi/radio`, `/interface/w60g`, je nach Paket) und leitet
+   Funkpaket und Radios ab. Von Hand bleiben: die PoE-Grenzen (stehen nur auf der Produktseite),
+   der Antennengewinn eines Richtfunk-Boards, `runs_wireless` (ein wAP ac läuft mit einem Paket
+   zur Zeit, das Gerät sagt es nicht). Das Profil muss die Ports des Geräts genau
    wiedergeben (geprüft: erzeugte gegen gelesene Namen in Reihenfolge); was nicht geht (ein
    unbekannter Chip, Ports wie `qsfpplus1-1`) steht im Plan unter „von Hand zu ergänzen“ oder
    bricht ab. Noch nicht: Radios, Funkpaket, PoE-Gruppen, der Abgleich mit den Interface

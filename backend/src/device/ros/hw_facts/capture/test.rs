@@ -33,7 +33,12 @@ fn the_rb750gr2_of_1og_tv() {
     let ports: Vec<_> = (1..=5)
         .map(|n| port(&format!("ether{n}"), 1598, Some("switch1")))
         .collect();
-    let captured = capture(&ports, &[switch("switch1", "QCA-8337")]).expect("captured");
+    let captured = capture(
+        &ports,
+        &[switch("switch1", "QCA-8337")],
+        &ReadRadios::default(),
+    )
+    .expect("captured");
     assert!(captured.unresolved.is_empty());
     assert_eq!(
         captured.profile.ethernet,
@@ -76,7 +81,12 @@ fn the_profile_of_a_table_board_gives_its_ports_back() {
             switch: Some("switch1".into()),
         })
         .collect();
-    let captured = capture(&ports, &[switch("switch1", "Atheros-8327")]).expect("captured");
+    let captured = capture(
+        &ports,
+        &[switch("switch1", "Atheros-8327")],
+        &ReadRadios::default(),
+    )
+    .expect("captured");
     assert_eq!(
         captured.profile.ethernet_ports(),
         build_ethernet_ports(b"RB750GL")
@@ -98,7 +108,12 @@ fn runs_split_where_the_ports_differ() {
         port.poe_out = Some(PoeKind::PowerCycle);
     }
     ports.push(port("sfp1", 1600, None));
-    let captured = capture(&ports, &[switch("switch1", "Atheros-8327")]).expect("captured");
+    let captured = capture(
+        &ports,
+        &[switch("switch1", "Atheros-8327")],
+        &ReadRadios::default(),
+    )
+    .expect("captured");
     let runs: Vec<_> = captured
         .profile
         .ethernet
@@ -122,7 +137,12 @@ fn a_chip_the_provisioner_does_not_know_is_left_to_the_operator() {
     let ports: Vec<_> = (1..=2)
         .map(|n| port(&format!("ether{n}"), 1598, Some("switch1")))
         .collect();
-    let captured = capture(&ports, &[switch("switch1", "XY-9999")]).expect("captured");
+    let captured = capture(
+        &ports,
+        &[switch("switch1", "XY-9999")],
+        &ReadRadios::default(),
+    )
+    .expect("captured");
     assert!(captured.profile.chips.is_empty());
     assert_eq!(captured.unresolved.len(), 1);
     assert!(captured.unresolved[0].contains("XY-9999"));
@@ -130,20 +150,27 @@ fn a_chip_the_provisioner_does_not_know_is_left_to_the_operator() {
 
 #[test]
 fn what_is_missing_or_not_describable_is_refused() {
-    assert_eq!(capture(&[], &[]), Err(CaptureError::NoPorts));
+    assert_eq!(
+        capture(&[], &[], &ReadRadios::default()),
+        Err(CaptureError::NoPorts)
+    );
     let mut no_mtu = port("ether1", 1598, None);
     no_mtu.l2mtu = None;
     assert!(matches!(
-        capture(&[no_mtu], &[]),
+        capture(&[no_mtu], &[], &ReadRadios::default()),
         Err(CaptureError::Incomplete(_))
     ));
     assert!(matches!(
-        capture(&[port("qsfp28-1-1", 1584, None)], &[]),
+        capture(
+            &[port("qsfp28-1-1", 1584, None)],
+            &[],
+            &ReadRadios::default()
+        ),
         Err(CaptureError::NotDescribable(_))
     ));
     // the numbering must be the one a profile generates
     assert!(matches!(
-        capture(&[port("ether2", 1598, None)], &[]),
+        capture(&[port("ether2", 1598, None)], &[], &ReadRadios::default()),
         Err(CaptureError::NotDescribable(_))
     ));
 }
@@ -176,7 +203,7 @@ fn qsfp_plus_lanes_are_a_run() {
             ports.push(port(&format!("qsfpplus{cage}-{lane}"), 1584, None));
         }
     }
-    let captured = capture(&ports, &[]).expect("captured");
+    let captured = capture(&ports, &[], &ReadRadios::default()).expect("captured");
     let runs: Vec<_> = captured
         .profile
         .ethernet
@@ -184,4 +211,108 @@ fn qsfp_plus_lanes_are_a_run() {
         .map(|run| (run.name.as_str(), run.count))
         .collect();
     assert_eq!(runs, [("ether", 2), ("qsfp-plus", 8)]);
+}
+
+fn radios(packages: &[&str], wireless: &[(&str, u16)], wifi: usize, w60g: usize) -> ReadRadios {
+    ReadRadios {
+        packages: packages.iter().map(|p| p.to_string()).collect(),
+        wireless: wireless
+            .iter()
+            .map(|(name, mtu)| ReadWireless {
+                default_name: (*name).into(),
+                l2mtu: Some(*mtu),
+                antenna_gain: Some(0),
+            })
+            .collect(),
+        wifi,
+        w60g,
+    }
+}
+
+fn four_ports() -> Vec<ReadPort> {
+    (1..=4)
+        .map(|n| port(&format!("ether{n}"), 1598, Some("switch1")))
+        .collect()
+}
+
+/// A hAP lite: one 2.4 GHz radio of the old stack, in the `wireless` package.
+#[test]
+fn a_board_with_a_wireless_radio_has_its_package_and_radio() {
+    let read = radios(&["routeros", "wireless"], &[("wlan1", 1600)], 0, 0);
+    let captured = capture(&four_ports(), &[], &read).expect("captured");
+    assert_eq!(captured.profile.radio_package.as_deref(), Some("wireless"));
+    assert_eq!(
+        captured.profile.radios,
+        [RadioRun {
+            stack: "wireless".into(),
+            count: 1,
+            l2mtu: Some(1600),
+            antenna_gain: None
+        }]
+    );
+    assert!(captured.unresolved.is_empty());
+    // what the profile builds is what the device has
+    assert_eq!(captured.profile.wireless_ports().len(), 1);
+}
+
+/// A wAP ax: two radios of `/interface/wifi`, whose package is the profile's, no radio table.
+#[test]
+fn a_board_with_wifi_radios_has_the_package_of_its_driver() {
+    let read = radios(&["routeros", "wifi-qcom"], &[], 2, 0);
+    let captured = capture(&four_ports(), &[], &read).expect("captured");
+    assert_eq!(captured.profile.radio_package.as_deref(), Some("wifi-qcom"));
+    assert!(captured.profile.radios.is_empty());
+    let read = radios(&["routeros", "wifi-qcom-ac"], &[], 2, 0);
+    let captured = capture(&four_ports(), &[], &read).expect("captured");
+    assert_eq!(
+        captured.profile.radio_package.as_deref(),
+        Some("wifi-qcom-ac")
+    );
+}
+
+#[test]
+fn a_60_ghz_board_has_its_radio_and_the_wireless_package() {
+    let read = radios(&["routeros", "wireless"], &[], 0, 1);
+    let captured = capture(&four_ports(), &[], &read).expect("captured");
+    assert_eq!(captured.profile.radio_package.as_deref(), Some("wireless"));
+    assert_eq!(captured.profile.w60g_ports().len(), 1);
+}
+
+#[test]
+fn a_board_without_radios_has_neither_package_nor_radios() {
+    let captured = capture(&four_ports(), &[], &ReadRadios::default()).expect("captured");
+    assert_eq!(captured.profile.radio_package, None);
+    assert!(captured.profile.radios.is_empty());
+    // a package without radios is the operator's to look at
+    let read = radios(&["routeros", "wifi-qcom"], &[], 0, 0);
+    let captured = capture(&four_ports(), &[], &read).expect("captured");
+    assert_eq!(captured.profile.radio_package, None);
+    assert_eq!(captured.unresolved.len(), 1);
+}
+
+#[test]
+fn radios_that_do_not_make_a_run_and_a_bridge_antenna_are_left_to_the_operator() {
+    let read = radios(&["wireless"], &[("wlan1", 1600), ("wlan2", 1598)], 0, 0);
+    let captured = capture(&four_ports(), &[], &read).expect("captured");
+    assert!(captured.profile.radios.is_empty());
+    assert_eq!(captured.unresolved.len(), 1);
+    let mut read = radios(&["wireless"], &[("wlan1", 1600)], 0, 0);
+    read.wireless[0].antenna_gain = Some(14);
+    let captured = capture(&four_ports(), &[], &read).expect("captured");
+    assert_eq!(captured.profile.radios.len(), 1);
+    assert!(captured.unresolved[0].contains("14 dBi"));
+}
+
+#[test]
+fn poe_out_leaves_the_limits_to_the_operator() {
+    let mut ports = four_ports();
+    ports[1].poe_out = Some(PoeKind::PowerCycle);
+    let captured = capture(&ports, &[], &ReadRadios::default()).expect("captured");
+    assert!(
+        captured
+            .unresolved
+            .iter()
+            .any(|note| note.contains("PoE-Grenzen"))
+    );
+    assert!(captured.profile.poe_groups.is_empty());
 }

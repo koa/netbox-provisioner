@@ -7,7 +7,7 @@
 use crate::{
     device::ros::{
         SetupError,
-        hw_facts::{RadioPackage, radio_package, runs_wireless},
+        hw_facts::{RadioPackage, radio_package_of, runs_wireless_of},
     },
     topology::{
         PhysicalPortId, RadioLink,
@@ -123,13 +123,14 @@ fn wlan_configuration_name(ssid: &str) -> AsciiString {
 /// whose radios also run with it (`hw_facts::runs_wireless`) where NetBox has `wlan<N>` ports.
 /// A RouterOS update installs just that besides `routeros`.
 pub fn needed_radio_package(device: &DeviceAccess, model: &[u8]) -> Option<RadioPackage> {
-    let Some(mut package) = radio_package(model) else {
+    let profile = device.hw_profile().ok().flatten();
+    let Some(mut package) = radio_package_of(profile.as_ref(), model) else {
         return device
             .wlan_controller_of()
             .is_some_and(|group| group.has_legacy_caps())
             .then_some(RadioPackage::Wireless);
     };
-    if runs_wireless(model)
+    if runs_wireless_of(profile.as_ref(), model)
         && device
             .interfaces()
             .iter()

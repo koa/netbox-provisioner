@@ -10,7 +10,7 @@ use crate::topology::interfaces::RowOf;
 use crate::{
     device::ros::{
         DEFAULT_MTU, dhcp_pool_v4,
-        hw_facts::{SwitchChips, device_type_has_ports, wifi_only_device_type},
+        hw_facts::{SwitchChips, device_type_has_ports, wifi_only_device},
         wireguard::connects_out,
     },
     topology::{
@@ -1313,7 +1313,10 @@ fn device_findings(device: &DeviceAccess, findings: &mut Vec<Finding>) {
             );
         }
         if matches!(interface.external_port(), Some(PhysicalPortId::Wlan(_)))
-            && wifi_only_device_type(device.device_type())
+            && wifi_only_device(
+                device.hw_profile().ok().flatten().as_ref(),
+                device.device_type(),
+            )
         {
             push(
                 Severity::Error,

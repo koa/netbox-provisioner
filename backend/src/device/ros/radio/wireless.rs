@@ -6,7 +6,7 @@ use super::{country_settings, link_key};
 use crate::{
     device::ros::{
         DEFAULT_MTU, SetupError, WirelessDeviceDataCurrent, WirelessDeviceDataTarget,
-        hw_facts::build_wireless_ports,
+        hw_facts::wireless_ports,
         l2::{L2Setup, NameGenerator},
         l2mtu_for, port_mtu,
     },
@@ -41,10 +41,18 @@ impl WirelessDeviceDataCurrent {
 }
 
 impl WirelessDeviceDataTarget {
+    /// By the board table only (the tests).
+    #[cfg(test)]
     pub(in crate::device::ros) fn new(model: &[u8]) -> Self {
+        Self::for_device(None, model)
+    }
+    pub(in crate::device::ros) fn for_device(
+        profile: Option<&crate::device::ros::hw_facts::BoardProfile>,
+        model: &[u8],
+    ) -> Self {
         Self {
             wireless_cap: Default::default(),
-            wireless: build_wireless_ports(model)
+            wireless: wireless_ports(profile, model)
                 .into_iter()
                 .map(|port| (port.default_name, port.data))
                 .collect(),

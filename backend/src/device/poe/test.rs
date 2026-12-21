@@ -218,11 +218,9 @@ fn feeding_reports_what_mismatches_leaves_out() {
     );
 }
 
-/// lab-np2 (netPower 16P, two PSUs): lab-wap at 47.7 V and lab-hex at 24 V in the first
-/// group, lab-sxt-b in the second; a port waiting for a load draws nothing.
-#[test]
-fn a_netpower_group_draws_per_voltage() {
-    let ports = PoePorts {
+/// What a CRS318-16P-2S+ reports with four ports feeding.
+fn crs318_ports() -> PoePorts {
+    PoePorts {
         ethernet: vec![
             ethernet("e03-lab-wap", "ether3", true),
             ethernet("e05-hex", "ether5", true),
@@ -252,8 +250,15 @@ fn a_netpower_group_draws_per_voltage() {
             ]),
         ]
         .into(),
-    };
-    let found = load(b"CRS318-16P-2S+", &ports)
+    }
+}
+
+/// lab-np2 (netPower 16P, two PSUs): lab-wap at 47.7 V and lab-hex at 24 V in the first
+/// group, lab-sxt-b in the second; a port waiting for a load draws nothing.
+#[test]
+fn a_netpower_group_draws_per_voltage() {
+    let ports = crs318_ports();
+    let found = load(None, b"CRS318-16P-2S+", &ports)
         .into_iter()
         .map(|l| (l.first, l.high_voltage, l.current, l.limit))
         .collect::<Vec<_>>();
@@ -280,10 +285,31 @@ fn no_limits_no_load() {
         ])]
         .into(),
     };
-    assert!(load(b"RB5009UPr+S+", &ports).is_empty());
+    assert!(load(None, b"RB5009UPr+S+", &ports).is_empty());
     let idle = PoePorts {
         ethernet: ports.ethernet.clone(),
         monitor: Box::default(),
     };
-    assert!(load(b"C52iG-5HaxD2HaxD", &idle).is_empty());
+    assert!(load(None, b"C52iG-5HaxD2HaxD", &idle).is_empty());
+}
+
+/// The limits of a device type's profile count where the table has none for the board: those
+/// of a CRS318-16P-2S+ given as a profile load as the table's.
+#[test]
+fn a_profile_gives_the_limits_of_the_poe_groups() {
+    let profile = crate::device::ros::hw_facts::BoardProfile::from_json(&serde_json::json!({
+        "schema": 1,
+        "ethernet": [{ "name": "ether", "count": 16, "l2mtu": 1598, "advertise": ["1G-baseT-full"] }],
+        "poe_groups": [
+            { "ports": "1-8", "low": 2800, "high": 1400 },
+            { "ports": "9-16", "low": 2800, "high": 1400 }
+        ]
+    }))
+    .expect("valid");
+    let ports = crs318_ports();
+    assert!(load(None, b"Unknown", &ports).is_empty());
+    assert_eq!(
+        load(Some(&profile), b"Unknown", &ports),
+        load(None, b"CRS318-16P-2S+", &ports)
+    );
 }

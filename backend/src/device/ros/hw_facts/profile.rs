@@ -3,10 +3,16 @@
 //!
 //! What a profile says is what `hw_facts` knows of a board by its model, so a device type with a
 //! profile needs no entry there. It is written by the provisioner, not by hand.
-use super::{ChipPorts, PoeOut, Ports, SwitchChip, SwitchChips, build_runs};
+use super::{
+    ChipPorts, PoeGroup, PoeOut, Ports, RadioPackage, SwitchChip, SwitchChips, build_runs,
+    w60g_port, wireless_bridge_port,
+};
 use mikrotik_model::{
-    hwconfig::EthernetNamePattern,
-    model::{EthernetSpeed, InterfaceEthernetByDefaultName},
+    hwconfig::{EthernetNamePattern, generate_wlan},
+    model::{
+        EthernetSpeed, InterfaceEthernetByDefaultName, InterfaceW60GByName,
+        InterfaceWirelessByDefaultName,
+    },
     value::{ParseRosValueResult, RosValue},
 };
 use serde::{Deserialize, Serialize};
@@ -24,6 +30,44 @@ pub struct BoardProfile {
     pub ethernet: Vec<EthernetRun>,
     #[serde(default)]
     pub chips: Vec<ChipRun>,
+    /// the package of the board's radios: `wireless`, `wifi-qcom` or `wifi-qcom-ac`; absent: the
+    /// board has none
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub radio_package: Option<String>,
+    /// the board's `wifi` radios also run with `wireless` (a wAP ac)
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub runs_wireless: bool,
+    /// the radios of `/interface/wireless` and `/interface/w60g` the table builds
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub radios: Vec<RadioRun>,
+    /// the PoE out groups with the current limits of the product page
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub poe_groups: Vec<PoeGroupRun>,
+}
+
+/// A run of radios of one old stack: `wireless` (`wlan<N>`) or `w60g` (`wlan60-<N>`).
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+pub struct RadioRun {
+    /// `wireless` or `w60g`
+    pub stack: String,
+    pub count: usize,
+    /// of a `wireless` radio, as `/interface/wireless` reports it
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub l2mtu: Option<u16>,
+    /// a `wireless` radio of a point-to-point bridge board with its integrated antenna's gain in
+    /// dBi (`hw_facts::wireless_bridge_port`); absent: a plain radio
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub antenna_gain: Option<u32>,
+}
+
+/// Ports whose PoE out shares one current limit, in mA (`hw_facts::PoeGroup`).
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+pub struct PoeGroupRun {
+    /// `5` or `2-5`: the `ether` numbers
+    pub ports: String,
+    pub low: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub high: Option<u32>,
 }
 
 /// A run of alike ethernet ports, as in `hw_facts` (`Ports`).
@@ -62,6 +106,10 @@ pub enum ProfileError {
     Ethernet { name: String, problem: String },
     #[error("switch chip `{family}`: {problem}")]
     Chip { family: String, problem: String },
+    #[error("radios: {0}")]
+    Radios(String),
+    #[error("PoE group `{ports}`: {problem}")]
+    PoeGroup { ports: String, problem: String },
 }
 
 impl BoardProfile {
@@ -86,6 +134,17 @@ impl BoardProfile {
         for chip in &self.chips {
             chip.parse()?;
         }
+        if let Some(name) = &self.radio_package
+            && package_named(name).is_none()
+        {
+            return Err(ProfileError::Radios(format!("unknown package `{name}`")));
+        }
+        for run in &self.radios {
+            run.check()?;
+        }
+        for group in &self.poe_groups {
+            group.parse()?;
+        }
         Ok(())
     }
 
@@ -104,6 +163,46 @@ impl BoardProfile {
             .filter_map(|(run, speeds)| run.ports(speeds))
             .collect();
         build_runs(&runs)
+    }
+
+    /// The package of the board's radios, none for a board without.
+    pub fn radio_package(&self) -> Option<RadioPackage> {
+        self.radio_package.as_deref().and_then(package_named)
+    }
+
+    /// The `/interface/wireless` radios of the board.
+    pub fn wireless_ports(&self) -> Box<[InterfaceWirelessByDefaultName]> {
+        let mut index = 0;
+        let mut ports = Vec::new();
+        for run in self.radios.iter().filter(|run| run.stack == "wireless") {
+            for _ in 0..run.count {
+                index += 1;
+                ports.push(match run.antenna_gain {
+                    Some(gain) => wireless_bridge_port(index, gain),
+                    None => generate_wlan(run.l2mtu.unwrap_or(1600))(index),
+                });
+            }
+        }
+        ports.into()
+    }
+
+    /// The `/interface/w60g` radios of the board.
+    pub fn w60g_ports(&self) -> Box<[InterfaceW60GByName]> {
+        let count: usize = self
+            .radios
+            .iter()
+            .filter(|run| run.stack == "w60g")
+            .map(|run| run.count)
+            .sum();
+        (1..=count).map(w60g_port).collect()
+    }
+
+    /// The PoE out groups of the board.
+    pub fn poe_groups(&self) -> Vec<PoeGroup> {
+        self.poe_groups
+            .iter()
+            .filter_map(|group| group.parse().ok())
+            .collect()
     }
 
     /// The board's switch chips and their ports.
@@ -225,5 +324,60 @@ impl ChipRun {
             }
         };
         Ok((chip, ports))
+    }
+}
+
+fn package_named(name: &str) -> Option<RadioPackage> {
+    Some(match name {
+        "wireless" => RadioPackage::Wireless,
+        "wifi-qcom" => RadioPackage::WifiQcom,
+        "wifi-qcom-ac" => RadioPackage::WifiQcomAc,
+        _ => return None,
+    })
+}
+
+impl RadioRun {
+    fn check(&self) -> Result<(), ProfileError> {
+        let problem = |problem: &str| ProfileError::Radios(format!("{}: {problem}", self.stack));
+        if !matches!(self.stack.as_str(), "wireless" | "w60g") {
+            return Err(problem("unknown stack"));
+        }
+        if !(1..=8).contains(&self.count) {
+            return Err(problem("count is not between 1 and 8"));
+        }
+        if self.stack == "wireless" && self.l2mtu.is_none() && self.antenna_gain.is_none() {
+            return Err(problem("a radio needs its l2mtu"));
+        }
+        if self.l2mtu.is_some_and(|mtu| !(576..=16_000).contains(&mtu)) {
+            return Err(problem("l2mtu is not between 576 and 16000"));
+        }
+        Ok(())
+    }
+}
+
+impl PoeGroupRun {
+    fn parse(&self) -> Result<PoeGroup, ProfileError> {
+        let problem = |problem: &str| ProfileError::PoeGroup {
+            ports: self.ports.clone(),
+            problem: problem.to_owned(),
+        };
+        let (first, last) = match self.ports.split_once('-') {
+            Some((first, last)) => (first.parse().ok(), last.parse().ok()),
+            None => (self.ports.parse().ok(), self.ports.parse().ok()),
+        };
+        let (Some(first), Some(last)) = (first, last) else {
+            return Err(problem("ports are not `5` or `2-5`"));
+        };
+        if first == 0 || first > last {
+            return Err(problem("ports are not in order"));
+        }
+        if self.low == 0 {
+            return Err(problem("no current limit"));
+        }
+        Ok(PoeGroup {
+            ports: first..=last,
+            low: self.low,
+            high: self.high,
+        })
     }
 }

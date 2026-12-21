@@ -152,7 +152,6 @@ mikrotik_model!(
 
 mikrotik_model!(
     name = WirelessDeviceData,
-    detect = new,
     fields(
         wireless_cap(single = "interface/wireless/cap"),
         wireless(by_key(path = "interface/wireless", key = defaultName)),
@@ -161,7 +160,6 @@ mikrotik_model!(
 
 mikrotik_model!(
     name = W60GDeviceData,
-    detect = new,
     fields(radio(by_key(path = "interface/w60g", key = name)),),
 );
 

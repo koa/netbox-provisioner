@@ -6,7 +6,7 @@ use super::{country_settings, link_key};
 use crate::{
     device::ros::{
         SetupError, W60GDeviceDataCurrent, W60GDeviceDataTarget,
-        hw_facts::build_w60g_ports,
+        hw_facts::w60g_ports,
         l2::{L2Setup, NameGenerator},
     },
     topology::{PhysicalPortId, RadioRole, access::device::DeviceAccess},
@@ -18,9 +18,17 @@ use mikrotik_model::{
 };
 
 impl W60GDeviceDataTarget {
+    /// By the board table only (the tests).
+    #[cfg(test)]
     pub(in crate::device::ros) fn new(model: &[u8]) -> Self {
+        Self::for_device(None, model)
+    }
+    pub(in crate::device::ros) fn for_device(
+        profile: Option<&crate::device::ros::hw_facts::BoardProfile>,
+        model: &[u8],
+    ) -> Self {
         Self {
-            radio: build_w60g_ports(model)
+            radio: w60g_ports(profile, model)
                 .into_iter()
                 .map(|port| (port.0.name.clone(), port))
                 .collect(),

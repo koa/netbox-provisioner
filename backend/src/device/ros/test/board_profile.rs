@@ -34,3 +34,43 @@ fn the_profile_goes_before_the_table() {
         BaseDeviceDataTarget::for_device(Some(&profile), b"CRS326-24G-2S+").expect("ports");
     assert_eq!(target.ethernet.len(), 5);
 }
+
+/// An access point of a device type that has a profile only: the package of its radios is the
+/// profile's, for a board the table doesn't know.
+#[test]
+fn the_radio_package_of_an_access_point_is_the_one_of_its_profile() {
+    use crate::{
+        device::ros::{RadioPackage, needed_radio_package},
+        topology::{
+            DeviceId,
+            test::{example_response, example_topology, topology_from},
+        },
+    };
+    let ap_id = example_topology()
+        .list_devices()
+        .find(|device| device.has_routeros() && device.wlan_ap_of().is_some())
+        .map(|device| device.id().0)
+        .expect("an access point");
+    let mut raw = example_response();
+    let entry = raw["data"]["device_list"]
+        .as_array_mut()
+        .and_then(|devices| {
+            devices
+                .iter_mut()
+                .find(|entry| entry["id"] == ap_id.to_string().as_str())
+        })
+        .expect("its entry");
+    entry["device_type"]["custom_field_data"] = serde_json::json!({
+        "hw_profile": {
+            "schema": 1,
+            "ethernet": [{ "name": "ether", "count": 1, "l2mtu": 1600, "advertise": ["1G-baseT-full"] }],
+            "radio_package": "wifi-qcom"
+        }
+    });
+    let topology = topology_from(raw);
+    let device = topology.get_device_by_id(&DeviceId(ap_id)).expect("the AP");
+    assert_eq!(
+        needed_radio_package(&device, b"Unknown-Board"),
+        Some(RadioPackage::WifiQcom)
+    );
+}

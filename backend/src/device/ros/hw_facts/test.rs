@@ -442,3 +442,133 @@ fn a_profile_can_have_sfp_cages_and_poe_out() {
         Some(SwitchChip::Qca8337)
     );
 }
+
+fn profile_with(extra: serde_json::Value) -> super::BoardProfile {
+    let mut json = rb750gr2_profile();
+    for (key, value) in extra.as_object().expect("an object") {
+        json[key] = value.clone();
+    }
+    super::BoardProfile::from_json(&json).expect("valid")
+}
+
+/// The radios of a profile are those the table builds for the board.
+#[test]
+fn a_profile_with_a_wireless_radio_builds_the_radio_of_the_table() {
+    use super::{build_wireless_ports, radio_package_of, wireless_ports};
+    let profile = profile_with(serde_json::json!({
+        "radio_package": "wireless",
+        "radios": [{ "stack": "wireless", "count": 1, "l2mtu": 1600 }]
+    }));
+    assert_eq!(
+        wireless_ports(Some(&profile), b"X"),
+        build_wireless_ports(b"RB941-2nD")
+    );
+    assert_eq!(
+        radio_package_of(Some(&profile), b"X"),
+        Some(RadioPackage::Wireless)
+    );
+    // a profile without radios is a board without radios, whatever the table has
+    let none = profile_with(serde_json::json!({}));
+    assert_eq!(radio_package_of(Some(&none), b"RB941-2nD"), None);
+    assert!(wireless_ports(Some(&none), b"RB941-2nD").is_empty());
+    // and none: the table decides
+    assert_eq!(
+        radio_package_of(None, b"RB941-2nD"),
+        Some(RadioPackage::Wireless)
+    );
+}
+
+#[test]
+fn a_profile_with_a_bridge_radio_and_a_60_ghz_radio() {
+    use super::{build_w60g_ports, build_wireless_ports, w60g_ports, wireless_ports};
+    let bridge = profile_with(serde_json::json!({
+        "radio_package": "wireless",
+        "radios": [{ "stack": "wireless", "count": 1, "antenna_gain": 14 }]
+    }));
+    assert_eq!(
+        wireless_ports(Some(&bridge), b"X"),
+        build_wireless_ports(b"SXT G-5HPacD")
+    );
+    let w60g = profile_with(serde_json::json!({
+        "radio_package": "wireless",
+        "radios": [{ "stack": "w60g", "count": 1 }]
+    }));
+    assert_eq!(
+        w60g_ports(Some(&w60g), b"X"),
+        build_w60g_ports(b"RBwAPG-60ad")
+    );
+}
+
+#[test]
+fn a_profile_says_which_boards_run_wifi_only() {
+    use super::wifi_only_device;
+    let wifi = profile_with(serde_json::json!({ "radio_package": "wifi-qcom" }));
+    assert!(wifi_only_device(Some(&wifi), "X"));
+    let both = profile_with(serde_json::json!({
+        "radio_package": "wifi-qcom-ac", "runs_wireless": true
+    }));
+    assert!(!wifi_only_device(Some(&both), "X"));
+    assert!(!wifi_only_device(
+        Some(&profile_with(serde_json::json!({}))),
+        "wAP ax"
+    ));
+    assert!(wifi_only_device(None, "wAP ax"));
+}
+
+/// The PoE groups of a profile are those the table has for the board.
+#[test]
+fn a_profile_with_poe_groups_gives_those_of_the_table() {
+    use super::{poe_groups, poe_groups_of};
+    let profile = profile_with(serde_json::json!({
+        "poe_groups": [
+            { "ports": "1-8", "low": 2800, "high": 1400 },
+            { "ports": "9-16", "low": 2800, "high": 1400 }
+        ]
+    }));
+    assert_eq!(
+        &*poe_groups_of(Some(&profile), b"X"),
+        poe_groups(b"CRS318-16P-2S+")
+    );
+    // a single port, and a group without a limit above 30 V
+    let one = profile_with(serde_json::json!({ "poe_groups": [{ "ports": "1", "low": 600 }] }));
+    assert_eq!(poe_groups_of(Some(&one), b"X")[0].ports, 1..=1);
+    assert_eq!(poe_groups_of(Some(&one), b"X")[0].high, None);
+    assert_eq!(&*poe_groups_of(None, b"RB960PGS"), poe_groups(b"RB960PGS"));
+}
+
+#[test]
+fn an_invalid_radio_or_poe_group_refuses_the_profile() {
+    use super::{BoardProfile, ProfileError};
+    let with = |extra: serde_json::Value| {
+        let mut json = rb750gr2_profile();
+        for (key, value) in extra.as_object().expect("an object") {
+            json[key] = value.clone();
+        }
+        BoardProfile::from_json(&json)
+    };
+    assert!(matches!(
+        with(serde_json::json!({ "radio_package": "wifi-new" })),
+        Err(ProfileError::Radios(_))
+    ));
+    assert!(matches!(
+        with(serde_json::json!({ "radios": [{ "stack": "wireless", "count": 1 }] })),
+        Err(ProfileError::Radios(_))
+    ));
+    assert!(matches!(
+        with(serde_json::json!({ "radios": [{ "stack": "lora", "count": 1, "l2mtu": 1500 }] })),
+        Err(ProfileError::Radios(_))
+    ));
+    for ports in ["", "0", "5-2", "a-b"] {
+        assert!(
+            matches!(
+                with(serde_json::json!({ "poe_groups": [{ "ports": ports, "low": 600 }] })),
+                Err(ProfileError::PoeGroup { .. })
+            ),
+            "{ports}"
+        );
+    }
+    assert!(matches!(
+        with(serde_json::json!({ "poe_groups": [{ "ports": "1", "low": 0 }] })),
+        Err(ProfileError::PoeGroup { .. })
+    ));
+}

@@ -262,9 +262,13 @@ pub struct PoeLoad {
 /// The load of each PoE out group of `board` ([`hw_facts::poe_groups`]), per voltage class a
 /// port reports (a netPower switches it per port): one entry per class with a port feeding,
 /// none for a group feeding nothing or a board without entered limits.
-pub fn load(board: &[u8], ports: &PoePorts) -> Vec<PoeLoad> {
+pub fn load(
+    profile: Option<&hw_facts::BoardProfile>,
+    board: &[u8],
+    ports: &PoePorts,
+) -> Vec<PoeLoad> {
     let mut found = Vec::new();
-    for group in hw_facts::poe_groups(board) {
+    for group in hw_facts::poe_groups_of(profile, board).iter() {
         let readings = ports
             .ethernet
             .iter()

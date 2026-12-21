@@ -507,6 +507,10 @@ impl PingResult {
 }
 
 impl AccessibleDevice {
+    /// The device as NetBox has it, which this connection is to.
+    pub(crate) fn device_access(&self) -> &DeviceAccess {
+        &self.device_config
+    }
     /// The same connection, generating for `device` instead: the device as NetBox has it
     /// after a helper's plan (`NetboxPlan.previewAccess`).
     pub(crate) fn generating_for(mut self, device: DeviceAccess) -> Self {

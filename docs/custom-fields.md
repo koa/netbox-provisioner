@@ -271,6 +271,24 @@ Format und Entwurf: [Board-Profile](concepts/board-profiles.md).
 }
 ```
 
+Weitere Felder, alle optional (fehlt eines, hat das Board es nicht):
+
+```json
+{
+  "radio_package": "wireless",
+  "runs_wireless": false,
+  "radios": [{ "stack": "wireless", "count": 1, "l2mtu": 1600 }],
+  "poe_groups": [{ "ports": "2-5", "low": 2000, "high": 2000 }]
+}
+```
+
+`radio_package` ist `wireless`, `wifi-qcom` oder `wifi-qcom-ac` (ohne: das Board hat keine
+Funkmodule). `radios` beschreibt die Module der alten Stacks: `wireless` (`wlan<N>`, mit `l2mtu`,
+oder bei einem Richtfunk-Board mit fester Antenne mit `antenna_gain` in dBi statt `l2mtu`) und
+`w60g`; die Module von `/interface/wifi` stehen nicht darin, die liest der Provisioner vom Gerät.
+`poe_groups`: die Ports (`5` oder `2-5`, `ether`-Nummern), die sich ein Stromlimit teilen, in mA,
+`high` über 30 V.
+
 `name` ist `ether`, `combo`, `sfp`, `sfp-sfpplus`, `sfpplus`, `sfp28` oder `qsfp-plus`; mehrere
 Läufe zählen weiter wie RouterOS (`ether` 1 Port, dann 4 mit `"poe_out": "power-cycle"`).
 `family`: `prestera`, `marvell88e6`, `mediatek`, `crs1xx`, `qca8337`, `atheros8227`, `ipq-ppe`;

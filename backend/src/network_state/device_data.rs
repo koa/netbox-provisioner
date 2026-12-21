@@ -11,6 +11,7 @@ use crate::{
     Error,
     device::AccessibleDevice,
     device::poe::{self, PoeLoad, PoePorts},
+    device::ros::hw_facts::BoardProfile,
     facts::Freshness,
     topology::{
         DeviceId,
@@ -82,23 +83,33 @@ pub(crate) async fn read_one(device: &DeviceAccess) -> Option<DeviceMapData> {
     read_accessible(&accessible, Freshness::MaxAge(DEVICE_DATA_AGE)).await
 }
 
+/// The board profile of `accessible`'s device type, none where it has none or an invalid one.
+fn profile_of(accessible: &AccessibleDevice) -> Option<BoardProfile> {
+    accessible.device_access().hw_profile().ok().flatten()
+}
+
 /// The reading of `device`, logged in as `accessible`, as fresh as `freshness` asks; shared
 /// with `/metrics` (`crate::metrics`).
 pub(crate) async fn read_accessible(
     accessible: &AccessibleDevice,
     freshness: Freshness,
 ) -> Option<DeviceMapData> {
-    read(&accessible.reader().at(freshness)).await.ok()
+    read(
+        &accessible.reader().at(freshness),
+        profile_of(accessible).as_ref(),
+    )
+    .await
+    .ok()
 }
 
-async fn read(api: &impl Reads) -> Result<DeviceMapData, Error> {
+async fn read(api: &impl Reads, profile: Option<&BoardProfile>) -> Result<DeviceMapData, Error> {
     let health = collect_resource::<SystemHealthState>(api).await?;
     let resources = SystemResourceState::fetch(api).await?;
     let poe = poe::read_ports(api).await?;
     // the board's limits; read only where a port feeds
     let poe_load = if poe.ethernet.iter().any(|port| port.poe_out) {
         match SystemRouterboardState::fetch(api).await? {
-            Some(board) => poe::load(&board.model.0, &poe).into(),
+            Some(board) => poe::load(profile, &board.model.0, &poe).into(),
             None => Box::default(),
         }
     } else {

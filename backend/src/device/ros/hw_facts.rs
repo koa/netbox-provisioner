@@ -24,7 +24,7 @@ use std::{borrow::Cow, collections::BTreeSet, ops::RangeInclusive, time::Duratio
 
 mod capture;
 mod profile;
-pub use capture::{PoeKind, ReadPort, ReadSwitch, capture};
+pub use capture::{PoeKind, ReadPort, ReadRadios, ReadSwitch, ReadWireless, capture};
 pub use profile::{BoardProfile, ProfileError};
 
 /// The RouterOS 7 package a board's radios need: `wireless` for the 802.11 radios of the old
@@ -163,6 +163,16 @@ pub fn wifi_only_device_type(model: &str) -> bool {
         && known.all(|(board, package)| package.is_wifi() && !runs_wireless(board.as_bytes()))
 }
 
+/// [`wifi_only_device_type`] of a device, by its device type's profile where it has one.
+pub fn wifi_only_device(profile: Option<&BoardProfile>, model: &str) -> bool {
+    match profile {
+        Some(profile) => {
+            profile.radio_package().is_some_and(RadioPackage::is_wifi) && !profile.runs_wireless
+        }
+        None => wifi_only_device_type(model),
+    }
+}
+
 /// A port's PoE out counts as high voltage from this on (`poe-out-voltage`): the boards' limits
 /// are given below and above 30 V.
 pub const POE_HIGH_VOLTAGE: f64 = 30.0;
@@ -179,6 +189,18 @@ pub struct PoeGroup {
     pub ports: RangeInclusive<u8>,
     pub low: u32,
     pub high: Option<u32>,
+}
+
+/// The PoE out groups of a device: those of its device type's profile where it has one, else
+/// those the board table has for `model`.
+pub fn poe_groups_of(
+    profile: Option<&BoardProfile>,
+    model: &[u8],
+) -> std::borrow::Cow<'static, [PoeGroup]> {
+    match profile {
+        Some(profile) => std::borrow::Cow::Owned(profile.poe_groups()),
+        None => std::borrow::Cow::Borrowed(poe_groups(model)),
+    }
 }
 
 /// The PoE out groups of the board (mikrotik.com product pages and manual, 2026-11-13); empty
@@ -207,6 +229,42 @@ pub fn poe_groups(model: &[u8]) -> &'static [PoeGroup] {
         // cAP ax: ether2, 600 mA, 400 mA above 30 V
         b"cAPGi-5HaxD2HaxD" => const { &[group(2..=2, 600, Some(400))] },
         _ => &[],
+    }
+}
+
+/// The package for the radios of a device: that of its device type's profile where it has one,
+/// else the board table's.
+pub fn radio_package_of(profile: Option<&BoardProfile>, model: &[u8]) -> Option<RadioPackage> {
+    match profile {
+        Some(profile) => profile.radio_package(),
+        None => radio_package(model),
+    }
+}
+
+/// [`runs_wireless`] of a device, by its device type's profile where it has one.
+pub fn runs_wireless_of(profile: Option<&BoardProfile>, model: &[u8]) -> bool {
+    match profile {
+        Some(profile) => profile.runs_wireless,
+        None => runs_wireless(model),
+    }
+}
+
+/// The `/interface/wireless` radios of a device, by its device type's profile where it has one.
+pub fn wireless_ports(
+    profile: Option<&BoardProfile>,
+    model: &[u8],
+) -> Box<[InterfaceWirelessByDefaultName]> {
+    match profile {
+        Some(profile) => profile.wireless_ports(),
+        None => build_wireless_ports(model),
+    }
+}
+
+/// The `/interface/w60g` radios of a device, by its device type's profile where it has one.
+pub fn w60g_ports(profile: Option<&BoardProfile>, model: &[u8]) -> Box<[InterfaceW60GByName]> {
+    match profile {
+        Some(profile) => profile.w60g_ports(),
+        None => build_w60g_ports(model),
     }
 }
 

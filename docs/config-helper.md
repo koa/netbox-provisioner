@@ -679,7 +679,11 @@ das **Board-Profil** (`hw_profile`) an den **Device Type** in NetBox; jedes Ger�
 nimmt es danach, der Provisioner braucht keinen Eintrag in `hw_facts.rs`
 ([Board-Profile](concepts/board-profiles.md)). Der Plan zeigt das Profil als JSON; was das Gerät
 nicht in einer Form meldet, die das Profil tragen kann (ein unbekannter Chip), steht darin als „von
-Hand zu ergänzen“. Das Profil muss die Ports genau so erzeugen, wie das Gerät sie meldet, sonst
+Hand zu ergänzen“. Auch Funkpaket und Funkmodule liest er (aus den installierten Paketen und den Tabellen
+`/interface/wireless`, `/interface/wifi/radio`, `/interface/w60g`). PoE-Grenzen, den
+Antennengewinn eines Richtfunk-Boards und ein Board, das `wireless` und `wifi` kann, meldet das
+Gerät nicht: der Plan nennt sie unter „von Hand zu ergänzen“. Das Profil muss die Ports genau so
+erzeugen, wie das Gerät sie meldet, sonst
 bricht der Helper ab, statt etwas Falsches zu schreiben. Das Feld `hw_profile` muss in NetBox
 angelegt sein ([Custom Fields](custom-fields.md)).
 

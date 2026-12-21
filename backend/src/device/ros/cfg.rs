@@ -21,7 +21,7 @@ use crate::{
             W60GDeviceDataCurrent, W60GDeviceDataTarget, WirelessDeviceDataCurrent,
             WirelessDeviceDataTarget,
             graphql::GraphqlSystemRouterboard,
-            hw_facts::{RadioPackage, SwitchChips, build_w60g_ports, radio_package},
+            hw_facts::{RadioPackage, SwitchChips, radio_package_of, w60g_ports},
             needed_radio_package,
             ospf::{
                 OSPF_AREAS, OspfPort, OspfSwitch, current_credentials, ospf_segments,
@@ -824,15 +824,19 @@ impl DeviceCfg {
                 error,
             })?;
         let target = BaseDeviceDataTarget::for_device(profile.as_ref(), model)?;
-        let (wireless_current, wireless_target) =
-            if needed == Some(RadioPackage::Wireless) && build_w60g_ports(model).is_empty() {
-                (
-                    Some(WirelessDeviceDataCurrent::fetch(client).await?),
-                    Some(WirelessDeviceDataTarget::detect_device(client).await?),
-                )
-            } else {
-                (None, None)
-            };
+        let (wireless_current, wireless_target) = if needed == Some(RadioPackage::Wireless)
+            && w60g_ports(profile.as_ref(), model).is_empty()
+        {
+            (
+                Some(WirelessDeviceDataCurrent::fetch(client).await?),
+                Some(WirelessDeviceDataTarget::for_device(
+                    profile.as_ref(),
+                    model,
+                )),
+            )
+        } else {
+            (None, None)
+        };
         // a controller has no radios: CAP and CAPsMAN of `/interface/wifi` are in the base
         // package since RouterOS 7.13 (they fail before, then there is nothing to clean up)
         let capsman_certificates: Box<[AsciiString]> = InterfaceWifiCapsmanState::fetch(client)
@@ -876,7 +880,7 @@ impl DeviceCfg {
         };
         // the 60 GHz radios have their own table (in `wireless` too); such a board has no other
         // radio, a `wlan<N>` or `wifi<N>` in NetBox is its `wlan60-<N>` misnamed
-        if !build_w60g_ports(model).is_empty()
+        if !w60g_ports(profile.as_ref(), model).is_empty()
             && let Some(port) = device.interfaces().iter().find_map(|interface| {
                 interface.external_port().filter(|port| {
                     matches!(port, PhysicalPortId::Wlan(_) | PhysicalPortId::Wifi(_))
@@ -885,15 +889,16 @@ impl DeviceCfg {
         {
             return Err(SetupError::PortNotFound(port));
         }
-        let (w60g_current, w60g_target) =
-            if needed == Some(RadioPackage::Wireless) && !build_w60g_ports(model).is_empty() {
-                (
-                    Some(W60GDeviceDataCurrent::fetch(client).await?),
-                    Some(W60GDeviceDataTarget::detect_device(client).await?),
-                )
-            } else {
-                (None, None)
-            };
+        let (w60g_current, w60g_target) = if needed == Some(RadioPackage::Wireless)
+            && !w60g_ports(profile.as_ref(), model).is_empty()
+        {
+            (
+                Some(W60GDeviceDataCurrent::fetch(client).await?),
+                Some(W60GDeviceDataTarget::for_device(profile.as_ref(), model)),
+            )
+        } else {
+            (None, None)
+        };
         // the legacy CAPsMAN only where NetBox has CAPs of it: a controller may run one that
         // NetBox doesn't know of (CAPs without their radios in NetBox), which stays as it is
         let (capsman_current, capsman_target) = if device
@@ -958,7 +963,7 @@ impl DeviceCfg {
         // stays as it is, off after the initial setup. On an AP missing from its group in
         // NetBox the operator should see that. The installed package tells which one the
         // radios run (a wAP ac runs either).
-        let idle_radios = match radio_package(model) {
+        let idle_radios = match radio_package_of(profile.as_ref(), model) {
             Some(package)
                 if needed.is_none()
                     && device.wlan_ap_of().is_none()

@@ -5,7 +5,7 @@
 //! named in a way no run of ports describes) is left out and named in [`Captured::unresolved`],
 //! for the operator to add by hand. The profile built is checked against what was read: the ports
 //! it generates must be the ports the device has, in their order.
-use super::profile::{BoardProfile, ChipRun, EthernetRun};
+use super::profile::{BoardProfile, ChipRun, EthernetRun, RadioRun};
 
 /// An ethernet port as `/interface/ethernet/print` reports it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,6 +37,28 @@ pub struct ReadSwitch {
     pub kind: String,
 }
 
+/// A `/interface/wireless` radio as it is reported.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReadWireless {
+    /// `default-name`
+    pub default_name: String,
+    pub l2mtu: Option<u16>,
+    pub antenna_gain: Option<u32>,
+}
+
+/// What the device reports of its radios: the packages installed, and the radios of the stacks
+/// whose package is there.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ReadRadios {
+    /// the names of the packages installed (`wireless`, `wifi-qcom`, …)
+    pub packages: Vec<String>,
+    pub wireless: Vec<ReadWireless>,
+    /// the number of `/interface/wifi` radios
+    pub wifi: usize,
+    /// the number of `/interface/w60g` radios
+    pub w60g: usize,
+}
+
 /// A profile and what couldn't be read into it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Captured {
@@ -57,7 +79,11 @@ pub enum CaptureError {
 }
 
 /// The profile of a device that reports `ports` and `switches`.
-pub fn capture(ports: &[ReadPort], switches: &[ReadSwitch]) -> Result<Captured, CaptureError> {
+pub fn capture(
+    ports: &[ReadPort],
+    switches: &[ReadSwitch],
+    radios: &ReadRadios,
+) -> Result<Captured, CaptureError> {
     if ports.is_empty() {
         return Err(CaptureError::NoPorts);
     }
@@ -102,11 +128,22 @@ pub fn capture(ports: &[ReadPort], switches: &[ReadSwitch]) -> Result<Captured, 
             }
         })
         .collect();
-    let profile = BoardProfile {
+    let mut profile = BoardProfile {
         schema: super::profile::SCHEMA,
         ethernet,
         chips,
+        radio_package: None,
+        runs_wireless: false,
+        radios: Vec::new(),
+        poe_groups: Vec::new(),
     };
+    capture_radios(&mut profile, radios, &mut unresolved);
+    if ports.iter().any(|port| port.poe_out.is_some()) {
+        // the limits are on the product page, a device doesn't report them
+        unresolved.push(
+            "PoE-Grenzen (Strom je Gruppe von Ports, Produktseite) von Hand eintragen".into(),
+        );
+    }
     // what the profile generates is what the device has
     let generated: Vec<String> = profile
         .ethernet_ports()
@@ -123,6 +160,66 @@ pub fn capture(ports: &[ReadPort], switches: &[ReadSwitch]) -> Result<Captured, 
         profile,
         unresolved,
     })
+}
+
+/// The radios and their package, from what the device reports.
+fn capture_radios(profile: &mut BoardProfile, read: &ReadRadios, unresolved: &mut Vec<String>) {
+    let has = |name: &str| read.packages.iter().any(|package| package == name);
+    let wifi_package = ["wifi-qcom-ac", "wifi-qcom"]
+        .into_iter()
+        .find(|package| has(package));
+    if let Some(package) = wifi_package
+        && read.wifi > 0
+    {
+        profile.radio_package = Some(package.to_owned());
+    } else if has("wireless") && (!read.wireless.is_empty() || read.w60g > 0) {
+        profile.radio_package = Some("wireless".to_owned());
+    } else if wifi_package.is_some() {
+        unresolved.push(format!(
+            "Paket {} ist installiert, das Gerät meldet aber keine Funkmodule",
+            wifi_package.unwrap_or_default()
+        ));
+    }
+    if !read.wireless.is_empty() {
+        let names_ok = read
+            .wireless
+            .iter()
+            .enumerate()
+            .all(|(index, radio)| radio.default_name == format!("wlan{}", index + 1));
+        let mtu = read.wireless.first().and_then(|radio| radio.l2mtu);
+        if names_ok && mtu.is_some() && read.wireless.iter().all(|radio| radio.l2mtu == mtu) {
+            profile.radios.push(RadioRun {
+                stack: "wireless".into(),
+                count: read.wireless.len(),
+                l2mtu: mtu,
+                antenna_gain: None,
+            });
+        } else {
+            unresolved.push(
+                "Die Funkmodule (wlan) haben ungleiche Namen oder l2mtu und lassen sich nicht als Reihe beschreiben"
+                    .into(),
+            );
+        }
+        // a point-to-point board has its antenna in the board: only the operator knows
+        if let Some(gain) = read
+            .wireless
+            .iter()
+            .filter_map(|radio| radio.antenna_gain)
+            .find(|gain| *gain > 0)
+        {
+            unresolved.push(format!(
+                "Antennengewinn {gain} dBi gemeldet: bei einem Richtfunk-Board mit fester Antenne von Hand eintragen"
+            ));
+        }
+    }
+    if read.w60g > 0 {
+        profile.radios.push(RadioRun {
+            stack: "w60g".into(),
+            count: read.w60g,
+            l2mtu: None,
+            antenna_gain: None,
+        });
+    }
 }
 
 /// The pattern of a RouterOS port name and its number: `ether5` is (`ether`, 5).
