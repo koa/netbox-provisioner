@@ -345,7 +345,8 @@ impl States for NetinstallState {
             SuspendingWatchdogs => &[Preparing],
             Preparing => &[Rebooting],
             Rebooting => &[WaitingForBoot],
-            WaitingForBoot => &[Booting],
+            // the installing kernel running already asks without booting
+            WaitingForBoot => &[Booting, Installing],
             Booting => &[Installing],
             Installing => &[],
             TearingDown | RestoringWatchdogs => &[WaitingForDevice],

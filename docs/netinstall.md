@@ -66,7 +66,8 @@ Ein Job des Nachbarn (`JobKind::Netinstall`, `device_state::NetinstallState`, [J
    der Installationskernel sein Board (das Funk-Paket); die Architektur der Pakete ist die, die
    der Installationskernel in `DSCV` nennt (`smips` nach dem mipsbe-Kernel), wenn nötig lädt er
    `routeros` dann neu. Bis sie da sind, bleibt `DSCV` unbeantwortet, das Gerät fragt wieder. Ist das Gerät einmal da, darf es 2 min still sein, die
-   Installation 40 min dauern.
+   Installation 40 min dauern; das gilt auch, wenn es ohne BOOTP gleich mit `DSCV` kommt (der
+   Installationskernel läuft schon, nach einem abgebrochenen Job oder per Reset-Taste).
 7. **Nachbar aufräumen**, was der Job auch erreichte: das Skript des Scheduler-Eintrags mit
    `/execute`, dann liest er nach, was noch da ist (`NetinstallTornDown`). Reisst die
    Verbindung in der langen Zeit ab, eine neue.

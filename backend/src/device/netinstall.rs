@@ -696,9 +696,15 @@ async fn serve(order: Order<'_>) -> Result<(), Error> {
         }
         if engine.stage != shown {
             shown = engine.stage;
+            // a device whose installing kernel runs already (a job before stopped, Etherboot
+            // by the reset button) asks per `DSCV` without BOOTP and TFTP: booted all the same
+            if shown > Stage::WaitingForBoot && booted_at.is_none() {
+                booted_at = Some(now);
+            }
             match shown {
-                Stage::Booting | Stage::Starting if booted_at.is_none() => {
-                    booted_at = Some(now);
+                Stage::Booting | Stage::Starting
+                    if log.phase() == Some(NetinstallState::WaitingForBoot.into()) =>
+                {
                     log.enter(NetinstallState::Booting);
                 }
                 Stage::WaitingForPackages | Stage::Installing

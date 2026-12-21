@@ -416,6 +416,7 @@ stateDiagram-v2
     Neustart --> WartetAufBoot: PoE aus und ein, oder „jetzt neu starten“
     WartetAufBoot --> BootKernel: BOOTP beantwortet
     BootKernel --> Installieren: DSCV
+    WartetAufBoot --> Installieren: DSCV, Installationskernel läuft schon
     Installieren --> NachbarAufräumen: TERM
     NachbarAufräumen --> WatchdogsZurück
     WatchdogsZurück --> WartetAufGerät: mit Ersteinrichtung aus NetBox

@@ -270,6 +270,16 @@ fn a_netinstall_tears_down_whatever_it_came_to() {
         RestoringWatchdogs
     ]));
     assert!(!path(&[Reading, Installing]));
+    // the installing kernel running already: `DSCV` without BOOTP
+    assert!(path(&[
+        Reading,
+        Downloading,
+        Preparing,
+        Rebooting,
+        WaitingForBoot,
+        Installing,
+        TearingDown
+    ]));
 }
 
 #[test]
