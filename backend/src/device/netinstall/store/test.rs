@@ -56,6 +56,26 @@ async fn a_release_is_stored_in_full_and_replaces_the_one_before() {
 }
 
 #[tokio::test]
+async fn what_a_write_cut_short_left_goes() {
+    let dir = dir("part");
+    let new = version("7.20.8");
+    let release = dir.join("7.20.8");
+    std::fs::create_dir_all(&release).unwrap();
+    std::fs::write(release.join(archive_name(&new)), b"archive").unwrap();
+    let cut = release.join("routeros-7.20.8-arm64.npk.part");
+    std::fs::write(&cut, b"half").unwrap();
+    std::fs::write(dir.join("long-term.part"), b"7.20").unwrap();
+    let asked = AtomicUsize::new(0);
+    fill(&dir, &new, |name| mikrotik(name, &asked))
+        .await
+        .unwrap();
+    assert!(!cut.exists());
+    assert!(!dir.join("long-term.part").exists());
+    assert!(release.join("routeros-7.20.8-arm64.npk").exists());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[tokio::test]
 async fn a_broken_download_keeps_the_release_before() {
     let dir = dir("broken");
     std::fs::create_dir_all(dir.join("7.19.6")).unwrap();

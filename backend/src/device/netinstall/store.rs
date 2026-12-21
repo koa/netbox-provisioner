@@ -144,6 +144,9 @@ where
 {
     let release = dir.join(version.to_string());
     io(&release, std::fs::create_dir_all(&release))?;
+    // what a write cut short left (a restart mid-download), here and in the release
+    remove_parts(dir);
+    remove_parts(&release);
     let mut fetched = 0;
     for name in file_names(version) {
         let path = release.join(&name);
@@ -169,7 +172,7 @@ where
         write(&dir.join(CHANNEL.name()), version.to_string().as_bytes())?;
         info!("Netinstall store: long-term {version} complete ({fetched} files downloaded)");
     }
-    // the releases before (not `lost+found` of a volume), and what a write cut short left
+    // the releases before (not `lost+found` of a volume)
     for entry in io(dir, std::fs::read_dir(dir))?.flatten() {
         let path = entry.path();
         let name = entry.file_name();
@@ -177,11 +180,18 @@ where
         let release = Version::parse(&name).is_some();
         if path.is_dir() && release && *name != *version.to_string() {
             let _ = std::fs::remove_dir_all(&path);
-        } else if name.ends_with(".part") {
-            let _ = std::fs::remove_file(&path);
         }
     }
     Ok(())
+}
+
+/// Removes the `*.part` files in `dir`: only `fill` writes, one at a time.
+fn remove_parts(dir: &Path) {
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        if entry.file_name().to_string_lossy().ends_with(".part") {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
 }
 
 /// Whether `data` is what `name` should be.
