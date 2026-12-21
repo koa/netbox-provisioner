@@ -396,7 +396,7 @@ async fn mac_telnet_setup_takes_the_address_from_a_dhcp_client() {
         ..InterfaceBridgePortCfg::default()
     };
     add(&target_api, &port).await.expect("bridge port");
-    let client = IpDhcpClientCfg::new("bridge-lan".into(), YesNo::Yes, 1, true, true);
+    let client = IpDhcpClientCfg::new("bridge-lan".into(), YesNo::Yes, 1, false, true, true);
     add(&target_api, &client).await.expect("dhcp client");
     wait_until(
         || async { Ok(address_rows(&target_api, address).await == [true]) },
@@ -442,7 +442,7 @@ async fn mac_telnet_setup_takes_the_address_from_a_dhcp_client() {
         .iter()
         .filter(|client| *client.cfg.interface.0 == *b"bridge-lan")
     {
-        assert!(client.status.disabled, "{client:?}");
+        assert!(client.cfg.disabled, "{client:?}");
     }
     let ssh = tokio::net::TcpStream::connect(("127.0.0.1", entry.ssh_port))
         .await

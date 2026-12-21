@@ -275,7 +275,7 @@ async fn the_default_route_of_an_internet_uplink_goes_out_over_ospf() {
         .connect_api(crate::TEST_PASSWORD)
         .await
         .expect("internet api");
-    let address = IpAddressCfg::new("100.64.0.1/29".parse().unwrap(), "ether2".into());
+    let address = IpAddressCfg::new("100.64.0.1/29".parse().unwrap(), "ether2".into(), false);
     add(&internet_api, &address).await.expect("address");
     let mut pool = IpPoolCfg::new("isp".into());
     pool.ranges = ["100.64.0.2-100.64.0.6".into()].into();

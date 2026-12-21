@@ -89,15 +89,18 @@ pub(super) fn announces(
 ) -> bool {
     let current = &now.addresses;
     let outward = |interface: &AsciiString| outward_ports.contains(interface);
-    // addresses: by address the interface it is on, before and after
+    // addresses: by address the interface it is on, before and after; one disabled announces
+    // nothing, enabling it is like adding it
     let before = current
         .ipv_4_address
         .iter()
+        .filter(|address| !address.0.disabled)
         .map(|address| (IpNet::V4(address.0.address), &address.0.interface))
         .chain(
             current
                 .ipv_6_address
                 .iter()
+                .filter(|address| !address.0.disabled)
                 .map(|address| (IpNet::V6(address.0.address), &address.0.interface)),
         )
         .collect::<BTreeMap<_, _>>();

@@ -115,7 +115,8 @@ Entschieden wird ohne Gerät (`auto_rollout::decide`, getestet in `decide/test.r
     OSPF-Einstellungen ändert (sein Template ohne die Liste der Ports), wenn sich
     `originate-default` oder `redistribute` einer OSPF-Instanz ändert oder eine Instanz kommt
     oder geht, oder wenn eine Adresse dazukommt, die in keinem Aggregate von NetBox liegt (dem
-    eigenen Adressraum; ohne Aggregates jede). Verglichen wird das typisierte Soll mit dem
+    eigenen Adressraum; ohne Aggregates jede). Eine deaktivierte Adresse kündigt nichts an,
+    sie wieder einzuschalten zählt wie eine neue. Verglichen wird das typisierte Soll mit dem
     Gerät, mit den Namen, die das Soll den Ports gibt.
   - **Bestätigte Identity** (`IdentityConfirmed`, `device::identity_confirmed`, E43): Das Gerät
     meldet sich mit dem Namen eines anderen NetBox-Geräts (nach einem Tausch beim Umbenennen,

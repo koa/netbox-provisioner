@@ -358,7 +358,7 @@ impl From<&IpAddress> for DeviceAddress {
             interface: address.cfg.interface.to_string().into(),
             address: IpNet::V4(address.cfg.address),
             dynamic: address.status.dynamic,
-            disabled: address.status.disabled,
+            disabled: address.cfg.disabled,
         }
     }
 }

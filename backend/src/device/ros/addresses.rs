@@ -76,6 +76,8 @@ impl BaseDeviceDataTarget {
                     .or_insert(IpAddressByAddress(IpAddressCfg {
                         address: Default::default(),
                         interface: Default::default(),
+                        // one disabled by hand is NetBox's all the same
+                        disabled: false,
                         comment: None,
                     }))
                     .0
@@ -308,6 +310,7 @@ impl BaseDeviceDataTarget {
                     IpDhcpClientDhcpOptions::Clientid,
                 ]
                 .into(),
+                disabled: false,
                 script: None,
                 use_peer_dns: true,
                 use_peer_ntp: false,

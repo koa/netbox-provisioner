@@ -20,6 +20,12 @@ Für jede logische Schnittstelle:
   wird zusätzlich pro **IPv4**-Adresse (nicht IPv6 — DHCPv6-Server-Generierung ist nicht
   implementiert) ein DHCP-Server-Setup berechnet (siehe unten).
 
+Adressen und DHCP-Clients aus NetBox sind immer aktiv (`disabled=no`): Ein von Hand deaktivierter
+Eintrag wird beim nächsten Anwenden wieder eingeschaltet. Bis 2026-12-21 war `disabled` bei
+`/ip/address` und `/ip/dhcp-client` in mikrotik-model nur gelesen, der Diff sah es nicht, und eine
+von Hand deaktivierte IPv4-Adresse blieb aus (IPv6 hatte es schon). Von Hand gemachte Adressen
+(`keep_hand_made_addresses`) behalten ihren Zustand.
+
 ### DHCP-Server-Range-Berechnung (`GapFinder`)
 
 Ein DHCP-Server braucht einen Adressbereich, der nicht mit bereits anderweitig vergebenen Adressen

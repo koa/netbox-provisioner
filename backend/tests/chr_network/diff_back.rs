@@ -1,9 +1,9 @@
 //! Scope: CHR test of the script back of a diff (`device::ros::diff_view`); nothing else.
 //!
 //! A router in line with NetBox gets changes by hand: another identity, an address NetBox
-//! doesn't have, and NetBox's address taken away. The apply's script undoes them (a set, a
-//! removal, an add); the script back, run after it, brings every one of them back, so the
-//! diff is the one from before again.
+//! doesn't have, NetBox's address taken away and another of NetBox's disabled. The apply's
+//! script undoes them (a set, a removal, an add, `disabled=no`); the script back, run after
+//! it, brings every one of them back, so the diff is the one from before again.
 
 use crate::chr_network::default_route::apply_directly;
 use crate::chr_network::node::{add_address, set_identity};
@@ -91,6 +91,15 @@ async fn the_script_back_undoes_an_apply() {
             prefix: None,
         },
     );
+    let second = builder.ip_addresses.next_id();
+    builder.ip_addresses.insert(
+        second,
+        IpAddressData {
+            ip: "192.168.79.1/24".parse().unwrap(),
+            interface: None,
+            prefix: None,
+        },
+    );
     let port = builder.interfaces.next_id();
     builder.interfaces.insert(
         port,
@@ -98,7 +107,7 @@ async fn the_script_back_undoes_an_apply() {
             name: "ether2".into(),
             device: router,
             external: Some(PhysicalPortId::Ethernet(2)),
-            ips: Box::new([ip]),
+            ips: Box::new([ip, second]),
             ..Default::default()
         },
     );
@@ -127,7 +136,22 @@ async fn the_script_back_undoes_an_apply() {
     )
     .await
     .expect("netbox's address removed");
+    run_script(
+        &api,
+        "/ip/address/set [find address=\"192.168.79.1/24\"] disabled=yes",
+        "diff-back-disable",
+    )
+    .await
+    .expect("netbox's other address disabled");
     let Scripts { script, back } = scripts(&api, &device).await;
+    assert!(
+        script.contains("disabled=no"),
+        "the disabled address enabled again:\n{script}"
+    );
+    assert!(
+        back.contains("disabled=yes"),
+        "and disabled in the script back:\n{back}"
+    );
     for change in ["by-hand", "192.168.78.1/24", "192.168.77.1/24"] {
         assert!(
             back.contains(change),

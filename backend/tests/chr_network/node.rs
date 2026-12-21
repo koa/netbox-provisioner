@@ -159,6 +159,7 @@ pub async fn add_address(node: &Session, address: &str, interface: &str) {
     let address = IpAddressCfg {
         address: address.parse().expect("an IPv4 network"),
         interface: interface.into(),
+        disabled: false,
         comment: None,
     };
     add(node, &address).await.expect("address added");

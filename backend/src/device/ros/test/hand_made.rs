@@ -14,6 +14,7 @@ fn v4(address: &str, interface: &str) -> IpAddressByAddress {
     IpAddressByAddress(IpAddressCfg {
         address: address.parse().unwrap(),
         interface: interface.into(),
+        disabled: false,
         comment: None,
     })
 }

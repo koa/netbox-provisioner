@@ -41,6 +41,7 @@ fn current(target: &BaseDeviceDataTarget) -> BaseDeviceDataCurrent {
         IpAddressByAddress(IpAddressCfg {
             address: address.parse().unwrap(),
             interface: interface.into(),
+            disabled: false,
             comment: None,
         })
     })
@@ -134,6 +135,21 @@ fn an_address_outside_the_aggregates_goes_out() {
     let mut target = target();
     target.set_ip_address(net("10.9.0.1/24"), "ether5");
     assert!(announces_outward(&target));
+}
+
+/// The uplink's address disabled by hand announces nothing: enabling it again goes out.
+#[test]
+fn enabling_the_uplinks_address_again_goes_out() {
+    let target = target();
+    let mut addresses = current(&target);
+    for address in &mut addresses.ipv_4_address {
+        address.0.disabled = address.0.interface == AsciiString::from("ether15");
+    }
+    let now = Now {
+        addresses,
+        ospf: current(&target),
+    };
+    assert!(announces(&target, &now, &outward(), &aggregates()));
 }
 
 /// The uplink's address changes, or goes.
