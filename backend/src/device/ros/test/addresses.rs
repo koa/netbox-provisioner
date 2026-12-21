@@ -61,8 +61,12 @@ fn disabled_by_hand_is_enabled_again() {
             format!("{} {fields}", String::from_utf8_lossy(m.resource))
         })
         .collect::<Vec<_>>();
+    // two resources that don't depend on each other: mikrotik-model builds them in no fixed
+    // order (its generator walks hash maps), so the order is not what is asserted
+    let mut changes = changes;
+    changes.sort();
     assert_eq!(
         changes,
-        ["ip/dhcp-client disabled=no", "ip/address disabled=no"]
+        ["ip/address disabled=no", "ip/dhcp-client disabled=no"]
     );
 }
