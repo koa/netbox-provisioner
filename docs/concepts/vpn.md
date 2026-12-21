@@ -178,7 +178,7 @@ Für beide gilt:
 | Tunnel `encapsulation` | `gre` |
 | Tunnel `ipsec_profile` | ein Profil „hub-gre“: `mode` `esp`, IKE-Policy (`version` 2, Proposal z.B. `aes-256-gcm`, `preshared-keys`, Gruppe 19 oder 20), IPsec-Policy (Proposal `aes-256-gcm`, PFS-Gruppe) |
 | Termination `role` | `peer` an beiden Enden |
-| Termination `outside_ip` | die statische IPv6-Adresse des Hubs, in NetBox an seinem Uplink oder Loopback |
+| Termination `outside_ip` | die IPv6-Adresse des Hubs aus dem Loopback-Pool (im festen delegierten Prefix, an `lo`), nicht die dynamische am Uplink |
 
 Auf dem Gerät: `/interface gre6` (GRE über IPv6) mit lokaler und entfernter Adresse aus den
 beiden `outside_ip`. IPsec dazu entweder mit `ipsec-secret` am GRE-Interface (bei `gre6` nicht

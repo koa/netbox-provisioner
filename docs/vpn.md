@@ -79,8 +79,9 @@ in NetBox steht: [NetBox-Modellierung](netbox-modeling.md#vpn-tunnel).
 - **Peer:** die andere Termination mit ihrem öffentlichen Schlüssel, `allowed-address`
   `0.0.0.0/0,::/0` (ein Interface pro Paar, das Routing entscheidet), `endpoint-address` mit der
   `tunnel_id` als Port; am `spoke` ein `persistent-keepalive` von 25 s.
-- **Über IPv6, wo möglich:** Haben beide Enden eine IPv6 als `outside_ip`, läuft der Tunnel über
-  IPv6 (`endpoint-address` die IPv6 der Gegenseite). Sonst über IPv4: die IPv4-`outside_ip` der
+- **Über IPv6, wo möglich:** Haben beide Enden eine IPv6 als `outside_ip` (die Loopback-Adresse aus
+  dem Pool: die Adressen am Anschluss sind dynamisch, nur das delegierte Prefix ist fest), läuft
+  der Tunnel über IPv6 (`endpoint-address` die IPv6 der Gegenseite). Sonst über IPv4: die IPv4-`outside_ip` der
   Gegenseite, sonst ihr `endpoint` (DDNS-Name), und nur wenn sie nichts anderes hat, ihre IPv6.
   Was der Tunnel trägt, hängt nicht davon ab: Er trägt IPv4 und IPv6, mit den Adressen, die
   NetBox am Tunnel-Interface hat (etwa ein `/31` und ein `/127`). Ohne Endpunkt meldet RouterOS `endpoint-port=0`, das setzt das

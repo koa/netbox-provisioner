@@ -727,7 +727,11 @@ Tunnel-Interface eines Geräts. Das Interface ist vom Typ `virtual` und heisst w
 dem Gerät (`wg-hub`): Daran ordnet die Seite „VPNs“ NetBox und Gerät einander zu. Die Rolle der
 Termination: `peer` an beiden Enden, `hub` und `spoke` für Spokes, die zu einem Hub aufbauen.
 `outside_ip` ist die feste Adresse eines Endes, `endpoint` ([Custom Field](custom-fields.md))
-der Name eines Endes mit dynamischer Adresse. Haben beide Enden eine IPv6 als `outside_ip`,
+der Name eines Endes mit dynamischer Adresse. Die Adressen am Anschluss des Providers sind
+dynamisch, auch die IPv6; fest ist nur das delegierte Prefix. Eine IPv6 als `outside_ip` ist deshalb
+die Loopback-Adresse des Geräts (`lo`, aus dem Loopback-Pool im delegierten Prefix), nicht die am
+Uplink: Das Prefix wird an den Router geroutet, und die Adresse bleibt, wenn der Provider die am
+Anschluss wechselt. Haben beide Enden eine IPv6 als `outside_ip`,
 läuft ein WireGuard-Tunnel über IPv6, sonst über IPv4 (die IPv4-`outside_ip` oder der
 `endpoint`); ein Ende mit statischem IPv6 und dynamischer IPv4 hat also die IPv6 als
 `outside_ip` und den DDNS-Namen als `endpoint`. Innen trägt der Tunnel beide Familien. Liegt die Gegenstelle ausserhalb NetBox, hat der
@@ -803,7 +807,7 @@ Routen dazu lernen beide über BGP.
      `peer` bei zwei gleichwertigen. Wer aufbaut, folgt aus `vpn_hub`; eine Rolle dagegen meldet
      der Befund „Rolle gegen vpn_hub“.
    - **Wo ein Ende erreichbar ist**, an jedem Ende, zu dem aufgebaut wird (dem Hub): eine feste
-     Adresse als `outside_ip` (eine IP-Adresse aus NetBox, etwa am Uplink oder Loopback) oder
+     Adresse als `outside_ip` (eine IP-Adresse aus NetBox; bei IPv6 die Loopback-Adresse aus dem Pool, nicht die dynamische am Uplink) oder
      ein DDNS-Name als `endpoint`. `router-a` bekommt beides: die IPv6 als `outside_ip`, den
      Namen als `endpoint` für die IPv4. Haben beide Enden eine IPv6 als `outside_ip`, läuft der
      Tunnel über IPv6, sonst über IPv4. Fehlt beides am Hub, meldet der Befund „Tunnel-Ende ohne
