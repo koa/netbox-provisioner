@@ -172,3 +172,71 @@ fn finds_the_devices_behind_the_members() {
     assert_eq!(names(behind(&[get(core), get(middle)])), ["leaf", "other"]);
     assert!(behind(&[get(leaf)]).is_empty());
 }
+
+/// A tunnel is set up at both ends, so the device at the other end of a WireGuard tunnel is a
+/// partner, though it is at another site; a tunnel to outside NetBox has none.
+#[test]
+fn the_other_end_of_a_wireguard_tunnel_is_a_partner() {
+    use super::tunnel_partners;
+    use crate::topology::{TunnelData, TunnelEnd};
+    let mut b = TopologyBuilder::default();
+    let mut device = |name: &str| {
+        let id = b.devices.next_id();
+        b.devices.insert(
+            id,
+            Device {
+                name: name.into(),
+                has_routeros: true,
+                ..Default::default()
+            },
+        );
+        id
+    };
+    let (a, c) = (device("router-a"), device("router-c"));
+    let mut port = |device, name: &str| {
+        let id = b.interfaces.next_id();
+        b.interfaces.insert(
+            id,
+            Interface {
+                name: name.into(),
+                device,
+                ..Default::default()
+            },
+        );
+        id
+    };
+    let (at_a, at_c) = (port(a, "wg-c"), port(c, "wg-a"));
+    let outside = port(a, "wg-outside");
+    let end = |interface| TunnelEnd {
+        interface: Some(interface),
+        role: "peer".into(),
+        ..Default::default()
+    };
+    for (name, ends) in [
+        ("a – c", vec![end(at_a), end(at_c)]),
+        ("outside", vec![end(outside)]),
+    ] {
+        let id = b.tunnels.next_id();
+        b.tunnels.insert(
+            id,
+            TunnelData {
+                name: name.into(),
+                status: "active".into(),
+                encapsulation: "wireguard".into(),
+                tunnel_id: Some(13300),
+                ends: ends.into(),
+                ..Default::default()
+            },
+        );
+    }
+    let topology = Arc::new(b.build());
+    let get = |id| topology.get_device_by_id(&id).expect("device");
+    let names = |device| {
+        tunnel_partners(&get(device))
+            .iter()
+            .map(|d| d.name().to_string())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(names(a), ["router-c"]);
+    assert_eq!(names(c), ["router-a"]);
+}

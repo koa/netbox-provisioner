@@ -371,7 +371,7 @@ impl DeviceAccess {
 #[derive(async_graphql::SimpleObject)]
 pub struct BatchCandidate {
     device: DeviceAccess,
-    /// at the other end of one of its wireless links
+    /// at the other end of one of its wireless links or WireGuard tunnels
     partner: bool,
 }
 
@@ -423,14 +423,15 @@ impl DeviceAccess {
             .map(|device| device.with_max_age(max_age))
     }
     /// The devices to apply together with this one (`applyBatch`): the other ends of its
-    /// wireless links (`partner`), then the RouterOS devices of its site and theirs.
+    /// wireless links and WireGuard tunnels (`partner`), then the RouterOS devices of its site
+    /// and theirs.
     async fn batch_candidates(&self) -> Vec<BatchCandidate> {
-        let partners = crate::device::batch::wireless_partners(self);
+        let mut partners = crate::device::batch::wireless_partners(self);
+        partners.extend(crate::device::batch::tunnel_partners(self));
         let mut sites: Vec<SiteAccess> = self.site().into_iter().collect();
         sites.extend(partners.iter().filter_map(DeviceAccess::site));
         let mut seen = std::collections::HashSet::from([self.id()]);
         let mut candidates: Vec<BatchCandidate> = Vec::new();
-        let mut partners = partners;
         partners.sort_by(|a, b| a.name().cmp(b.name()));
         for device in partners {
             if seen.insert(device.id()) {
