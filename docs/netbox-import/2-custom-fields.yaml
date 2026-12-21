@@ -203,3 +203,14 @@ required: false
 search_weight: 1000
 filter_logic: loose
 weight: 100
+---
+name: hw_profile
+label: Board profile
+type: json
+object_types: dcim.devicetype
+description: What the provisioner knows of this board (ports, switch chips); written by the provisioner, not by hand
+ui_editable: "no"
+required: false
+search_weight: 1000
+filter_logic: disabled
+weight: 100

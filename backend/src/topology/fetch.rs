@@ -433,6 +433,11 @@ impl Builder {
                 credentials,
                 has_routeros: platform == "routeros",
                 device_type: device.device_type.model.into_boxed_str(),
+                hw_profile: device
+                    .device_type
+                    .custom_field_data
+                    .hw_profile
+                    .map(Box::new),
                 serial,
                 wlan_controller_of,
                 wlan_ap_of,

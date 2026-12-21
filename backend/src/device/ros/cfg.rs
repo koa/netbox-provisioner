@@ -188,7 +188,7 @@ impl DeviceCfg {
                 kept,
             },
         )?
-        .for_switch_chips(self.switch_chips);
+        .for_switch_chips(self.switch_chips.clone());
         let mut warnings = Vec::new();
 
         self.base_target.setup_addressing(device, &l2)?;
@@ -816,7 +816,14 @@ impl DeviceCfg {
         }
 
         let current = BaseDeviceDataCurrent::fetch(client).await?;
-        let target = BaseDeviceDataTarget::new(model)?;
+        // the profile of the device's device type goes before the board table
+        let profile = device
+            .hw_profile()
+            .map_err(|error| SetupError::InvalidBoardProfile {
+                device_type: device.device_type().into(),
+                error,
+            })?;
+        let target = BaseDeviceDataTarget::for_device(profile.as_ref(), model)?;
         let (wireless_current, wireless_target) =
             if needed == Some(RadioPackage::Wireless) && build_w60g_ports(model).is_empty() {
                 (
@@ -980,7 +987,7 @@ impl DeviceCfg {
             wifi_target,
             capsman_certificates,
             radio_package: needed,
-            switch_chips: SwitchChips::of(model),
+            switch_chips: SwitchChips::of_device(profile.as_ref(), model),
             w60g_current,
             w60g_target,
             capsman_current,

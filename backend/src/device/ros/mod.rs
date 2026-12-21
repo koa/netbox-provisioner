@@ -4,7 +4,7 @@
 use crate::{
     Error,
     device::ros::{
-        hw_facts::{RadioPackage, build_ethernet_ports},
+        hw_facts::RadioPackage,
         l2::{L2Port, L2Setup, NameGenerator},
     },
     topology::{
@@ -312,6 +312,11 @@ pub enum SetupError {
     RouterboardNotDefined,
     #[error("No ports found for device type {0}")]
     NoPortsFound(AsciiString),
+    #[error("The board profile of device type {device_type} is not valid: {error}")]
+    InvalidBoardProfile {
+        device_type: Box<str>,
+        error: hw_facts::ProfileError,
+    },
     #[error("Declared port {0} not found on device")]
     PortNotFound(PhysicalPortId),
     #[error(
@@ -449,8 +454,17 @@ impl std::fmt::Display for MovedPort {
 }
 
 impl BaseDeviceDataTarget {
+    #[cfg(test)]
     fn new(model: &[u8]) -> Result<Self, SetupError> {
-        let ethernet_ports = build_ethernet_ports(model);
+        Self::for_device(None, model)
+    }
+    /// The target of a device with the board profile of its device type, if it has one, else of
+    /// the board by its `model`.
+    fn for_device(
+        profile: Option<&hw_facts::BoardProfile>,
+        model: &[u8],
+    ) -> Result<Self, SetupError> {
+        let ethernet_ports = hw_facts::ethernet_ports(profile, model);
         if ethernet_ports.is_empty() {
             return Err(SetupError::NoPortsFound(AsciiString::from(model)));
         }

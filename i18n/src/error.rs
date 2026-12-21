@@ -488,6 +488,12 @@ pub fn server(problem: &impl Problem) -> String {
             "Das Board {} ist im Provisioner nicht beschrieben (hw_facts.rs): seine Ports sind unbekannt",
             p("model")
         ),
+        "BOARD_PROFILE_INVALID" => format!(
+            "Das Board-Profil des Device Types {} ist ungültig, darum wird nichts erzeugt: {}. \
+             Es wird vom Provisioner geschrieben, nicht von Hand: neu erfassen",
+            p("device_type"),
+            p("error")
+        ),
         "PORT_NOT_FOUND" => format!("Port {} aus NetBox gibt es auf dem Gerät nicht", p("port")),
         "PORTS_MOVED" => format!(
             "RouterOS meldet für Ports andere Werksnamen (default-name), als sie hatten, als der \

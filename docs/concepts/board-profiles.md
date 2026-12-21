@@ -1,6 +1,6 @@
 # Board-Profile in NetBox
 
-Stand: Entwurf (2026-12-21), nichts gebaut. Aufgabe C25 in [todo.md](../todo.md).
+Stand: Entwurf (2026-12-21); Schritt 1 gebaut für Ethernet-Ports und Switch-Chips (siehe „Schritte“). Aufgabe C25 in [todo.md](../todo.md).
 
 ## Ziel
 
@@ -8,6 +8,21 @@ Ein neues Board soll **ohne Änderung am Code und ohne neuen Build** hinzukommen
 neue Gerät einen Eintrag in `device::ros::hw_facts` (Ports, Radios, Switch-Chips, PoE-Gruppen,
 Funkpaket) und einen Release; ein unbekanntes Board erzeugt „Keine Konfiguration erzeugt“. Die
 Beschreibung der Hardware gehört zum Device Type in NetBox, der Code behält, was er daraus macht.
+
+### Wer schreibt: nur der Provisioner
+
+Das Profil **liegt** in NetBox, wird aber **nur über den Provisioner bearbeitet**, nie von Hand in
+NetBox (festgelegt 2026-12-21). Folgen:
+
+- Die Custom Fields sind in der NetBox-Oberfläche nicht editierbar (`ui_editable` auf „nein“ oder
+  „versteckt“); der Provisioner schreibt über die API mit seinem Token. NetBox ist Speicher und
+  Verteilung (jede Instanz sieht dasselbe Profil, Sicherung und Verlauf kommen mit), nicht der
+  Editor.
+- Der Provisioner prüft vor dem Schreiben (Schema, Namen, Wertebereiche); ein ungültiges Profil
+  gelangt nicht nach NetBox. Ein von Hand verändertes erkennt der Befund „Profil ungültig“.
+- Der Weg ins Profil ist „Board erfassen“ (am Gerät gelesen) und danach ein Formular im
+  Provisioner für das, was man nicht lesen kann (Chip-Fähigkeiten, PoE-Grenzen), jeweils mit
+  Vorschau und Bestätigung wie die übrigen Helper.
 
 ## Heute
 
@@ -39,9 +54,17 @@ Vorschau, die Tests und der Export funktionieren damit auch ohne eines.
 | `hw_profile` | JSON | Ports, Radios, Chips mit ihren Ports, PoE-Gruppen, `schema` (Version) |
 | `routerboard_models` | Text-Liste | die Namen, die `/system/routerboard` meldet (`RB941-2nD`, `941-2nD`); ersetzt `BOARD_ALIASES` und den Vergleich mit dem NetBox-`model` |
 
-Ob die Ports aus den Interface Templates des Device Types kommen können (Namen, Typen, PoE-Modus
-hat NetBox schon) und das Profil nur trägt, was NetBox nicht kennt (l2mtu, `advertise`, Chip,
-Radios), ist zu prüfen: Interface Templates tragen nicht in jeder NetBox-Version Custom Fields.
+**Die Ports kommen aus den Interface Templates** des Device Types (festgelegt 2026-12-21): Ohne sie
+lassen sich Verbindungen und IP-Adressen nicht dokumentieren, der Device Type hat sie also ohnehin.
+Namen, Typ und PoE-Modus liest der Provisioner von dort. Das Profil trägt nur, was NetBox nicht
+kennt: l2mtu und `advertise` je Portgruppe, Chip mit seinen Ports, Radios, PoE-Grenzen. Es
+verweist auf die Templates über deren Namen (Muster wie `ether1-5`), nicht über eine zweite
+Portliste. Da Interface Templates nicht in jeder NetBox-Version Custom Fields tragen, liegen diese
+Werte im `hw_profile` des Device Types.
+
+**Der Device Type selbst bleibt Handarbeit** (Import aus der NetBox-Bibliothek oder von Hand, mit
+Interface Templates). Der Provisioner legt keinen an; er **ergänzt** ihn um die Hardware-Fakten
+für sich. Automatisch, was am Gerät oder in den Templates steht; von Hand, was bleibt.
 
 ### Grundsatz: NetBox beschreibt, der Code entscheidet
 
@@ -92,7 +115,28 @@ Felder des Device Types (ein Schritt des `NetboxPlan`, rückgängig wie die übr
 Board bietet ihn an, statt „Keine Konfiguration erzeugt“ zu melden. Das ist heute der Handweg beim
 hAP lite; er hätte die geratenen l2mtu-Werte vermieden.
 
-### Beispiel (Entwurf, kein festgelegtes Format)
+### Beispiel: ein RB750GL als Device Type ergänzen
+
+Ziel (2026-12-21): Der Provisioner kann einen **von Hand angelegten** Device Type RB750GL um seine
+Hardware-Fakten ergänzen.
+
+| Fakt | Quelle | Wie |
+|---|---|---|
+| Portnamen, Typ (1000base-t), PoE-in an ether1 | Interface Templates | automatisch gelesen |
+| Name, den RouterOS meldet (`RB750GL`) | `/system/routerboard` | automatisch, vom Gerät |
+| l2mtu, Speed (`advertise`) je Portgruppe | `/interface/ethernet/print detail` | automatisch, vom Gerät |
+| Chip und seine Ports (Atheros-8327) | `/interface/ethernet/switch/print` | automatisch; die Familie wird einer bekannten zugeordnet |
+| Fähigkeiten des Chips (VLAN-Filter-Offload usw.) | `hw_features` | automatisch, **wenn** der Chip bekannt ist; sonst von Hand im Formular |
+| PoE-Grenzen, Funkpaket, Radios | Produktseite | von Hand (Radios und Paket automatisch, soweit lesbar) |
+
+Ablauf: Der Provisioner findet für das Gerät kein Profil, der Befund „Device Type ohne Profil“
+bietet „Board erfassen“ an. Der Helper liest, gleicht die gelesenen Ports mit den Interface
+Templates ab (fehlt eines oder weicht der Name ab, ist das ein Befund an dieser Stelle, vor
+jedem Apply), zeigt die Vorschau mit Lücken markiert, nimmt Handeingaben für die Lücken entgegen
+und schreibt erst dann. Ohne Gerät (Device Type noch ohne Instanz) gibt es nur die Handeingabe
+und die Templates.
+
+### Beispiel für das Profil (Entwurf, kein festgelegtes Format)
 
 ```json
 {
@@ -116,7 +160,10 @@ l2mtu der Ports am Gerät bestätigt (2026-12-21), der des Radios noch nicht.
 
 1. **Schema und Lesen:** Felder am Device Type, `hw_profile` lesen und prüfen; erst NetBox, dann
    der eingebaute Stand in `hw_facts.rs`, sonst die Meldung wie heute (ein Board fehlt nie
-   mehr als bisher).
+   mehr als bisher). **Gebaut (2026-12-21)** für Ethernet-Ports und Switch-Chips
+   (`hw_facts/profile.rs`, `DeviceAccess::hw_profile`, Fehler `BOARD_PROFILE_INVALID`). Noch
+   nicht: Radios, Funkpaket, PoE-Gruppen, `hw_features`, `routerboard_models`, der Abgleich mit
+   den Interface Templates.
 2. **Befund und Export:** „Profil ungültig“/„fehlt“ am Device Type; die vorhandenen etwa 40 Boards
    aus `hw_facts.rs` einmal als JSON ausgeben und in NetBox eintragen.
 3. **„Board erfassen“** als Helper.
@@ -125,7 +172,8 @@ l2mtu der Ports am Gerät bestätigt (2026-12-21), der des Radios noch nicht.
 
 ## Offen
 
-- Interface Templates oder alles im JSON: Tragen sie Custom Fields (NetBox 4.7.3 im Lab prüfen)?
+- Abgleich Templates gegen gelesene Ports: Wie streng (Name, Typ, Anzahl)? Und lassen sich
+  Portgruppen aus den Templates ableiten, ohne dass das Muster im JSON geraten wird?
 - Die gut 15 Aufrufstellen, die heute das Board (`model`) als Bytes nehmen (`cfg.rs`, `ros/mod.rs`,
   `netinstall.rs`, `findings.rs`, `poe.rs`), bekommen das Profil des Device Types; wo nur ein
   Board ohne Gerät da ist (Netinstall: das Gerät ist noch nicht in NetBox), bleibt der Rückfall.

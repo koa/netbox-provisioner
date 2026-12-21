@@ -531,6 +531,8 @@ pub struct Device {
     pub has_routeros: bool,
     /// the `model` of its NetBox device type, as `/system/routerboard` should report it
     pub device_type: Box<str>,
+    /// the board profile its device type holds (`hw_profile`), as NetBox has it, unchecked
+    pub hw_profile: Option<Box<serde_json::Value>>,
     pub serial: Option<Box<str>>,
     pub wlan_controller_of: Option<WlanGroupId>,
     pub wlan_ap_of: Option<WlanGroupId>,

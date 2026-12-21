@@ -20,7 +20,10 @@ use mikrotik_model::{
     },
     value::{Auto, HasDisabled, HasNone, PossibleRangeDash},
 };
-use std::{collections::BTreeSet, ops::RangeInclusive, time::Duration};
+use std::{borrow::Cow, collections::BTreeSet, ops::RangeInclusive, time::Duration};
+
+mod profile;
+pub use profile::{BoardProfile, ProfileError};
 
 /// The RouterOS 7 package a board's radios need: `wireless` for the 802.11 radios of the old
 /// stack (`/interface/wireless`) and the 60 GHz ones (`/interface/w60g`), `wifi-qcom` or
@@ -332,10 +335,22 @@ impl ChipPorts {
 /// The switch chips of a board and their ports, from MikroTik's board table (`SwitchChip`),
 /// by the model `/system/routerboard` reports. Empty for a board without one (an SXT) or one
 /// the table doesn't list: such a board keeps the settings every board gets.
-#[derive(Debug, Copy, Clone, Eq, PartialEq, Default)]
-pub struct SwitchChips(&'static [(SwitchChip, ChipPorts)]);
+#[derive(Debug, Clone, Eq, PartialEq, Default)]
+pub struct SwitchChips(Cow<'static, [(SwitchChip, ChipPorts)]>);
 
 impl SwitchChips {
+    /// The chips a device type's profile lists ([`BoardProfile`]).
+    fn from_runs(chips: Vec<(SwitchChip, ChipPorts)>) -> Self {
+        Self(Cow::Owned(chips))
+    }
+    /// The chips of a board: those of its device type's profile where it has one, else the
+    /// board table's.
+    pub fn of_device(profile: Option<&BoardProfile>, model: &[u8]) -> Self {
+        match profile {
+            Some(profile) => profile.switch_chips(),
+            None => Self::of(model),
+        }
+    }
     pub fn of(model: &[u8]) -> Self {
         use ChipPorts::{All, Ether, EtherAndSfp1};
         use SwitchChip::*;
@@ -343,7 +358,7 @@ impl SwitchChips {
             b"CRS3", b"CRS4", b"CRS5", b"CRS8", b"CCR2116", b"CCR2216", b"RDS2216",
         ];
         let prefixed = |prefixes: &[&[u8]]| prefixes.iter().any(|prefix| model.starts_with(prefix));
-        Self(if prefixed(&[b"CRS354"]) {
+        Self(Cow::Borrowed(if prefixed(&[b"CRS354"]) {
             // the 100M management port `ether49` is on a chip of its own (klr-sw-1, a
             // CRS354-48G-4S+2Q+ on 7.24: `switch2`, `Atheros-8227`, with `ether49` only)
             &[(Atheros8227, Ether(49..=49)), (Prestera, All)]
@@ -413,19 +428,19 @@ impl SwitchChips {
                 b"CCR1009-7G-1C-1S+" => &[],
                 _ => &[],
             }
-        })
+        }))
     }
     /// The chip `port` is on, `None` for a radio or a port of the CPU.
     /// Whether a chip of the board takes VLANs in its own tables
     /// ([`SwitchChip::vlans_in_switch_table`]): the device has those tables to read.
-    pub fn have_switch_table_vlans(self) -> bool {
+    pub fn have_switch_table_vlans(&self) -> bool {
         self.0.iter().any(|(chip, _)| chip.vlans_in_switch_table())
     }
     /// Whether a chip routes in hardware (`l3hw`).
-    pub fn route_in_hardware(self) -> bool {
+    pub fn route_in_hardware(&self) -> bool {
         self.0.iter().any(|(chip, _)| chip.routes())
     }
-    pub fn chip_of(self, port: PhysicalPortId) -> Option<SwitchChip> {
+    pub fn chip_of(&self, port: PhysicalPortId) -> Option<SwitchChip> {
         self.0
             .iter()
             .find(|(_, ports)| ports.contains(port))
@@ -498,9 +513,9 @@ const ADVERTISE_2_5G: [EthernetSpeed; 7] = [
 /// A run of alike ports of a board, numbered on from the run before of the same name pattern
 /// (`sfpplus` on from `sfp-sfpplus`: RouterOS counts the SFP+ cages through, `numbering`).
 #[derive(Debug, Clone, Copy)]
-struct Ports {
+struct Ports<'a> {
     name: EthernetNamePattern,
-    speeds: &'static [EthernetSpeed],
+    speeds: &'a [EthernetSpeed],
     l2mtu: u16,
     poe_out: PoeOut,
     count: usize,
@@ -511,7 +526,7 @@ const fn ports(
     speeds: &'static [EthernetSpeed],
     l2mtu: u16,
     count: usize,
-) -> Ports {
+) -> Ports<'static> {
     Ports {
         name,
         speeds,
@@ -521,7 +536,7 @@ const fn ports(
     }
 }
 
-const fn poe_out(poe_out: PoeOut, ports: Ports) -> Ports {
+const fn poe_out(poe_out: PoeOut, ports: Ports<'static>) -> Ports<'static> {
     Ports { poe_out, ..ports }
 }
 
@@ -558,12 +573,24 @@ fn build_runs(runs: &[Ports]) -> Box<[InterfaceEthernetByDefaultName]> {
     built.into()
 }
 
+/// The ethernet ports of a device: those of its device type's profile where it has one, else
+/// those the board table has for the model `/system/routerboard` reports.
+pub fn ethernet_ports(
+    profile: Option<&BoardProfile>,
+    model: &[u8],
+) -> Box<[InterfaceEthernetByDefaultName]> {
+    match profile {
+        Some(profile) => profile.ethernet_ports(),
+        None => build_ethernet_ports(model),
+    }
+}
+
 /// The ethernet ports of a board, by the model `/system/routerboard` reports; none for a board
 /// not listed.
 pub fn build_ethernet_ports(model: &[u8]) -> Box<[InterfaceEthernetByDefaultName]> {
     use EthernetNamePattern::{Combo, Ether, QsfpPlus, Sfp, Sfp28, SfpPlus, SfpSfpPlus};
     use PoeOut::{PowerControl, PowerCycle};
-    let runs: &[Ports] = match model {
+    let runs: &[Ports<'static>] = match model {
         // hAP ac: PoE-out on ether5, with the power cycling of a hung PD (ap-klr-solar, 7.23.7)
         b"RB962UiGS-5HacT2HnT" => &[
             ports(Ether, &ADVERTISE_1G, 1598, 4),

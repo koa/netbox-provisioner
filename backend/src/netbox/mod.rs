@@ -125,6 +125,9 @@ pub struct JSON {
     pub vpn_hub: Option<u32>,
     /// On a tunnel termination: the ASN of the other end where that is outside NetBox.
     pub bgp_remote_asn: Option<u32>,
+    /// On a device type: what the provisioner knows of the board, written by the provisioner
+    /// (`device::ros::hw_facts::BoardProfile`, `docs/concepts/board-profiles.md`).
+    pub hw_profile: Option<serde_json::Value>,
 }
 
 /// On a device, custom field `map_position`: where an admin published it on the network map.

@@ -529,9 +529,20 @@ impl NetboxPlan {
                         new["primary_ip4"] = Value::Null;
                         new["primary_ip6"] = Value::Null;
                         new["role"] = json!({ "slug": create.role_slug });
+                        // the board profile of the type, from a device that has it
+                        let profile = json["data"]["device_list"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .map(|other| &other["device_type"])
+                            .find(|other| other["model"] == json!(create.device_type))
+                            .map(|other| other["custom_field_data"].clone())
+                            .filter(Value::is_object)
+                            .unwrap_or_else(|| json!({}));
                         new["device_type"] = json!({
                             "model": create.device_type,
                             "manufacturer": { "slug": create.manufacturer },
+                            "custom_field_data": profile,
                         });
                         new["platform"] = match &create.platform {
                             Some(platform) => json!({ "name": platform }),

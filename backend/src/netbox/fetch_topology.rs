@@ -114,6 +114,7 @@ pub struct DeviceRole {
 pub struct DeviceTypeOf {
     pub model: String,
     pub manufacturer: Manufacturer,
+    pub custom_field_data: JSON,
 }
 
 #[derive(cynic::QueryFragment, Serialize, Debug, Clone)]

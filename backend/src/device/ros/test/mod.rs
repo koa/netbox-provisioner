@@ -1,6 +1,7 @@
 //! Scope: Tests of the base config, one module per topic, and the fixtures they share; no test
 //! of a topic itself.
 mod addresses;
+mod board_profile;
 mod capsman;
 mod dhcp;
 mod firewall;

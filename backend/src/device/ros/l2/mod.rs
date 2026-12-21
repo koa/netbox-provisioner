@@ -838,9 +838,9 @@ impl<G: NameGenerator> L2Setup<G> {
     /// A bridge that snoops IGMP (`snoops_multicast`) on a chip that can't offload snooping
     /// stays out: it runs on the CPU anyway.
     pub fn for_switch_chips(mut self, chips: SwitchChips) -> Self {
-        self.switch_chips = chips;
+        self.switch_chips = chips.clone();
         fn mergeable(
-            chips: SwitchChips,
+            chips: &SwitchChips,
             ports: impl Iterator<Item = PhysicalPortId>,
             carries_radio: bool,
         ) -> bool {
@@ -852,8 +852,8 @@ impl<G: NameGenerator> L2Setup<G> {
                 })
         }
         self.into_one_bridge(
-            |bridge| mergeable(chips, bridge.switch_ports(), bridge.carries_radio()),
-            |bridge| mergeable(chips, bridge.switch_ports(), bridge.carries_radio()),
+            |bridge| mergeable(&chips, bridge.switch_ports(), bridge.carries_radio()),
+            |bridge| mergeable(&chips, bridge.switch_ports(), bridge.carries_radio()),
         )
     }
 

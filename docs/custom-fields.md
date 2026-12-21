@@ -1,6 +1,6 @@
 # Custom Fields in NetBox
 
-Der Provisioner liest elf Custom Fields und schreibt zwei (`provisioner_job`, `map_position`). Alle sind optional: Ein Feld, das in NetBox fehlt oder
+Der Provisioner liest zwölf Custom Fields und schreibt zwei (`provisioner_job`, `map_position`). Alle sind optional: Ein Feld, das in NetBox fehlt oder
 leer ist, schaltet nur die jeweilige Funktion ab, die Generierung bricht deswegen nicht ab. Wo ein
 leeres Feld trotzdem zu einem Fehler führt, steht es unten beim Feld.
 
@@ -30,6 +30,7 @@ werden, beschreibt [netbox-modeling.md](netbox-modeling.md).
 | `bgp_remote_asn`       | Tunnel Termination | Integer                         | ASN einer Gegenstelle ausserhalb NetBox     |
 | `rf_country`           | Wireless Link      | Text                            | Land einer Funkbrücke übersteuern           |
 | `rf_frequency_mode`    | Wireless Link      | Selection                       | Frequency Mode einer Funkbrücke übersteuern |
+| `hw_profile`           | Device Type        | JSON                            | Ports und Switch-Chips des Boards, vom Provisioner geschrieben |
 | `provisioner_job`      | Journal Entry      | JSON                            | Stand eines Jobs, vom Provisioner geschrieben |
 
 ## Anlegen
@@ -245,3 +246,30 @@ hat (`by`), der Lauf des Apply-Skripts, das er schrieb (`run`, so heissen seine 
 Gerät), und bei einer Beobachtung ohne Job deren Befund (`observation`). Von Hand nichts
 eintragen. Fehlt das Feld in NetBox, lehnt NetBox jeden
 Eintrag ab, und jeder Job meldet „Eintrag im NetBox-Journal nicht geschrieben“.
+
+### `hw_profile` (Device Type, JSON)
+
+Was der Provisioner von einem Board wissen muss, das `hw_facts.rs` nicht kennt: Ethernet-Ports
+(Namen, Zahl, `l2mtu`, `advertise`, PoE-out) und Switch-Chips mit ihren Ports. Ein Device Type
+mit Profil braucht keinen Eintrag im Code; das Profil geht dem eingebauten Stand vor.
+**Das Feld wird vom Provisioner geschrieben, nicht von Hand** (im Import `ui_editable: "no"`).
+Ein ungültiges Profil wird nie benutzt: Die Konfiguration entsteht dann nicht, mit der
+Meldung, was nicht stimmt. Felder und Werte, die diese Version nicht kennt, werden ignoriert.
+Format und Entwurf: [Board-Profile](concepts/board-profiles.md).
+
+```json
+{
+  "schema": 1,
+  "ethernet": [
+    { "name": "ether", "count": 5, "l2mtu": 1598,
+      "advertise": ["10M-baseT-half", "10M-baseT-full", "100M-baseT-half",
+                    "100M-baseT-full", "1G-baseT-half", "1G-baseT-full"] }
+  ],
+  "chips": [{ "family": "qca8337", "ports": "ether1-5" }]
+}
+```
+
+`name` ist `ether`, `combo`, `sfp`, `sfp-sfpplus`, `sfpplus`, `sfp28` oder `qsfp-plus`; mehrere
+Läufe zählen weiter wie RouterOS (`ether` 1 Port, dann 4 mit `"poe_out": "power-cycle"`).
+`family`: `prestera`, `marvell88e6`, `mediatek`, `crs1xx`, `qca8337`, `atheros8227`, `ipq-ppe`;
+`ports`: `all`, `ether1-5` oder `ether1-5+sfp1`.

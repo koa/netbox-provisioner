@@ -84,6 +84,19 @@ impl DeviceAccess {
     pub fn device_type(&self) -> &str {
         self.data().map(|d| &*d.device_type).unwrap_or_default()
     }
+    /// The board profile of its device type, checked: `None` where it has none, an error where
+    /// it has one that isn't valid.
+    pub fn hw_profile(
+        &self,
+    ) -> Result<
+        Option<crate::device::ros::hw_facts::BoardProfile>,
+        crate::device::ros::hw_facts::ProfileError,
+    > {
+        self.data()
+            .and_then(|d| d.hw_profile.as_deref())
+            .map(crate::device::ros::hw_facts::BoardProfile::from_json)
+            .transpose()
+    }
     pub fn serial(&self) -> Option<&str> {
         self.data().and_then(|d| d.serial.as_deref())
     }

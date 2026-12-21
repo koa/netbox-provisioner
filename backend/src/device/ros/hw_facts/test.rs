@@ -288,3 +288,157 @@ fn hap_lite_has_four_ports_and_one_radio_and_runs_wireless() {
     assert_eq!(radio_package(b"RB941-2nD"), Some(RadioPackage::Wireless));
     assert!(same_board("RB941-2nD", "hAP lite"));
 }
+
+/// What the provisioner writes for 1og-tv (hEX, RB750Gr2, 6.42.6): five ports with `l2mtu=1598`
+/// advertising up to 1G on a QCA-8337.
+fn rb750gr2_profile() -> serde_json::Value {
+    serde_json::json!({
+        "schema": 1,
+        "ethernet": [{
+            "name": "ether", "count": 5, "l2mtu": 1598,
+            "advertise": [
+                "10M-baseT-half", "10M-baseT-full", "100M-baseT-half", "100M-baseT-full",
+                "1G-baseT-half", "1G-baseT-full"
+            ]
+        }],
+        "chips": [{ "family": "qca8337", "ports": "ether1-5" }]
+    })
+}
+
+#[test]
+fn a_profile_describes_a_board_the_table_does_not_have() {
+    use super::{BoardProfile, ethernet_ports};
+    assert!(build_ethernet_ports(b"RB750Gr2").is_empty());
+    let profile = BoardProfile::from_json(&rb750gr2_profile()).expect("valid");
+    let ports = ethernet_ports(Some(&profile), b"RB750Gr2");
+    let names: Vec<_> = ports.iter().map(|p| p.default_name.to_string()).collect();
+    assert_eq!(names, ["ether1", "ether2", "ether3", "ether4", "ether5"]);
+    assert!(ports.iter().all(|port| port.data.l_2_mtu == Some(1598)
+        && port.data.advertise.len() == 6
+        && port.data.poe_out.is_none()));
+    let chips = SwitchChips::of_device(Some(&profile), b"RB750Gr2");
+    assert_eq!(
+        chips.chip_of(PhysicalPortId::Ethernet(5)),
+        Some(SwitchChip::Qca8337)
+    );
+}
+
+/// The profile of a board the table has gives what the table gives: a profile can replace the
+/// table entry.
+#[test]
+fn a_profile_of_the_rb750gl_equals_its_table_entry() {
+    use super::BoardProfile;
+    let profile = BoardProfile::from_json(&rb750gr2_profile()).expect("valid");
+    assert_eq!(
+        profile.ethernet_ports(),
+        build_ethernet_ports(b"RB750GL"),
+        "the ports of an RB750GL"
+    );
+    assert_eq!(
+        profile.switch_chips(),
+        SwitchChips::of(b"RB750GL"),
+        "the chip of an RB750GL"
+    );
+}
+
+#[test]
+fn without_a_profile_the_table_decides() {
+    use super::ethernet_ports;
+    assert_eq!(
+        ethernet_ports(None, b"RB750GL"),
+        build_ethernet_ports(b"RB750GL")
+    );
+    assert_eq!(
+        SwitchChips::of_device(None, b"RB750GL"),
+        SwitchChips::of(b"RB750GL")
+    );
+}
+
+#[test]
+fn what_a_later_version_adds_to_a_profile_is_ignored() {
+    use super::BoardProfile;
+    let mut json = rb750gr2_profile();
+    json["features"] = serde_json::json!(["l3-offload", "something-new"]);
+    json["ethernet"][0]["something"] = serde_json::json!(true);
+    json["chips"][0]["ports_future"] = serde_json::json!("x");
+    assert!(BoardProfile::from_json(&json).is_ok());
+}
+
+#[test]
+fn an_invalid_profile_is_refused() {
+    use super::{BoardProfile, ProfileError};
+    let with = |change: &dyn Fn(&mut serde_json::Value)| {
+        let mut json = rb750gr2_profile();
+        change(&mut json);
+        BoardProfile::from_json(&json)
+    };
+    assert!(matches!(
+        with(&|json| json["schema"] = 2.into()),
+        Err(ProfileError::NewerSchema { found: 2 })
+    ));
+    assert!(matches!(
+        with(&|json| json["ethernet"] = serde_json::json!([])),
+        Err(ProfileError::NoPorts)
+    ));
+    assert!(matches!(
+        with(&|json| json["ethernet"][0]["advertise"][0] = "fast".into()),
+        Err(ProfileError::Ethernet { .. })
+    ));
+    assert!(matches!(
+        with(&|json| json["ethernet"][0]["name"] = "wlan".into()),
+        Err(ProfileError::Ethernet { .. })
+    ));
+    assert!(matches!(
+        with(&|json| json["ethernet"][0]["count"] = 0.into()),
+        Err(ProfileError::Ethernet { .. })
+    ));
+    assert!(matches!(
+        with(&|json| json["ethernet"][0]["l2mtu"] = 12.into()),
+        Err(ProfileError::Ethernet { .. })
+    ));
+    assert!(matches!(
+        with(&|json| json["chips"][0]["family"] = "mystery".into()),
+        Err(ProfileError::Chip { .. })
+    ));
+    assert!(matches!(
+        with(&|json| json["chips"][0]["ports"] = "ether5-1".into()),
+        Err(ProfileError::Chip { .. })
+    ));
+    assert!(matches!(
+        with(&|json| *json = serde_json::json!("text")),
+        Err(ProfileError::Json(_))
+    ));
+}
+
+#[test]
+fn a_profile_can_have_sfp_cages_and_poe_out() {
+    use super::BoardProfile;
+    let json = serde_json::json!({
+        "schema": 1,
+        "ethernet": [
+            { "name": "ether", "count": 1, "l2mtu": 1598, "advertise": ["1G-baseT-full"] },
+            { "name": "ether", "count": 4, "l2mtu": 1598, "advertise": ["1G-baseT-full"],
+              "poe_out": "power-cycle" },
+            { "name": "sfp", "count": 1, "l2mtu": 1600, "advertise": ["1G-baseX"] }
+        ],
+        "chips": [{ "family": "qca8337", "ports": "ether1-5+sfp1" }]
+    });
+    let profile = BoardProfile::from_json(&json).expect("valid");
+    let ports = profile.ethernet_ports();
+    let names: Vec<_> = ports.iter().map(|p| p.default_name.to_string()).collect();
+    assert_eq!(
+        names,
+        ["ether1", "ether2", "ether3", "ether4", "ether5", "sfp1"]
+    );
+    assert_eq!(
+        ports
+            .iter()
+            .filter(|port| port.data.poe_out.is_some())
+            .count(),
+        4
+    );
+    assert_eq!(
+        profile.switch_chips().chip_of(PhysicalPortId::Sfp(1)),
+        Some(SwitchChip::Qca8337)
+    );
+}

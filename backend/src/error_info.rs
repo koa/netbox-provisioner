@@ -439,6 +439,13 @@ impl From<&SetupError> for ErrorInfo {
             SetupError::Access(error) => ("DEVICE_MODEL", one("cause", error)),
             SetupError::RouterboardNotDefined => ("NO_ROUTERBOARD", vec![]),
             SetupError::NoPortsFound(model) => ("NO_PORTS", one("model", model)),
+            SetupError::InvalidBoardProfile { device_type, error } => (
+                "BOARD_PROFILE_INVALID",
+                vec![
+                    ("device_type", device_type.to_string()),
+                    ("error", error.to_string()),
+                ],
+            ),
             SetupError::PortNotFound(port) => ("PORT_NOT_FOUND", one("port", port)),
             SetupError::PortsMoved { ports } => (
                 "PORTS_MOVED",
