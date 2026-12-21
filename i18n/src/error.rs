@@ -279,6 +279,11 @@ pub fn server(problem: &impl Problem) -> String {
             "NetBox nimmt {} an keinem Interface an, und in seinem Netz ist kein Host mehr frei",
             p("address")
         ),
+        "NO_DEVICE_TYPE_ID" => format!(
+            "Der Device Type von {} hat in NetBox keine Id: ein Board lässt sich nur an einem \
+             Gerät erfassen, das es in NetBox gibt",
+            p("device")
+        ),
         "BOARD_READ" => format!("Das Board lässt sich nicht erfassen: {}", p("reason")),
         "NO_ROUTE_CHECK" => format!(
             "Keine Adresse vergeben: ob sie im Netz schon belegt ist, lässt sich nicht \

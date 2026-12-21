@@ -232,3 +232,32 @@ fn an_open_patch_panel_gets_the_cable() {
         .expect("a port patched through to an interface");
     assert_eq!(landing(&through), None);
 }
+
+/// A device type that only has a board profile (no entry in the board table) gives the new
+/// device the ports of its profile in the preview.
+#[test]
+fn a_device_type_with_a_profile_only_gives_its_profile_to_the_new_device() {
+    let mut raw = crate::topology::test::example_response();
+    let profile = serde_json::json!({
+        "schema": 1,
+        "ethernet": [{ "name": "ether", "count": 5, "l2mtu": 1598, "advertise": ["1G-baseT-full"] }]
+    });
+    let other = raw["data"]["device_list"]
+        .as_array_mut()
+        .and_then(|devices| devices.first_mut())
+        .expect("a device");
+    other["device_type"] = serde_json::json!({
+        "id": "7",
+        "model": "hAP ac",
+        "manufacturer": { "slug": "mikrotik" },
+        "custom_field_data": { "hw_profile": profile },
+    });
+    let topology = crate::topology::test::topology_from(raw);
+    let (_, port) = free_port(&topology);
+    let plan = base(&topology, &input(&port, "ap-neu"), &facts("router")).expect("plan");
+    let after = plan.preview_topology().expect("preview");
+    let device = after
+        .get_device_by_id(&DeviceId(ObjectId::Planned(NEW_DEVICE_STEP).preview_id()))
+        .expect("the new device");
+    assert!(device.hw_profile().expect("valid").is_some());
+}

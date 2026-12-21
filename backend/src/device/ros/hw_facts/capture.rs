@@ -127,6 +127,16 @@ pub fn capture(ports: &[ReadPort], switches: &[ReadSwitch]) -> Result<Captured, 
 
 /// The pattern of a RouterOS port name and its number: `ether5` is (`ether`, 5).
 fn split_name(name: &str) -> Option<(&'static str, usize)> {
+    // `qsfpplus1-2` is the second lane of the first cage: numbered through, four to a cage
+    if let Some((cage, lane)) = name
+        .strip_prefix("qsfpplus")
+        .and_then(|numbers| numbers.split_once('-'))
+        && let (Ok(cage), Ok(lane)) = (cage.parse::<usize>(), lane.parse::<usize>())
+        && cage >= 1
+        && (1..=4).contains(&lane)
+    {
+        return Some(("qsfp-plus", (cage - 1) * 4 + lane));
+    }
     // the longer prefixes first: `sfp-sfpplus1` starts with `sfp`
     for pattern in ["sfp-sfpplus", "sfpplus", "sfp28-", "combo", "ether", "sfp"] {
         if let Some(number) = name.strip_prefix(pattern)

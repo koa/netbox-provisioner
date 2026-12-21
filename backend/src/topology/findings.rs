@@ -672,7 +672,10 @@ fn internal_firewalls(topo: &Arc<Topology>, devices: &[DeviceAccess], findings: 
 /// route (`RoutedByCpu`, `device::ros::l3hw`).
 fn routed_by_cpu(devices: &[DeviceAccess], findings: &mut Vec<Finding>) {
     for device in devices {
-        if !SwitchChips::of(device.device_type().as_bytes()).route_in_hardware() {
+        let profile = device.hw_profile().ok().flatten();
+        if !SwitchChips::of_device(profile.as_ref(), device.device_type().as_bytes())
+            .route_in_hardware()
+        {
             continue;
         }
         let gateways = device.gateway_firewalls();

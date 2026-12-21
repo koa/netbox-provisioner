@@ -138,7 +138,7 @@ fn what_is_missing_or_not_describable_is_refused() {
         Err(CaptureError::Incomplete(_))
     ));
     assert!(matches!(
-        capture(&[port("qsfpplus1-1", 1584, None)], &[]),
+        capture(&[port("qsfp28-1-1", 1584, None)], &[]),
         Err(CaptureError::NotDescribable(_))
     ));
     // the numbering must be the one a profile generates
@@ -163,4 +163,25 @@ fn chips_are_told_by_the_type_the_device_reports() {
     ] {
         assert_eq!(super::family(kind), family, "{kind}");
     }
+}
+
+/// A CRS354's QSFP+ cages are numbered through, four lanes to a cage.
+#[test]
+fn qsfp_plus_lanes_are_a_run() {
+    let mut ports: Vec<_> = (1..=2)
+        .map(|n| port(&format!("ether{n}"), 1584, None))
+        .collect();
+    for cage in 1..=2 {
+        for lane in 1..=4 {
+            ports.push(port(&format!("qsfpplus{cage}-{lane}"), 1584, None));
+        }
+    }
+    let captured = capture(&ports, &[]).expect("captured");
+    let runs: Vec<_> = captured
+        .profile
+        .ethernet
+        .iter()
+        .map(|run| (run.name.as_str(), run.count))
+        .collect();
+    assert_eq!(runs, [("ether", 2), ("qsfp-plus", 8)]);
 }

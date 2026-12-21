@@ -240,6 +240,9 @@ pub enum Error {
     /// why the routes couldn't be read, without which no address is handed out
     #[error("Cannot check which addresses the network routes: {0}")]
     NoRouteCheck(Box<str>),
+    /// a device whose device type NetBox didn't give an id (a device the provisioner made up)
+    #[error("The device type of {0} has no id in NetBox")]
+    NoDeviceTypeId(Box<str>),
     /// why the board of a device couldn't be read into a profile
     #[error("Cannot read the board: {0}")]
     BoardRead(Box<str>),

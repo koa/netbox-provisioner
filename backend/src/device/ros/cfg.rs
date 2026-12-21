@@ -912,7 +912,7 @@ impl DeviceCfg {
         };
         // the switch tables only on a board whose VLANs go there: the others have none of these
         let (switch_table_current, switch_table_target) =
-            if SwitchChips::of(model).have_switch_table_vlans() {
+            if SwitchChips::of_device(profile.as_ref(), model).have_switch_table_vlans() {
                 (
                     Some(SwitchTableDataCurrent::fetch(client).await?),
                     Some(SwitchTableDataTarget::detect_device(client).await?),
@@ -922,7 +922,7 @@ impl DeviceCfg {
             };
         // L3 hardware offloading only on a board whose switch routes
         let (l3hw_current, l3hw_target, l3hw_routing) =
-            if SwitchChips::of(model).route_in_hardware() {
+            if SwitchChips::of_device(profile.as_ref(), model).route_in_hardware() {
                 (
                     Some(L3HwDataCurrent::fetch(client).await?),
                     Some(L3HwDataTarget::detect_device(client).await?),

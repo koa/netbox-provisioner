@@ -544,7 +544,7 @@ impl NetboxPlan {
                         new["primary_ip6"] = Value::Null;
                         new["role"] = json!({ "slug": create.role_slug });
                         // the board profile of the type, from a device that has it
-                        let profile = json["data"]["device_list"]
+                        let profile = json["device_list"]
                             .as_array()
                             .into_iter()
                             .flatten()

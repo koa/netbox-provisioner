@@ -251,6 +251,9 @@ impl From<&Error> for ErrorInfo {
                 vec![("pool", pool.to_string()), ("version", version.to_string())],
             ),
             Error::NoHostFree(address) => ("NO_HOST_FREE", vec![("address", address.to_string())]),
+            Error::NoDeviceTypeId(device) => {
+                ("NO_DEVICE_TYPE_ID", vec![("device", device.to_string())])
+            }
             Error::BoardRead(reason) => ("BOARD_READ", vec![("reason", reason.to_string())]),
             Error::NoRouteCheck(reason) => ("NO_ROUTE_CHECK", vec![("reason", reason.to_string())]),
             Error::NothingToUndo(job) => ("NOTHING_TO_UNDO", vec![("job", job.to_string())]),

@@ -24,7 +24,7 @@ const TIMEOUT: Duration = Duration::from_secs(20);
 pub async fn plan(device: &DeviceAccess) -> Result<NetboxPlan, Error> {
     let device_type_id = device
         .device_type_id()
-        .ok_or_else(|| Error::UnknownDevice(device.id().0))?;
+        .ok_or_else(|| Error::NoDeviceTypeId(device.name().into()))?;
     let (ports, switches, switch_problem) = timeout(TIMEOUT, read(device))
         .await
         .map_err(|_| Error::BoardRead("no answer".into()))??;

@@ -253,8 +253,11 @@ als `model` meldet (Gross- und Kleinschreibung, Leerzeichen und ein führendes `
 nicht; eine Revision wie `r2` schon): Sonst warnt der Kopf der Geräteseite. Unterstützt sind nur die Modelle in
 `backend/src/device/ros/hw_facts.rs`: `RB750Gr3`, `RB960PGS`, `RB962UiGS-5HacT2HnT`,
 `RBwAPG-5HacD2HnD`, `RBwAPG-5HacT2HnD` (erster wAP ac, nur `wireless`), `RBcAP2n` (cAP 2n, nur `wireless`), `Groove A-52HPn` (nur `wireless`), `RB750GL`, `C52iG-5HaxD2HaxD`, `cAPGi-5HaxD2HaxD`, `CRS109-8G-1S-2HnD`, `CRS125-24G-1S`, `CRS309-1G-8S+`, `CRS318-16P-2S+`,
-`CRS326-24G-2S+`, `CRS354-48G-4S+2Q+`, `CCR1009-7G-1C-1S+`, `CCR1009-8G-1S-1S+`, `CCR2004-1G-12S+2XS`, dazu die Boards
-der [Funkbrücken](#funkbrücke) und `RB912UAG-2HPnD`. Für jedes andere Modell bricht die
+`CRS326-24G-2S+`, `CRS354-48G-4S+2Q+`, `CCR1009-7G-1C-1S+`, `CCR1009-8G-1S-1S+`, `CCR2004-1G-12S+2XS`, dazu `RB941-2nD` (hAP lite), `RB5009UPr+S+`, `wAPG-5HaxD2HaxD` (wAP ax), die Boards
+der [Funkbrücken](#funkbrücke) und `RB912UAG-2HPnD`. Ein **anderes Modell** bekommt sein
+**Board-Profil** (Custom Field `hw_profile` am Device Type, [Custom Fields](custom-fields.md),
+[Board-Profile](concepts/board-profiles.md)): auf der Geräteseite „Mehr Aktionen“ → „Board
+erfassen“ liest es vom laufenden Gerät. Ohne Profil und ohne Eintrag in `hw_facts.rs` bricht die
 Generierung mit `NoPortsFound` ab.
 
 **Empfehlung:** Die primäre IPv4 auf das Loopback-Interface legen (siehe unten). Dann ist die
@@ -846,8 +849,9 @@ reicht also nicht, sie zu setzen:
   Brückengerät (Interface-Ansicht, „Neues Gerät“ ohne „Verbindung“); die anderen werden gelesen,
   aber nirgends verwendet.
   Router und Switch unterscheiden sich nur durch ihre Interfaces.
-- **Device Type**: wird gelesen (für den Config-Helper und den Abgleich mit dem Board), das
-  Board kommt aber live vom Gerät.
+- **Device Type**: wird gelesen (für den Config-Helper und den Abgleich mit dem Board) mit seiner
+  Id und dem Custom Field `hw_profile` (Ports und Switch-Chips des Boards, vom Provisioner
+  geschrieben); das Board selbst kommt live vom Gerät.
 - **Prefixe**: Die Beschreibung wird gelesen, aber nicht ausgewertet. Die Tags
   `loopback`/`transfer` (die Pools) brauchen nur die Befunde und die Helfer, nicht die
   Generierung. Der Scope (Site) zählt dagegen: für die Router eines Port-Forwardings
