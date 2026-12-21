@@ -132,7 +132,7 @@ pub fn ports(device: &DeviceAccess) -> Vec<NetinstallPort> {
     device
         .interfaces()
         .iter()
-        .filter(|port| port.is_ethernet_port())
+        .filter(|port| goes_through(port))
         .map(|port| {
             let far = port.connected_interfaces().first().cloned();
             NetinstallPort {
@@ -323,6 +323,12 @@ impl Drop for RunningGuard {
     }
 }
 
+/// Whether a Netinstall can go through `port`: an Ethernet port with a factory name, which the
+/// neighbor finds it by. `ports` offers what `check` takes.
+fn goes_through(port: &InterfaceAccess) -> bool {
+    port.is_ethernet_port() && port.external_port().is_some()
+}
+
 /// Checks before the job starts what can be checked without a device: the port, the setup
 /// asked for, no other Netinstall.
 pub fn check(
@@ -330,7 +336,7 @@ pub fn check(
     port: &InterfaceAccess,
     input: &NetinstallInput,
 ) -> Result<(), Error> {
-    if port.external_port().is_none() || !port.is_ethernet_port() {
+    if !goes_through(port) {
         return Err(Error::NetinstallSetup(
             format!("{} is no Ethernet port", port.name()).into(),
         ));
