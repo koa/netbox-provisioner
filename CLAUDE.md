@@ -1322,7 +1322,13 @@ the one it sends from). The boot kernels are the ELFs inside `netinstall-cli` of
 an event or the job's capture (`capture`, pcap without the license key and the files' data,
 `Job.netinstallCapture`). The whole way can't be tried from the sandbox (no UDP from the lab), so
 the job's events say what it sees (first frame per source, each BOOTP with its vendor class, the
-transfers, `DSCV` without the key, the frames counted).
+transfers, `DSCV` without the key, the frames counted). For disaster recovery without the
+internet, `netinstall::store` keeps the newest long-term release on disk (`netinstall.store_dir`,
+chart volume `netinstall`): the archive and `routeros` plus radio packages for every architecture
+with a boot kernel, refreshed every 6 h, a release switched to only once complete; a job reads
+memory (`cache`), then the store, then MikroTik, and takes the stored version when MikroTik
+doesn't answer (`NetinstallOffline`). The sandbox can't reach MikroTik, which makes it an
+offline test.
 
 Every job of a device writes an entry into the device's journal in NetBox (`backend::journal`,
 `docs/protocol.md`), whenever `netbox_write_token` is set (not `allow_netbox_write`, that's the

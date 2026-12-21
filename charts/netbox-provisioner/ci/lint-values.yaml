@@ -49,3 +49,7 @@ grafanaDashboard:
   enabled: true
   annotations:
     grafana_folder: netbox-provisioner
+persistence:
+  existingClaim: provisioner-state
+  netinstall:
+    existingClaim: provisioner-netinstall

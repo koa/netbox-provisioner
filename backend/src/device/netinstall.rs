@@ -22,6 +22,7 @@ pub mod image;
 pub mod neighbor;
 pub mod protocol;
 pub mod server;
+pub mod store;
 pub mod tftp;
 pub mod wire;
 
@@ -267,6 +268,13 @@ pub struct NetinstallUnexpected {
     pub what: Box<str>,
 }
 
+/// MikroTik wasn't reached for the newest release: the one in the store is installed (`store`).
+#[derive(Debug, Clone, PartialEq, SimpleObject)]
+pub struct NetinstallOffline {
+    pub version: Box<str>,
+    pub reason: Box<str>,
+}
+
 /// The device got everything and reboots into it.
 #[derive(Debug, Clone, PartialEq, SimpleObject)]
 pub struct NetinstallDone {
@@ -366,7 +374,7 @@ pub async fn run(
     let link = connect_for_job(&neighbor, DeviceTarget::default(), &log).await?;
     let session = link.api().await?;
     let version = log
-        .unless_cancelled(update::newest(7, input.channel))
+        .unless_cancelled(version_to_install(input.channel, &log))
         .await??;
     log.enter(NetinstallState::Downloading);
     let (images, _) = log.unless_cancelled(cache::images(&version)).await??;
@@ -906,9 +914,27 @@ pub fn capture_of(job: u32) -> Option<Vec<u8>> {
     capture::of(job).map(|capture| capture.lock_anyway().pcap())
 }
 
-/// The channel's newest release, as `netinstall` would take it.
-pub async fn version_of(channel: Channel) -> Result<Version, Error> {
-    update::newest(7, channel).await
+/// How long MikroTik gets to name the newest release before the store's is taken.
+const ASK_NEWEST: Duration = Duration::from_secs(20);
+
+/// The release to install: the channel's newest, from MikroTik; without the internet the one
+/// in the store, said in the job (`NetinstallOffline`).
+async fn version_to_install(channel: Channel, log: &Log) -> Result<Version, Error> {
+    let error = match tokio::time::timeout(ASK_NEWEST, update::newest(7, channel)).await {
+        Ok(Ok(version)) => return Ok(version),
+        Ok(Err(error)) => error,
+        Err(_) => Error::NetinstallImage(
+            format!("MikroTik didn't answer in {} s", ASK_NEWEST.as_secs()).into(),
+        ),
+    };
+    let Some(version) = store::version(channel) else {
+        return Err(error);
+    };
+    log.emit(NetinstallOffline {
+        version: version.to_string().into(),
+        reason: error.to_string().into(),
+    });
+    Ok(version)
 }
 
 /// The port of `neighbor` with NetBox id `interface`.

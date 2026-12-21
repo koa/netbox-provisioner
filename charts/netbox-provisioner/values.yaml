@@ -203,6 +203,16 @@ podLabels: {}
 persistence:
   # a PersistentVolumeClaim of a few MB, ReadWriteOnce
   existingClaim: ""
+  # the files of the newest long-term release for every architecture Netinstall boots (about
+  # 160 MB in 7.20.8, twice while a new release comes in), so the way back for a device works without
+  # the internet (docs/netinstall.md#offline-vorrat). Best a claim of 1 GiB, ReadWriteOnce:
+  # an emptyDir is empty in every new pod (an upgrade, a moved node) until MikroTik is reached
+  # again, which is just what may be down
+  netinstall:
+    enabled: true
+    existingClaim: ""
+    # of the emptyDir
+    sizeLimit: 1Gi
 
 # jobs, leases and cancelling live in the process (docs/deployment.md): never two pods,
 # so one replica, replaced with `Recreate`, and time for a running job to come to its end

@@ -115,6 +115,11 @@ impl BootImages {
     pub async fn download(version: &Version) -> Result<BootImages, Error> {
         let file = format!("netinstall-{version}.tar.gz");
         let archive = update::download(version, &file).await?;
+        BootImages::read(version, archive).await
+    }
+
+    /// The kernels of `archive`, read aside from the runtime (some 60 MB to unpack).
+    pub async fn read(version: &Version, archive: Arc<[u8]>) -> Result<BootImages, Error> {
         let version = version.to_string().into_boxed_str();
         tokio::task::spawn_blocking(move || BootImages::from_archive(&version, &archive))
             .await

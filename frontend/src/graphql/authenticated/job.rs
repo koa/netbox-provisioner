@@ -68,6 +68,7 @@ pub enum Event {
     NetinstallTransfer(NetinstallTransfer),
     NetinstallDiscovered(NetinstallDiscovered),
     NetinstallUnexpected(NetinstallUnexpected),
+    NetinstallOffline(NetinstallOffline),
     NetinstallTraffic(NetinstallTraffic),
     NetinstallDone(NetinstallDone),
     NetinstallTornDown(NetinstallTornDown),
@@ -317,6 +318,12 @@ pub struct NetinstallDiscovered {
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
 pub struct NetinstallUnexpected {
     pub what: String,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct NetinstallOffline {
+    pub version: String,
+    pub reason: String,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]

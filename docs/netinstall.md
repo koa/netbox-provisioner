@@ -13,6 +13,8 @@ Auf der Geräteseite, Karte „Interfaces“, hat jeder Ethernet-Port eines Rout
 „Netinstall …“ (im Menü der Zeile und in ihren Details), egal was am Kabel hängt und was
 konfiguriert ist (`DeviceAccess.netinstallPorts`). Der Dialog fragt:
 
+- **Offline-Vorrat:** was der Provisioner für einen Netinstall ohne Internet bereithält
+  (unten), und ob die letzte Prüfung bei MikroTik fehlschlug.
 - **Kanal:** RouterOS 7, die neueste Version des Kanals wie beim Update.
 - **Pakete:** `routeros` und das Funk-Paket (bei einem Gerät aus NetBox am Kabel das, was NetBox
   von ihm nutzt, `needed_radio_package`; sonst das des Boards, `hw_facts::radio_package`, nach
@@ -34,7 +36,8 @@ bei jedem Start, sonst beim Einschalten mit gedrücktem Reset-Knopf, bis es per 
 
 Ein Job des Nachbarn (`JobKind::Netinstall`, `device_state::NetinstallState`, [Jobs](jobs.md)):
 
-1. **Lesen:** Verbindung zum Nachbarn, die neueste Version des Kanals.
+1. **Lesen:** Verbindung zum Nachbarn, die neueste Version des Kanals. Antwortet MikroTik
+   nicht innert 20 s, bei long-term die Version im Offline-Vorrat (`NetinstallOffline`).
 2. **Laden:** MikroTiks `netinstall-<version>.tar.gz`. `netinstall-cli` bringt keine
    Kernel-Dateien mit: Die Kernel sind ELF-Images im Programm selbst, und das als `/image`
    gelieferte ist so ein ELF Byte für Byte (7.24.8, mipsbe: ab Byte 25102, 5216848 Bytes, mit
@@ -73,6 +76,32 @@ Ein Job des Nachbarn (`JobKind::Netinstall`, `device_state::NetinstallState`, [J
 
 Abbrechen geht ausser beim Vorbereiten und Aufräumen sofort; aufgeräumt wird immer. Nach einem
 Neustart des Provisioners ist der Job unterbrochen, der Scheduler-Eintrag räumt den Nachbarn.
+
+## Offline-Vorrat
+
+Netinstall ist der Weg zurück für ein Gerät, das nicht mehr startet, und das kann gerade das
+sein, das den Standort ans Internet bringt. Darum hält der Provisioner die Dateien vorab bereit
+(`store`, `netinstall.store_dir`): von der neuesten long-term-Version das Archiv mit den
+Boot-Kerneln und für jede Architektur mit Kernel (mipsbe, smips, mmips, arm, arm64, tile)
+`routeros`, `wireless`, `wifi-qcom` und `wifi-qcom-ac`, wo MikroTik sie hat (7.20.8: 19
+Dateien, rund 160 MB).
+
+- Alle 6 h fragt er MikroTik nach der neuesten long-term-Version und lädt, was fehlt; schlägt
+  das fehl, nach 15 min wieder. Eine Version gilt erst als Vorrat (`<dir>/long-term`), wenn alle
+  ihre Dateien da sind; dann gehen die älteren. Während eine neue lädt, bleibt die alte.
+- Jede Datei wird geprüft, bevor sie bleibt: das Archiv muss alle Kernel enthalten, ein Paket
+  mit `1e f1 d0 ba` beginnen und so lang sein, wie sein Kopf sagt. Geschrieben unter einem
+  temporären Namen, dann umbenannt. Wo MikroTik eine Datei nicht hat (404), steht
+  `<name>.absent`.
+- Ein Job liest zuerst aus dem Speicher (`cache`), dann aus dem Vorrat, erst dann von MikroTik.
+  Ohne Internet läuft ein Netinstall so mit long-term ganz aus dem Vorrat; ein anderer Kanal
+  geht dann nicht.
+- Helm-Chart: das Volume `netinstall` unter `/netinstall` (`persistence.netinstall`). Am besten
+  ein Claim von 1 GiB (`existingClaim`): Ein emptyDir ist in jedem neuen Pod leer, bis MikroTik
+  wieder erreichbar ist, und das ist genau, was ausfallen kann. Ohne `store_dir` kein Vorrat;
+  der Dialog sagt das.
+- Im Lab geprüft (2026-12-21): Die Sandbox erreicht MikroTik nicht, wie ohne Internet. Mit dem
+  Archiv 7.24.8 im Vorrat nahm der Job long-term 7.24.8 und die Kernel daraus.
 
 ## Tunnel
 
@@ -156,6 +185,7 @@ Den ganzen Weg prüft nur ein Lauf in der Zielumgebung, darum sagt der Job, was 
 - `NetinstallTransfer`: der Boot-Kernel über TFTP (Blockgrösse, wiederholte Blöcke, Aufgeben)
   und jede Datei über Netinstall, je Viertel.
 - `NetinstallDiscovered`: was der Installationskernel meldet, ohne den Lizenzschlüssel.
+- `NetinstallOffline`: MikroTik nicht erreicht, warum, und welche Version aus dem Vorrat kommt.
 - `NetinstallUnexpected`: ein Installationskernel anderer Architektur, ein Befehl ausser der
   Reihe, eine unbekannte Datei, VXLAN von einer anderen Adresse als der des Nachbarn (NAT
   dazwischen).
@@ -204,11 +234,14 @@ nur über SSH und empfängt kein UDP von dort.
   Der mipsbe-Kernel gilt auch für `smips`, die Pakete nach der Architektur aus `DSCV`. Im
   Mitschnitt stand der Schlüssel aus der Kopie an den zufälligen Port ungeschwärzt; auch das ist
   behoben.
+- Der nächste Lauf am hAP lite ging durch.
 
 ## Offen
 
-- Weitere Architekturen in der Zielumgebung (arm, arm64, mmips) und ein hAP lite nach der
-  Korrektur. Dass der Tunnel zum Pod trägt, zeigte der erste Lauf.
+- Weitere Architekturen in der Zielumgebung (arm, arm64, mmips). Dass der Tunnel zum Pod trägt,
+  zeigte der erste Lauf; der hAP lite lief nach der Korrektur durch.
+- Der Offline-Vorrat in der Zielumgebung: die erste Füllung von MikroTik (im Lab nicht möglich,
+  die Sandbox erreicht MikroTik nicht) und der Claim.
 - Die Felder `0.0` und `no` in `DSCV`, die leere Zeile in `OFFR`, welche Optionen es ausser
   `removeBranding` gibt. Der Schlüssel wird nur zurückgegeben, nie gespeichert.
 - Der Scheduler-Eintrag auf dem Nachbarn erscheint nicht unter „Liegengeblieben“; er räumt

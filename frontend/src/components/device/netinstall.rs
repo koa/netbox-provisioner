@@ -15,13 +15,15 @@ use crate::{
         authenticated::{
             netinstall::{
                 Config, NetinstallCaptureQuery, NetinstallCaptureVariables, NetinstallInput,
-                NetinstallPort, Packages, Reboot, StartNetinstall, StartNetinstallVariables,
+                NetinstallPort, NetinstallStore, NetinstallStoreQuery, Packages, Reboot,
+                StartNetinstall, StartNetinstallVariables,
             },
             types::Channel,
         },
         request,
     },
     i18n::netinstall as t,
+    reading_time::{local_time, read_at},
     svg_export::trigger_download,
 };
 use cynic::{MutationBuilder, QueryBuilder};
@@ -128,6 +130,9 @@ pub struct NetinstallModal {
     error: Option<FrontendError>,
     /// the capture was asked for and isn't there
     no_capture: bool,
+    /// the files kept for a Netinstall without the internet, with when MikroTik was last asked
+    /// (milliseconds since the epoch)
+    store: Option<(NetinstallStore, Option<f64>)>,
 }
 
 pub enum NetinstallMsg {
@@ -139,6 +144,7 @@ pub enum NetinstallMsg {
     Started(Result<i32, FrontendError>),
     Capture,
     Captured(Result<Option<String>, FrontendError>),
+    Store(Result<NetinstallStore, FrontendError>),
 }
 
 impl Component for NetinstallModal {
@@ -150,6 +156,13 @@ impl Component for NetinstallModal {
         fn pick<T>(choices: Vec<Choice<T>>) -> Choice<T> {
             choices.into_iter().next().expect("a choice")
         }
+        let scope = ctx.link().clone();
+        spawn_local(async move {
+            let store = request(scope.clone(), NetinstallStoreQuery::build(()))
+                .await
+                .map(|data| data.netinstall_store);
+            scope.send_message(NetinstallMsg::Store(store));
+        });
         Self {
             channel: pick(channels()),
             packages: pick(packages()),
@@ -163,6 +176,7 @@ impl Component for NetinstallModal {
             job: None,
             error: None,
             no_capture: false,
+            store: None,
         }
     }
 
@@ -225,6 +239,14 @@ impl Component for NetinstallModal {
                 Ok(None) => self.no_capture = true,
                 Err(error) => self.error = Some(error),
             },
+            NetinstallMsg::Store(store) => match store {
+                Ok(store) => {
+                    let checked = store.checked_age.map(read_at);
+                    self.store = Some((store, checked));
+                }
+                // only shown: the dialog works without
+                Err(_) => return false,
+            },
         }
         true
     }
@@ -284,6 +306,9 @@ impl NetinstallModal {
             <p>{t::intro(&props.device, &port.interface.name)}</p>
             <Facts stacked_on_phone=true>
                 <DescriptionGroup term={t::FAR_END}>{far_end}</DescriptionGroup>
+                if let Some((store, checked)) = &self.store {
+                    <DescriptionGroup term={t::STORE}>{store_text(store, *checked)}</DescriptionGroup>
+                }
                 <DescriptionGroup term={t::CHANNEL}>
                     <Select<Choice<Channel>>
                         entries={channels()}
@@ -319,4 +344,23 @@ impl NetinstallModal {
             <Alert inline=true r#type={AlertType::Info} title={t::ETHERBOOT_HINT}/>
         </>}
     }
+}
+
+/// What the store holds, for the form: whether a Netinstall works without the internet.
+fn store_text(store: &NetinstallStore, checked: Option<f64>) -> String {
+    if !store.enabled {
+        return t::STORE_OFF.into();
+    }
+    let checked = checked.map(local_time);
+    let mut text = match &store.version {
+        Some(version) => t::store_held(version, store.files, store.bytes.0, checked.as_deref()),
+        None => t::STORE_EMPTY.into(),
+    };
+    if let Some(version) = &store.downloading {
+        text.push_str(&t::store_downloading(version));
+    }
+    if let Some(error) = &store.error {
+        text.push_str(&t::store_error(error));
+    }
+    text
 }

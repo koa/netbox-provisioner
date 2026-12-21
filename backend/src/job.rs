@@ -73,6 +73,7 @@ pub enum Event {
     NetinstallTransfer(device::netinstall::NetinstallTransfer),
     NetinstallDiscovered(device::netinstall::NetinstallDiscovered),
     NetinstallUnexpected(device::netinstall::NetinstallUnexpected),
+    NetinstallOffline(device::netinstall::NetinstallOffline),
     NetinstallTraffic(device::netinstall::NetinstallTraffic),
     NetinstallDone(device::netinstall::NetinstallDone),
     NetinstallTornDown(device::netinstall::NetinstallTornDown),

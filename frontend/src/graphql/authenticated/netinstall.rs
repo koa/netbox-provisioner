@@ -2,8 +2,9 @@
 //!
 //! A Netinstall of the device at a port (`Mutation.netinstall`, `docs/netinstall.md`): the ports
 //! it can go through (`DeviceAccess.netinstallPorts`), starting it, and the frames its tunnel
-//! saw as pcap (`Job.netinstallCapture`).
-use super::types::{Channel, InterfaceRef, JobId};
+//! saw as pcap (`Job.netinstallCapture`), and the files kept for it without the internet
+//! (`Query.netinstallStore`).
+use super::types::{Channel, InterfaceRef, JobId, WideInt};
 use crate::graphql::schema::schema;
 
 #[derive(cynic::QueryVariables, Debug)]
@@ -82,6 +83,23 @@ pub struct StartNetinstallVariables {
 pub struct StartNetinstall {
     #[arguments(id: $id, interface: $interface, input: $input)]
     pub netinstall: JobId,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "Query")]
+pub struct NetinstallStoreQuery {
+    pub netinstall_store: NetinstallStore,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct NetinstallStore {
+    pub enabled: bool,
+    pub version: Option<String>,
+    pub files: i32,
+    pub bytes: WideInt,
+    pub checked_age: Option<i32>,
+    pub downloading: Option<String>,
+    pub error: Option<String>,
 }
 
 #[derive(cynic::QueryVariables, Debug)]

@@ -101,6 +101,9 @@ pub struct NetinstallSettings {
     /// The UDP port it listens at, which the neighbor's VXLAN sends to and listens at too
     /// (default 4789).
     port: Option<u16>,
+    /// Where the files of the newest long-term release are kept for every architecture, so a
+    /// Netinstall works without the internet (`netinstall::store`); none: not kept.
+    pub store_dir: Option<std::path::PathBuf>,
 }
 
 impl NetinstallSettings {

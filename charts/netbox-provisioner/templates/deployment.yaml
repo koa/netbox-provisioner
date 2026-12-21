@@ -107,6 +107,10 @@ spec:
               mountPath: /tmp
             - name: state
               mountPath: /state
+            {{- if .Values.persistence.netinstall.enabled }}
+            - name: netinstall
+              mountPath: /netinstall
+            {{- end }}
           {{- with .Values.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
@@ -124,6 +128,18 @@ spec:
           {{- else }}
           emptyDir: {}
           {{- end }}
+        {{- with .Values.persistence.netinstall }}
+        {{- if .enabled }}
+        - name: netinstall
+          {{- if .existingClaim }}
+          persistentVolumeClaim:
+            claimName: {{ .existingClaim }}
+          {{- else }}
+          emptyDir:
+            sizeLimit: {{ .sizeLimit | default "1Gi" }}
+          {{- end }}
+        {{- end }}
+        {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

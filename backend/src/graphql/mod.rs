@@ -108,6 +108,10 @@ impl QueryAdmin {
     async fn www_ca(&self) -> bool {
         crate::device::www_certificate::root().is_some()
     }
+    /// The files kept for a Netinstall without the internet (`netinstall.store_dir`).
+    async fn netinstall_store(&self) -> crate::device::netinstall::store::NetinstallStore {
+        crate::device::netinstall::store::status()
+    }
     /// NetBox' web UI, ending in `/`, for links to the objects of findings.
     async fn netbox_url(&self) -> String {
         netbox::web_url()

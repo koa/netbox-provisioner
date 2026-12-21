@@ -300,6 +300,7 @@ async fn main() -> Result<(), BackendError> {
     backend::graphql::live::watch_netbox(topology.clone());
     backend::auto_rollout::register(&registry);
     backend::auto_rollout::start(topology.clone());
+    backend::device::netinstall::store::start();
 
     let schema = create_schema(topology.clone());
 

@@ -684,6 +684,11 @@ pub mod event {
     pub fn netinstall_unexpected(what: &str) -> String {
         format!("Unerwartet: {what}")
     }
+    pub fn netinstall_offline(version: &str, reason: &str) -> String {
+        format!(
+            "MikroTik nicht erreicht ({reason}): installiert long-term {version} aus dem Vorrat"
+        )
+    }
     pub fn netinstall_traffic(
         received: u64,
         sent: u64,

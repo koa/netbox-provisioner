@@ -5,8 +5,9 @@
 //! A second Netinstall right after the first (a device that didn't take it, the next device of
 //! a batch) shouldn't wait for MikroTik again: the archive is about 30 MB and the packages come
 //! after the device asked. Kept: the kernels of one version (some 25 MB) and the last
-//! [`PACKAGES_KEPT`] packages; a pod restart empties it.
-use super::image::BootImages;
+//! [`PACKAGES_KEPT`] packages; a pod restart empties it. Under it the store on disk
+//! (`store`): what is there is read from it, only what isn't comes from MikroTik.
+use super::{image::BootImages, store};
 use crate::{
     Error,
     device::update::{self, Version},
@@ -43,7 +44,16 @@ pub async fn images(version: &Version) -> Result<(BootImages, bool), Error> {
     };
     let had = cell.initialized();
     let images = cell
-        .get_or_try_init(|| BootImages::download(version))
+        .get_or_try_init(|| async {
+            let name = format!("netinstall-{version}.tar.gz");
+            if let Some(archive) = store::file(version, &name).await {
+                match BootImages::read(version, archive).await {
+                    Ok(images) => return Ok(images),
+                    Err(error) => log::warn!("Netinstall store, {name}: {error}"),
+                }
+            }
+            BootImages::download(version).await
+        })
         .await?;
     Ok((images.clone(), had))
 }
@@ -75,7 +85,12 @@ pub async fn package(version: &Version, name: &str) -> Result<(Arc<[u8]>, bool),
     };
     let had = cell.initialized();
     let data = cell
-        .get_or_try_init(|| update::download(version, name))
+        .get_or_try_init(|| async {
+            match store::file(version, name).await {
+                Some(data) => Ok(data),
+                None => update::download(version, name).await,
+            }
+        })
         .await?;
     Ok((data.clone(), had))
 }

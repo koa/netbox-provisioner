@@ -658,6 +658,9 @@ fn describe(event: &Logged) -> Html {
             found.storage.map(|storage| storage.0),
         ),
         Event::NetinstallUnexpected(unexpected) => e::netinstall_unexpected(&unexpected.what),
+        Event::NetinstallOffline(offline) => {
+            e::netinstall_offline(&offline.version, &offline.reason)
+        }
         Event::NetinstallTraffic(traffic) => e::netinstall_traffic(
             traffic.received.0,
             traffic.sent.0,

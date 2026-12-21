@@ -14,6 +14,21 @@ pub fn intro(device: &str, port: &str) -> String {
 pub const FAR_END: &str = "Am Kabel";
 pub const NOTHING_IN_NETBOX: &str = "nichts in NetBox";
 pub const CHANNEL: &str = "Kanal";
+pub const STORE: &str = "Offline-Vorrat";
+pub const STORE_OFF: &str =
+    "keiner (netinstall.store_dir nicht gesetzt): ohne Internet geht kein Netinstall";
+pub const STORE_EMPTY: &str = "noch leer: ohne Internet geht kein Netinstall";
+pub fn store_held(version: &str, files: i32, bytes: u64, checked: Option<&str>) -> String {
+    let megabytes = bytes / 1_000_000;
+    let checked = checked.map_or_else(String::new, |at| format!(", geprüft um {at}"));
+    format!("long-term {version}, {files} Dateien, {megabytes} MB{checked}")
+}
+pub fn store_downloading(version: &str) -> String {
+    format!("; lädt {version}")
+}
+pub fn store_error(error: &str) -> String {
+    format!("; zuletzt fehlgeschlagen: {error}")
+}
 pub const PACKAGES: &str = "Pakete";
 pub const PACKAGES_AUTOMATIC: &str = "routeros und das Funk-Paket des Boards";
 pub const PACKAGES_ROUTEROS: &str = "nur routeros";

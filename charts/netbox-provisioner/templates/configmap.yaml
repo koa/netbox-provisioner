@@ -71,14 +71,19 @@ data:
         {{- end }}
       {{- end }}
       {{- end }}
+      {{- $store := .Values.persistence.netinstall.enabled }}
       {{- with $s.netinstall }}
-      {{- if or .address .port }}
+      {{- if or .address .port $store }}
       netinstall:
         {{- with .address }}
         address: {{ . | quote }}
         {{- end }}
         {{- with .port }}
         port: {{ . | int }}
+        {{- end }}
+        {{- if $store }}
+        # the volume `netinstall` (templates/deployment.yaml)
+        store_dir: /netinstall
         {{- end }}
       {{- end }}
       {{- end }}
