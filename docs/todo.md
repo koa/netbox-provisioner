@@ -58,6 +58,7 @@ Entscheidung erledigt, wandert sie nach [done.md](done.md#entscheidungen).
 | # | Aufgabe | Konzept | Aufwand | Lab | Status |
 |---|---|---|---|---|---|
 | C24 | Netinstall über den Nachbarn, Rest: ein Lauf in der Zielumgebung ging durch, einer an einem hAP lite (smips) hing nach dem Boot-Kernel (behoben, 2026-12-21, ungeprüft); ein hAP lite nochmals, und weitere Architekturen (arm, arm64, mmips). Der Scheduler-Eintrag auf dem Nachbarn unter „Liegengeblieben“ | [Netinstall](netinstall.md#offen) | S–M | lab-ap1 an lab-np2 `ether9` (`preboot-etherboot=30s`), ein Provisioner, der UDP vom Lab empfängt (Cluster oder ein Host wie dt01), nicht aus der Sandbox | teilweise geprüft |
+| C25 | Board-Profile in NetBox: Ports, Radios, Switch-Chips, PoE-Gruppen und Funkpaket eines Boards als Custom Fields am Device Type statt in `hw_facts.rs`, damit ein neues Board ohne Build hinzukommt; Fähigkeiten als Mehrfachauswahl (nur hinzufügen, unbekannt ignorieren, Standard „nicht vorhanden“), die Namen, die RouterOS meldet, statt `BOARD_ALIASES`, und ein Helper „Board erfassen“, der das Profil aus einem laufenden Gerät liest und mit Bestätigung nach NetBox schreibt. Zuerst NetBox, dann der eingebaute Stand | [Board-Profile](concepts/board-profiles.md) | L | ein NetBox mit den Feldern (Lab 4.7.3); ein Gerät, dessen Board `hw_facts.rs` nicht kennt | offen |
 
 ## E. Erweiterungen umgesetzter Teile
 
