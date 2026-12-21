@@ -108,7 +108,7 @@ fn factory() -> L3HwDataCurrent {
         switch: Box::new([InterfaceEthernetListedSwitchByName {
             name: b"switch1".as_slice().into(),
             data: InterfaceEthernetListedSwitchCfg {
-                l_3_hw_offloading: false,
+                l_3_hw_offloading: Some(false),
                 qos_hw_offloading: Some(false),
             },
         }]),
@@ -257,7 +257,7 @@ fn a_switch_whose_chip_doesnt_route_keeps_its_offloading() {
         .map(|(name, on)| InterfaceEthernetListedSwitchByName {
             name: name.into(),
             data: InterfaceEthernetListedSwitchCfg {
-                l_3_hw_offloading: on,
+                l_3_hw_offloading: Some(on),
                 qos_hw_offloading: Some(false),
             },
         })

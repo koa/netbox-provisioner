@@ -85,8 +85,11 @@ impl L3HwDataTarget {
         let renamed_cpu_port = renames.values().any(|new| cpu_ports.contains(*new));
         for switch in current.switch.iter() {
             let mut cfg = switch.data.clone();
-            if routing.contains(&switch.name) {
-                cfg.l_3_hw_offloading |= !renamed_cpu_port;
+            // a switch that doesn't report it has nothing to turn on
+            if routing.contains(&switch.name)
+                && let Some(offloading) = cfg.l_3_hw_offloading.as_mut()
+            {
+                *offloading |= !renamed_cpu_port;
             }
             self.switch.insert(switch.name.clone(), cfg);
         }

@@ -25,11 +25,17 @@ pub async fn plan(device: &DeviceAccess) -> Result<NetboxPlan, Error> {
     let device_type_id = device
         .device_type_id()
         .ok_or_else(|| Error::UnknownDevice(device.id().0))?;
-    let (ports, switches) = timeout(TIMEOUT, read(device))
+    let (ports, switches, switch_problem) = timeout(TIMEOUT, read(device))
         .await
         .map_err(|_| Error::BoardRead("no answer".into()))??;
-    let captured = hw_facts::capture(&ports, &switches)
+    let mut captured = hw_facts::capture(&ports, &switches)
         .map_err(|error| Error::BoardRead(error.to_string().into()))?;
+    // the ports are worth having without the chip
+    if let Some(problem) = switch_problem {
+        captured
+            .unresolved
+            .push(format!("Switch-Chip nicht lesbar: {problem}"));
+    }
     let value = serde_json::to_value(&captured.profile)
         .map_err(|error| Error::Preview(error.to_string().into()))?;
     if device.hw_profile_json() == Some(&value) {
@@ -58,7 +64,9 @@ pub async fn plan(device: &DeviceAccess) -> Result<NetboxPlan, Error> {
 }
 
 /// The ethernet ports and switches `device` reports.
-async fn read(device: &DeviceAccess) -> Result<(Vec<ReadPort>, Vec<ReadSwitch>), Error> {
+async fn read(
+    device: &DeviceAccess,
+) -> Result<(Vec<ReadPort>, Vec<ReadSwitch>, Option<String>), Error> {
     // the way the device's page reaches it: the primary IP, else the address it is kept at or
     // the one of its initial setup (`DeviceAccess::connect`)
     let accessible = device
@@ -89,17 +97,24 @@ async fn read(device: &DeviceAccess) -> Result<(Vec<ReadPort>, Vec<ReadSwitch>),
             switch: port.status.switch.as_deref().map(text),
         })
         .collect();
-    let switches = collect_resource::<InterfaceEthernetListedSwitch>(client)
-        .await?
-        .iter()
-        .filter_map(|switch| {
-            Some(ReadSwitch {
-                name: text(&switch.status.name),
-                kind: text(switch.status._type.as_deref()?),
-            })
-        })
-        .collect();
-    Ok((ports, switches))
+    // a board without a switch lists none; one this model can't read keeps the ports
+    let (switches, problem) = match collect_resource::<InterfaceEthernetListedSwitch>(client).await
+    {
+        Ok(switches) => (
+            switches
+                .iter()
+                .filter_map(|switch| {
+                    Some(ReadSwitch {
+                        name: text(&switch.status.name),
+                        kind: text(switch.status._type.as_deref()?),
+                    })
+                })
+                .collect(),
+            None,
+        ),
+        Err(error) => (Vec::new(), Some(error.to_string())),
+    };
+    Ok((ports, switches, problem))
 }
 
 #[cfg(test)]
