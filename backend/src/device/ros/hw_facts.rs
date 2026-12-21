@@ -72,6 +72,7 @@ const BOARD_ALIASES: &[(&str, &str)] = &[
     ("hAP ac", "RB962UiGS-5HacT2HnT"),
     ("hAP ac2", "RBD52G-5HacD2HnD"),
     ("hAP ax²", "C52iG-5HaxD2HaxD"),
+    ("hAP lite", "RB941-2nD"),
     ("hEX", "RB750Gr3"),
     ("hEX PoE", "RB960PGS"),
     ("PowerBox Pro", "RB960PGS-PB"),
@@ -213,6 +214,9 @@ pub fn radio_package(model: &[u8]) -> Option<RadioPackage> {
         // CAPsMAN as groove-38 runs it (7.14.1), RouterOS reports it with a space
         | b"Groove A-52HPn"
         | b"RBDynaDishG-5HacDr3"
+        // hAP lite (smips, 2.4 GHz 802.11n): a CAP of the legacy CAPsMAN; 7.24.8 reports it
+        // with `RB` (log-tv-ap)
+        | b"RB941-2nD"
         // RouterOS 6 reports the RB912 without `RB`
         | b"RB912UAG-2HPnD"
         | b"912UAG-2HPnD"
@@ -595,6 +599,9 @@ pub fn build_ethernet_ports(model: &[u8]) -> Box<[InterfaceEthernetByDefaultName
         | b"RBLHGG-60ad" => &[ports(Ether, &ADVERTISE_1G, 1598, 1)],
         // RB750GL: five ports on an Atheros-8327, ether1 PoE-in only (sat-switch, 7.23.8)
         b"RB750GL" => &[ports(Ether, &ADVERTISE_1G, 1598, 5)],
+        // hAP lite: four 10/100 ports on an Atheros-8227, ether1 PoE-in only. The l2mtu is the
+        // Atheros boards' (1598), not read from a device yet: check it on the first one.
+        b"RB941-2nD" => &[ports(Ether, &ADVERTISE_100M, 1598, 4)],
         b"RB750Gr3" => &[ports(Ether, &ADVERTISE_1G, 1596, 5)],
         b"CRS326-24G-2S+" => &[
             ports(Ether, &ADVERTISE_1G, 1592, 24),
@@ -684,6 +691,8 @@ pub fn build_wifi_ports(model: &[u8]) -> Box<[mikrotik_model::model::InterfaceWi
 }
 pub fn build_wireless_ports(model: &[u8]) -> Box<[InterfaceWirelessByDefaultName]> {
     match model {
+        // the hAP lite's radio, l2mtu as the other Atheros boards': not read from a device yet
+        b"RB941-2nD" => [generate_wlan(1600)(1)].into(),
         b"CRS109-8G-1S-2HnD" | b"RB912UAG-2HPnD" | b"912UAG-2HPnD" => {
             [generate_wlan(1600)(1)].into()
         }

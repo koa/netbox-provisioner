@@ -273,3 +273,18 @@ fn wap_ax_has_two_ports_and_runs_wifi_qcom() {
         Some(RadioPackage::WifiQcom)
     );
 }
+
+#[test]
+fn hap_lite_has_four_ports_and_one_radio_and_runs_wireless() {
+    use super::build_wireless_ports;
+    let ports = build_ethernet_ports(b"RB941-2nD");
+    let names: Vec<_> = ports
+        .iter()
+        .map(|port| String::from_utf8_lossy(&port.default_name).into_owned())
+        .collect();
+    assert_eq!(names, ["ether1", "ether2", "ether3", "ether4"]);
+    assert!(ports.iter().all(|port| port.data.poe_out.is_none()));
+    assert_eq!(build_wireless_ports(b"RB941-2nD").len(), 1);
+    assert_eq!(radio_package(b"RB941-2nD"), Some(RadioPackage::Wireless));
+    assert!(same_board("RB941-2nD", "hAP lite"));
+}
