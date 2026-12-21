@@ -28,6 +28,7 @@ Was der Provisioner ausser der Generierung tut, steht in eigenen Dateien:
 - [OSPF-Authentisierung](ospf-auth.md): ein Schlüssel pro Segment, nur gewechselt, wenn alle Enden im selben Anwenden sind.
 - [Watchdog](watchdog.md): Hardware-, Ping- und PoE-Watchdog, ihre Ziele aus der Topologie, das Aussetzen bei Update und Funkänderung.
 - [Gerätemetriken](device-metrics.md): WLAN-Clients, Health, PoE, System, Interfaces und Leases der Geräte an `/metrics`, statt des mikrotik-metrik-exporter.
+- [Bekannte Probleme](known-issues.md): was im Betrieb auftrat und nicht geklärt ist, mit dem, was dazu bekannt und versucht ist (heute: WebFig sendet nach dem Tausch des Zertifikats das alte, E52).
 - [VPNs](vpn.md): was die Router an Tunneln und BGP-Sitzungen haben, gelesen, nicht verändert (C22).
 - [Netz-Ansicht](network-map.md): die Karte aus der OSPF-LSDB, Zustand der Kanten und Knoten, Health, PoE-Pfeile und -Budget, Layout.
 - [Deployment](deployment.md): Binary, Image mit Nix, Helm-Chart, GitHub Actions.

@@ -129,6 +129,40 @@ async fn served_chain(socks_port: u16, ca: &Pem) -> usize {
     tls.get_ref().1.peer_certificates().map_or(0, <[_]>::len)
 }
 
+/// A client staying connected to `www-ssl` (a browser keeping its connection): the HTTPS
+/// session is open, its request answered.
+async fn hold_session(
+    socks_port: u16,
+    ca: &Pem,
+) -> tokio_rustls::client::TlsStream<Socks5Stream<tokio::net::TcpStream>> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let mut roots = RootCertStore::empty();
+    roots
+        .add(CertificateDer::from_pem_slice(ca.certificate.as_bytes()).expect("CA PEM"))
+        .expect("CA");
+    let config = ClientConfig::builder()
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    let local = IpAddr::V4(Ipv4Addr::LOCALHOST);
+    let stream = Socks5Stream::connect(("127.0.0.1", socks_port), SocketAddr::new(local, 443))
+        .await
+        .expect("through SOCKS");
+    let mut tls = TlsConnector::from(Arc::new(config))
+        .connect(ServerName::IpAddress(local.into()), stream)
+        .await
+        .expect("TLS with the CA");
+    tls.write_all(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: keep-alive\r\n\r\n")
+        .await
+        .expect("request");
+    let mut buffer = [0; 512];
+    let read = tokio::time::timeout(Duration::from_secs(10), tls.read(&mut buffer))
+        .await
+        .expect("answer in time")
+        .expect("answer");
+    assert!(read > 0, "WebFig answers");
+    tls
+}
+
 fn installed(log: &Log) -> WwwCertificateInstalled {
     match log.events().as_slice() {
         [Event::WwwCertificateInstalled(installed)] => installed.clone(),
@@ -239,6 +273,9 @@ async fn webfig_gets_a_certificate_of_the_ca() {
         "{fetched:?}"
     );
 
+    // a client staying connected while the certificate is replaced (the routers' browsers)
+    let held = hold_session(node.socks_port, &root_pem).await;
+
     // another address on the device: a new certificate, the old one goes
     names.ips.insert("192.168.77.1".parse().unwrap());
     let found = read_for(&device, &names, Some(&ca)).await.unwrap();
@@ -254,6 +291,14 @@ async fn webfig_gets_a_certificate_of_the_ca() {
         read_for(&device, &names, Some(&ca)).await.unwrap().state(),
         WwwCertificate::InPlace
     );
+    // the server sends the new certificate, with the key of the new one (router-loch,
+    // 7.24.8: the old certificate with the new key, until the next boot)
+    assert_eq!(
+        served_chain(node.socks_port, &root_pem).await,
+        2,
+        "the second certificate is served"
+    );
+    drop(held);
 
     // a certificate of another CA is no use: a new one of this one, its certificate replacing
     // the old CA's
