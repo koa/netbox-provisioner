@@ -151,6 +151,91 @@ async fn a_device_cut_off_lacks_its_connection() {
     );
 }
 
+/// A tunnel interface of `device` (no `ospf`), its id.
+fn tunnel_interface(
+    builder: &mut TopologyBuilder,
+    device: DeviceId,
+    name: &str,
+    ip: &str,
+) -> crate::topology::InterfaceId {
+    let address = address(builder, ip);
+    let id = builder.interfaces.next_id();
+    builder.interfaces.insert(
+        id,
+        Interface {
+            name: name.into(),
+            device,
+            ips: Box::new([address]),
+            ..Interface::default()
+        },
+    );
+    id
+}
+
+/// Two OSPF networks, `a`–`b` and `c`–`d`, with a tunnel from NetBox between `b` and `c` in
+/// `status`, speaking BGP where it has `bgp_groups`.
+fn two_networks(status: &str, bgp_groups: &[&str]) -> (TopologyBuilder, [DeviceId; 4]) {
+    use crate::topology::{TunnelData, TunnelEnd};
+    let mut builder = TopologyBuilder::default();
+    let a = full(&mut builder, "a", 1);
+    let b = full(&mut builder, "b", 2);
+    let c = full(&mut builder, "c", 3);
+    let d = full(&mut builder, "d", 4);
+    port(&mut builder, a, "ether1", "10.0.0.0/31");
+    port(&mut builder, b, "ether1", "10.0.0.1/31");
+    port(&mut builder, c, "ether1", "10.0.1.0/31");
+    port(&mut builder, d, "ether1", "10.0.1.1/31");
+    let at_b = tunnel_interface(&mut builder, b, "wg-c", "10.255.99.0/31");
+    let at_c = tunnel_interface(&mut builder, c, "wg-b", "10.255.99.1/31");
+    let end = |interface| TunnelEnd {
+        interface: Some(interface),
+        role: "peer".into(),
+        ..TunnelEnd::default()
+    };
+    let id = builder.tunnels.next_id();
+    builder.tunnels.insert(
+        id,
+        TunnelData {
+            name: "b – c".into(),
+            status: status.into(),
+            encapsulation: "wireguard".into(),
+            tunnel_id: Some(13300),
+            ends: Box::new([end(at_b), end(at_c)]),
+            bgp_groups: bgp_groups.iter().map(|group| Box::from(*group)).collect(),
+            ..TunnelData::default()
+        },
+    );
+    (builder, [a, b, c, d])
+}
+
+/// Two OSPF networks joined by a tunnel speaking BGP are one: the routes of each go into the
+/// other's OSPF.
+#[tokio::test]
+async fn a_bgp_tunnel_joins_two_ospf_networks() {
+    let (builder, devices) = two_networks("active", &["intern"]);
+    assert_eq!(unmet_of(builder, &devices).await, []);
+}
+
+/// A tunnel without BGP, or one only planned or off, joins nothing.
+#[tokio::test]
+async fn a_tunnel_without_bgp_joins_nothing() {
+    for (status, groups) in [
+        ("active", &[][..]),
+        ("planned", &["intern"][..]),
+        ("disabled", &["intern"][..]),
+    ] {
+        let (builder, devices) = two_networks(status, groups);
+        assert_eq!(
+            unmet_of(builder, &devices).await,
+            [
+                ("c".into(), vec![Lack::Connection]),
+                ("d".into(), vec![Lack::Connection])
+            ],
+            "{status} {groups:?}"
+        );
+    }
+}
+
 /// Of two groups as big, the one with the first name keeps its connection.
 #[tokio::test]
 async fn at_a_tie_the_first_name_keeps_its_connection() {

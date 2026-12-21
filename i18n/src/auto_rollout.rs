@@ -122,8 +122,8 @@ pub fn lack(lack: Lack) -> String {
         Lack::LoopbackIpv4 => "Loopback IPv4 (/32 auf lo)".into(),
         Lack::LoopbackIpv6 => "Loopback IPv6 (/128 auf lo)".into(),
         Lack::Connection => {
-            "OSPF-Verbindung zu den übrigen automatischen Geräten (ein ospf-Interface im selben \
-             Netz wie ein Nachbar)"
+            "Verbindung zu den übrigen automatischen Geräten (ein ospf-Interface im selben \
+             Netz wie ein Nachbar, oder ein Tunnel mit BGP aus NetBox zu ihrem OSPF-Netz)"
                 .into()
         }
         Lack::Scheduler => "Scheduler im Device-Mode (für den Fallback des Anwendens; \

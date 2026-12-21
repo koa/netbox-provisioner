@@ -24,8 +24,11 @@ in `precondition/test.rs`), ob jedes automatische RouterOS-Gerät aller Sites ha
 - eine Loopback IPv4 (`/32`) und IPv6 (`/128`) auf `lo`;
 - eine IP-Verbindung zu den übrigen: über OSPF-Nachbarn wie im Management-Baum (zwei
   RouterOS-Geräte mit je einem `ospf`-Interface im selben IPv4-Netz), auch über Geräte
-  ausserhalb des Bereichs. Eine Funkbrücke ohne RouterOS ist wie ein Kabel: Die Netze ihrer
-  Enden treffen sich ohnehin. Zerfallen die Geräte in Gruppen ohne Verbindung, hat die grösste
+  ausserhalb des Bereichs. Ein Tunnel aus NetBox mit BGP (`bgp_groups`, weder `planned` noch
+  `disabled`, beide Enden an Geräten in NetBox, [VPNs](vpn.md#bgp-aus-netbox)) verbindet die
+  OSPF-Netze seiner Enden: OSPF verteilt die Routen von BGP weiter. Ein BGP von Hand sieht
+  NetBox nicht; ein Netz nur dahinter bleibt ohne Verbindung, bis der Tunnel in NetBox steht.
+  Eine Funkbrücke ohne RouterOS ist wie ein Kabel: Die Netze ihrer Enden treffen sich ohnehin. Zerfallen die Geräte in Gruppen ohne Verbindung, hat die grösste
   ihre Verbindung (bei Gleichstand die mit dem ersten Namen), jedem anderen fehlt sie.
 
 Fehlt einem Gerät etwas, liest die Runde kein Gerät und wendet nichts an (`PreconditionUnmet`),
