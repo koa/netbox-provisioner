@@ -131,6 +131,8 @@ pub struct Entry {
     pub on_action: Callback<Action>,
     /// „Strecke prüfen“ of the row, where it has a link to check
     pub on_link_check: Option<Callback<()>>,
+    /// „Netinstall …“ of the port, an Ethernet port of a RouterOS device
+    pub on_netinstall: Option<Callback<()>>,
     /// „Anwenden“ of a changed row: to the card „Änderungen“
     pub on_apply: Callback<()>,
 }
@@ -221,6 +223,9 @@ impl Entry {
                         }) }
                         if let Some(check) = self.on_link_check.clone() {
                             <MenuActionItem onclick={check}>{crate::i18n::link_check::CHECK}</MenuActionItem>
+                        }
+                        if let Some(netinstall) = self.on_netinstall.clone() {
+                            <MenuActionItem onclick={netinstall}>{crate::i18n::netinstall::ACTION}</MenuActionItem>
                         }
                         <MenuActionItem onclick={open}>{t::OPEN_IN_NETBOX}</MenuActionItem>
                     </MenuGroup>
@@ -380,13 +385,22 @@ impl TableEntryRenderer<Column> for Entry {
                     }
                 </Facts>
                 {action_buttons(&self.actions(), &self.on_action)}
-                if let Some(check) = self.on_link_check.clone() {
+                if self.on_link_check.is_some() || self.on_netinstall.is_some() {
                     <div class="row-buttons">
-                        <Button
-                            variant={ButtonVariant::Secondary}
-                            label={crate::i18n::link_check::CHECK}
-                            onclick={check.reform(|_| ())}
-                        />
+                        if let Some(check) = self.on_link_check.clone() {
+                            <Button
+                                variant={ButtonVariant::Secondary}
+                                label={crate::i18n::link_check::CHECK}
+                                onclick={check.reform(|_| ())}
+                            />
+                        }
+                        if let Some(netinstall) = self.on_netinstall.clone() {
+                            <Button
+                                variant={ButtonVariant::Secondary}
+                                label={crate::i18n::netinstall::ACTION}
+                                onclick={netinstall.reform(|_| ())}
+                            />
+                        }
                     </div>
                 }
             </div>

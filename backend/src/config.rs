@@ -87,6 +87,26 @@ pub struct Settings {
     /// hears it): `weak` (default -75) a warning, `bad` (default -80) an error.
     #[serde(default)]
     wlan_signal: WlanSignalSettings,
+    /// Netinstall over a neighbor (`device::netinstall`, `docs/netinstall.md`).
+    #[serde(default)]
+    pub netinstall: NetinstallSettings,
+}
+
+/// Where the neighbors send a Netinstall's VXLAN to.
+#[derive(Deserialize, Default)]
+pub struct NetinstallSettings {
+    /// The provisioner's address as the neighbors reach it; default the address the
+    /// provisioner sends from towards the neighbor (a pod's own IP, Cilium without masquerade).
+    pub address: Option<IpAddr>,
+    /// The UDP port it listens at, which the neighbor's VXLAN sends to and listens at too
+    /// (default 4789).
+    port: Option<u16>,
+}
+
+impl NetinstallSettings {
+    pub fn port(&self) -> u16 {
+        self.port.unwrap_or(4789)
+    }
 }
 
 #[derive(Deserialize, Default)]

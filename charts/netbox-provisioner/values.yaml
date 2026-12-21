@@ -85,6 +85,12 @@ settings:
   wlan_signal:
     weak: ""
     bad: ""
+  # Netinstall over a neighbor (docs/netinstall.md): the neighbor sends the port's frames in
+  # VXLAN to `address` (empty: the pod's own IP, as it sends towards the neighbor; Cilium
+  # without masquerade) at UDP `port`, where the pod listens (empty: 4789)
+  netinstall:
+    address: ""
+    port: ""
   # the CA issuing each device's certificate for WebFig over HTTPS (PEM: the issuing CA's, then
   # the ones above it, each with a subject key identifier); with it, an apply installs one per
   # device with the ones between it and the root, turns www-ssl on and www (HTTP) off. `root`

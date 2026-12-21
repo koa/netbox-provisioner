@@ -177,6 +177,32 @@ impl From<&Error> for ErrorInfo {
                 "POE_PORT_NOT_FOUND",
                 vec![("device", device.to_string()), ("port", port.to_string())],
             ),
+            Error::NetinstallImage(cause) => {
+                ("NETINSTALL_IMAGE", vec![("cause", cause.to_string())])
+            }
+            Error::NetinstallSetup(cause) => {
+                ("NETINSTALL_SETUP", vec![("cause", cause.to_string())])
+            }
+            Error::NetinstallTunnel(cause) => {
+                ("NETINSTALL_TUNNEL", vec![("cause", cause.to_string())])
+            }
+            Error::NetinstallNoPoe { device, port } => (
+                "NETINSTALL_NO_POE",
+                vec![("device", device.to_string()), ("port", port.to_string())],
+            ),
+            Error::NetinstallTimeout { stage, received } => (
+                "NETINSTALL_TIMEOUT",
+                vec![
+                    ("stage", stage.to_string()),
+                    ("received", received.to_string()),
+                ],
+            ),
+            Error::NetinstallNoSetup(port) => {
+                ("NETINSTALL_NO_SETUP", vec![("port", port.to_string())])
+            }
+            Error::NetinstallBusy(device) => {
+                ("NETINSTALL_BUSY", vec![("device", device.to_string())])
+            }
             Error::LeftoverGone(device) => ("LEFTOVER_GONE", vec![("device", device.to_string())]),
             Error::LeftoverHeld { device, job } => (
                 "LEFTOVER_HELD",

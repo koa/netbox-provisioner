@@ -65,6 +65,10 @@ pub mod site_devices;
 /// (`components::device::link_check`).
 pub mod link_check;
 
+/// Netinstall of the device at a port, from the interfaces' card
+/// (`components::device::netinstall`).
+pub mod netinstall;
+
 /// What the device still lacks, from NetBox to the live checks
 /// (`components::device::open_steps`).
 pub mod open_steps;

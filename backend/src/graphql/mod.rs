@@ -657,6 +657,29 @@ impl MutationAdmin {
             },
         )?)
     }
+    /// Starts installing the device at port `interface` of device `id` anew over the network
+    /// (`allow_apply` must be set; `docs/netinstall.md`): a job of device `id`, which carries
+    /// the port's frames to the provisioner in VXLAN. Any Ethernet port of a RouterOS device
+    /// (`DeviceAccess.netinstallPorts`), whatever is cabled or configured there; one at a time.
+    #[graphql(guard = "Admin.and(WritesAllowed)")]
+    async fn netinstall(
+        &self,
+        ctx: &Context<'_>,
+        id: u32,
+        interface: u32,
+        input: crate::device::netinstall::NetinstallInput,
+    ) -> Result<Arc<Job>, ApiError> {
+        let device = self.device(id).await?;
+        let port = crate::device::netinstall::port_of(&device, interface)
+            .ok_or(Error::UnknownInterface(interface))?;
+        crate::device::netinstall::check(&device, &port, &input)?;
+        Ok(job::start(
+            &device.clone(),
+            JobKind::Netinstall,
+            Started::By(user_label(ctx)),
+            |log| crate::device::netinstall::run(device, port, input, log),
+        )?)
+    }
     /// Starts taking care of something a job left on device `id` (`AccessibleDevice.leftovers`;
     /// `allow_apply` must be set). Target and credentials as for `DeviceAccess.access`.
     /// Watchdogs a running job of another device holds suspended aren't restored

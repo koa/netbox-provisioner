@@ -66,6 +66,16 @@ pub enum Event {
     PackageUploaded(update::PackageUploaded),
     Reboot(reboot::Reboot),
     PowerCycled(power_cycle::PowerCycled),
+    NetinstallPrepared(device::netinstall::NetinstallPrepared),
+    NetinstallRebooting(device::netinstall::NetinstallRebooting),
+    NetinstallHeard(device::netinstall::NetinstallHeard),
+    NetinstallBooting(device::netinstall::NetinstallBooting),
+    NetinstallTransfer(device::netinstall::NetinstallTransfer),
+    NetinstallDiscovered(device::netinstall::NetinstallDiscovered),
+    NetinstallUnexpected(device::netinstall::NetinstallUnexpected),
+    NetinstallTraffic(device::netinstall::NetinstallTraffic),
+    NetinstallDone(device::netinstall::NetinstallDone),
+    NetinstallTornDown(device::netinstall::NetinstallTornDown),
     RouterOsRunning(update::RouterOsRunning),
     FirmwareUpgrade(update::FirmwareUpgrade),
     UpdateDone(update::UpdateDone),
@@ -408,6 +418,9 @@ pub enum JobKind {
     Reboot,
     /// PoE switched off and on for the device it feeds (`powerCycle`), a job of the supplier
     PowerCycle,
+    /// the device at a port installed anew over the network (`netinstall`), a job of the
+    /// neighbor carrying the tunnel
+    Netinstall,
     /// features turned on in the device mode (`changeDeviceMode`)
     DeviceMode,
     /// the flash split in partitions (`repartitionDevice`)
@@ -445,6 +458,8 @@ impl JobKind {
             | JobKind::BootPartition => &[Table, Login, Route],
             // a job of the supplier: what it sees on the port changes with the device it feeds
             JobKind::PowerCycle => &[Table, Login, Route],
+            // a job of the neighbor: its bridges and the port change, and so does what it sees
+            JobKind::Netinstall => &[Table, Login, Route],
             // NetBox changes what is worked out from the facts, not what the device says; its
             // update jobs drop what they change
             JobKind::NetboxWrite | JobKind::NetboxUndo | JobKind::SiteDiff | JobKind::Rollout => {
@@ -1118,6 +1133,16 @@ impl Job {
     }
     async fn site_name(&self) -> Option<&str> {
         matches!(self.subject, JobSubject::Site(_)).then_some(&*self.name)
+    }
+    /// The frames a `NETINSTALL` saw in its tunnel, as pcap in base64, without the license key
+    /// and the files' data (`device::netinstall::capture`); while the provisioner keeps it (the
+    /// last 5 Netinstalls of this run).
+    async fn netinstall_capture(&self) -> Option<String> {
+        use base64::Engine as _;
+        (self.job_kind() == JobKind::Netinstall)
+            .then(|| crate::device::netinstall::capture_of(self.job_id()))
+            .flatten()
+            .map(|pcap| base64::engine::general_purpose::STANDARD.encode(pcap))
     }
     /// How many NetBox objects it wrote (a `NETBOX_WRITE`): what `undoNetboxWrite` takes back.
     /// One that failed midway has written the steps before.

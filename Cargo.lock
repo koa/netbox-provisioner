@@ -754,6 +754,7 @@ dependencies = [
  "cynic-codegen",
  "encoding_rs",
  "env_logger",
+ "flate2",
  "hmac 0.13.0",
  "i18n",
  "ipnet",

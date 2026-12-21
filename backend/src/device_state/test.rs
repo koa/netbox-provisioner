@@ -1,15 +1,15 @@
 //! Scope: Tests of `device_state`; nothing else.
 use super::{
     ApplyState, BootstrapState, CleanupState, DeviceModeState, JobPhase, NetboxState,
-    PowerCycleState, RebootState, States, UpdateState,
+    NetinstallState, PowerCycleState, RebootState, States, UpdateState,
 };
 use std::collections::BTreeSet;
 
 /// Every state of `all` can be reached from a first one.
 fn all_reachable<S: States + Ord>(all: &[S]) {
-    // those following any state follow a first one too
+    // those following any state follow a first one too, and so do the states after them
     let mut seen: BTreeSet<S> = S::FIRST.iter().chain(S::FROM_ANY).copied().collect();
-    let mut todo: Vec<S> = S::FIRST.to_vec();
+    let mut todo: Vec<S> = seen.iter().copied().collect();
     while let Some(state) = todo.pop() {
         for &next in state.next() {
             if seen.insert(next) {
@@ -232,6 +232,44 @@ fn update_paths() {
     ]));
     // an apply's state in an update
     assert!(!JobPhase::from(ApplyState::Planning).may_follow(Some(UpdateState::Reading.into())));
+}
+
+#[test]
+fn a_netinstall_tears_down_whatever_it_came_to() {
+    use NetinstallState::*;
+    all_reachable(&[
+        Reading,
+        Downloading,
+        SuspendingWatchdogs,
+        Preparing,
+        Rebooting,
+        WaitingForBoot,
+        Booting,
+        Installing,
+        TearingDown,
+        RestoringWatchdogs,
+        WaitingForDevice,
+    ]);
+    assert!(path(&[
+        Reading,
+        Downloading,
+        Preparing,
+        Rebooting,
+        WaitingForBoot,
+        Booting,
+        Installing,
+        TearingDown,
+        WaitingForDevice
+    ]));
+    // taken away from wherever it failed
+    assert!(path(&[
+        Reading,
+        Downloading,
+        Preparing,
+        TearingDown,
+        RestoringWatchdogs
+    ]));
+    assert!(!path(&[Reading, Installing]));
 }
 
 #[test]

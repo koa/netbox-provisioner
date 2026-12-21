@@ -303,6 +303,71 @@ impl States for PowerCycleState {
     }
 }
 
+/// A Netinstall of the device at a port of its neighbor (`device::netinstall`): a job of the
+/// neighbor, which carries the tunnel.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Enum)]
+pub enum NetinstallState {
+    /// connecting to the neighbor, the newest release of the channel
+    Reading,
+    /// the boot kernels from MikroTik's `netinstall` archive
+    Downloading,
+    /// the watchdogs that may fire while the device is away (of a device NetBox has there)
+    SuspendingWatchdogs,
+    /// the neighbor's bridge with the port and the VXLAN to the provisioner, its safety net
+    Preparing,
+    /// the port's power off and on, or waiting for someone to restart the device
+    Rebooting,
+    /// until RouterBOOT asks per BOOTP
+    WaitingForBoot,
+    /// the boot kernel over TFTP, then it starts
+    Booting,
+    /// the packages and the start script over the Netinstall protocol
+    Installing,
+    /// what went onto the neighbor goes again, whatever the job came to
+    TearingDown,
+    /// the watchdogs suspended set again
+    RestoringWatchdogs,
+    /// with NetBox's setup: until the device answers at its address on the cable
+    WaitingForDevice,
+}
+
+impl States for NetinstallState {
+    const FIRST: &'static [Self] = &[NetinstallState::Reading];
+    const FROM_ANY: &'static [Self] = &[
+        NetinstallState::TearingDown,
+        NetinstallState::RestoringWatchdogs,
+    ];
+    fn next(self) -> &'static [Self] {
+        use NetinstallState::*;
+        match self {
+            Reading => &[Downloading],
+            Downloading => &[SuspendingWatchdogs, Preparing],
+            SuspendingWatchdogs => &[Preparing],
+            Preparing => &[Rebooting],
+            Rebooting => &[WaitingForBoot],
+            WaitingForBoot => &[Booting],
+            Booting => &[Installing],
+            Installing => &[],
+            TearingDown | RestoringWatchdogs => &[WaitingForDevice],
+            WaitingForDevice => &[],
+        }
+    }
+    fn cancel(self) -> Cancel {
+        use NetinstallState::*;
+        match self {
+            Preparing | SuspendingWatchdogs | TearingDown | RestoringWatchdogs => {
+                Cancel::AfterState
+            }
+            Reading | Downloading | Rebooting | WaitingForBoot | Booting | Installing
+            | WaitingForDevice => Cancel::Ends,
+        }
+    }
+    fn restart(self) -> Restart {
+        // the neighbor's safety net takes it away
+        Restart::Interrupted
+    }
+}
+
 /// A change of the device mode (`device_mode::change`).
 #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Enum)]
 pub enum DeviceModeState {
@@ -535,6 +600,7 @@ job_phase!(
     Bootstrap(BootstrapState, BootstrapPhase),
     Cleanup(CleanupState, CleanupPhase),
     Netbox(NetboxState, NetboxPhase),
+    Netinstall(NetinstallState, NetinstallPhase),
 );
 
 #[cfg(test)]

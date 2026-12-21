@@ -25,15 +25,17 @@ use crate::{
         authenticated::{
             findings::Finding,
             interfaces::{DeviceInterfaces, DeviceInterfacesVariables},
+            netinstall::{NetinstallPort, NetinstallPortsQuery, NetinstallPortsVariables},
             types::Severity,
         },
         live::{Subscription, watch_data},
+        request,
     },
     i18n::{device::as_of, interfaces as t},
     local_storage::{store, stored},
     reading_time::{local_time, same_reading},
 };
-use cynic::SubscriptionBuilder;
+use cynic::{QueryBuilder, SubscriptionBuilder};
 use live::Live;
 use patternfly_yew::prelude::{
     Alert, AlertType, Badge, Button, ButtonVariant, Card, CardBody, CardHeader,
@@ -43,7 +45,9 @@ use patternfly_yew::prelude::{
 use rows::{Action, Row, Task, View};
 use std::{collections::BTreeMap, rc::Rc};
 use table::{Entry, TaskTable};
-use yew::{Callback, Component, Context, Html, Properties, html, html_nested};
+use yew::{
+    Callback, Component, Context, Html, Properties, html, html_nested, platform::spawn_local,
+};
 
 const FILTER_KEY: &str = "interfaces.task";
 const ONLY_FINDINGS_KEY: &str = "interfaces.onlyFindings";
@@ -66,6 +70,12 @@ pub struct InterfacesProps {
     /// „Anwenden“: to the card „Änderungen“
     #[prop_or_default]
     pub on_apply: Callback<()>,
+    /// writing to devices is allowed (`allowApply`): „Netinstall“ can start
+    #[prop_or_default]
+    pub allow_apply: bool,
+    /// the device's name, for the texts of „Netinstall“
+    #[prop_or_default]
+    pub device: String,
 }
 
 pub struct Interfaces {
@@ -78,6 +88,10 @@ pub struct Interfaces {
     flow: Option<Flow>,
     /// „Strecke prüfen“ open: the row's interface and its name
     link_check: Option<(u32, String)>,
+    /// the ports a Netinstall can go through, by interface id
+    netinstall_ports: Rc<BTreeMap<i32, NetinstallPort>>,
+    /// „Netinstall“ open at this port
+    netinstall: Option<NetinstallPort>,
     /// the rows written to NetBox since the last apply (their interface), with the action that
     /// wrote: its helper offers to take the write back
     changed: BTreeMap<i32, Action>,
@@ -109,6 +123,9 @@ pub enum InterfacesMsg {
     Close,
     /// „Strecke prüfen“ of a row's interface, its id and name; `None` closes it
     LinkCheck(Option<(u32, String)>),
+    NetinstallPorts(Vec<NetinstallPort>),
+    /// „Netinstall“ at a port; `None` closes it
+    Netinstall(Option<NetinstallPort>),
     Written,
     /// the write of the open helper is done (`true`) or taken back
     Done(bool),
@@ -128,6 +145,8 @@ impl Component for Interfaces {
             only_findings: stored(ONLY_FINDINGS_KEY).as_deref() == Some("true"),
             flow: None,
             link_check: None,
+            netinstall_ports: Rc::default(),
+            netinstall: None,
             changed: BTreeMap::new(),
             subscription: None,
             live_subscription: None,
@@ -182,6 +201,15 @@ impl Component for Interfaces {
             }
             InterfacesMsg::Close => self.flow = None,
             InterfacesMsg::LinkCheck(check) => self.link_check = check,
+            InterfacesMsg::NetinstallPorts(ports) => {
+                self.netinstall_ports = Rc::new(
+                    ports
+                        .into_iter()
+                        .map(|port| (port.interface.id, port))
+                        .collect(),
+                );
+            }
+            InterfacesMsg::Netinstall(port) => self.netinstall = port,
             InterfacesMsg::Written => ctx.props().on_written.emit(()),
             InterfacesMsg::Done(done) => {
                 if let Some((row, action)) = self.flow.as_ref().and_then(|flow| flow.row.clone()) {
@@ -202,6 +230,7 @@ impl Component for Interfaces {
             self.changed.clear();
         }
         if props.id != old.id || props.refresh != old.refresh || props.target != old.target {
+            load_netinstall_ports(ctx);
             self.subscription = Some(subscribe_view(ctx));
             ctx.link().send_message(InterfacesMsg::SubscribeLive);
         }
@@ -240,6 +269,17 @@ impl Component for Interfaces {
                 />
             }
         });
+        let netinstall = self.netinstall.as_ref().map(|port| {
+            html! {
+                <crate::components::device::netinstall::NetinstallModal
+                    id={props.id}
+                    device={props.device.clone()}
+                    port={port.clone()}
+                    allow_apply={props.allow_apply}
+                    onclose={ctx.link().callback(|()| InterfacesMsg::Netinstall(None))}
+                />
+            }
+        });
         let as_of = match &self.live {
             Live::Checked(checked) => {
                 html!(<span class="pf-v6-u-text-color-subtle">{as_of(&local_time(checked.read_at))}</span>)
@@ -264,11 +304,13 @@ impl Component for Interfaces {
             </Card>
             {flow}
             {link_check}
+            {netinstall}
         </>}
     }
 
     fn rendered(&mut self, ctx: &Context<Self>, first_render: bool) {
         if first_render {
+            load_netinstall_ports(ctx);
             self.subscription = Some(subscribe_view(ctx));
             ctx.link().send_message(InterfacesMsg::SubscribeLive);
         }
@@ -462,8 +504,14 @@ impl Interfaces {
                 ctx.link()
                     .callback(move |()| InterfacesMsg::LinkCheck(Some((interface, name.clone()))))
             });
+            let on_netinstall = self.netinstall_ports.get(&id).map(|port| {
+                let port = port.clone();
+                ctx.link()
+                    .callback(move |()| InterfacesMsg::Netinstall(Some(port.clone())))
+            });
             Entry {
                 on_link_check,
+                on_netinstall,
                 live: self.live.row(id),
                 changed: undo,
                 row: row.clone(),
@@ -491,6 +539,22 @@ impl Interfaces {
 
 fn has_error<'f>(findings: impl IntoIterator<Item = &'f Finding>) -> bool {
     findings.into_iter().any(|f| f.severity == Severity::Error)
+}
+
+/// The ports a Netinstall can go through, read once per view: NetBox decides them.
+fn load_netinstall_ports(ctx: &Context<Interfaces>) {
+    let scope = ctx.link().clone();
+    let variables = NetinstallPortsVariables {
+        device: ctx.props().id as i32,
+    };
+    spawn_local(async move {
+        // without them only the button is missing
+        if let Ok(data) = request(scope.clone(), NetinstallPortsQuery::build(variables)).await
+            && let Some(device) = data.topology.device_by_id
+        {
+            scope.send_message(InterfacesMsg::NetinstallPorts(device.netinstall_ports));
+        }
+    });
 }
 
 fn subscribe_view(ctx: &Context<Interfaces>) -> Subscription {

@@ -44,6 +44,7 @@ pub mod link_check;
 pub mod manual_address;
 pub mod metrics;
 pub mod neighbors;
+pub mod netinstall;
 pub mod ospf_auth;
 pub mod partitions;
 pub mod poe;

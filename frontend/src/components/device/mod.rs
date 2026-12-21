@@ -12,6 +12,7 @@ pub mod interfaces;
 pub mod leftovers;
 pub mod link_check;
 pub mod log;
+pub mod netinstall;
 pub mod open_steps;
 pub mod partitions;
 pub mod power_cycle;

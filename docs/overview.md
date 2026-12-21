@@ -18,6 +18,7 @@ Was der Provisioner ausser der Generierung tut, steht in eigenen Dateien:
 - [Zugriff auf die Geräte](device-access.md): Befehle als Typen mit ihrer Wirkung, Verbindungen, der Aktionskatalog, `Reader` und `Session`, der Rahmen pro GraphQL-Operation, der CHR-Harness.
 - [Gerätezustand](device-state.md): der Cache der Erkenntnisse über die Geräte, ihr Verwerfen, die Live-Aktualisierung der Seiten, Metriken und Grafana-Dashboard.
 - [Interfaces nach Aufgabe](interface-view.md): die Karte „Interfaces“, Aufgaben, Prüfungen, Aktionen pro Port.
+- [Netinstall](netinstall.md): ein Gerät am Port eines Nachbarn über das Netzwerk neu installieren, mit VXLAN zum Provisioner und Diagnose.
 - [Config-Helper](config-helper.md): Befunde über NetBox und gegen das Gerät, die Helfer, die NetBox ergänzen, Pools.
 - [Update-Fallback](update-fallback.md): Partitionen, Rettung über den Nachbarn, Downgrade, Device-Mode, Strom aus und ein.
 - [Updates im ganzen Netz](network-update.md): Wegegraph und Regel beim Neustart, Plan mit Piloten, Rollout über mehrere Sites.

@@ -228,6 +228,7 @@ fn kind(kind: &JobKind) -> &str {
         JobKind::Bootstrap => jobs::BOOTSTRAP,
         JobKind::Reboot => jobs::REBOOT,
         JobKind::PowerCycle => jobs::POWER_CYCLE,
+        JobKind::Netinstall => jobs::NETINSTALL,
         JobKind::DeviceMode => jobs::DEVICE_MODE,
         JobKind::Repartition => jobs::REPARTITION,
         JobKind::BootPartition => jobs::BOOT_PARTITION,

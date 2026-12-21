@@ -481,6 +481,11 @@ impl DeviceAccess {
     async fn power_supply(&self) -> Option<crate::device::power_cycle::PowerSupply> {
         crate::device::power_cycle::supply(self).map(|supplier| supplier.supply)
     }
+    /// The Ethernet ports a Netinstall of the device at their cable can go through
+    /// (`Mutation.netinstall`): every one with a factory name, on a RouterOS device.
+    async fn netinstall_ports(&self) -> Vec<crate::device::netinstall::NetinstallPort> {
+        crate::device::netinstall::ports(self)
+    }
     /// The networks this device filters as their gateway (the internal firewall,
     /// `docs/firewall.md#interne-firewall`): its connection tracking costs the router.
     async fn internal_firewall(&self) -> Vec<crate::topology::internal_firewall::GatewayFirewall> {

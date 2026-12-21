@@ -535,6 +535,9 @@ impl Entry {
                 Event::PowerCycled(cycled) => {
                     results.push(t::power_cycled(&cycled.device, &cycled.port))
                 }
+                Event::NetinstallDone(done) => {
+                    results.push(t::netinstalled(&done.mac, &done.files))
+                }
                 Event::ApplyChecked(checked) if checked.error.is_none() => results.push(
                     match checked.remaining.is_empty() {
                         true => i18n::job::APPLIED,
@@ -897,6 +900,7 @@ fn kind_named(name: &str) -> Option<JobKind> {
             Bootstrap,
             Reboot,
             PowerCycle,
+            Netinstall,
             DeviceMode,
             Repartition,
             BootPartition,
@@ -919,6 +923,7 @@ fn kind_name(kind: JobKind) -> &'static str {
         JobKind::Bootstrap => t::BOOTSTRAP,
         JobKind::Reboot => t::REBOOT,
         JobKind::PowerCycle => t::POWER_CYCLE,
+        JobKind::Netinstall => t::NETINSTALL,
         JobKind::DeviceMode => t::DEVICE_MODE,
         JobKind::Repartition => t::REPARTITION,
         JobKind::BootPartition => t::BOOT_PARTITION,

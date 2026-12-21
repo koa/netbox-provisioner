@@ -29,6 +29,7 @@ pub const APPLY: &str = "Anwenden";
 pub const BOOTSTRAP: &str = "Ersteinrichtung";
 pub const REBOOT: &str = "Neustart";
 pub const POWER_CYCLE: &str = "Strom aus und ein";
+pub const NETINSTALL: &str = "Netinstall";
 pub const DEVICE_MODE: &str = "Device-Mode-Änderung";
 pub const REPARTITION: &str = "Aufteilen des Flash";
 pub const BOOT_PARTITION: &str = "Start von einer anderen Partition";
@@ -573,6 +574,155 @@ pub mod event {
     pub fn power_cycled(supplier: &str, port: &str, device: &str, seconds: i64) -> String {
         format!("{supplier} hat PoE an {port} für {seconds} s ausgeschaltet: {device} startet kalt")
     }
+    pub fn netinstall_prepared(
+        neighbor: &str,
+        port: &str,
+        vni: i32,
+        local: &str,
+        remote: &str,
+        version: &str,
+        poe_ping_off: bool,
+    ) -> String {
+        let poe = if poe_ping_off {
+            "; PoE-Überwachung des Ports aus"
+        } else {
+            ""
+        };
+        format!(
+            "Tunnel steht: {neighbor} legt {port} mit VXLAN {vni} von {local} nach {remote} in eine eigene Bridge{poe}. Installiert wird RouterOS {version}"
+        )
+    }
+    pub fn netinstall_rebooting(power_cycle: bool, minutes: u64) -> String {
+        if power_cycle {
+            format!(
+                "PoE am Port aus und ein: das Gerät startet kalt. Wartet bis {minutes} min auf seine BOOTP-Anfrage"
+            )
+        } else {
+            format!(
+                "Jetzt das Gerät neu starten: Strom aus und ein, oder mit gedrücktem Reset-Knopf einschalten und halten, bis es per Netzwerk startet (Etherboot). Wartet bis {minutes} min auf seine BOOTP-Anfrage"
+            )
+        }
+    }
+    pub fn netinstall_heard(mac: &str, kind: &str) -> String {
+        format!("Erster Rahmen von {mac} durch den Tunnel: {kind}")
+    }
+    pub fn netinstall_booting(
+        mac: &str,
+        vendor_class: Option<&str>,
+        architecture: Option<&str>,
+        answered: bool,
+    ) -> String {
+        let class = vendor_class.unwrap_or("ohne Hersteller-Kennung");
+        match (architecture, answered) {
+            (Some(arch), true) => {
+                format!("BOOTP von {mac} ({class}, {arch}): beantwortet, Boot-Kernel /image")
+            }
+            (Some(arch), false) => format!(
+                "BOOTP von {mac} ({class}, {arch}): nicht beantwortet, ein anderes Gerät wird installiert oder es gibt keinen Kernel dafür"
+            ),
+            (None, _) => format!(
+                "BOOTP von {mac} ({class}): unbekannte Architektur oder keine, die RouterOS 7 kennt, nicht beantwortet"
+            ),
+        }
+    }
+    pub enum Transfer {
+        Started,
+        Running,
+        Done,
+        GaveUp,
+        Refused,
+        Other,
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn netinstall_transfer(
+        file: &str,
+        tftp: bool,
+        state: Transfer,
+        bytes: u64,
+        size: u64,
+        block_size: Option<i32>,
+        resent: i32,
+    ) -> String {
+        let how = if tftp { "TFTP" } else { "Netinstall" };
+        let mb = |bytes: u64| bytes as f64 / 1_000_000.0;
+        let blocks = block_size
+            .map(|size| format!(", Blöcke zu {size} Byte"))
+            .unwrap_or_default();
+        let again = if resent > 0 {
+            format!(", {resent} Blöcke wiederholt")
+        } else {
+            String::new()
+        };
+        match state {
+            Transfer::Started => format!("{file} über {how}: {:.1} MB beginnen{blocks}", mb(size)),
+            Transfer::Running => format!("{file}: {:.1} von {:.1} MB{again}", mb(bytes), mb(size)),
+            Transfer::Done => format!("{file}: {:.1} MB übertragen{blocks}{again}", mb(size)),
+            Transfer::GaveUp => format!(
+                "{file}: das Gerät antwortet nicht mehr nach {:.1} von {:.1} MB{blocks}{again}; es fragt meist von selbst neu an",
+                mb(bytes),
+                mb(size)
+            ),
+            Transfer::Refused => format!("{file} über {how} verlangt: gibt es nicht"),
+            Transfer::Other => format!("{file}: {:.1} von {:.1} MB", mb(bytes), mb(size)),
+        }
+    }
+    pub fn netinstall_discovered(
+        mac: &str,
+        board: &str,
+        architecture: &str,
+        kernel: &str,
+        software_id: &str,
+        storage: Option<u64>,
+    ) -> String {
+        let storage = storage
+            .map(|bytes| format!(", {} MiB", bytes / 1024 / 1024))
+            .unwrap_or_default();
+        format!(
+            "Installations-Kernel {kernel} meldet sich: {board} ({architecture}), {mac}, Software-ID {software_id}{storage}"
+        )
+    }
+    pub fn netinstall_unexpected(what: &str) -> String {
+        format!("Unerwartet: {what}")
+    }
+    pub fn netinstall_traffic(
+        received: u64,
+        sent: u64,
+        foreign: u64,
+        after_install: i32,
+        captured: i32,
+    ) -> String {
+        let mut text = format!(
+            "Tunnel: {received} Rahmen empfangen, {sent} gesendet, {captured} im Mitschnitt"
+        );
+        if foreign > 0 {
+            text.push_str(&format!(", {foreign} Datagramme ohne passendes VXLAN"));
+        }
+        if after_install > 0 {
+            text.push_str(&format!(
+                ", {after_install} Rahmen des Geräts nach der Installation nicht beantwortet"
+            ));
+        }
+        if received == 0 {
+            text.push_str(
+                ". Nichts kam an: Erreicht das VXLAN des Nachbarn den Provisioner (Route, Firewall, NAT)?",
+            );
+        }
+        text
+    }
+    pub fn netinstall_done(mac: &str, files: &[String]) -> String {
+        format!("{mac} hat alles ({}) und startet neu", list(files))
+    }
+    pub fn netinstall_torn_down(left: &[String], error: Option<&str>) -> String {
+        match (left.is_empty(), error) {
+            (true, None) => "Nachbar aufgeräumt: Bridge und VXLAN weg, Port wie vorher".into(),
+            (true, Some(error)) => format!("Nachbar aufgeräumt, mit Fehler unterwegs: {error}"),
+            (false, error) => format!(
+                "Auf dem Nachbarn bleibt: {}{}. Der Scheduler-Eintrag räumt es nach einer Stunde selbst weg",
+                list(left),
+                error.map(|error| format!(" ({error})")).unwrap_or_default()
+            ),
+        }
+    }
     pub fn partition_running(name: &str, version: &str) -> String {
         format!("Läuft von {name}: {version}")
     }
@@ -839,6 +989,12 @@ pub mod phase {
 
     pub const CLEARING: &str = "Wegräumen";
 
+    pub const PREPARING: &str = "Nachbar vorbereiten";
+    pub const WAITING_FOR_BOOT: &str = "Wartet auf BOOTP des Geräts";
+    pub const BOOTING: &str = "Boot-Kernel über TFTP";
+    pub const INSTALLING: &str = "Installieren";
+    pub const TEARING_DOWN: &str = "Nachbar aufräumen";
+
     pub const WRITING: &str = "Schreiben";
     pub const UNDOING: &str = "Zurücknehmen";
     pub const REFETCHING: &str = "NetBox neu lesen";
@@ -882,6 +1038,11 @@ pub mod phase {
             "CONSOLE" => CONSOLE,
             "WAITING_FOR_API" => WAITING_FOR_API,
             "CLEARING" => CLEARING,
+            "PREPARING" => PREPARING,
+            "WAITING_FOR_BOOT" => WAITING_FOR_BOOT,
+            "BOOTING" => BOOTING,
+            "INSTALLING" => INSTALLING,
+            "TEARING_DOWN" => TEARING_DOWN,
             "WRITING" => WRITING,
             "UNDOING" => UNDOING,
             "REFETCHING" => REFETCHING,

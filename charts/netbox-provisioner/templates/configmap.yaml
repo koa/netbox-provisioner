@@ -71,6 +71,17 @@ data:
         {{- end }}
       {{- end }}
       {{- end }}
+      {{- with $s.netinstall }}
+      {{- if or .address .port }}
+      netinstall:
+        {{- with .address }}
+        address: {{ . | quote }}
+        {{- end }}
+        {{- with .port }}
+        port: {{ . | int }}
+        {{- end }}
+      {{- end }}
+      {{- end }}
       {{- with $s.ospf_auth }}
       {{- if .current }}
       ospf_auth:

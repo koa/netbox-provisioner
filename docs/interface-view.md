@@ -216,6 +216,13 @@ Entscheidung, was ein Vorschlag tut, im Backend.
   Gerät nicht erreichbar, sagt ein Hinweis über den Aufgaben warum, und die Zeilen stehen grau auf
   „ohne Gerät“; das zählt nicht als Fehler.
 
+### Netinstall
+
+Jeder Ethernet-Port eines RouterOS-Geräts hat „Netinstall …“ (aufgeklappt als Knopf und im
+Kebab-Menü, `DeviceAccess.netinstallPorts`), egal was am Kabel hängt und was konfiguriert ist:
+ein Dialog installiert das Gerät am Kabel neu über das Netzwerk, als Job dieses Geräts, und
+bietet danach den Mitschnitt des Tunnels als pcap an ([Netinstall](netinstall.md)).
+
 ### Strecke prüfen
 
 Eine Direkt- oder Richtfunkverbindung hat „Strecke prüfen“ (aufgeklappt als Knopf und im

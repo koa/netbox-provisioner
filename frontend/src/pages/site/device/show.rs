@@ -581,6 +581,8 @@ impl ShowDevice {
                         target={chosen(self.id)}
                         on_written={ctx.link().callback(|()| ShowDeviceMessage::JobFinished)}
                         on_apply={ctx.link().callback(|()| ShowDeviceMessage::ShowChanges)}
+                        allow_apply={self.allow_apply}
+                        device={data.configured_name.to_string()}
                     />
                 </Stack>
             },

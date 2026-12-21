@@ -81,6 +81,10 @@ pub fn power_cycled(device: &str, port: &str) -> String {
     format!("Strom an {port} für {device} aus und ein")
 }
 
+pub fn netinstalled(mac: &str, files: &[Box<str>]) -> String {
+    format!("Netinstall von {mac}: {}", files.join(", "))
+}
+
 pub fn netbox_written(objects: usize) -> String {
     match objects {
         1 => "1 Objekt in NetBox geschrieben".into(),

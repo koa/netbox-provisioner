@@ -1305,6 +1305,25 @@ the port is still off when the command returns, and the device boots after. Neve
 the provisioner itself. "Jetzt zurück" of the apply fallback waits for the chain like a reboot
 (`leftovers::clear` takes a `PowerChain`).
 
+„Netinstall …“ at any Ethernet port of a RouterOS device (`device::netinstall`, C24,
+`docs/netinstall.md`, `DeviceAccess.netinstallPorts`, `Mutation.netinstall`) installs the device
+at its cable anew, as a job of that neighbor (`NetinstallState`, one at a time in the process):
+the neighbor puts the port and a VXLAN to the provisioner into a bridge `netinstall` (its bridge
+entry elsewhere off, its PoE ping off; a scheduler entry whose script takes it all away after an
+hour, run by the job with `/execute` at its end whatever it came to, `neighbor`), and the
+provisioner answers the frames from a UDP socket itself (`server`, sync and clock-free, tested
+with a device made up after the captures of `netinstall-cli`: ARP, BOOTP to the broadcast with
+`/image`, TFTP from port 69 with blocks of at most 1400, the Netinstall protocol on port 5000).
+RouterOS has no port per VTEP, so the provisioner listens at the VXLAN's own port
+(`netinstall.port`, 4789) and the neighbor sends to the pod's address (`netinstall.address` or
+the one it sends from). The boot kernels are the ELFs inside `netinstall-cli` of MikroTik's
+`netinstall-<version>.tar.gz` (`image`, test `the_real_archive_has_the_served_kernel` with
+`NETINSTALL_ARCHIVE`). The start script (`autorun`) holds the password and never goes into a log,
+an event or the job's capture (`capture`, pcap without the license key and the files' data,
+`Job.netinstallCapture`). The whole way can't be tried from the sandbox (no UDP from the lab), so
+the job's events say what it sees (first frame per source, each BOOTP with its vendor class, the
+transfers, `DSCV` without the key, the frames counted).
+
 Every job of a device writes an entry into the device's journal in NetBox (`backend::journal`,
 `docs/protocol.md`), whenever `netbox_write_token` is set (not `allow_netbox_write`, that's the
 helpers'): created at the start (`job::write_journal`, a task per job on the jobs' runtime),

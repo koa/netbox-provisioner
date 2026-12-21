@@ -61,6 +61,16 @@ pub enum Event {
     PackageUploaded(PackageUploaded),
     Reboot(Reboot),
     PowerCycled(PowerCycled),
+    NetinstallPrepared(NetinstallPrepared),
+    NetinstallRebooting(NetinstallRebooting),
+    NetinstallHeard(NetinstallHeard),
+    NetinstallBooting(NetinstallBooting),
+    NetinstallTransfer(NetinstallTransfer),
+    NetinstallDiscovered(NetinstallDiscovered),
+    NetinstallUnexpected(NetinstallUnexpected),
+    NetinstallTraffic(NetinstallTraffic),
+    NetinstallDone(NetinstallDone),
+    NetinstallTornDown(NetinstallTornDown),
     RouterOsRunning(RouterOsRunning),
     FirmwareUpgrade(FirmwareUpgrade),
     UpdateDone(UpdateDone),
@@ -220,6 +230,114 @@ pub struct PowerCycled {
     pub port: String,
     pub device: String,
     pub seconds: i32,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct NetinstallPrepared {
+    pub neighbor: String,
+    pub port: String,
+    pub vni: i32,
+    pub local: String,
+    pub remote: String,
+    pub version: String,
+    pub poe_ping_off: bool,
+}
+
+#[derive(cynic::Enum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NetinstallReboot {
+    Manual,
+    PowerCycle,
+    #[cynic(fallback)]
+    Other,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct NetinstallRebooting {
+    pub method: NetinstallReboot,
+    pub wait: u64,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct NetinstallHeard {
+    pub mac: String,
+    pub kind: String,
+}
+
+#[derive(cynic::Enum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BootArch {
+    Mipsbe,
+    Mmips,
+    Arm,
+    Arm64,
+    Tile,
+    #[cynic(fallback)]
+    Other,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct NetinstallBooting {
+    pub mac: String,
+    pub vendor_class: Option<String>,
+    pub architecture: Option<BootArch>,
+    pub answered: bool,
+}
+
+#[derive(cynic::Enum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NetinstallTransferState {
+    Started,
+    Running,
+    Done,
+    GaveUp,
+    Refused,
+    #[cynic(fallback)]
+    Other,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct NetinstallTransfer {
+    pub file: String,
+    pub tftp: bool,
+    pub state: NetinstallTransferState,
+    pub bytes: WideInt,
+    pub size: WideInt,
+    pub block_size: Option<i32>,
+    pub resent: i32,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct NetinstallDiscovered {
+    pub mac: String,
+    pub board: String,
+    pub architecture: String,
+    pub kernel: String,
+    pub software_id: String,
+    pub storage: Option<WideInt>,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct NetinstallUnexpected {
+    pub what: String,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct NetinstallTraffic {
+    pub received: WideInt,
+    pub sent: WideInt,
+    pub foreign: WideInt,
+    pub after_install: i32,
+    pub captured: i32,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct NetinstallDone {
+    pub mac: String,
+    pub files: Vec<String>,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct NetinstallTornDown {
+    pub left: Vec<String>,
+    pub error: Option<ErrorInfo>,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]

@@ -13,6 +13,7 @@ pub enum JobKind {
     Bootstrap,
     Reboot,
     PowerCycle,
+    Netinstall,
     DeviceMode,
     Repartition,
     BootPartition,
@@ -309,6 +310,7 @@ pub enum JobPhase {
     BootstrapPhase(BootstrapPhase),
     CleanupPhase(CleanupPhase),
     NetboxPhase(NetboxPhase),
+    NetinstallPhase(NetinstallPhase),
     #[cynic(fallback)]
     Unknown,
 }
@@ -359,6 +361,30 @@ pub struct CleanupPhase {
 pub struct NetboxPhase {
     #[cynic(alias, rename = "state")]
     pub netbox: NetboxState,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct NetinstallPhase {
+    #[cynic(alias, rename = "state")]
+    pub netinstall: NetinstallState,
+}
+
+/// The state of a Netinstall (`NetinstallState`).
+#[derive(cynic::Enum, Clone, Debug, PartialEq, Eq)]
+pub enum NetinstallState {
+    Reading,
+    Downloading,
+    SuspendingWatchdogs,
+    Preparing,
+    Rebooting,
+    WaitingForBoot,
+    Booting,
+    Installing,
+    TearingDown,
+    RestoringWatchdogs,
+    WaitingForDevice,
+    #[cynic(fallback)]
+    Other(String),
 }
 
 /// The state of a reboot (`RebootState`).

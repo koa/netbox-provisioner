@@ -8,8 +8,9 @@ use crate::{
     graphql::{
         authenticated::{
             job::{
-                CancelJob, CancelJobVariables, DeviceWait, Event, FallbackLeftReason, Job,
-                JobEvents, JobEventsVariables, Logged, RebootReason, RetryStep, ScriptProgress,
+                BootArch, CancelJob, CancelJobVariables, DeviceWait, Event, FallbackLeftReason,
+                Job, JobEvents, JobEventsVariables, Logged, NetinstallReboot,
+                NetinstallTransferState, RebootReason, RetryStep, ScriptProgress,
             },
             types::{ErrorInfo, JobKind, JobState, LeftoverAction, UpdateState},
         },
@@ -200,6 +201,7 @@ fn title(job: &Job) -> Title {
         JobKind::Bootstrap => t::BOOTSTRAP,
         JobKind::Reboot => t::REBOOT,
         JobKind::PowerCycle => t::POWER_CYCLE,
+        JobKind::Netinstall => t::NETINSTALL,
         JobKind::DeviceMode => t::DEVICE_MODE,
         JobKind::Repartition => t::REPARTITION,
         JobKind::BootPartition => t::BOOT_PARTITION,
@@ -604,6 +606,69 @@ fn describe(event: &Logged) -> Html {
             &cycled.device,
             cycled.seconds.into(),
         ),
+        Event::NetinstallPrepared(prepared) => e::netinstall_prepared(
+            &prepared.neighbor,
+            &prepared.port,
+            prepared.vni,
+            &prepared.local,
+            &prepared.remote,
+            &prepared.version,
+            prepared.poe_ping_off,
+        ),
+        Event::NetinstallRebooting(rebooting) => e::netinstall_rebooting(
+            rebooting.method == NetinstallReboot::PowerCycle,
+            seconds(rebooting.wait) / 60,
+        ),
+        Event::NetinstallHeard(heard) => e::netinstall_heard(&heard.mac, &heard.kind),
+        Event::NetinstallBooting(booting) => e::netinstall_booting(
+            &booting.mac,
+            booting.vendor_class.as_deref(),
+            booting.architecture.map(|arch| match arch {
+                BootArch::Mipsbe => "mipsbe",
+                BootArch::Mmips => "mmips",
+                BootArch::Arm => "arm",
+                BootArch::Arm64 => "arm64",
+                BootArch::Tile => "tile",
+                BootArch::Other => "?",
+            }),
+            booting.answered,
+        ),
+        Event::NetinstallTransfer(transfer) => e::netinstall_transfer(
+            &transfer.file,
+            transfer.tftp,
+            match transfer.state {
+                NetinstallTransferState::Started => e::Transfer::Started,
+                NetinstallTransferState::Running => e::Transfer::Running,
+                NetinstallTransferState::Done => e::Transfer::Done,
+                NetinstallTransferState::GaveUp => e::Transfer::GaveUp,
+                NetinstallTransferState::Refused => e::Transfer::Refused,
+                NetinstallTransferState::Other => e::Transfer::Other,
+            },
+            transfer.bytes.0,
+            transfer.size.0,
+            transfer.block_size,
+            transfer.resent,
+        ),
+        Event::NetinstallDiscovered(found) => e::netinstall_discovered(
+            &found.mac,
+            &found.board,
+            &found.architecture,
+            &found.kernel,
+            &found.software_id,
+            found.storage.map(|storage| storage.0),
+        ),
+        Event::NetinstallUnexpected(unexpected) => e::netinstall_unexpected(&unexpected.what),
+        Event::NetinstallTraffic(traffic) => e::netinstall_traffic(
+            traffic.received.0,
+            traffic.sent.0,
+            traffic.foreign.0,
+            traffic.after_install,
+            traffic.captured,
+        ),
+        Event::NetinstallDone(done) => e::netinstall_done(&done.mac, &done.files),
+        Event::NetinstallTornDown(torn) => {
+            e::netinstall_torn_down(&torn.left, torn.error.as_ref().map(problem).as_deref())
+        }
         Event::PartitionRunning(running) => e::partition_running(&running.name, &running.version),
         Event::PartitionSynced(synced) => match &synced.error {
             None => e::partition_synced(

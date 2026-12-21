@@ -126,7 +126,7 @@ struct Standalone {
 
 /// A click-and-remove on a throwaway `<a download>`: the standard way to make a browser save
 /// bytes it already has (a blob or data URL) as a file, there being no plain "save this" call.
-fn trigger_download(href: &str, filename: &str) -> Option<()> {
+pub fn trigger_download(href: &str, filename: &str) -> Option<()> {
     let document = web_sys::window()?.document()?;
     let anchor: HtmlAnchorElement = document.create_element("a").ok()?.dyn_into().ok()?;
     anchor.set_href(href);

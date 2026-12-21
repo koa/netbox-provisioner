@@ -18,6 +18,7 @@ pub mod link_check;
 pub mod list_devices;
 pub mod neighbor_findings;
 pub mod netbox_plan;
+pub mod netinstall;
 pub mod network_map;
 pub mod rollout;
 pub mod saved_jobs;

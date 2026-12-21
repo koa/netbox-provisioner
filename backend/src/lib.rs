@@ -184,6 +184,27 @@ pub enum Error {
     /// the supplier has no Ethernet port with the factory name of NetBox's `port`
     #[error("{device} has no port {port} to switch PoE on")]
     PoePortNotFound { device: Box<str>, port: Box<str> },
+    /// the boot kernels couldn't be taken out of MikroTik's `netinstall` archive
+    #[error("No Netinstall boot kernel: {0}")]
+    NetinstallImage(Box<str>),
+    /// setting up or taking away the neighbor's side of a Netinstall failed
+    #[error("Netinstall on the neighbor: {0}")]
+    NetinstallSetup(Box<str>),
+    /// the provisioner's end of the tunnel (its UDP socket, its address)
+    #[error("Netinstall tunnel: {0}")]
+    NetinstallTunnel(Box<str>),
+    /// a power cycle asked for on a port without PoE out
+    #[error("{device} can't switch PoE on {port}")]
+    NetinstallNoPoe { device: Box<str>, port: Box<str> },
+    /// nothing went on for too long; `stage` where it stood, `received` frames from the tunnel
+    #[error("Netinstall stopped waiting at {stage} after {received} frames from the tunnel")]
+    NetinstallTimeout { stage: Box<str>, received: u64 },
+    /// NetBox's initial setup asked for, but NetBox has no device with an address on the cable
+    #[error("No setup from NetBox for the device at {0}")]
+    NetinstallNoSetup(Box<str>),
+    /// one Netinstall at a time: its port is the provisioner's
+    #[error("A Netinstall runs already on {0}")]
+    NetinstallBusy(Box<str>),
     #[error("{0} runs a job already")]
     Busy(Box<str>),
     #[error("No job {0}")]

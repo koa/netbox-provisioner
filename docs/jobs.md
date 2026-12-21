@@ -389,6 +389,44 @@ stateDiagram-v2
 Die Bedingung `[kein Speisendes startet neu]` gilt für das Gespeiste bis zum Ende von
 `WartetAufGerät`, nicht nur bis zum Befehl: Der Port ist noch aus, wenn der Befehl zurückkommt.
 
+### Netinstall
+
+**Wofür:** installiert das Gerät am Kabel eines Ports neu über das Netzwerk (`netinstall`,
+[Netinstall](netinstall.md)): ein Gerät, das nicht mehr bootet.
+
+**Beachtet:**
+- Ein Auftrag des **Nachbarn**, der den Port mit einem VXLAN zum Provisioner in eine eigene
+  Bridge legt; einer aufs Mal im ganzen Provisioner.
+- Vor dem Aufbau ein Scheduler-Eintrag auf dem Nachbarn, der nach einer Stunde selbst aufräumt.
+- Aufgeräumt wird immer, auch nach einem Fehler oder Abbruch (`NachbarAufräumen` und
+  `WatchdogsZurück` folgen jedem Zustand).
+
+**Bewusst nicht:** Anwenden danach; das bleibt beim Admin.
+
+`device_state::NetinstallState`:
+
+```mermaid
+stateDiagram-v2
+    [*] --> Lesen
+    Lesen --> Laden: Nachbar erreicht, Version des Kanals
+    Laden --> WatchdogsAussetzen: Boot-Kernel geladen, NetBox hat ein Gerät am Kabel
+    Laden --> NachbarVorbereiten: sonst
+    WatchdogsAussetzen --> NachbarVorbereiten
+    NachbarVorbereiten --> Neustart: Bridge, VXLAN, Sicherheitsnetz
+    Neustart --> WartetAufBoot: PoE aus und ein, oder „jetzt neu starten“
+    WartetAufBoot --> BootKernel: BOOTP beantwortet
+    BootKernel --> Installieren: DSCV
+    Installieren --> NachbarAufräumen: TERM
+    NachbarAufräumen --> WatchdogsZurück
+    WatchdogsZurück --> WartetAufGerät: mit Ersteinrichtung aus NetBox
+    WatchdogsZurück --> [*]
+    WartetAufGerät --> [*]: Gerät antwortet (G) → fertig
+```
+
+Abbrechbar ausser in `NachbarVorbereiten`, `WatchdogsAussetzen`, `NachbarAufräumen` und
+`WatchdogsZurück`; nach einem Start des Servers: unterbrochen, den Nachbarn räumt sein
+Scheduler-Eintrag.
+
 ### Device-Mode
 
 **Wofür:** schaltet Features ein, die der Provisioner braucht und die der Device-Mode sperrt

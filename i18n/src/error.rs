@@ -154,6 +154,27 @@ pub fn server(problem: &impl Problem) -> String {
             p("partition")
         ),
         "NO_POWER_SUPPLY" => format!("Kein Gerät speist {} über PoE (NetBox)", p("device")),
+        "NETINSTALL_IMAGE" => format!("Kein Boot-Kernel für Netinstall: {}", p("cause")),
+        "NETINSTALL_SETUP" => format!("Netinstall auf dem Nachbarn: {}", p("cause")),
+        "NETINSTALL_TUNNEL" => format!("Tunnel für Netinstall: {}", p("cause")),
+        "NETINSTALL_NO_POE" => format!(
+            "{} kann PoE an {} nicht schalten: Gerät von Hand neu starten",
+            p("device"),
+            p("port")
+        ),
+        "NETINSTALL_TIMEOUT" => format!(
+            "Netinstall hat aufgegeben: zu lange nichts mehr ({}, {} Rahmen aus dem Tunnel empfangen)",
+            netinstall_stage(p("stage")),
+            p("received")
+        ),
+        "NETINSTALL_NO_SETUP" => format!(
+            "Keine Ersteinrichtung aus NetBox für das Gerät an {}: NetBox hat dort kein Gerät mit Adresse am Kabel",
+            p("port")
+        ),
+        "NETINSTALL_BUSY" => format!(
+            "Auf {} läuft schon ein Netinstall; es geht einer aufs Mal",
+            p("device")
+        ),
         "POE_PORT_NOT_FOUND" => format!(
             "{} hat keinen Port {}, an dem es PoE schalten kann",
             p("device"),
@@ -622,5 +643,18 @@ pub fn refused(status: u16) -> String {
         401 => "Nicht angemeldet: bitte neu anmelden".into(),
         403 => "Kein Zugriff: Anmeldung abgelehnt".into(),
         status => format!("Server antwortet {status}"),
+    }
+}
+
+/// Where a Netinstall stood (`NETINSTALL_TIMEOUT`, the backend's `server::Stage`).
+fn netinstall_stage(stage: &str) -> &str {
+    match stage {
+        "WaitingForBoot" => "keine BOOTP-Anfrage des Geräts",
+        "Booting" => "beim Laden des Boot-Kernels über TFTP",
+        "Starting" => "Boot-Kernel geladen, das Gerät meldet sich nicht",
+        "WaitingForPackages" => "beim Herunterladen der Pakete",
+        "Installing" => "beim Übertragen der Pakete",
+        "Done" => "nach der Installation",
+        other => other,
     }
 }

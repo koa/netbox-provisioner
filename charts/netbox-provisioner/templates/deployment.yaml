@@ -53,6 +53,10 @@ spec:
               containerPort: {{ include "netbox-provisioner.httpPort" . }}
             - name: mgmt
               containerPort: {{ include "netbox-provisioner.mgmtPort" . }}
+            # the neighbors' VXLAN of a Netinstall, straight to the pod's IP
+            - name: netinstall
+              containerPort: {{ .Values.settings.netinstall.port | default 4789 | int }}
+              protocol: UDP
           env:
             {{- with .Values.logLevel }}
             - name: LOG_LEVEL

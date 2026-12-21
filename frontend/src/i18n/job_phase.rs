@@ -1,7 +1,8 @@
 //! Scope: The words of a job's state by its kind (`JobPhase`); nothing else.
 use crate::graphql::authenticated::types::{
     ApplyState as A, BootstrapState as B, CleanupState as C, DeviceModeState as D,
-    JobPhase as Phase, NetboxState as N, PowerCycleState as P, RebootState as R, UpdateState,
+    JobPhase as Phase, NetboxState as N, NetinstallState as I, PowerCycleState as P,
+    RebootState as R, UpdateState,
 };
 use ::i18n::job::phase as p;
 
@@ -68,6 +69,20 @@ pub fn phase(phase: &Phase) -> Option<String> {
             N::Undoing => p::UNDOING.into(),
             N::Refetching => p::REFETCHING.into(),
             N::Other(o) => other(o),
+        },
+        Phase::NetinstallPhase(phase) => match &phase.netinstall {
+            I::Reading => p::READING.into(),
+            I::Downloading => p::DOWNLOADING.into(),
+            I::SuspendingWatchdogs => p::SUSPENDING_WATCHDOGS.into(),
+            I::Preparing => p::PREPARING.into(),
+            I::Rebooting => p::REBOOTING.into(),
+            I::WaitingForBoot => p::WAITING_FOR_BOOT.into(),
+            I::Booting => p::BOOTING.into(),
+            I::Installing => p::INSTALLING.into(),
+            I::TearingDown => p::TEARING_DOWN.into(),
+            I::RestoringWatchdogs => p::RESTORING_WATCHDOGS.into(),
+            I::WaitingForDevice => p::WAITING_FOR_DEVICE.into(),
+            I::Other(o) => other(o),
         },
         Phase::Unknown => return None,
     })

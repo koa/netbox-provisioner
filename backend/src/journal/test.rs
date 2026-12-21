@@ -345,8 +345,8 @@ fn a_leftover_no_entry_names_is_found() {
 #[test]
 fn every_state_is_worded() {
     use crate::device_state::{
-        ApplyState, BootstrapState, CleanupState, DeviceModeState, NetboxState, PowerCycleState,
-        RebootState, UpdateState,
+        ApplyState, BootstrapState, CleanupState, DeviceModeState, NetboxState, NetinstallState,
+        PowerCycleState, RebootState, UpdateState,
     };
     use async_graphql::resolver_utils::EnumType;
     fn missing<E: EnumType>() -> Vec<&'static str> {
@@ -365,6 +365,7 @@ fn every_state_is_worded() {
         missing::<BootstrapState>(),
         missing::<CleanupState>(),
         missing::<NetboxState>(),
+        missing::<NetinstallState>(),
     ]
     .concat();
     assert!(missing.is_empty(), "{missing:?}");

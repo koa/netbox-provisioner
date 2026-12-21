@@ -38,6 +38,9 @@ hmac = "0.13"
 # writes them
 curve25519-dalek = "5.0"
 base64 = "0.22"
+# netinstall over a neighbor (`device::netinstall`): the boot kernels are in MikroTik's
+# `netinstall-<version>.tar.gz`
+flate2 = "1.1"
 
 [build-dependencies]
 cynic-codegen = { version = "3.14", default-features = false }

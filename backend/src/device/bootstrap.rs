@@ -436,7 +436,7 @@ fn macs(macs: &[MacAddress]) -> String {
         .join(", ")
 }
 
-fn credentials_of(device: &DeviceAccess) -> Result<&'static MikrotikCredentials, Error> {
+pub(crate) fn credentials_of(device: &DeviceAccess) -> Result<&'static MikrotikCredentials, Error> {
     device
         .credentials()
         .and_then(|name| CONFIG.mikrotik_credentials.get(name))
@@ -1057,7 +1057,7 @@ fn hidden(command: &str, password: &str) -> Box<str> {
 }
 
 /// Escapes a value for a double quoted RouterOS console string.
-fn quote(value: &str) -> String {
+pub(crate) fn quote(value: &str) -> String {
     value
         .replace('\\', "\\\\")
         .replace('"', "\\\"")
