@@ -596,7 +596,7 @@ fn touched(events: &[Event]) -> Vec<Left> {
                 A::StopApplyFallback | A::ApplyFallbackNow => Left::ApplyFallback,
                 A::StopUpdateFallback => Left::UpdateFallback,
                 A::RestoreWatchdogs => Left::WatchdogSafetyNet,
-                A::RemovePackages => continue,
+                A::RemovePackages | A::TakeAwayNetinstall => continue,
             },
             _ => continue,
         };

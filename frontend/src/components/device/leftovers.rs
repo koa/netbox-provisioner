@@ -18,6 +18,7 @@ pub enum Leftover {
     StopUpdateFallback,
     RestoreWatchdogs,
     RemovePackages,
+    TakeAwayNetinstall,
 }
 
 #[derive(Debug, Clone, PartialEq, Properties)]
@@ -93,6 +94,7 @@ impl Component for Leftovers {
         let any_left = left.apply_fallback.is_some()
             || left.update_fallback.is_some()
             || watchdogs.is_some()
+            || left.netinstall.is_some()
             || left.apply_script_running
             || !left.packages.is_empty();
         html! {<>
@@ -146,6 +148,12 @@ impl Component for Leftovers {
                         <li>
                             {t::watchdogs(&watching(watchdogs), watchdogs.next_run.as_deref())}
                             <div>{button(t::RESTORE_WATCHDOGS, Leftover::RestoreWatchdogs)}</div>
+                        </li>
+                    }
+                    if let Some(netinstall) = &left.netinstall {
+                        <li>
+                            {t::netinstall(netinstall.next_run.as_deref())}
+                            <div>{button(t::TAKE_AWAY_NETINSTALL, Leftover::TakeAwayNetinstall)}</div>
                         </li>
                     }
                     if left.apply_script_running {

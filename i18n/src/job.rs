@@ -545,6 +545,7 @@ pub mod event {
         StopUpdateFallback,
         RestoreWatchdogs,
         RemovePackages,
+        TakeAwayNetinstall,
         Other(&'a str),
     }
     pub fn leftover_cleared(cleared: Cleared) -> String {
@@ -558,6 +559,9 @@ pub mod event {
             }
             Cleared::RestoreWatchdogs => "Watchdogs wiederhergestellt".into(),
             Cleared::RemovePackages => "Hochgeladene Pakete entfernt".into(),
+            Cleared::TakeAwayNetinstall => {
+                "Bridge und VXLAN des Netinstall weggeräumt, der Port wie vorher".into()
+            }
             Cleared::Other(other) => format!("Aufgeräumt: {other}"),
         }
     }

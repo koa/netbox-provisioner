@@ -593,6 +593,7 @@ fn describe(event: &Logged) -> Html {
                 A::StopUpdateFallback => e::Cleared::StopUpdateFallback,
                 A::RestoreWatchdogs => e::Cleared::RestoreWatchdogs,
                 A::RemovePackages => e::Cleared::RemovePackages,
+                A::TakeAwayNetinstall => e::Cleared::TakeAwayNetinstall,
                 A::Other(other) => e::Cleared::Other(other),
             }
         }),

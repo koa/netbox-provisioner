@@ -515,7 +515,7 @@ seinem nächsten Neustart; sie wirkt nur auf die Befehle der Einrichtung.
 **Wofür:** räumt weg, was ein Auftrag auf dem Gerät liegen gelassen hat
 ([Liegengebliebenes](#was-auf-dem-gerät-liegen-bleibt),
 `clearLeftover`): Fallback stoppen oder jetzt laden, Update-Fallback stoppen, Watchdogs jetzt
-wiederherstellen, Pakete entfernen.
+wiederherstellen, Pakete entfernen, den Netinstall-Aufbau auf dem Nachbarn wegräumen.
 
 **Beachtet:** Nichts davon geschieht von selbst; ein schon weggeräumter Eintrag ist ein Fehler
 (`LEFTOVER_GONE`), kein stilles Nichtstun.
@@ -723,6 +723,7 @@ wird von selbst weggeräumt.
 | Update-Fallback (`netbox-provisioner-update-fallback`) | Update | „Fallback stoppen“ (das neue RouterOS bleibt) |
 | Sicherheitsnetz der Watchdogs (`netbox-provisioner-watchdog`, setzt ausgesetzte Watchdogs nach 2 h selbst wieder; [Watchdog](watchdog.md)) | Update, Anwenden mit Funkänderung, Ersteinrichtung | „Jetzt wiederherstellen“ (`watchdog::restore` mit dem, was der Eintrag setzen würde) |
 | `.npk`-Dateien im Root | Update, Downgrade | „Hochgeladene Pakete entfernen“ |
+| Sicherheitsnetz eines Netinstall (`netbox-provisioner-netinstall`, räumt Bridge und VXLAN zum Provisioner eine Stunde nach dem Start selbst weg; [Netinstall](netinstall.md)) | Netinstall, auf dem Nachbarn | „Jetzt wegräumen“ (das Skript des Eintrags mit `/execute`, dann warten, bis der Eintrag weg ist) |
 | das Skript `netbox-provisioner-apply`, nur solange es läuft | Anwenden | keiner, es endet von selbst |
 
 - Das Apply-Skript bleibt nach jedem Anwenden liegen, das nächste ersetzt es; ein Rest ist es nur,

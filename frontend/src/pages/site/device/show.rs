@@ -871,6 +871,7 @@ fn clear(scope: Scope<ShowDevice>, id: u32, leftover: Leftover, target: &Selecte
         Leftover::StopUpdateFallback => A::StopUpdateFallback,
         Leftover::RestoreWatchdogs => A::RestoreWatchdogs,
         Leftover::RemovePackages => A::RemovePackages,
+        Leftover::TakeAwayNetinstall => A::TakeAwayNetinstall,
     };
     let (id, target) = (id as i32, target.input());
     let clear = ClearLeftover::build(ClearLeftoverVariables { id, action, target });

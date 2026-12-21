@@ -75,6 +75,14 @@ pub fn start() {
     let Some(dir) = dir() else {
         return;
     };
+    // says whether the volume is there and what it holds from before
+    match stored_version(dir) {
+        Some(version) => info!(
+            "Netinstall store {}: holds long-term {version}",
+            dir.display()
+        ),
+        None => info!("Netinstall store {}: nothing stored yet", dir.display()),
+    }
     tokio::spawn(async move {
         loop {
             let wait = match refresh(dir).await {
@@ -171,6 +179,8 @@ where
     if stored_version(dir).as_ref() != Some(version) {
         write(&dir.join(CHANNEL.name()), version.to_string().as_bytes())?;
         info!("Netinstall store: long-term {version} complete ({fetched} files downloaded)");
+    } else {
+        info!("Netinstall store: long-term {version} up to date ({fetched} files downloaded)");
     }
     // the releases before (not `lost+found` of a volume)
     for entry in io(dir, std::fs::read_dir(dir))?.flatten() {

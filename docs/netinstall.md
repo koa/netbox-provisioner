@@ -77,6 +77,7 @@ Ein Job des Nachbarn (`JobKind::Netinstall`, `device_state::NetinstallState`, [J
 
 Abbrechen geht ausser beim Vorbereiten und Aufräumen sofort; aufgeräumt wird immer. Nach einem
 Neustart des Provisioners ist der Job unterbrochen, der Scheduler-Eintrag räumt den Nachbarn.
+Bis dahin zeigt die Seite des Nachbarn ihn unter „Liegengebliebenes“, mit „Jetzt wegräumen“.
 
 ## Offline-Vorrat
 
@@ -245,5 +246,3 @@ nur über SSH und empfängt kein UDP von dort.
   die Sandbox erreicht MikroTik nicht) und der Claim.
 - Die Felder `0.0` und `no` in `DSCV`, die leere Zeile in `OFFR`, welche Optionen es ausser
   `removeBranding` gibt. Der Schlüssel wird nur zurückgegeben, nie gespeichert.
-- Der Scheduler-Eintrag auf dem Nachbarn erscheint nicht unter „Liegengeblieben“; er räumt
-  nach einer Stunde selbst.

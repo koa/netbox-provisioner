@@ -2,8 +2,8 @@
 //!
 //! What a job left on a device when it didn't see its work to the end (cancelled, the
 //! provisioner restarted or the device unreached): the scheduler entries of the apply fallback,
-//! the update fallback and the watchdogs' safety net, the apply's script still running and
-//! uploaded packages, which install at the next boot. The script itself stays after every
+//! the update fallback, the watchdogs' safety net and a Netinstall's on its neighbor, the apply's
+//! script still running and uploaded packages, which install at the next boot. The script itself stays after every
 //! apply (the next one replaces it), so only a running one counts, and it ends by itself. The device page shows them, each with what the operator can
 //! do about it (`docs/jobs.md`); nothing is cleared by itself.
 //!
@@ -14,6 +14,7 @@ use crate::{
     device::{
         access::act,
         dependency::PowerChain,
+        netinstall::neighbor,
         reboot::{self, REBOOT_TIMEOUT, Reboot, RebootReason},
         ros::{apply::APPLY_SCRIPT, fallback},
         update::{DeviceLink, read_state},
@@ -40,6 +41,9 @@ pub struct Leftovers {
     pub update_fallback: Option<ScheduledLeft>,
     /// restores the watchdogs suspended for an update or a radio change
     pub watchdogs: Option<WatchdogsLeft>,
+    /// takes away the bridge and the VXLAN a Netinstall through this neighbor set up, an hour
+    /// after its start: until then the port's frames go to the provisioner
+    pub netinstall: Option<ScheduledLeft>,
     /// the script of an apply runs (`/system/script/job`); it ends by itself
     pub apply_script_running: bool,
     /// `.npk` files in the root, installed at the next boot (`installs_at_boot`)
@@ -67,6 +71,7 @@ impl Leftovers {
         self.apply_fallback.is_none()
             && self.update_fallback.is_none()
             && self.watchdogs.is_none()
+            && self.netinstall.is_none()
             && !self.apply_script_running
             && self.packages.is_empty()
     }
@@ -109,6 +114,8 @@ pub enum LeftoverAction {
     RestoreWatchdogs,
     /// remove the uploaded packages
     RemovePackages,
+    /// take away what a Netinstall set up on the neighbor now, as its scheduler entry would
+    TakeAwayNetinstall,
 }
 
 /// The leftover is taken care of.
@@ -162,6 +169,7 @@ pub async fn read(device: &impl Reads) -> Result<Leftovers, Error> {
         apply_fallback: scheduled(fallback::NAME),
         update_fallback: scheduled(update_fallback::NAME),
         watchdogs,
+        netinstall: scheduled(neighbor::SCHEDULER),
         apply_script_running,
         packages,
     })
@@ -229,6 +237,11 @@ pub async fn clear(
                 let remove = ResourceMutation::remove::<FileByName>(&file.cfg.name);
                 apply_mutation(&device, &remove).await?;
             }
+        }
+        LeftoverAction::TakeAwayNetinstall => {
+            // a Netinstall is a job of this device, so none runs now
+            let script = neighbor::leftover(&device).await?.ok_or_else(gone)?;
+            neighbor::run_take_away(&device, &script).await?;
         }
     }
     log.emit(LeftoverCleared { action });

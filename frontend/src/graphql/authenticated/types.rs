@@ -556,6 +556,7 @@ pub enum LeftoverAction {
     StopUpdateFallback,
     RestoreWatchdogs,
     RemovePackages,
+    TakeAwayNetinstall,
     #[cynic(fallback)]
     Other(String),
 }

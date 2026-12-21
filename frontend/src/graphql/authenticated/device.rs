@@ -181,6 +181,7 @@ pub struct Leftovers {
     pub apply_fallback: Option<ScheduledLeft>,
     pub update_fallback: Option<ScheduledLeft>,
     pub watchdogs: Option<WatchdogsLeft>,
+    pub netinstall: Option<ScheduledLeft>,
     pub apply_script_running: bool,
     pub packages: Vec<PackageLeft>,
 }

@@ -35,8 +35,8 @@ Von oben nach unten (die Punkte 3 bis 8 sind die Tabs: 3 und 4 mit „Änderunge
    Seite.
 3. **Liegengebliebenes:** eine Warnung, wenn ein Auftrag etwas auf dem Gerät zurückgelassen hat
    (`components::device::leftovers`, `AccessibleDevice.leftovers`): Fallback des Anwendens mit
-   „Fallback stoppen“ und „Jetzt zurück“, Fallback des Updates, ausgesetzte Watchdogs, ein noch
-   laufendes
+   „Fallback stoppen“ und „Jetzt zurück“, Fallback des Updates, ausgesetzte Watchdogs, das
+   Sicherheitsnetz eines Netinstall über das Gerät, ein noch laufendes
    Apply-Skript, hochgeladene Pakete. Jeder Rest hat seinen Knopf, nichts wird von selbst
    weggeräumt. Während ein Job auf dem Gerät läuft, sind die Knöpfe gesperrt; Watchdogs, die ein
    laufender Auftrag ausgesetzt hält, gelten nicht als liegengeblieben

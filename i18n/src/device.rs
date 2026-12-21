@@ -444,6 +444,16 @@ pub mod leftovers {
         )
     }
 
+    pub fn netinstall(next_run: Option<&str>) -> String {
+        format!(
+            "Netinstall über diesen Nachbarn: Der Port hängt noch mit einem VXLAN zum \
+             Provisioner in der Bridge „netinstall“; der Eintrag räumt das eine Stunde nach dem \
+             Start selbst weg.{}",
+            next(next_run)
+        )
+    }
+    pub const TAKE_AWAY_NETINSTALL: &str = "Jetzt wegräumen";
+
     pub const APPLY_SCRIPT_RUNNING: &str = "Das Skript eines Anwendens läuft noch; es endet von \
         selbst, danach zeigt die Seite, was es geändert hat.";
 
