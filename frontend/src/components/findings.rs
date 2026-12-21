@@ -272,6 +272,9 @@ impl Links<'_> {
             ),
             Kind::PortLikeName(f) => t::port_like_name(self.interface(&f.interface)),
             Kind::RadioWithoutRole(f) => t::radio_without_role(self.interface(&f.interface)),
+            Kind::WlanPortOnWifiBoard(f) => {
+                t::wlan_port_on_wifi_board(self.interface(&f.interface), &f.device_type)
+            }
             Kind::NatWithoutInternet(f) => t::nat_without_internet(self.interface(&f.interface)),
             Kind::InternalFirewallOnOspf(f) => {
                 t::internal_firewall_on_ospf(self.interface(&f.interface), self.prefix(&f.prefix))

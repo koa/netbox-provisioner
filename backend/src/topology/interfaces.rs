@@ -913,6 +913,7 @@ impl FindingKind {
             FindingKind::LeaseMacNotPrimary(f) => vec![f.server.id, f.interface.id],
             FindingKind::PortLikeName(f) => vec![f.interface.id],
             FindingKind::RadioWithoutRole(f) => vec![f.interface.id],
+            FindingKind::WlanPortOnWifiBoard(f) => vec![f.interface.id],
             FindingKind::NatWithoutInternet(f) => vec![f.interface.id],
             FindingKind::InternalFirewallOnOspf(f) => vec![f.interface.id],
             FindingKind::InternalFirewallTagsDiffer(f) => vec![f.interface.id],

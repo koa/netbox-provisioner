@@ -8,10 +8,14 @@
 use crate::graphql::scalars::ScalarU64;
 use crate::topology::interfaces::RowOf;
 use crate::{
-    device::ros::{DEFAULT_MTU, dhcp_pool_v4, hw_facts::SwitchChips, wireguard::connects_out},
+    device::ros::{
+        DEFAULT_MTU, dhcp_pool_v4,
+        hw_facts::{SwitchChips, wifi_only_device_type},
+        wireguard::connects_out,
+    },
     topology::{
-        DeviceId, PortType, PrefixPool, Scope, ServiceId, SiteId, Topology, TunnelEnd,
-        WatchdogTarget,
+        DeviceId, PhysicalPortId, PortType, PrefixPool, Scope, ServiceId, SiteId, Topology,
+        TunnelEnd, WatchdogTarget,
         access::{
             AccessTopology, device::DeviceAccess, interface::InterfaceAccess,
             ip_addresses::IpAddressAccess, ip_prefix::IpPrefixAccess, vlan::VlanAccess,
@@ -70,6 +74,7 @@ pub enum FindingKind {
     WlanWithoutVlan(WlanWithoutVlan),
     WlanGroupWithoutController(WlanGroupWithoutController),
     RadioWithoutRole(RadioWithoutRole),
+    WlanPortOnWifiBoard(WlanPortOnWifiBoard),
     NatWithoutInternet(NatWithoutInternet),
     LoopbackWithoutOspf(LoopbackWithoutOspf),
     NoCountry(NoCountry),
@@ -282,6 +287,16 @@ pub struct PortLikeName {
 #[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
 pub struct RadioWithoutRole {
     pub interface: InterfaceRef,
+}
+/// A `wlan<N>` port on a device whose board (by its NetBox device type) only has `wifi<N>`
+/// radios: the generator takes the device for a CAP of the legacy CAPsMAN and plans
+/// `/interface/wireless`, which the board doesn't have, so nothing of its radios is set up and
+/// nothing says so.
+#[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+pub struct WlanPortOnWifiBoard {
+    pub interface: InterfaceRef,
+    /// the NetBox device type's `model`
+    pub device_type: Box<str>,
 }
 /// A NetBox service, by id and name.
 #[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
@@ -1248,6 +1263,18 @@ fn device_findings(device: &DeviceAccess, findings: &mut Vec<Finding>) {
                 &this,
                 FindingKind::RadioWithoutRole(RadioWithoutRole {
                     interface: interface_ref(interface),
+                }),
+            );
+        }
+        if matches!(interface.external_port(), Some(PhysicalPortId::Wlan(_)))
+            && wifi_only_device_type(device.device_type())
+        {
+            push(
+                Severity::Error,
+                &this,
+                FindingKind::WlanPortOnWifiBoard(WlanPortOnWifiBoard {
+                    interface: interface_ref(interface),
+                    device_type: device.device_type().into(),
                 }),
             );
         }

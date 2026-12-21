@@ -71,6 +71,11 @@ ist eine Prüfung:
 - Verkabelter Port eines RouterOS-Geräts mit IP, aber ohne `ospf` (`AddressWithoutOspf`, Hinweis:
   es gibt Kunden-Ports).
 - Interface-Namen, die wie ein Port aussehen, aber keiner sind (`PortLikeName`, `ether3-alt`).
+- `wlan<N>`-Port an einem Gerät, dessen Board nur `wifi<N>`-Radios hat (`WlanPortOnWifiBoard`,
+  Fehler am Interface; nach dem Gerätetyp, `hw_facts::wifi_only_device_type`, mit
+  `BOARD_ALIASES`): Der Generator hielte es für ein CAP des alten `/caps-man` und richtete die
+  Radios nicht ein (ap-aussen, ein wAP ax mit `wlan1`/`wlan2`: leerer Diff, kein Fehler). Das wAP ac
+  (`runs_wireless`) darf `wlan<N>` haben.
 - VLAN ohne VLAN-Gruppe (`VlanWithoutGroup`); WLAN ohne VLAN (`WlanWithoutVlan`, Fehler am
   Controller und an den APs ihrer Gruppe: Die Clients verbinden sich und erreichen nichts).
 - WLAN-Gruppe ohne `controller`, aber mit APs (`WlanGroupWithoutController`, Fehler an den APs):

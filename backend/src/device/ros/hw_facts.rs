@@ -112,6 +112,43 @@ pub fn same_board(a: &str, b: &str) -> bool {
     boards(a).iter().any(|board| b_boards.contains(board))
 }
 
+/// The boards a NetBox device type's `model` may stand for: the model itself and the boards
+/// [`BOARD_ALIASES`] maps it to.
+fn boards_of_device_type(model: &str) -> Vec<&str> {
+    fn plain(model: &str) -> String {
+        let model: String = model
+            .split('&')
+            .next()
+            .unwrap_or(model)
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect();
+        let model = model.to_ascii_uppercase();
+        model.strip_prefix("RB").map(str::to_owned).unwrap_or(model)
+    }
+    let wanted = plain(model);
+    let mut boards: Vec<&str> = BOARD_ALIASES
+        .iter()
+        .filter(|(alias, _)| plain(alias) == wanted)
+        .map(|(_, board)| *board)
+        .collect();
+    boards.push(model);
+    boards
+}
+
+/// Whether a NetBox device type is a board that can only run its radios as `wifiN`
+/// (`/interface/wifi`), so `wlan<N>` ports of it in NetBox are wrong: its package is `wifi-qcom`
+/// or `wifi-qcom-ac` and it doesn't also run `wireless` (`runs_wireless`). A device type
+/// naming no board known here, or boards of both kinds, isn't.
+pub fn wifi_only_device_type(model: &str) -> bool {
+    let mut known = boards_of_device_type(model)
+        .into_iter()
+        .filter_map(|board| Some((board, radio_package(board.as_bytes())?)))
+        .peekable();
+    known.peek().is_some()
+        && known.all(|(board, package)| package.is_wifi() && !runs_wireless(board.as_bytes()))
+}
+
 /// A port's PoE out counts as high voltage from this on (`poe-out-voltage`): the boards' limits
 /// are given below and above 30 V.
 pub const POE_HIGH_VOLTAGE: f64 = 30.0;

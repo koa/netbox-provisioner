@@ -1293,3 +1293,43 @@ fn a_sites_own_pool_fills_by_itself() {
         }]
     );
 }
+
+/// ap-aussen, a wAP ax whose radios NetBox named `wlan1`/`wlan2`: the generator took it for a
+/// CAP of the legacy CAPsMAN and made nothing of its radios, without a word.
+#[test]
+fn a_wlan_port_on_a_board_with_wifi_radios_is_an_error() {
+    let count = |device_type: &str| {
+        let mut net = Net::new();
+        let r1 = net.r1;
+        for (name, external) in [
+            ("wlan1", PhysicalPortId::Wlan(1)),
+            ("wifi1", PhysicalPortId::Wifi(1)),
+        ] {
+            let id = net.builder.interfaces.next_id();
+            net.builder.interfaces.insert(
+                id,
+                Interface {
+                    name: name.into(),
+                    device: r1,
+                    port_type: Some(PortType::Wireless),
+                    external: Some(external),
+                    ..Interface::default()
+                },
+            );
+        }
+        let mut topology = net.builder.build();
+        topology.devices.get_mut(&r1).unwrap().device_type = device_type.into();
+        topology
+            .with_findings()
+            .findings()
+            .iter()
+            .filter(|finding| matches!(finding.kind, FindingKind::WlanPortOnWifiBoard(_)))
+            .count()
+    };
+    // one finding, for `wlan1` only
+    assert_eq!(count("wAP ax"), 1);
+    assert_eq!(count("wAPG-5HaxD2HaxD"), 1);
+    // a board that runs both stacks, and one none of the known
+    assert_eq!(count("wAP ac"), 0);
+    assert_eq!(count("Generic"), 0);
+}

@@ -201,6 +201,9 @@ pub fn no_way_to_root(device: Html) -> Html {
 pub fn watchdog_target_invalid(device: Html, value: &str) -> Html {
     html!(<>{device}{format!(" hat watchdog_target „{value}“, das ist weder leer, none noch eine IPv4: Der Ping-Watchdog überwacht wie ohne das Feld den Parent.")}</>)
 }
+pub fn wlan_port_on_wifi_board(interface: Html, device_type: &str) -> Html {
+    html!(<>{interface}{format!(" heisst wlan…, aber der Gerätetyp „{device_type}“ hat nur Radios des Stacks /interface/wifi: Sie heissen wifi1, wifi2, …. Mit wlan-Ports hält der Generator das Gerät für ein CAP des alten /caps-man und richtet die Radios nicht ein, ohne Fehler.")}</>)
+}
 pub fn radio_without_role(interface: Html) -> Html {
     html!(<>{interface}{" ist ein Ende eines Wireless Links, hat aber keine RF-Rolle (AP oder Station): Der Provisioner richtet die Funkbrücke nicht ein, das Radio behält seine Konfiguration."}</>)
 }

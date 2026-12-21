@@ -509,6 +509,7 @@ pub fn finding_kind(kind: String) -> String {
         "LeaseMacNotPrimary" => "MAC nicht primär".into(),
         "PortLikeName" => "Name wie ein Port".into(),
         "RadioWithoutRole" => "Funk ohne RF-Rolle".into(),
+        "WlanPortOnWifiBoard" => "wlan-Port an wifi-Board".into(),
         "NatWithoutInternet" => "nat ohne internet".into(),
         "NoWayToRoot" => "kein Weg zur Wurzel".into(),
         "WatchdogTargetInvalid" => "watchdog_target ungültig".into(),

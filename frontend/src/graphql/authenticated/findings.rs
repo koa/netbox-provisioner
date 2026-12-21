@@ -58,6 +58,7 @@ pub enum FindingKind {
     WlanWithoutVlan(WlanWithoutVlan),
     WlanGroupWithoutController(WlanGroupWithoutController),
     RadioWithoutRole(RadioWithoutRole),
+    WlanPortOnWifiBoard(WlanPortOnWifiBoard),
     NatWithoutInternet(NatWithoutInternet),
     LoopbackWithoutOspf(LoopbackWithoutOspf),
     NoCountry(NoCountry),
@@ -105,6 +106,7 @@ impl FindingKind {
             FindingKind::WlanWithoutVlan(_) => "WlanWithoutVlan",
             FindingKind::WlanGroupWithoutController(_) => "WlanGroupWithoutController",
             FindingKind::RadioWithoutRole(_) => "RadioWithoutRole",
+            FindingKind::WlanPortOnWifiBoard(_) => "WlanPortOnWifiBoard",
             FindingKind::NatWithoutInternet(_) => "NatWithoutInternet",
             FindingKind::LoopbackWithoutOspf(_) => "LoopbackWithoutOspf",
             FindingKind::NoCountry(_) => "NoCountry",
@@ -188,6 +190,12 @@ pub struct LeaseMacNotPrimary {
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
 pub struct PortLikeName {
     pub interface: InterfaceRef,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct WlanPortOnWifiBoard {
+    pub interface: InterfaceRef,
+    pub device_type: String,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
