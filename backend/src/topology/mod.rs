@@ -533,6 +533,8 @@ pub struct Device {
     pub device_type: Box<str>,
     /// the board profile its device type holds (`hw_profile`), as NetBox has it, unchecked
     pub hw_profile: Option<Box<serde_json::Value>>,
+    /// the NetBox id of its device type
+    pub device_type_id: Option<u32>,
     pub serial: Option<Box<str>>,
     pub wlan_controller_of: Option<WlanGroupId>,
     pub wlan_ap_of: Option<WlanGroupId>,

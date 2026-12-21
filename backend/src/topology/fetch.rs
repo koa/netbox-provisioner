@@ -432,6 +432,7 @@ impl Builder {
                 loopback_ip,
                 credentials,
                 has_routeros: platform == "routeros",
+                device_type_id: device.device_type.id.inner().parse().ok(),
                 device_type: device.device_type.model.into_boxed_str(),
                 hw_profile: device
                     .device_type

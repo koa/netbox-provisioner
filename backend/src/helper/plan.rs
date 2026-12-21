@@ -33,6 +33,7 @@ pub enum PlanStep {
     UpdateWirelessLan(UpdateWirelessLan),
     UpdateDeviceLocation(UpdateDeviceLocation),
     UpdateDeviceName(UpdateDeviceName),
+    UpdateBoardProfile(UpdateBoardProfile),
 }
 
 /// An object a step refers to: one NetBox has, or the one step `n` of the plan creates
@@ -406,6 +407,22 @@ pub struct UpdateDeviceLocation {
     pub device: PlanDevice,
     pub location: Option<LocationRef>,
     pub location_before: Option<LocationRef>,
+}
+
+/// The board profile of the device type of `device` (custom field `hw_profile`, read from the
+/// device by the helper „Board erfassen“): `profile` in place of `profile_before`, which it must
+/// still have. Every device of the type takes it.
+#[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+pub struct UpdateBoardProfile {
+    pub device: PlanDevice,
+    pub device_type: Box<str>,
+    #[graphql(skip)]
+    pub device_type_id: u32,
+    /// as JSON
+    pub profile: Box<str>,
+    pub profile_before: Option<Box<str>>,
+    /// what the device doesn't report in a way the profile can take: the operator adds it
+    pub unresolved: Vec<Box<str>>,
 }
 
 /// The name of `device`: `name` in place of `name_before`, which it must still have. A device

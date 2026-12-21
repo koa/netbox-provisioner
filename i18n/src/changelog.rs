@@ -83,6 +83,10 @@ pub enum Plan {
     DeviceRoom {
         device: Box<str>,
     },
+    /// the board profile of a device type, read from a device
+    BoardProfile {
+        device_type: Box<str>,
+    },
     /// devices renamed: the old name and the new one of each
     Rename {
         renames: Box<[(Box<str>, Box<str>)]>,
@@ -145,6 +149,7 @@ pub fn plan(plan: &Plan) -> String {
         Plan::Flags { device } => format!("Flags {device}"),
         Plan::Wlan { ssid } => format!("WLAN {ssid}"),
         Plan::DeviceRoom { device } => format!("Raum von {device}"),
+        Plan::BoardProfile { device_type } => format!("Board-Profil von {device_type}"),
         Plan::Rename { renames } => format!(
             "Umbenannt: {}",
             renames

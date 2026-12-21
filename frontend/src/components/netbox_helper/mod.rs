@@ -493,6 +493,7 @@ impl Component for NetboxHelper {
                             | HelperKind::AddressTakeover
                             | HelperKind::LeaseTakeover
                             | HelperKind::Rename
+                            | HelperKind::BoardProfile
                     );
                 self.removed = removed;
                 if removed {
@@ -579,6 +580,7 @@ impl Component for NetboxHelper {
         });
         let hint = match self.kind {
             HelperKind::Loopback => t::LOOPBACK_HINT,
+            HelperKind::BoardProfile => t::BOARD_PROFILE_HINT,
             HelperKind::Connection => t::CONNECTION_HINT,
             HelperKind::Disconnect => t::DISCONNECT_HINT,
             HelperKind::Flags => t::FLAGS_HINT,
@@ -715,6 +717,7 @@ impl NetboxHelper {
     fn choice(&self) -> Option<HelperChoice> {
         match self.kind {
             HelperKind::Loopback => Some(HelperChoice::Loopback),
+            HelperKind::BoardProfile => Some(HelperChoice::BoardProfile),
             HelperKind::Rename => self.rename_choice().map(HelperChoice::Rename),
             HelperKind::Connection => Some(HelperChoice::Connection {
                 interface: self.link.port?,

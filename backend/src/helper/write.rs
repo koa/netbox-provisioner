@@ -7,8 +7,8 @@ use super::{
     CableEnd, CreateAddress, CreateCable, CreateDevice, CreateInterface, CreateIpRange,
     CreatePrefix, CreateWirelessLink, DeleteAddress, DeleteCable, DeleteInterface, DeletePrefix,
     DeleteWirelessLink, Helper, NetboxPlan, ObjectId, PlanInterface, PlanStep, SetPrimaryIp,
-    UpdateDeviceLocation, UpdateDeviceName, UpdateInterface, UpdatePort, UpdatePortVlan,
-    UpdateWirelessLan, UpdateWirelessLink, flags,
+    UpdateBoardProfile, UpdateDeviceLocation, UpdateDeviceName, UpdateInterface, UpdatePort,
+    UpdatePortVlan, UpdateWirelessLan, UpdateWirelessLink, flags,
 };
 use crate::{
     Error,
@@ -163,6 +163,10 @@ async fn write_step(
         }
         PlanStep::UpdateDeviceName(update) => {
             update_device_name(rest, update, ids, log).await?;
+            None
+        }
+        PlanStep::UpdateBoardProfile(update) => {
+            update_board_profile(rest, update, log).await?;
             None
         }
         PlanStep::DeleteInterface(delete) => {
@@ -1204,6 +1208,43 @@ async fn update_device_location(
         path,
         json!({ "location": update.location.as_ref().map(|l| l.id) }),
         json!({ "location": location }),
+        changes,
+        update.device.id,
+    )
+    .await
+}
+
+/// Writes the profile once the device type still has the one the plan found.
+async fn update_board_profile(
+    rest: &NetboxRest,
+    update: &UpdateBoardProfile,
+    log: &Log,
+) -> Result<(), Error> {
+    let path = format!("dcim/device-types/{}/", update.device_type_id);
+    let current = rest.get(&path).await?;
+    let found = &current["custom_fields"]["hw_profile"];
+    let before: Option<Value> = update
+        .profile_before
+        .as_deref()
+        .map(|text| serde_json::from_str(text).unwrap_or(Value::Null));
+    if found.as_object().is_some() != before.is_some()
+        || before.as_ref().is_some_and(|before| before != found)
+    {
+        return Err(Error::NetboxChanged(update.device_type.clone()));
+    }
+    let profile: Value = serde_json::from_str(&update.profile)
+        .map_err(|error| Error::Preview(error.to_string().into()))?;
+    let changes = vec![FieldChange {
+        field: "hw_profile".into(),
+        value: Some(update.profile.clone()),
+        previous: update.profile_before.clone(),
+    }];
+    write_update(
+        rest,
+        log,
+        path,
+        json!({ "custom_fields": { "hw_profile": profile } }),
+        json!({ "custom_fields": { "hw_profile": found } }),
         changes,
         update.device.id,
     )

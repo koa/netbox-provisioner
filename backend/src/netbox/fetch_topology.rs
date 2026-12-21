@@ -112,6 +112,7 @@ pub struct DeviceRole {
 #[derive(cynic::QueryFragment, Serialize, Debug, Clone)]
 #[cynic(graphql_type = "DeviceTypeType", rename_all = "None")]
 pub struct DeviceTypeOf {
+    pub id: Id,
     pub model: String,
     pub manufacturer: Manufacturer,
     pub custom_field_data: JSON,

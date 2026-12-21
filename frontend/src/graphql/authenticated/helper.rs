@@ -24,6 +24,7 @@ pub enum Helper {
     AddressTakeover(AddressTakeoverInput),
     LeaseTakeover(LeaseTakeoverInput),
     Rename(RenameInput),
+    BoardProfile(i32),
 }
 
 #[derive(cynic::InputObject, Debug, Clone)]

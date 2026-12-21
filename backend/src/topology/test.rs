@@ -290,14 +290,17 @@ pub(crate) fn example_response() -> serde_json::Value {
         .flatten()
     {
         if let Some(device) = device.as_object_mut() {
-            device
-                .entry("device_type")
-                .or_insert_with(|| serde_json::json!({"model": "", "manufacturer": {"slug": ""}}));
+            device.entry("device_type").or_insert_with(
+                || serde_json::json!({"id": "0", "model": "", "manufacturer": {"slug": ""}}),
+            );
             // and from before the board profiles: none
             if let Some(device_type) = device
                 .get_mut("device_type")
                 .and_then(|device_type| device_type.as_object_mut())
             {
+                device_type
+                    .entry("id")
+                    .or_insert_with(|| serde_json::json!("0"));
                 device_type
                     .entry("custom_field_data")
                     .or_insert_with(|| serde_json::json!({}));

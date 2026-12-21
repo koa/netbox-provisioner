@@ -166,7 +166,15 @@ l2mtu der Ports am Gerät bestätigt (2026-12-21), der des Radios noch nicht.
    den Interface Templates.
 2. **Befund und Export:** „Profil ungültig“/„fehlt“ am Device Type; die vorhandenen etwa 40 Boards
    aus `hw_facts.rs` einmal als JSON ausgeben und in NetBox eintragen.
-3. **„Board erfassen“** als Helper.
+3. **„Board erfassen“** als Helper. **Gebaut (2026-12-21)** für Ethernet-Ports und Switch-Chips
+   (`helper/board_profile.rs`, `hw_facts/capture.rs`): Menü „Mehr Aktionen“ der Geräteseite,
+   liest `/interface/ethernet` und `/interface/ethernet/switch`, zeigt das Profil als Schritt des
+   Plans und schreibt es an den Device Type (`dcim/device-types/<id>`, Feld `hw_profile`),
+   rückgängig wie die übrigen Helper. Das Profil muss die Ports des Geräts genau
+   wiedergeben (geprüft: erzeugte gegen gelesene Namen in Reihenfolge); was nicht geht (ein
+   unbekannter Chip, Ports wie `qsfpplus1-1`) steht im Plan unter „von Hand zu ergänzen“ oder
+   bricht ab. Noch nicht: Radios, Funkpaket, PoE-Gruppen, der Abgleich mit den Interface
+   Templates, das Angebot im Befund „Device Type ohne Profil“, das Formular für Handeingaben.
 4. **Aufräumen:** `hw_facts.rs` auf das verkleinern, was NetBox nicht tragen kann, `BOARD_ALIASES`
    entfällt.
 

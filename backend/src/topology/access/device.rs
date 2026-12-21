@@ -84,6 +84,14 @@ impl DeviceAccess {
     pub fn device_type(&self) -> &str {
         self.data().map(|d| &*d.device_type).unwrap_or_default()
     }
+    /// the NetBox id of its device type
+    pub fn device_type_id(&self) -> Option<u32> {
+        self.data().and_then(|d| d.device_type_id)
+    }
+    /// The board profile of its device type as NetBox has it, unchecked.
+    pub fn hw_profile_json(&self) -> Option<&serde_json::Value> {
+        self.data().and_then(|d| d.hw_profile.as_deref())
+    }
     /// The board profile of its device type, checked: `None` where it has none, an error where
     /// it has one that isn't valid.
     pub fn hw_profile(

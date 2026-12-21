@@ -105,6 +105,8 @@ pub struct DeviceHead {
     show_target: bool,
     /// the helper „Umbenennen“ is open
     renaming: bool,
+    /// „Board erfassen“ is open
+    capturing: bool,
     /// an apply was asked for and hasn't shown as a job yet
     starting: bool,
     live: Option<Subscription>,
@@ -124,6 +126,7 @@ pub enum DeviceHeadMsg {
     ShowTarget(bool),
     Target(SelectedTarget),
     Rename(bool),
+    Capture(bool),
     /// to a tab of the device: the changes after a helper, RouterOS from ⋮
     Go(DeviceView),
     Changed(Change),
@@ -141,6 +144,7 @@ impl Component for DeviceHead {
             allow_apply: false,
             show_target: false,
             renaming: false,
+            capturing: false,
             starting: false,
             live: None,
             _watching: page_change::watch(ctx.link().callback(DeviceHeadMsg::Changed)),
@@ -210,6 +214,7 @@ impl Component for DeviceHead {
             DeviceHeadMsg::ShowTarget(show) => self.show_target = show,
             DeviceHeadMsg::Target(target) => choose(id, target),
             DeviceHeadMsg::Rename(open) => self.renaming = open,
+            DeviceHeadMsg::Capture(open) => self.capturing = open,
             DeviceHeadMsg::Go(view) => {
                 self.go(ctx, view);
                 return false;
@@ -262,6 +267,7 @@ impl Component for DeviceHead {
                     <MenuActionItem onclick={link.callback(|()| DeviceHeadMsg::Reload)}>{t::RELOAD}</MenuActionItem>
                     <MenuActionItem onclick={link.callback(|()| DeviceHeadMsg::Rename(true))}>{helper::RENAME}</MenuActionItem>
                     if reachable {
+                        <MenuActionItem onclick={link.callback(|()| DeviceHeadMsg::Capture(true))}>{helper::BOARD_PROFILE}</MenuActionItem>
                         <MenuActionItem onclick={link.callback(|()| DeviceHeadMsg::ShowTarget(true))}>
                             {t::CHANGE_ACCESS}
                         </MenuActionItem>
@@ -314,6 +320,17 @@ impl Component for DeviceHead {
             <div class="page-tabs">
                 <TabsRouter<AppRoute>>{ for tabs }</TabsRouter<AppRoute>>
             </div>
+            if self.capturing {
+                <HelperFlow
+                    id={props.id}
+                    target={target.clone()}
+                    preset={HelperPreset::Kind(HelperKind::BoardProfile)}
+                    title={helper::BOARD_PROFILE.to_string()}
+                    onclose={link.callback(|()| DeviceHeadMsg::Capture(false))}
+                    on_written={link.callback(|()| DeviceHeadMsg::Capture(false))}
+                    on_apply={link.callback(|()| DeviceHeadMsg::Go(DeviceView::Show))}
+                />
+            }
             if self.renaming {
                 <HelperFlow
                     id={props.id}

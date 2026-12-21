@@ -325,6 +325,11 @@ pub const BRIDGE_LEAVE_HINT: &str = "Nimmt den Port aus seiner Bridge, mit den V
     selbst: danach ist er frei. Sein Kabel bleibt, die Bridge mit ihrem Netz auch.";
 pub const CHOOSE_BRIDGE_LEAVE: &str = "Über den Port der Bridge in den Interfaces starten.";
 pub const LEASE_TAKEOVER: &str = "Lease übernehmen";
+pub const BOARD_PROFILE: &str = "Board erfassen";
+pub const BOARD_PROFILE_HINT: &str = "Liest die Ethernet-Ports und Switch-Chips vom Gerät und \
+    schreibt sie als Board-Profil an den Device Type in NetBox. Jedes Gerät dieses Typs nimmt \
+    es danach; der Provisioner braucht dafür keinen Eintrag im Code. Was das Gerät so nicht \
+    meldet, steht im Plan und wird von Hand ergänzt. Das Gerät muss erreichbar sein.";
 pub const RENAME: &str = "Umbenennen";
 pub const RENAME_HINT: &str = "Gibt dem Gerät einen neuen Namen in NetBox, auch mehreren auf \
     einmal (ein Tausch, eine Kette: nur am Ende muss jeder Name einmal vorkommen). Die Labels \
@@ -691,6 +696,25 @@ pub fn link_device(name: &str, site: Option<&str>) -> String {
         Some(site) => format!("{name} ({site})"),
         None => name.to_string(),
     }
+}
+/// the board profile of a device type, read from a device
+pub fn update_board_profile(
+    device_type: &str,
+    profile: &str,
+    before: Option<&str>,
+    unresolved: &[String],
+) -> String {
+    let mut text = match before {
+        Some(_) => format!("Board-Profil von {device_type} ersetzen: {profile}"),
+        None => format!("Board-Profil von {device_type} setzen: {profile}"),
+    };
+    if !unresolved.is_empty() {
+        text.push_str(&format!(
+            " (von Hand zu ergänzen: {})",
+            unresolved.join("; ")
+        ));
+    }
+    text
 }
 /// a device given a new name
 pub fn update_device_name(before: &str, name: &str) -> String {

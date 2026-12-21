@@ -70,6 +70,7 @@ pub enum PlanStep {
     UpdateWirelessLan(UpdateWirelessLan),
     UpdateDeviceLocation(UpdateDeviceLocation),
     UpdateDeviceName(UpdateDeviceName),
+    UpdateBoardProfile(UpdateBoardProfile),
     #[cynic(fallback)]
     Unknown,
 }
@@ -199,6 +200,14 @@ pub struct UpdateDeviceLocation {
     pub device: PlanDevice,
     pub location: Option<LocationRef>,
     pub location_before: Option<LocationRef>,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct UpdateBoardProfile {
+    pub device_type: String,
+    pub profile: String,
+    pub profile_before: Option<String>,
+    pub unresolved: Vec<String>,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]

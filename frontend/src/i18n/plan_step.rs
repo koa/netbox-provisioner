@@ -146,6 +146,12 @@ pub fn describe(step: &Step) -> String {
                 update.location_before.as_ref().map(path).as_deref(),
             )
         }
+        Step::UpdateBoardProfile(update) => t::update_board_profile(
+            &update.device_type,
+            &update.profile,
+            update.profile_before.as_deref(),
+            &update.unresolved,
+        ),
         Step::UpdateDeviceName(update) => t::update_device_name(&update.name_before, &update.name),
         Step::Unknown => t::UNKNOWN_STEP.into(),
     }

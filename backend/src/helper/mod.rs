@@ -11,6 +11,7 @@
 //! change made in between stops it instead of being overwritten. Every write is an event of
 //! the job (`NetboxWritten`), which is what `undo` takes back.
 pub mod address_takeover;
+pub mod board_profile;
 pub mod bridge_leave;
 pub mod cable_takeover;
 pub mod connect_device;
@@ -39,8 +40,8 @@ pub use plan::{
     CableEnd, CreateAddress, CreateCable, CreateDevice, CreateInterface, CreateIpRange,
     CreatePrefix, CreateWirelessLink, DeleteAddress, DeleteCable, DeleteInterface, DeletePrefix,
     DeleteWirelessLink, LocationRef, ObjectId, PlanDevice, PlanInterface, PlanStep, SetPrimaryIp,
-    UpdateDeviceLocation, UpdateDeviceName, UpdateInterface, UpdatePort, UpdatePortVlan,
-    UpdateWirelessLan, UpdateWirelessLink,
+    UpdateBoardProfile, UpdateDeviceLocation, UpdateDeviceName, UpdateInterface, UpdatePort,
+    UpdatePortVlan, UpdateWirelessLan, UpdateWirelessLink,
 };
 pub(crate) use plan::{PlanId, plan_device, plan_interface};
 pub use write::{FieldChange, NetboxUndone, NetboxWritten, undo, write};
@@ -109,6 +110,8 @@ pub enum Helper {
     DeviceLocation(device_location::DeviceLocationInput),
     /// new names of devices, for the first of them
     Rename(rename::RenameInput),
+    /// the board profile of the device's device type, read from the device, for the device
+    BoardProfile(u32),
 }
 
 impl Helper {
@@ -134,12 +137,13 @@ impl Helper {
             Helper::ConnectDevice(input) => connect_device::plan(topology, input).await,
             Helper::DeviceLocation(input) => device_location::plan(topology, input),
             Helper::Rename(input) => rename::plan(topology, input),
+            Helper::BoardProfile(_) => board_profile::plan(&self.device(topology)?).await,
         }
     }
     /// The device the plan is for, whose job writes it.
     pub fn device(&self, topology: &Arc<Topology>) -> Result<DeviceAccess, Error> {
         match self {
-            Helper::Loopback(id) => topology
+            Helper::Loopback(id) | Helper::BoardProfile(id) => topology
                 .get_device_by_id(&DeviceId(*id))
                 .ok_or(Error::UnknownDevice(*id)),
             Helper::Connection(input) => topology
@@ -380,6 +384,16 @@ impl NetboxPlan {
                 // a WLAN changes its group's devices (`resident::change`); a new device is no
                 // RouterOS device of the topology yet; a prefix or range changes what the
                 // plan's own steps do with it
+                PlanStep::UpdateBoardProfile(update) => {
+                    // every device of the type: its ports change what is generated
+                    let topology = self.device.topology();
+                    touched.extend(
+                        topology
+                            .list_devices()
+                            .filter(|other| other.device_type() == &*update.device_type)
+                            .map(|other| ObjectId::Netbox(other.id().0)),
+                    );
+                }
                 PlanStep::UpdateWirelessLan(_)
                 | PlanStep::UpdateDeviceLocation(_)
                 | PlanStep::CreateDevice(_)
@@ -540,6 +554,7 @@ impl NetboxPlan {
                             .filter(Value::is_object)
                             .unwrap_or_else(|| json!({}));
                         new["device_type"] = json!({
+                            "id": create.device_type_id.to_string(),
                             "model": create.device_type,
                             "manufacturer": { "slug": create.manufacturer },
                             "custom_field_data": profile,
@@ -714,6 +729,16 @@ impl NetboxPlan {
                 PlanStep::UpdateDeviceName(update) => {
                     if let Some(device) = device(json, update.device.id) {
                         device["name"] = json!(update.name);
+                    }
+                }
+                PlanStep::UpdateBoardProfile(update) => {
+                    let profile: Value =
+                        serde_json::from_str(&update.profile).unwrap_or(Value::Null);
+                    for other in json["device_list"].as_array_mut().into_iter().flatten() {
+                        if other["device_type"]["model"] == json!(update.device_type) {
+                            other["device_type"]["custom_field_data"]["hw_profile"] =
+                                profile.clone();
+                        }
                     }
                 }
                 PlanStep::UpdateDeviceLocation(update) => {

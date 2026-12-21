@@ -240,6 +240,9 @@ pub enum Error {
     /// why the routes couldn't be read, without which no address is handed out
     #[error("Cannot check which addresses the network routes: {0}")]
     NoRouteCheck(Box<str>),
+    /// why the board of a device couldn't be read into a profile
+    #[error("Cannot read the board: {0}")]
+    BoardRead(Box<str>),
     #[error("Job {0} wrote nothing to NetBox to take back")]
     NothingToUndo(u32),
     /// both ends of a link on this device

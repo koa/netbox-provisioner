@@ -9,7 +9,7 @@ use mikrotik_model::{
     model::{EthernetSpeed, InterfaceEthernetByDefaultName},
     value::{ParseRosValueResult, RosValue},
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// The newest `schema` this version reads. A profile of a newer one is refused: it may say
 /// things this version would misread.
@@ -17,7 +17,7 @@ pub const SCHEMA: u32 = 1;
 
 /// What the provisioner knows of a board from NetBox. Fields and values this version doesn't
 /// know are ignored (a later one may add them); a missing one means "not there".
-#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 pub struct BoardProfile {
     pub schema: u32,
     #[serde(default)]
@@ -27,7 +27,7 @@ pub struct BoardProfile {
 }
 
 /// A run of alike ethernet ports, as in `hw_facts` (`Ports`).
-#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 pub struct EthernetRun {
     /// `ether`, `combo`, `sfp`, `sfp-sfpplus`, `sfpplus`, `sfp28`, `qsfp-plus`: how RouterOS
     /// names the ports (`default-name` without the number)
@@ -37,12 +37,12 @@ pub struct EthernetRun {
     /// as `/interface/ethernet/print` reports `advertise` (`10M-baseT-half`, …)
     pub advertise: Vec<String>,
     /// `power-cycle` or `power-control` where the ports give PoE out; absent: none
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub poe_out: Option<String>,
 }
 
 /// The ports of a board on one switch chip.
-#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 pub struct ChipRun {
     /// `prestera`, `marvell88e6`, `mediatek`, `crs1xx`, `qca8337`, `atheros8227`, `ipq-ppe`
     pub family: String,

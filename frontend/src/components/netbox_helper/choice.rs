@@ -117,6 +117,8 @@ pub struct LinkPreset {
 #[derive(Debug, Clone, PartialEq)]
 pub enum HelperChoice {
     Loopback,
+    /// the board profile of the device's device type, read from the device
+    BoardProfile,
     Connection {
         interface: u32,
         peer: u32,
@@ -222,6 +224,7 @@ pub(crate) fn helper(choice: HelperChoice, id: u32) -> input::Helper {
     let device = id as i32;
     match choice {
         HelperChoice::Loopback => Helper::Loopback(device),
+        HelperChoice::BoardProfile => Helper::BoardProfile(device),
         HelperChoice::Connection {
             interface,
             peer,
@@ -389,6 +392,8 @@ pub(crate) fn helper(choice: HelperChoice, id: u32) -> input::Helper {
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
 pub enum HelperKind {
     Loopback,
+    /// from the device page's head: its board read into the device type
+    BoardProfile,
     Connection,
     Disconnect,
     Flags,
@@ -428,6 +433,7 @@ impl Display for HelperKind {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             HelperKind::Loopback => t::LOOPBACK,
+            HelperKind::BoardProfile => t::BOARD_PROFILE,
             HelperKind::Connection => t::CONNECTION,
             HelperKind::Disconnect => t::DISCONNECT,
             HelperKind::Flags => t::FLAGS,

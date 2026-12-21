@@ -667,6 +667,18 @@ Im Lab geprüft (`lab_helpers.rs`, Fall `rename`, 2026-12-07): lab-crs226 als �
 lab-np2 mit dem neuen Port-Namen an `ether8`, vom automatischen Rollout angewendet wie in der
 Vorschau, dann rückgängig. Ein Haltegrund des Rollouts kam dabei nicht.
 
+### Board erfassen
+
+Geräteseite → „Mehr Aktionen“ → „Board erfassen“. Liest vom laufenden Gerät die Ethernet-Ports
+(`default-name`, `l2mtu`, `advertise`, PoE-out, Switch) und die Switch-Chips und schreibt daraus
+das **Board-Profil** (`hw_profile`) an den **Device Type** in NetBox; jedes Gerät dieses Typs
+nimmt es danach, der Provisioner braucht keinen Eintrag in `hw_facts.rs`
+([Board-Profile](concepts/board-profiles.md)). Der Plan zeigt das Profil als JSON; was das Gerät
+nicht in einer Form meldet, die das Profil tragen kann (ein unbekannter Chip), steht darin als „von
+Hand zu ergänzen“. Das Profil muss die Ports genau so erzeugen, wie das Gerät sie meldet, sonst
+bricht der Helper ab, statt etwas Falsches zu schreiben. Das Feld `hw_profile` muss in NetBox
+angelegt sein ([Custom Fields](custom-fields.md)).
+
 ### Brückengeräte mit fester Adresse
 
 Ohne feste Adresse holte sich ein Brückengerät seine per DHCP-Client von einem der beiden Router

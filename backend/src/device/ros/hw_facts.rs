@@ -22,7 +22,9 @@ use mikrotik_model::{
 };
 use std::{borrow::Cow, collections::BTreeSet, ops::RangeInclusive, time::Duration};
 
+mod capture;
 mod profile;
+pub use capture::{PoeKind, ReadPort, ReadSwitch, capture};
 pub use profile::{BoardProfile, ProfileError};
 
 /// The RouterOS 7 package a board's radios need: `wireless` for the 802.11 radios of the old
