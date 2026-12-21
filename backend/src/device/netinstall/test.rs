@@ -260,3 +260,41 @@ fn an_unknown_architecture_is_noted_and_left() {
     }));
     assert_eq!(engine.stage, Stage::WaitingForBoot);
 }
+
+/// A hAP lite (RB941-2nD): boots the mipsbe kernel, installs as `smips` and sends each `DSCV`
+/// to a random port too, as in the capture of the job that hung there (production, 7.24.8).
+#[test]
+fn a_hap_lite_installs_as_smips() {
+    let mut engine = Engine::new(images(&[1; 10]));
+    let now = Instant::now();
+    let request = bootp::test::routerboot_request(DEVICE, "Mips_boot");
+    let bootp = from_device(
+        (Ipv4Addr::UNSPECIFIED, 68),
+        (Ipv4Addr::BROADCAST, 67),
+        &request,
+    );
+    assert_eq!(engine.frame(&bootp, now).len(), 1);
+    let dscv = b"DSCV\nSOFTWAREID\nKEYKEYKEY\nRB941-2nD\nsmips\n0.0\n7.24.8\nno\n16384000\n\0";
+    let packet = protocol::packet(DEVICE, [0; 6], 1, 0, dscv);
+    let copy = from_device(
+        (Ipv4Addr::UNSPECIFIED, 59813),
+        (Ipv4Addr::BROADCAST, 59813),
+        &packet,
+    );
+    assert!(engine.frame(&copy, now).is_empty());
+    assert!(netinstall(&mut engine, 1, 0, dscv).is_empty());
+    assert_eq!(engine.stage, Stage::WaitingForPackages);
+    let notes = engine.take_notes();
+    assert!(
+        notes.iter().any(|note| matches!(
+            note,
+            Note::Discovered { discovery, .. } if discovery.arch == "smips"
+        )),
+        "{notes:?}"
+    );
+    assert!(
+        !notes
+            .iter()
+            .any(|note| matches!(note, Note::WrongArch { .. }))
+    );
+}

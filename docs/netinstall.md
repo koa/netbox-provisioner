@@ -41,7 +41,10 @@ Ein Job des Nachbarn (`JobKind::Netinstall`, `device_state::NetinstallState`, [J
    dem Mitschnitt verglichen). `image` nimmt `netinstall-cli` aus dem Archiv und findet je
    Architektur das grösste ELF nach Klasse, Byte-Reihenfolge und Maschine, seine Länge bis zum
    Ende der Section-Header-Tabelle. In 7.24.8 gibt es mipsbe, mmips, arm, arm64 und tile; die
-   PowerPC-Kernel braucht RouterOS 7 nicht, smips hat keinen eigenen.
+   PowerPC-Kernel braucht RouterOS 7 nicht, smips hat keinen eigenen: Ein hAP lite (RB941-2nD)
+   fragt mit `Mips_boot`, bootet den mipsbe-Kernel und meldet sich in `DSCV` als `smips`
+   (Produktion, 7.24.8). Die Kernel einer Version und die letzten sechs Pakete behält der
+   Provisioner im Speicher (`cache`), bis zum Neustart; ein zweiter Lauf lädt nichts neu.
 3. **Watchdogs aussetzen:** Hat NetBox am Kabel ein RouterOS-Gerät, die Watchdogs, die
    anschlagen könnten, während es weg ist (`Watchers::of`, wie beim Update).
 4. **Nachbar vorbereiten** (`neighbor`): eine Bridge `netinstall` mit dem Port und einem
@@ -57,8 +60,9 @@ Ein Job des Nachbarn (`JobKind::Netinstall`, `device_state::NetinstallState`, [J
    BOOTP: 3 min nach dem Kaltstart, 15 min von Hand.
 6. **Boot-Kernel, Installieren** (`server`): BOOTP, TFTP und das Netinstall-Protokoll im
    Provisioner (unten). Die Pakete lädt er, sobald BOOTP die Architektur nennt (`routeros`) und
-   der Installationskernel sein Board (das Funk-Paket); bis sie da sind, bleibt `DSCV`
-   unbeantwortet, das Gerät fragt wieder. Ist das Gerät einmal da, darf es 2 min still sein, die
+   der Installationskernel sein Board (das Funk-Paket); die Architektur der Pakete ist die, die
+   der Installationskernel in `DSCV` nennt (`smips` nach dem mipsbe-Kernel), wenn nötig lädt er
+   `routeros` dann neu. Bis sie da sind, bleibt `DSCV` unbeantwortet, das Gerät fragt wieder. Ist das Gerät einmal da, darf es 2 min still sein, die
    Installation 40 min dauern.
 7. **Nachbar aufräumen**, was der Job auch erreichte: das Skript des Scheduler-Eintrags mit
    `/execute`, dann liest er nach, was noch da ist (`NetinstallTornDown`). Reisst die
@@ -109,7 +113,9 @@ Gerät durch.
   VXLAN, IP, UDP, TFTP). Er antwortet von Port 69 selbst wie `netinstall-cli`, Block um Block
   nach der Bestätigung, nach 1 s ohne erneut, nach 8 Versuchen gibt er auf (das Gerät fragt neu).
 - **Netinstall** (`protocol`) auf UDP-Port 5000, beide Seiten an `255.255.255.255:5000`; das
-  Gerät sendet von `0.0.0.0`. Jedes Paket hat einen Kopf von 20 Byte:
+  Gerät sendet von `0.0.0.0`. Jedes `DSCV` schickt ein hAP lite zudem an einen zufälligen Port
+  (von und an denselben, etwa 59813); der Server beachtet nur Port 5000. Jedes Paket hat einen
+  Kopf von 20 Byte:
   - Bytes 0–5: die MAC des Geräts, wenn es sendet, sonst Nullen; Bytes 6–11: die MAC des Geräts,
     wenn der Server sendet, sonst Nullen; Bytes 12–13: Null.
   - Bytes 14–15: Länge der Nutzdaten; 16–17: eigene Folgenummer; 18–19: beim Gerät die zuletzt
@@ -160,7 +166,7 @@ Den ganzen Weg prüft nur ein Lauf in der Zielumgebung, darum sagt der Job, was 
   stumm, beim Laden der Pakete, beim Übertragen) und wie viele Rahmen ankamen.
 - **Mitschnitt** (`capture`, `Job.netinstallCapture`, pcap in Base64): jeder Rahmen des Tunnels
   in beide Richtungen, für Wireshark. Ohne den Lizenzschlüssel (`DSCV`, `OFFR` mit `x`
-  überschrieben), ohne die Daten der Dateien (das Start-Skript enthält das Passwort; vom Paket
+  überschrieben, auf jedem Port), ohne die Daten der Dateien (das Start-Skript enthält das Passwort; vom Paket
   bleibt der Kopf), bei TFTP-Blöcken nur ihr Kopf; jeder Rahmen höchstens 256 Byte, höchstens
   40000 Rahmen. Der Provisioner behält die der letzten fünf Netinstalls, bis zum Neustart.
 
@@ -189,11 +195,20 @@ lab-ap1 (SXT G-5HPacD, mipsbe) an lab-np2 `ether9`, gespeist über PoE:
 Der Provisioner selbst konnte den ganzen Weg im Lab nicht gehen: Die Sandbox erreicht das Lab
 nur über SSH und empfängt kein UDP von dort.
 
+## In Produktion (2026-12-21)
+
+- Ein erster Lauf ging durch.
+- Ein zweiter an einem hAP lite (RB941-2nD) blieb nach dem Boot-Kernel stehen: TFTP lief
+  sauber (mipsbe, 5216848 Bytes in 2,8 s), dann fragte der Installationskernel jede Sekunde mit
+  `DSCV` als `smips`, und der Server liess es als „andere Architektur“ unbeantwortet. Behoben:
+  Der mipsbe-Kernel gilt auch für `smips`, die Pakete nach der Architektur aus `DSCV`. Im
+  Mitschnitt stand der Schlüssel aus der Kopie an den zufälligen Port ungeschwärzt; auch das ist
+  behoben.
+
 ## Offen
 
-- Der ganze Weg in der Zielumgebung (Pod, Cilium): ob die Antworten mit der Adresse des Pods
-  ankommen (sonst `NetinstallUnexpected` mit der fremden Adresse, und `netinstall.address`
-  muss gesetzt werden).
+- Weitere Architekturen in der Zielumgebung (arm, arm64, mmips) und ein hAP lite nach der
+  Korrektur. Dass der Tunnel zum Pod trägt, zeigte der erste Lauf.
 - Die Felder `0.0` und `no` in `DSCV`, die leere Zeile in `OFFR`, welche Optionen es ausser
   `removeBranding` gibt. Der Schlüssel wird nur zurückgegeben, nie gespeichert.
 - Der Scheduler-Eintrag auf dem Nachbarn erscheint nicht unter „Liegengeblieben“; er räumt

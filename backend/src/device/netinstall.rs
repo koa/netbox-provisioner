@@ -16,6 +16,7 @@
 //! One at a time in the provisioner: its UDP port is one.
 pub mod autorun;
 pub mod bootp;
+pub mod cache;
 pub mod capture;
 pub mod image;
 pub mod neighbor;
@@ -368,9 +369,7 @@ pub async fn run(
         .unless_cancelled(update::newest(7, input.channel))
         .await??;
     log.enter(NetinstallState::Downloading);
-    let images = log
-        .unless_cancelled(BootImages::download(&version))
-        .await??;
+    let (images, _) = log.unless_cancelled(cache::images(&version)).await??;
     log.emit(PackageDownloaded {
         file: format!("netinstall-{version}.tar.gz").into(),
         bytes: images
@@ -575,7 +574,9 @@ async fn serve(order: Order<'_>) -> Result<(), Error> {
     let started = Instant::now();
     let mut booted_at = None;
     let mut finished_at = None;
-    let mut routeros: Option<JoinHandle<Result<protocol::File, Error>>> = None;
+    // started at the BOOTP request, for the boot kernel's architecture: mostly the packages'
+    // too, else downloaded anew once the installing kernel says (`DSCV`)
+    let mut routeros: Option<(&str, JoinHandle<Result<protocol::File, Error>>)> = None;
     // the files once downloaded, from the task gathering them
     let (files_ready, mut files) = tokio::sync::mpsc::unbounded_channel();
     let mut gathering = false;
@@ -646,23 +647,25 @@ async fn serve(order: Order<'_>) -> Result<(), Error> {
                     arch: Some(arch),
                     ..
                 } if routeros.is_none() && !gathering => {
-                    routeros = Some(tokio::spawn(download(
-                        version.clone(),
-                        "routeros".into(),
-                        *arch,
-                        log.clone(),
-                    )));
+                    let arch = arch.package_name();
+                    let download = download(version.clone(), "routeros", arch, log.clone());
+                    routeros = Some((arch, tokio::spawn(download)));
                 }
                 Note::Discovered { discovery, .. } if !gathering => {
-                    if let Some(arch) = engine.arch() {
-                        let routeros = routeros.take().unwrap_or_else(|| {
-                            tokio::spawn(download(
-                                version.clone(),
-                                "routeros".into(),
-                                arch,
-                                log.clone(),
-                            ))
-                        });
+                    let arch = image::package_arch(&discovery.arch)
+                        .or_else(|| engine.arch().map(BootArch::package_name));
+                    if let Some(arch) = arch {
+                        let routeros = match routeros.take() {
+                            Some((started, routeros)) if started == arch => routeros,
+                            other => {
+                                if let Some((_, other)) = other {
+                                    other.abort();
+                                }
+                                let download =
+                                    download(version.clone(), "routeros", arch, log.clone());
+                                tokio::spawn(download)
+                            }
+                        };
                         let radio = match input.packages {
                             NetinstallPackages::RouterosOnly => None,
                             NetinstallPackages::Automatic => {
@@ -765,15 +768,15 @@ fn radio_package(far_device: Option<&DeviceAccess>, board: &str) -> Option<&'sta
     .map(|package| package.name())
 }
 
-/// Downloads `package` of `version` for `arch`.
+/// Downloads `package` of `version` for `arch` (`smips`), unless it's kept from before.
 async fn download(
     version: Version,
-    package: String,
-    arch: BootArch,
+    package: &'static str,
+    arch: &'static str,
     log: Log,
 ) -> Result<protocol::File, Error> {
-    let name = format!("{package}-{version}-{}.npk", arch.package_name());
-    let data = update::download(&version, &name).await?;
+    let name = format!("{package}-{version}-{arch}.npk");
+    let (data, _) = cache::package(&version, &name).await?;
     log.emit(PackageDownloaded {
         file: name.clone().into(),
         bytes: (data.len() as u64).into(),
@@ -786,7 +789,7 @@ async fn gather(
     routeros: JoinHandle<Result<protocol::File, Error>>,
     radio: Option<&'static str>,
     version: Version,
-    arch: BootArch,
+    arch: &'static str,
     autorun: String,
     log: Log,
 ) -> Result<Vec<protocol::File>, Error> {
@@ -796,7 +799,7 @@ async fn gather(
             .map_err(|error| Error::NetinstallImage(error.to_string().into()))??,
     ];
     if let Some(radio) = radio {
-        files.push(download(version, radio.into(), arch, log).await?);
+        files.push(download(version, radio, arch, log).await?);
     }
     files.push(protocol::File {
         name: "autorun.scr".into(),

@@ -57,7 +57,7 @@ Entscheidung erledigt, wandert sie nach [done.md](done.md#entscheidungen).
 
 | # | Aufgabe | Konzept | Aufwand | Lab | Status |
 |---|---|---|---|---|---|
-| C24 | Netinstall über den Nachbarn, Rest: der ganze Weg in der Zielumgebung (Pod mit Cilium ohne Masquerade, VXLAN vom Nachbarn direkt zur Pod-IP); was die Ereignisse und der Mitschnitt dort zeigen, gegebenenfalls `netinstall.address`. Der Scheduler-Eintrag auf dem Nachbarn unter „Liegengeblieben“ | [Netinstall](netinstall.md#offen) | S–M | lab-ap1 an lab-np2 `ether9` (`preboot-etherboot=30s`), ein Provisioner, der UDP vom Lab empfängt (Cluster oder ein Host wie dt01), nicht aus der Sandbox | gebaut, ungeprüft |
+| C24 | Netinstall über den Nachbarn, Rest: ein Lauf in der Zielumgebung ging durch, einer an einem hAP lite (smips) hing nach dem Boot-Kernel (behoben, 2026-12-21, ungeprüft); ein hAP lite nochmals, und weitere Architekturen (arm, arm64, mmips). Der Scheduler-Eintrag auf dem Nachbarn unter „Liegengeblieben“ | [Netinstall](netinstall.md#offen) | S–M | lab-ap1 an lab-np2 `ether9` (`preboot-etherboot=30s`), ein Provisioner, der UDP vom Lab empfängt (Cluster oder ein Host wie dt01), nicht aus der Sandbox | teilweise geprüft |
 
 ## E. Erweiterungen umgesetzter Teile
 

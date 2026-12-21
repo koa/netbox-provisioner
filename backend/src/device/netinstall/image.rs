@@ -73,13 +73,31 @@ impl BootArch {
         }
     }
 
-    /// Whether the installing kernel's architecture in `DSCV` (`mips`, `arm`) is this one.
+    /// Whether the installing kernel's architecture in `DSCV` (`mips`, `arm`) is this one's.
+    /// smips has no boot kernel of its own: a hAP lite (RB941-2nD) asks with `Mips_boot`,
+    /// boots the mipsbe kernel and installs as `smips` (seen in production, 7.24.8).
     pub fn matches_installer(self, name: &str) -> bool {
         match self {
-            BootArch::Mipsbe => name == "mips" || name == "mipsbe",
+            BootArch::Mipsbe => matches!(name, "mips" | "mipsbe" | "smips"),
             other => name == other.package_name(),
         }
     }
+}
+
+/// The architecture in package names (`routeros-7.24.8-smips.npk`) of the installing kernel's
+/// in `DSCV`; `None` for one RouterOS 7 has no packages for.
+pub fn package_arch(installer: &str) -> Option<&'static str> {
+    Some(match installer {
+        "mips" | "mipsbe" => "mipsbe",
+        "smips" => "smips",
+        "mmips" => "mmips",
+        "arm" => "arm",
+        "arm64" => "arm64",
+        "tile" => "tile",
+        "ppc" => "ppc",
+        "x86" => "x86",
+        _ => return None,
+    })
 }
 
 /// A boot kernel smaller than this is none (the small ELFs inside are helpers of a few KB).
@@ -298,6 +316,21 @@ mod test {
         assert_eq!(images.image(BootArch::Mipsbe).as_deref(), Some(&mipsbe[..]));
         assert_eq!(images.image(BootArch::Mmips).as_deref(), Some(&mmips[..]));
         assert_eq!(images.image(BootArch::Arm), None);
+    }
+
+    /// A hAP lite boots the mipsbe kernel and installs smips packages (production, 7.24.8).
+    #[test]
+    fn smips_boots_as_mipsbe_and_installs_its_own_packages() {
+        assert_eq!(
+            BootArch::of_vendor_class("Mips_boot"),
+            Some(BootArch::Mipsbe)
+        );
+        assert!(BootArch::Mipsbe.matches_installer("smips"));
+        assert!(BootArch::Mipsbe.matches_installer("mips"));
+        assert!(!BootArch::Mmips.matches_installer("smips"));
+        assert_eq!(package_arch("smips"), Some("smips"));
+        assert_eq!(package_arch("mips"), Some("mipsbe"));
+        assert_eq!(package_arch("sparc"), None);
     }
 
     /// The real archive, where it was downloaded (`NETINSTALL_ARCHIVE`): the mipsbe kernel is
