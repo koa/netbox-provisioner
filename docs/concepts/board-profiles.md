@@ -165,7 +165,10 @@ l2mtu der Ports am Gerät bestätigt (2026-12-21), der des Radios noch nicht.
    nicht: Radios, Funkpaket, PoE-Gruppen, `hw_features`, `routerboard_models`, der Abgleich mit
    den Interface Templates.
 2. **Befund und Export:** „Profil ungültig“/„fehlt“ am Device Type; die vorhandenen etwa 40 Boards
-   aus `hw_facts.rs` einmal als JSON ausgeben und in NetBox eintragen.
+   aus `hw_facts.rs` einmal als JSON ausgeben und in NetBox eintragen. **Befunde gebaut
+   (2026-12-21)**: `DeviceTypeWithoutProfile` (RouterOS-Gerät, Device Type ohne Profil und ohne
+   Tabelleneintrag) und `BoardProfileInvalid`, beide Fehler am Gerät; der Hinweis nennt „Board
+   erfassen“, ein Knopf im Befund fehlt noch. Der Export der Tabelle fehlt.
 3. **„Board erfassen“** als Helper. **Gebaut (2026-12-21)** für Ethernet-Ports und Switch-Chips
    (`helper/board_profile.rs`, `hw_facts/capture.rs`): Menü „Mehr Aktionen“ der Geräteseite,
    liest `/interface/ethernet` und `/interface/ethernet/switch`, zeigt das Profil als Schritt des

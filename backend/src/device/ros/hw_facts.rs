@@ -142,6 +142,14 @@ fn boards_of_device_type(model: &str) -> Vec<&str> {
     boards
 }
 
+/// Whether the board table knows the ports of a NetBox device type (its `model`, or a board it is
+/// an alias of): a device of it needs no board profile.
+pub fn device_type_has_ports(model: &str) -> bool {
+    boards_of_device_type(model)
+        .into_iter()
+        .any(|board| !build_ethernet_ports(board.as_bytes()).is_empty())
+}
+
 /// Whether a NetBox device type is a board that can only run its radios as `wifiN`
 /// (`/interface/wifi`), so `wlan<N>` ports of it in NetBox are wrong: its package is `wifi-qcom`
 /// or `wifi-qcom-ac` and it doesn't also run `wireless` (`runs_wireless`). A device type

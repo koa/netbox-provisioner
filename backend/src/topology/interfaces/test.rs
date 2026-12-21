@@ -185,6 +185,8 @@ fn device(
         Device {
             name: name.into(),
             has_routeros: true,
+            // a board the provisioner knows the ports of
+            device_type: "RB750Gr3".into(),
             role,
             ..Device::default()
         },

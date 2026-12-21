@@ -59,6 +59,8 @@ pub enum FindingKind {
     WlanGroupWithoutController(WlanGroupWithoutController),
     RadioWithoutRole(RadioWithoutRole),
     WlanPortOnWifiBoard(WlanPortOnWifiBoard),
+    DeviceTypeWithoutProfile(DeviceTypeWithoutProfile),
+    BoardProfileInvalid(BoardProfileInvalid),
     NatWithoutInternet(NatWithoutInternet),
     LoopbackWithoutOspf(LoopbackWithoutOspf),
     NoCountry(NoCountry),
@@ -107,6 +109,8 @@ impl FindingKind {
             FindingKind::WlanGroupWithoutController(_) => "WlanGroupWithoutController",
             FindingKind::RadioWithoutRole(_) => "RadioWithoutRole",
             FindingKind::WlanPortOnWifiBoard(_) => "WlanPortOnWifiBoard",
+            FindingKind::DeviceTypeWithoutProfile(_) => "DeviceTypeWithoutProfile",
+            FindingKind::BoardProfileInvalid(_) => "BoardProfileInvalid",
             FindingKind::NatWithoutInternet(_) => "NatWithoutInternet",
             FindingKind::LoopbackWithoutOspf(_) => "LoopbackWithoutOspf",
             FindingKind::NoCountry(_) => "NoCountry",
@@ -146,6 +150,19 @@ pub struct PoolNearlyFull {
     pub scope: Option<ScopeRef>,
     pub free: WideInt,
     pub size: WideInt,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct DeviceTypeWithoutProfile {
+    pub device: DeviceRef,
+    pub device_type: String,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct BoardProfileInvalid {
+    pub device: DeviceRef,
+    pub device_type: String,
+    pub error: String,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]

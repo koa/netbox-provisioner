@@ -507,6 +507,8 @@ pub const UNKNOWN_STEP: &str = "Ein Schritt, den diese Seite noch nicht kennt: n
 pub fn finding_kind(kind: String) -> String {
     match kind.as_str() {
         "NoLoopback" => "kein lo".into(),
+        "DeviceTypeWithoutProfile" => "Device Type ohne Profil".into(),
+        "BoardProfileInvalid" => "Board-Profil ungültig".into(),
         "NoPrimaryIpv4" => "keine Primary IPv4".into(),
         "PrimaryIpv4NotOnLoopback" => "Primary IPv4 nicht auf lo".into(),
         "AddressWithoutPrefix" => "Adresse ohne Prefix".into(),

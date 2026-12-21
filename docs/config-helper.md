@@ -76,6 +76,10 @@ ist eine Prüfung:
   `BOARD_ALIASES`): Der Generator hielte es für ein CAP des alten `/caps-man` und richtete die
   Radios nicht ein (ap-aussen, ein wAP ax mit `wlan1`/`wlan2`: leerer Diff, kein Fehler). Das wAP ac
   (`runs_wireless`) darf `wlan<N>` haben.
+- RouterOS-Gerät, dessen Device Type kein Board-Profil hat und dessen Board die Tabelle in
+  `hw_facts.rs` nicht kennt (`DeviceTypeWithoutProfile`, Fehler): Es wird nichts erzeugt. Abhilfe:
+  [Board erfassen](#board-erfassen). Ein Profil, das diese Version nicht liest
+  (`BoardProfileInvalid`, Fehler; es wird nur vom Provisioner geschrieben): neu erfassen.
 - VLAN ohne VLAN-Gruppe (`VlanWithoutGroup`); WLAN ohne VLAN (`WlanWithoutVlan`, Fehler am
   Controller und an den APs ihrer Gruppe: Die Clients verbinden sich und erreichen nichts).
 - WLAN-Gruppe ohne `controller`, aber mit APs (`WlanGroupWithoutController`, Fehler an den APs):

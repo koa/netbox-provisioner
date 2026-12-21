@@ -272,6 +272,12 @@ impl Links<'_> {
             ),
             Kind::PortLikeName(f) => t::port_like_name(self.interface(&f.interface)),
             Kind::RadioWithoutRole(f) => t::radio_without_role(self.interface(&f.interface)),
+            Kind::DeviceTypeWithoutProfile(f) => {
+                t::device_type_without_profile(self.device(&f.device), &f.device_type)
+            }
+            Kind::BoardProfileInvalid(f) => {
+                t::board_profile_invalid(self.device(&f.device), &f.device_type, &f.error)
+            }
             Kind::WlanPortOnWifiBoard(f) => {
                 t::wlan_port_on_wifi_board(self.interface(&f.interface), &f.device_type)
             }

@@ -66,6 +66,8 @@ fn router(builder: &mut TopologyBuilder, name: &str, loopback: &str) -> DeviceId
         Device {
             name: name.into(),
             has_routeros: true,
+            // a board the provisioner knows the ports of
+            device_type: "RB750Gr3".into(),
             // its site's, for its radios
             country: Some("ch".into()),
             ..Device::default()
@@ -1332,4 +1334,43 @@ fn a_wlan_port_on_a_board_with_wifi_radios_is_an_error() {
     // a board that runs both stacks, and one none of the known
     assert_eq!(count("wAP ac"), 0);
     assert_eq!(count("Generic"), 0);
+}
+
+/// A RouterOS device whose device type has no profile and no entry in the board table gets
+/// nothing generated: an error at it. One with a valid profile, or a board the table knows
+/// (also by a name NetBox gives it), has none; a profile that isn't valid is one of its own.
+#[test]
+fn a_device_type_without_a_board_profile_is_an_error() {
+    let profile = serde_json::json!({
+        "schema": 1,
+        "ethernet": [{ "name": "ether", "count": 5, "l2mtu": 1598, "advertise": ["1G-baseT-full"] }]
+    });
+    let kinds = |device_type: &str, hw_profile: Option<serde_json::Value>| {
+        let net = Net::new();
+        let r1 = net.r1;
+        let mut topology = net.builder.build();
+        let device = topology.devices.get_mut(&r1).unwrap();
+        device.device_type = device_type.into();
+        device.hw_profile = hw_profile.map(Box::new);
+        topology
+            .with_findings()
+            .findings()
+            .iter()
+            .filter_map(|finding| match &finding.kind {
+                FindingKind::DeviceTypeWithoutProfile(_) => Some("without"),
+                FindingKind::BoardProfileInvalid(_) => Some("invalid"),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(kinds("RB750Gr2", None), ["without"]);
+    assert!(kinds("RB750Gr2", Some(profile.clone())).is_empty());
+    // the table knows the board, also under the name MikroTik sells it with
+    assert!(kinds("RB750GL", None).is_empty());
+    assert!(kinds("hAP ac", None).is_empty());
+    // a profile of a newer version, or one without ports: the table doesn't help
+    let mut newer = profile;
+    newer["schema"] = 2.into();
+    assert_eq!(kinds("RB750GL", Some(newer)), ["invalid"]);
+    assert_eq!(kinds("RB750Gr2", Some(serde_json::json!({}))), ["invalid"]);
 }

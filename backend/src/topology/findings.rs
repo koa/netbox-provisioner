@@ -10,7 +10,7 @@ use crate::topology::interfaces::RowOf;
 use crate::{
     device::ros::{
         DEFAULT_MTU, dhcp_pool_v4,
-        hw_facts::{SwitchChips, wifi_only_device_type},
+        hw_facts::{SwitchChips, device_type_has_ports, wifi_only_device_type},
         wireguard::connects_out,
     },
     topology::{
@@ -75,6 +75,8 @@ pub enum FindingKind {
     WlanGroupWithoutController(WlanGroupWithoutController),
     RadioWithoutRole(RadioWithoutRole),
     WlanPortOnWifiBoard(WlanPortOnWifiBoard),
+    DeviceTypeWithoutProfile(DeviceTypeWithoutProfile),
+    BoardProfileInvalid(BoardProfileInvalid),
     NatWithoutInternet(NatWithoutInternet),
     LoopbackWithoutOspf(LoopbackWithoutOspf),
     NoCountry(NoCountry),
@@ -297,6 +299,25 @@ pub struct WlanPortOnWifiBoard {
     pub interface: InterfaceRef,
     /// the NetBox device type's `model`
     pub device_type: Box<str>,
+}
+/// A RouterOS device whose device type has no board profile (`hw_profile`) and names no board
+/// the provisioner has the ports of: nothing is generated for it. „Board erfassen“ reads the
+/// profile from the running device.
+#[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+pub struct DeviceTypeWithoutProfile {
+    pub device: DeviceRef,
+    /// the NetBox device type's `model`
+    pub device_type: Box<str>,
+}
+/// The board profile of a device's device type isn't one this version reads: it is written by
+/// the provisioner, not by hand, so it was changed, or a newer version wrote it. Nothing is
+/// generated for the device.
+#[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+pub struct BoardProfileInvalid {
+    pub device: DeviceRef,
+    pub device_type: Box<str>,
+    /// what is wrong with it
+    pub error: Box<str>,
 }
 /// A NetBox service, by id and name.
 #[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
@@ -1102,6 +1123,28 @@ fn device_findings(device: &DeviceAccess, findings: &mut Vec<Finding>) {
                 device: device_ref(device),
             }),
         );
+    }
+    if device.has_routeros() {
+        match device.hw_profile() {
+            Err(error) => push(
+                Severity::Error,
+                &this,
+                FindingKind::BoardProfileInvalid(BoardProfileInvalid {
+                    device: device_ref(device),
+                    device_type: device.device_type().into(),
+                    error: error.to_string().into(),
+                }),
+            ),
+            Ok(None) if !device_type_has_ports(device.device_type()) => push(
+                Severity::Error,
+                &this,
+                FindingKind::DeviceTypeWithoutProfile(DeviceTypeWithoutProfile {
+                    device: device_ref(device),
+                    device_type: device.device_type().into(),
+                }),
+            ),
+            Ok(_) => {}
+        }
     }
     if crate::device::ros::radio::needs_country(device)
         && crate::device::ros::radio::country_settings(device).is_err()

@@ -881,6 +881,8 @@ impl FindingKind {
         matches!(
             self,
             FindingKind::NoLoopback(_)
+                | FindingKind::DeviceTypeWithoutProfile(_)
+                | FindingKind::BoardProfileInvalid(_)
                 | FindingKind::NoPrimaryIpv4(_)
                 | FindingKind::PrimaryIpv4NotOnLoopback(_)
                 | FindingKind::LoopbackWithoutOspf(_)
@@ -895,6 +897,8 @@ impl FindingKind {
             FindingKind::PoolMissing(_)
             | FindingKind::PoolNearlyFull(_)
             | FindingKind::NoLoopback(_)
+            | FindingKind::DeviceTypeWithoutProfile(_)
+            | FindingKind::BoardProfileInvalid(_)
             | FindingKind::NoPrimaryIpv4(_)
             | FindingKind::LoopbackWithoutOspf(_)
             | FindingKind::NoCountry(_)
