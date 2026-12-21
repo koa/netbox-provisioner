@@ -7,10 +7,8 @@
 use super::{NetboxPlan, PlanStep, UpdateBoardProfile, plan_device};
 use crate::{
     Error,
-    config::CONFIG,
     device::ros::hw_facts::{self, PoeKind, ReadPort, ReadSwitch},
-    device::{Credentials, Path, bootstrap::reachable_address, connect_reader},
-    topology::access::device::DeviceAccess,
+    topology::access::{DeviceTarget, device::DeviceAccess},
 };
 use i18n::changelog::Plan;
 use mikrotik_model::{
@@ -61,19 +59,15 @@ pub async fn plan(device: &DeviceAccess) -> Result<NetboxPlan, Error> {
 
 /// The ethernet ports and switches `device` reports.
 async fn read(device: &DeviceAccess) -> Result<(Vec<ReadPort>, Vec<ReadSwitch>), Error> {
-    let address =
-        reachable_address(device).ok_or_else(|| Error::NoAddress(device.name().into()))?;
-    let credentials = Credentials::Named(
-        device
-            .credentials()
-            .ok_or(Error::MissingCredentials)?
-            .into(),
-    );
-    // the management proxy's device is reached as the rest are
-    let _ = &CONFIG;
-    let client = connect_reader(device, address, &Path::Routed, &credentials).await?;
+    // the way the device's page reaches it: the primary IP, else the address it is kept at or
+    // the one of its initial setup (`DeviceAccess::connect`)
+    let accessible = device
+        .connect(DeviceTarget::default())
+        .await?
+        .ok_or_else(|| Error::NoAddress(device.name().into()))?;
+    let client = accessible.reader();
     let text = |value: &[u8]| String::from_utf8_lossy(value).into_owned();
-    let ports = collect_resource::<InterfaceEthernet>(&client)
+    let ports = collect_resource::<InterfaceEthernet>(client)
         .await?
         .iter()
         .map(|port| ReadPort {
@@ -95,7 +89,7 @@ async fn read(device: &DeviceAccess) -> Result<(Vec<ReadPort>, Vec<ReadSwitch>),
             switch: port.status.switch.as_deref().map(text),
         })
         .collect();
-    let switches = collect_resource::<InterfaceEthernetListedSwitch>(&client)
+    let switches = collect_resource::<InterfaceEthernetListedSwitch>(client)
         .await?
         .iter()
         .filter_map(|switch| {
