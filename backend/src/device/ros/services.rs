@@ -158,17 +158,41 @@ impl BaseDeviceDataTarget {
         }))
     }
 
-    /// DNS of the client networks. With DNS servers from the config context they get these:
-    /// the IPv4 ones by DHCP, the IPv6 ones by router advertisement (RDNSS,
-    /// `setup_router_advertisements`), in their order; the device asks them too and resolves
-    /// for nobody. One of them its own (its loopback, router-faesigrund-keller) makes it a
-    /// resolver: it asks the others, not itself, and answers its networks. Without, the DHCP networks name the device itself,
-    /// so it answers them; one without a DHCP client learns no DNS server and asks the NAT
-    /// routers (NetBox tag `nat`). The perimeter firewall keeps the internet out of it.
+    /// DNS of the client networks and of the device itself. The config context's servers
+    /// (`dns_servers`) come first, then the routers with internet access of its OSPF network as
+    /// the backup (`DeviceAccess::internet_resolvers`): the IPv4 ones by DHCP, the IPv6 ones by
+    /// router advertisement (RDNSS, `setup_router_advertisements`), and the device asks them too
+    /// (a router with internet access not: two of them asking each other would pass a query
+    /// round, it has its uplink's servers). A router with internet access answers DNS
+    /// (`allow-remote-requests`) for the others; the perimeter firewall keeps the internet out of
+    /// it. One of the context's servers its own (its loopback, router-faesigrund-keller) makes
+    /// the device a resolver: it asks the others, not itself, and answers its networks. Without
+    /// a context the DHCP networks name the device itself first, so it answers them; one without
+    /// a DHCP client learns no DNS server of its own and asks the backup alone.
     pub(super) fn setup_dns(&mut self, device: &DeviceAccess) {
-        let servers = device.dns_servers();
-        if !servers.is_empty() {
-            let v4 = servers
+        let context = device.dns_servers();
+        let internet = device.has_internet();
+        let own = device
+            .interfaces()
+            .iter()
+            .flat_map(|interface| interface.ips())
+            .filter_map(|ip| ip.addr())
+            .chain(device.loopback_ip().and_then(|ip| ip.addr()))
+            .chain(device.loopback_ipv6().map(IpAddr::V6))
+            .collect::<HashSet<_>>();
+        let backup = if internet {
+            Vec::new()
+        } else {
+            device
+                .internet_resolvers()
+                .iter()
+                .filter(|ip| !own.contains(ip))
+                .copied()
+                .collect()
+        };
+        if !context.is_empty() {
+            let v4 = device
+                .client_dns_servers()
                 .iter()
                 .filter_map(|ip| match ip {
                     IpAddr::V4(ip) => Some(*ip),
@@ -178,38 +202,39 @@ impl BaseDeviceDataTarget {
             for network in self.dhcp_v_4_server_network.values_mut() {
                 network.0.dns_server = v4.clone();
             }
-            let own = device
-                .interfaces()
-                .iter()
-                .flat_map(|interface| interface.ips())
-                .filter_map(|ip| ip.addr())
-                .chain(device.loopback_ip().and_then(|ip| ip.addr()))
-                .collect::<HashSet<_>>();
-            let resolver = servers.iter().any(|ip| own.contains(ip));
-            self.dns.servers = servers
+            let resolver = context.iter().any(|ip| own.contains(ip));
+            let mut seen = HashSet::new();
+            self.dns.servers = context
                 .iter()
                 .filter(|ip| !own.contains(ip))
+                .chain(&backup)
                 .copied()
+                .filter(|ip| seen.insert(*ip))
                 .collect();
-            self.dns.allow_remote_requests = resolver;
+            self.dns.allow_remote_requests = resolver || internet;
             return;
         }
-        self.dns.allow_remote_requests = !self.dhcp_v_4_server_network.is_empty();
-        if !self.dns.allow_remote_requests {
-            return;
+        let resolvers = device.internet_resolvers();
+        let had_dhcp_server = !self.dhcp_v_4_server_network.is_empty();
+        for network in self.dhcp_v_4_server_network.values_mut() {
+            // the device itself first (set with the network), then the backup behind it
+            let mut dns_server = network.0.dns_server.to_vec();
+            for ip in resolvers.iter() {
+                if let IpAddr::V4(ip) = ip
+                    && !dns_server.contains(ip)
+                {
+                    dns_server.push(*ip);
+                }
+            }
+            network.0.dns_server = dns_server.into();
         }
+        self.dns.allow_remote_requests = had_dhcp_server || internet;
         let has_uplink = device
             .interfaces()
             .iter()
             .any(|interface| interface.is_enable_dhcp_client());
-        if !has_uplink {
-            self.dns.servers = device
-                .topology()
-                .list_devices()
-                .filter(|other| other.id() != device.id())
-                .filter(|other| other.interfaces().iter().any(|i| i.is_nat()))
-                .filter_map(|other| other.loopback_ip().and_then(|ip| ip.addr()))
-                .collect();
+        if !has_uplink && !internet && (had_dhcp_server || !backup.is_empty()) {
+            self.dns.servers = backup.into();
         }
     }
 }
@@ -224,7 +249,7 @@ impl BaseDeviceDataTarget {
     /// is turned off. Runs again after the hand-made addresses are kept.
     pub(super) fn setup_router_advertisements(&mut self, device: &DeviceAccess) {
         let dns = device
-            .dns_servers()
+            .client_dns_servers()
             .iter()
             .filter_map(|ip| match ip {
                 IpAddr::V6(ip) => Some(*ip),

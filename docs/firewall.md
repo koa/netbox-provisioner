@@ -145,12 +145,12 @@ counters“.
 | `input` | den Rest verwerfen: Gäste kommen nicht an das Management des Routers | `drop` |
 | `forward` | `established,related` annehmen: Antworten auf Verbindungen von innen | `established` |
 | `forward` | die Netze aus `guest_access` annehmen | `<netz>` |
-| `forward` | die Ports der Services mit `guest` und DNS (UDP und TCP 53) zu den Servern aus `dns_servers` annehmen | `<adresse> <protokoll>/<port>` |
+| `forward` | die Ports der Services mit `guest` und DNS (UDP und TCP 53) zu den Servern aus `dns_servers` und den Routern mit Internet-Zugang des OSPF-Netzes (die Reserve) annehmen | `<adresse> <protokoll>/<port>` |
 | `forward` | alles Interne verwerfen | `inside <netz>` |
 
 Intern sind die Aggregates der NetBox und alle Prefixe, zusammengefasst, wo sie aneinander
 grenzen (`Topology::inside`); was nicht darin liegt, ist das Internet und geht durch (RouterOS'
-`accept` am Ende der Kette). Die DNS-Server aus `dns_servers` sind freigegeben, weil der Router
+`accept` am Ende der Kette). Die DNS-Server aus `dns_servers` und die Reserve sind freigegeben, weil der Router
 dann selbst keine Anfragen beantwortet ([netbox-modeling.md](netbox-modeling.md#config-context-dns_servers)).
 
 **Geschütztes Netz** (`protected`), Kommentar `forward protected <interface> …`:

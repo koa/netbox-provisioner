@@ -568,7 +568,9 @@ impl BaseDeviceDataTarget {
                 continue;
             };
             let inside = inside.get_or_insert_with(|| topology.inside());
-            let dns = device.dns_servers();
+            // what the guests are told, backup included, is let through
+            let dns = device.client_dns_servers();
+            let dns = &dns[..];
             self.ip_firewall_filter.extend(
                 internal(Family::V4, logical.if_name, &firewall, dns, inside)
                     .iter()

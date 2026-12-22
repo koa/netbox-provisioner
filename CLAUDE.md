@@ -1436,7 +1436,12 @@ goes out by `redistribute` (CHR 7.24.5), only by `originate-default`. A client n
 IPv6 /64 is advertised for SLAAC. IPv6 is on everywhere (`/ipv6/settings disable-ipv6=no`):
 with it off the addresses are `invalid` and OSPFv3 never comes up, while the diff looks applied.
 
-DNS servers come from the device's NetBox config context (`dns_servers`, in priority order):
+A router with internet access (an interface tagged `internet`) answers DNS for its OSPF network
+(`allow-remote-requests=yes`, the perimeter firewall keeps the uplink out), and every router and
+DHCP server of that network gets the loopbacks (v4 and v6) of all of them behind the config
+context's servers (`topology::dns`: `DeviceAccess::internet_resolvers`, `client_dns_servers`; a
+VPN joins no OSPF network; a router with internet access asks none of the others, two would pass
+a query round; the guest firewall lets the backup through). DNS servers come from the device's NetBox config context (`dns_servers`, in priority order):
 client networks get them by DHCP (v4) and RDNSS (v6). Router advertisements go out only on the
 interfaces whose prefix the device announces (`setup_router_advertisements`, an `advertise`
 address); RouterOS's own `all` entry made 1og-sw2 and ap-klr-solar default routers to the WLAN's

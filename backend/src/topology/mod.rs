@@ -23,6 +23,7 @@ use tokio::{sync::Mutex, time::Instant};
 
 pub mod access;
 pub mod builder;
+pub mod dns;
 pub mod fetch;
 pub mod findings;
 pub mod forwards;

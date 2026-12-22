@@ -22,6 +22,12 @@ struct Net {
 }
 
 fn build() -> Net {
+    build_with(false)
+}
+
+/// With `uplink`, a second router with internet access (`uplink`, loopback 10.0.99.1) shares
+/// the OSPF network 10.0.70.0/31 of the router, so it is a backup DNS server of the guests.
+fn build_with(uplink: bool) -> Net {
     let mut builder = TopologyBuilder {
         aggregates: Box::new([
             "10.0.0.0/16".parse().unwrap(),
@@ -148,6 +154,39 @@ fn build() -> Net {
                 ..Default::default()
             },
         );
+    }
+    if uplink {
+        let loopback = address(&mut builder, "10.0.99.1/32");
+        let id = builder.devices.next_id();
+        builder.devices.insert(
+            id,
+            Device {
+                name: "uplink".into(),
+                has_routeros: true,
+                primary_ip_v4: Some(loopback),
+                loopback_ip: Some(loopback),
+                ..Default::default()
+            },
+        );
+        for (number, ip, use_ospf, internet) in [
+            (1, "10.0.70.1/31", true, false),
+            (2, "203.0.113.2/24", false, true),
+        ] {
+            let ips = vec![address(&mut builder, ip)].into();
+            let interface = builder.interfaces.next_id();
+            builder.interfaces.insert(
+                interface,
+                Interface {
+                    name: format!("ether{number}").into(),
+                    device: id,
+                    external: Some(PhysicalPortId::Ethernet(number)),
+                    ips,
+                    use_ospf,
+                    internet,
+                    ..Default::default()
+                },
+            );
+        }
     }
     Net {
         topology: builder.into(),
@@ -323,4 +362,28 @@ async fn the_device_names_its_gateways_with_rules() {
         .map(|net| format!("{} {} {}", net.interface, net.guest, net.protected))
         .collect::<Vec<_>>();
     assert_eq!(named, ["ether2 true false", "ether3 false true"]);
+}
+
+/// The guests are told the routers with internet access of the network as DNS servers behind the
+/// context's, so the guest firewall lets their DNS through too (UDP and TCP, IPv4).
+#[tokio::test]
+async fn guests_reach_the_backup_dns_servers_too() {
+    let net = build_with(true);
+    let target = generate(&net).await;
+    let comments = v4(&target).into_iter().map(|(c, _)| c).collect::<Vec<_>>();
+    for backup in [
+        "forward guest ether2 10.0.99.1 tcp/53",
+        "forward guest ether2 10.0.99.1 udp/53",
+    ] {
+        assert!(
+            comments.iter().any(|c| c == backup),
+            "{backup} in {comments:?}"
+        );
+    }
+    // behind the context's server
+    let position = |name: &str| comments.iter().position(|c| c == name).unwrap();
+    assert!(
+        position("forward guest ether2 10.0.40.53 tcp/53")
+            < position("forward guest ether2 10.0.99.1 tcp/53")
+    );
 }

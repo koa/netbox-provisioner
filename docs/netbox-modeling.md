@@ -143,6 +143,18 @@ eine eigene Adresse des Geräts in der Liste (im Beispiel die Loopbacks von
 router-faesigrund-keller), ist es selbst ein Resolver: Es fragt nur die übrigen Server und
 beantwortet Anfragen; die Perimeter-Firewall hält das Internet davon fern.
 
+**Reserve: die Router mit Internet-Zugang.** Ein Router mit einem Interface mit Tag `internet`
+bekommt seinen DNS von seinem Uplink (`use-peer-dns`) und beantwortet Anfragen
+(`allow-remote-requests=yes`; die Firewall lässt sie nur von innen zu, nie vom Uplink). So
+funktioniert DNS im örtlichen Netz auch, wenn die Server aus `dns_servers` ausfallen. Alle Router
+und DHCP-Server desselben OSPF-Netzes bekommen die Loopbacks (IPv4 und IPv6) aller dieser Router
+**hinter** den Servern aus `dns_servers`: per DHCP und Router Advertisement an die Clients, und als
+eigene Server (`/ip dns servers`). Das OSPF-Netz sind die Router, die über gemeinsame IPv4-Netze
+von `ospf`-Interfaces zusammenhängen; ein VPN verbindet keine (Router in einem anderen Netz sind
+keine Reserve). Ein Router mit Internet-Zugang selbst fragt keine anderen solchen Router (zwei,
+die sich gegenseitig fragten, gäben eine Anfrage im Kreis), seine Clients bekommen aber alle,
+auch ihn. Im Gäste-Netz (`guest`) lässt die Firewall die Reserve zu.
+
 ### Config Context `ssh_stage_time`, `ssh_blacklist_time`
 
 ```json
@@ -496,8 +508,10 @@ tragen.
   (`advertise=yes`, SLAAC). Andere IPv6-Adressen nicht.
 - Gateway des DHCP-Netzes ist die eigene Adresse des Routers auf diesem Interface. DNS-Server
   sind die aus dem Config Context `dns_servers`. Ohne diesen ist es ebenfalls die eigene Adresse,
-  und der Router beantwortet DNS-Anfragen (`allow-remote-requests=yes`). Hat er selbst keinen
-  `dhcp-client`, lernt er keinen DNS-Server und fragt die Loopbacks der Router mit `nat`-Uplink.
+  und der Router beantwortet DNS-Anfragen (`allow-remote-requests=yes`). Dahinter stehen immer
+  die Router mit Internet-Zugang des OSPF-Netzes als Reserve (siehe
+  [`dns_servers`](#config-context-dns_servers)). Hat er selbst keinen `dhcp-client`, lernt er
+  keinen DNS-Server und fragt nur diese Reserve.
 - **Statische DHCP-Leases:** ein Gerät ohne RouterOS (Device Type beliebig, z.B. „Generic“,
   Rolle z.B. „Client“) mit einem Interface, das eine **primäre MAC-Adresse** und eine IPv4 im
   Prefix eines `dhcp`-Interfaces hat, ist ein statischer Lease dieses Servers: Adresse und MAC

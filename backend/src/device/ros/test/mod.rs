@@ -4,6 +4,7 @@ mod addresses;
 mod board_profile;
 mod capsman;
 mod dhcp;
+mod dns;
 mod firewall;
 mod hand_made;
 mod internal_firewall;
