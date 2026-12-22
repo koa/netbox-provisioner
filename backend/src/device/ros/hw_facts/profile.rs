@@ -26,6 +26,10 @@ pub const SCHEMA: u32 = 1;
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 pub struct BoardProfile {
     pub schema: u32,
+    /// the names `/system/routerboard` reports for this board (`RB941-2nD`, `941-2nD`); case,
+    /// spaces and a leading `RB` don't count. Empty: the board is the device type's `model`
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub routerboard_models: Vec<String>,
     #[serde(default)]
     pub ethernet: Vec<EthernetRun>,
     #[serde(default)]
@@ -106,6 +110,8 @@ pub enum ProfileError {
     Ethernet { name: String, problem: String },
     #[error("switch chip `{family}`: {problem}")]
     Chip { family: String, problem: String },
+    #[error("routerboard_models: {0}")]
+    Models(String),
     #[error("radios: {0}")]
     Radios(String),
     #[error("PoE group `{ports}`: {problem}")]
@@ -133,6 +139,13 @@ impl BoardProfile {
         }
         for chip in &self.chips {
             chip.parse()?;
+        }
+        if self
+            .routerboard_models
+            .iter()
+            .any(|name| name.trim().is_empty())
+        {
+            return Err(ProfileError::Models("a name is empty".to_owned()));
         }
         if let Some(name) = &self.radio_package
             && package_named(name).is_none()
@@ -163,6 +176,15 @@ impl BoardProfile {
             .filter_map(|(run, speeds)| run.ports(speeds))
             .collect();
         build_runs(&runs)
+    }
+
+    /// Whether `reported`, the model `/system/routerboard` answers with, is one of the board's
+    /// names.
+    pub fn names_board(&self, reported: &str) -> bool {
+        let reported = super::plain_board_name(reported);
+        self.routerboard_models
+            .iter()
+            .any(|name| super::plain_board_name(name) == reported)
     }
 
     /// The package of the board's radios, none for a board without.

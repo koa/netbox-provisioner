@@ -1049,11 +1049,12 @@ impl DeviceStats {
             // a CHR has none
             .ok_or(SetupError::RouterboardNotDefined)?;
         let netbox_device_type: Box<str> = device.device_type().into();
+        let reported = routerboard.model.to_string();
+        // the device type's profile names the board it is for; else its `model` is the board
+        let profile = device.hw_profile().ok().flatten();
         Ok(Self {
-            board_matches: super::hw_facts::same_board(
-                &routerboard.model.to_string(),
-                &netbox_device_type,
-            ),
+            board_matches: super::hw_facts::same_board(&reported, &netbox_device_type)
+                || profile.is_some_and(|profile| profile.names_board(&reported)),
             routerboard: GraphqlSystemRouterboard(routerboard),
             netbox_device_type,
         })

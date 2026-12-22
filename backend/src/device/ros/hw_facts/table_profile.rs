@@ -111,8 +111,15 @@ pub fn table_profile(model: &[u8]) -> Option<BoardProfile> {
             antenna_gain: None,
         });
     }
+    // what RouterOS reports: the model, and without its `RB` (RouterOS 6 reports some so)
+    let model_name = String::from_utf8_lossy(model).into_owned();
+    let mut routerboard_models = vec![model_name.clone()];
+    if let Some(short) = model_name.strip_prefix("RB") {
+        routerboard_models.push(short.to_owned());
+    }
     Some(BoardProfile {
         schema: SCHEMA,
+        routerboard_models,
         ethernet,
         chips,
         radio_package: radio_package(model).map(|package| package.name().to_owned()),

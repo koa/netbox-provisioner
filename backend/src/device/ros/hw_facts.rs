@@ -96,15 +96,7 @@ const BOARD_ALIASES: &[(&str, &str)] = &[
 /// (`SXT G-5HPacD r2` is not `RBSXTG-5HPacD`). A name in [`BOARD_ALIASES`] is the board(s) it
 /// maps to.
 pub fn same_board(a: &str, b: &str) -> bool {
-    fn plain(model: &str) -> String {
-        let model = model.split('&').next().unwrap_or(model);
-        let model = model
-            .chars()
-            .filter(|c| !c.is_whitespace())
-            .collect::<String>()
-            .to_ascii_uppercase();
-        model.strip_prefix("RB").map(str::to_owned).unwrap_or(model)
-    }
+    let plain = plain_board_name;
     // the model itself and every board it is an alias of
     let boards = |model: &str| -> Vec<String> {
         let model = plain(model);
@@ -118,6 +110,18 @@ pub fn same_board(a: &str, b: &str) -> bool {
     };
     let b_boards = boards(b);
     boards(a).iter().any(|board| b_boards.contains(board))
+}
+
+/// A board's name as compared: what follows a `&` is a modem's part number, case and spaces
+/// don't count, nor does a leading `RB` (`SXT G-5HPacD r2` is not `RBSXTG-5HPacD`).
+pub fn plain_board_name(model: &str) -> String {
+    let model = model.split('&').next().unwrap_or(model);
+    let model = model
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect::<String>()
+        .to_ascii_uppercase();
+    model.strip_prefix("RB").map(str::to_owned).unwrap_or(model)
 }
 
 /// The boards a NetBox device type's `model` may stand for: the model itself and the boards

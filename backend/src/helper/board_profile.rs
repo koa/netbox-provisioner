@@ -20,9 +20,9 @@ use i18n::changelog::Plan;
 use mikrotik_model::{
     model::{
         InterfaceEthernet, InterfaceEthernetListedSwitch, InterfaceW60G, InterfaceWifiRadio,
-        InterfaceWireless, PoeOut, SystemPackageState,
+        InterfaceWireless, PoeOut, SystemPackageState, SystemRouterboardState,
     },
-    resource::collect_resource,
+    resource::{SingleResource, collect_resource},
     value::RosValue,
 };
 use std::time::Duration;
@@ -64,8 +64,14 @@ fn answered(note: &str, profile: &BoardProfile) -> bool {
 }
 
 /// What the operator gave and what the device type has already, put into the profile read.
-fn merge(profile: &mut BoardProfile, before: Option<&BoardProfile>, input: &BoardProfileInput) {
+fn merge(
+    profile: &mut BoardProfile,
+    before: Option<&BoardProfile>,
+    input: &BoardProfileInput,
+    reported: Option<&str>,
+) {
     if let Some(before) = before {
+        profile.routerboard_models = before.routerboard_models.clone();
         profile.poe_groups = before.poe_groups.clone();
         profile.runs_wireless = before.runs_wireless;
         let gain = before.radios.iter().find_map(|run| run.antenna_gain);
@@ -76,6 +82,12 @@ fn merge(profile: &mut BoardProfile, before: Option<&BoardProfile>, input: &Boar
         {
             run.antenna_gain = gain;
         }
+    }
+    // the name the device reports is one of the board's
+    if let Some(reported) = reported
+        && !profile.names_board(reported)
+    {
+        profile.routerboard_models.push(reported.to_owned());
     }
     if let Some(groups) = &input.poe_groups {
         profile.poe_groups = groups
@@ -105,13 +117,13 @@ pub async fn plan(device: &DeviceAccess, input: &BoardProfileInput) -> Result<Ne
     let device_type_id = device
         .device_type_id()
         .ok_or_else(|| Error::NoDeviceTypeId(device.name().into()))?;
-    let (ports, switches, switch_problem, radios) = timeout(TIMEOUT, read(device))
+    let read = timeout(TIMEOUT, read(device))
         .await
         .map_err(|_| Error::BoardRead("no answer".into()))??;
-    let mut captured = hw_facts::capture(&ports, &switches, &radios)
+    let mut captured = hw_facts::capture(&read.ports, &read.switches, &read.radios)
         .map_err(|error| Error::BoardRead(error.to_string().into()))?;
     // the ports are worth having without the chip
-    if let Some(problem) = switch_problem {
+    if let Some(problem) = read.switch_problem {
         captured
             .unresolved
             .push(format!("Switch-Chip nicht lesbar: {problem}"));
@@ -120,6 +132,7 @@ pub async fn plan(device: &DeviceAccess, input: &BoardProfileInput) -> Result<Ne
         &mut captured.profile,
         device.hw_profile().ok().flatten().as_ref(),
         input,
+        read.model.as_deref(),
     );
     let profile = &captured.profile;
     captured.unresolved.retain(|note| !answered(note, profile));
@@ -152,10 +165,19 @@ pub async fn plan(device: &DeviceAccess, input: &BoardProfileInput) -> Result<Ne
     Ok(plan)
 }
 
+/// What `device` reports of its board.
+struct Read {
+    ports: Vec<ReadPort>,
+    switches: Vec<ReadSwitch>,
+    /// why the switches couldn't be read, the ports are worth having without
+    switch_problem: Option<String>,
+    radios: ReadRadios,
+    /// the model `/system/routerboard` reports
+    model: Option<String>,
+}
+
 /// The ethernet ports and switches `device` reports.
-async fn read(
-    device: &DeviceAccess,
-) -> Result<(Vec<ReadPort>, Vec<ReadSwitch>, Option<String>, ReadRadios), Error> {
+async fn read(device: &DeviceAccess) -> Result<Read, Error> {
     // the way the device's page reaches it: the primary IP, else the address it is kept at or
     // the one of its initial setup (`DeviceAccess::connect`)
     let accessible = device
@@ -234,7 +256,17 @@ async fn read(
             .await?
             .len();
     }
-    Ok((ports, switches, problem, radios))
+    // a CHR has none
+    let model = SystemRouterboardState::fetch(client)
+        .await?
+        .map(|board| board.model.to_string());
+    Ok(Read {
+        ports,
+        switches,
+        switch_problem: problem,
+        radios,
+        model,
+    })
 }
 
 #[cfg(test)]

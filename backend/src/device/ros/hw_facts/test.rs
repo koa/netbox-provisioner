@@ -572,3 +572,19 @@ fn an_invalid_radio_or_poe_group_refuses_the_profile() {
         Err(ProfileError::PoeGroup { .. })
     ));
 }
+
+#[test]
+fn a_profile_without_names_is_the_device_types_model_and_an_empty_name_is_refused() {
+    use super::{BoardProfile, ProfileError};
+    let profile = profile_with(serde_json::json!({}));
+    assert!(profile.routerboard_models.is_empty());
+    assert!(!profile.names_board("RB941-2nD"));
+    let named = profile_with(serde_json::json!({ "routerboard_models": ["RB941-2nD"] }));
+    assert!(named.names_board("941-2nD"));
+    let mut json = rb750gr2_profile();
+    json["routerboard_models"] = serde_json::json!(["RB941-2nD", " "]);
+    assert!(matches!(
+        BoardProfile::from_json(&json),
+        Err(ProfileError::Models(_))
+    ));
+}

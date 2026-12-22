@@ -177,7 +177,10 @@ l2mtu der Ports am Gerät bestätigt (2026-12-21), der des Radios noch nicht.
    export_board_profiles` setzt sie an die Device Types, deren `model` das Board ist (auch unter
    den Namen von `BOARD_ALIASES`). Ohne `--write` zeigt er nur, was er täte; ein Device Type mit
    Profil behält es, einer mit uneindeutigem Namen wird ausgelassen (`--json` gibt die Profile
-   aus). Er ist gegen NetBox noch nicht gelaufen.
+   aus). Im Lab gegen NetBox gelaufen (2026-12-22): sieben Device Types, danach bei allen Lab-Geräten der
+   Diff wie vorher. `routerboard_models` (die Namen, die RouterOS meldet) steht im `hw_profile`,
+   nicht in einem Feld für sich, wie im Beispielprofil unten: der Export schreibt sie, „Board
+   erfassen“ ergänzt sie, die Geräteseite vergleicht damit das gemeldete Board.
 3. **„Board erfassen“** als Helper. **Gebaut (2026-12-21)** für Ethernet-Ports und Switch-Chips
    (`helper/board_profile.rs`, `hw_facts/capture.rs`): Menü „Weitere Aktionen“ der Geräteseite,
    liest `/interface/ethernet` und `/interface/ethernet/switch`, zeigt das Profil als Schritt des

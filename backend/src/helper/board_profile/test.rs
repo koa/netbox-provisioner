@@ -89,6 +89,7 @@ fn entries_of_the_operator_are_merged_and_kept() {
             runs_wireless: Some(true),
             ..input()
         },
+        None,
     );
     assert_eq!(profile.poe_groups.len(), 1);
     assert_eq!(profile.poe_groups[0].ports, "2-5");
@@ -96,7 +97,7 @@ fn entries_of_the_operator_are_merged_and_kept() {
     assert!(profile.runs_wireless);
     // read again, with nothing typed: the entries of the device type stay
     let mut again = captured();
-    merge(&mut again, Some(&profile), &input());
+    merge(&mut again, Some(&profile), &input(), None);
     assert_eq!(again.poe_groups, profile.poe_groups);
     assert_eq!(again.radios[0].antenna_gain, Some(14));
     assert!(again.runs_wireless);
@@ -109,6 +110,7 @@ fn entries_of_the_operator_are_merged_and_kept() {
             antenna_gain: Some(0),
             ..input()
         },
+        None,
     );
     assert!(again.poe_groups.is_empty());
     assert_eq!(again.radios[0].antenna_gain, None);
@@ -130,6 +132,7 @@ fn an_entry_answers_its_note_only() {
             }]),
             ..input()
         },
+        None,
     );
     assert!(answered("PoE-Grenzen (Strom je Gruppe)", &profile));
     assert!(!answered("Antennengewinn 14 dBi gemeldet", &profile));
@@ -152,7 +155,31 @@ fn a_bad_entry_makes_an_invalid_profile() {
             }]),
             ..input()
         },
+        None,
     );
     let value = serde_json::to_value(&profile).expect("json");
     assert!(BoardProfile::from_json(&value).is_err());
+}
+
+/// The model the device reports becomes one of the board's names, once; the names of the device
+/// type's profile stay, and a name that differs only by case or `RB` isn't added twice.
+#[test]
+fn the_reported_model_becomes_a_name_of_the_board() {
+    let mut profile = captured();
+    merge(&mut profile, None, &input(), Some("RB941-2nD"));
+    assert_eq!(profile.routerboard_models, ["RB941-2nD"]);
+    let before = profile.clone();
+    // the same board, reported without its RB
+    let mut again = captured();
+    merge(&mut again, Some(&before), &input(), Some("941-2nD"));
+    assert_eq!(again.routerboard_models, ["RB941-2nD"]);
+    // another name of it is added
+    let mut other = captured();
+    merge(&mut other, Some(&before), &input(), Some("941-2nD-r2"));
+    assert_eq!(other.routerboard_models, ["RB941-2nD", "941-2nD-r2"]);
+    assert!(other.names_board("rb941-2nd-R2"));
+    // a CHR reports none
+    let mut chr = captured();
+    merge(&mut chr, None, &input(), None);
+    assert!(chr.routerboard_models.is_empty());
 }

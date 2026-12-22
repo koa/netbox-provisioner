@@ -106,3 +106,24 @@ fn a_few_profiles_as_known() {
     assert_eq!(sxt.radios[0].antenna_gain, Some(14));
     assert_eq!(sxt.radios[0].l2mtu, None);
 }
+
+/// A board's profile names the model RouterOS reports, also without its `RB` (RouterOS 6 reports
+/// some so), whatever case or spaces.
+#[test]
+fn a_profile_names_the_board_it_is_for() {
+    for &model in BOARDS {
+        let profile = table_profile(model).expect("profile");
+        assert!(
+            profile.names_board(&name(model)),
+            "{} names itself",
+            name(model)
+        );
+    }
+    let lite = table_profile(b"RB941-2nD").expect("profile");
+    assert_eq!(lite.routerboard_models, ["RB941-2nD", "941-2nD"]);
+    assert!(lite.names_board("941-2nd"));
+    assert!(!lite.names_board("RB750GL"));
+    // no `RB` to take off
+    let sxt = table_profile(b"SXT G-5HPacD r2").expect("profile");
+    assert_eq!(sxt.routerboard_models, ["SXT G-5HPacD r2"]);
+}

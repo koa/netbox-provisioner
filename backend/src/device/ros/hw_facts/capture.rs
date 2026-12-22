@@ -130,6 +130,7 @@ pub fn capture(
         .collect();
     let mut profile = BoardProfile {
         schema: super::profile::SCHEMA,
+        routerboard_models: Vec::new(),
         ethernet,
         chips,
         radio_package: None,

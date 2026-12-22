@@ -275,12 +275,19 @@ Weitere Felder, alle optional (fehlt eines, hat das Board es nicht):
 
 ```json
 {
+  "routerboard_models": ["RB941-2nD", "941-2nD"],
   "radio_package": "wireless",
   "runs_wireless": false,
   "radios": [{ "stack": "wireless", "count": 1, "l2mtu": 1600 }],
   "poe_groups": [{ "ports": "2-5", "low": 2000, "high": 2000 }]
 }
 ```
+
+`routerboard_models`: die Namen, die `/system/routerboard` für das Board meldet (Gross- und
+Kleinschreibung, Leerzeichen und ein führendes `RB` zählen nicht). Mit ihnen warnt die Geräteseite
+nicht, wenn das `model` des Device Types anders heisst als das gemeldete Board („hAP lite“ für
+`RB941-2nD`); fehlen sie, ist das `model` das Board. „Board erfassen“ trägt das gemeldete Modell
+ein und behält die vorhandenen Namen.
 
 `radio_package` ist `wireless`, `wifi-qcom` oder `wifi-qcom-ac` (ohne: das Board hat keine
 Funkmodule). `radios` beschreibt die Module der alten Stacks: `wireless` (`wlan<N>`, mit `l2mtu`,
