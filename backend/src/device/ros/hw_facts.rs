@@ -24,8 +24,10 @@ use std::{borrow::Cow, collections::BTreeSet, ops::RangeInclusive, time::Duratio
 
 mod capture;
 mod profile;
+mod table_profile;
 pub use capture::{PoeKind, ReadPort, ReadRadios, ReadSwitch, ReadWireless, capture};
 pub use profile::{BoardProfile, PoeGroupRun, ProfileError};
+pub use table_profile::{BOARDS, table_profile};
 
 /// The RouterOS 7 package a board's radios need: `wireless` for the 802.11 radios of the old
 /// stack (`/interface/wireless`) and the 60 GHz ones (`/interface/w60g`), `wifi-qcom` or
@@ -656,6 +658,11 @@ pub fn ethernet_ports(
 /// The ethernet ports of a board, by the model `/system/routerboard` reports; none for a board
 /// not listed.
 pub fn build_ethernet_ports(model: &[u8]) -> Box<[InterfaceEthernetByDefaultName]> {
+    build_runs(&board_runs(model))
+}
+
+/// The runs of ports the board table has for the model, none for a board not listed.
+fn board_runs(model: &[u8]) -> Vec<Ports<'static>> {
     use EthernetNamePattern::{Combo, Ether, QsfpPlus, Sfp, Sfp28, SfpPlus, SfpSfpPlus};
     use PoeOut::{PowerControl, PowerCycle};
     let runs: &[Ports<'static>] = match model {
@@ -773,7 +780,7 @@ pub fn build_ethernet_ports(model: &[u8]) -> Box<[InterfaceEthernetByDefaultName
         ],
         _ => &[],
     };
-    build_runs(runs)
+    runs.to_vec()
 }
 /// The `/interface/wifi` radios a board comes with (tests; the service reads them off the device).
 #[cfg(test)]

@@ -5,6 +5,7 @@ use mikrotik_model::resource::{MissingDependenciesError, ResourceMutationError};
 use thiserror::Error;
 
 pub mod auto_rollout;
+pub mod board_export;
 pub mod config;
 pub mod context;
 pub mod device;
