@@ -83,12 +83,12 @@ pub fn scope(kind: ScopeKind, name: Html) -> Html {
 }
 pub fn device_type_without_profile(device: Html, device_type: &str) -> Html {
     html!(<>
-        {device}{format!(": Der Device Type „{device_type}“ hat kein Board-Profil, und der Provisioner kennt das Board nicht, darum wird nichts erzeugt. Auf der Geräteseite unter „Mehr Aktionen“ → „Board erfassen“ aus dem laufenden Gerät erfassen.")}
+        {device}{format!(": Der Device Type „{device_type}“ hat kein Board-Profil, und der Provisioner kennt das Board nicht, darum wird nichts erzeugt. Auf der Geräteseite unter „Weitere Aktionen“ → „Board erfassen“ aus dem laufenden Gerät erfassen.")}
     </>)
 }
 pub fn board_profile_invalid(device: Html, device_type: &str, error: &str) -> Html {
     html!(<>
-        {device}{format!(": Das Board-Profil des Device Types „{device_type}“ ist ungültig ({error}), darum wird nichts erzeugt. Es wird vom Provisioner geschrieben, nicht von Hand: neu erfassen („Mehr Aktionen“ → „Board erfassen“).")}
+        {device}{format!(": Das Board-Profil des Device Types „{device_type}“ ist ungültig ({error}), darum wird nichts erzeugt. Es wird vom Provisioner geschrieben, nicht von Hand: neu erfassen („Weitere Aktionen“ → „Board erfassen“).")}
     </>)
 }
 pub fn no_loopback(device: Html) -> Html {

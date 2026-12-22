@@ -179,7 +179,7 @@ l2mtu der Ports am Gerät bestätigt (2026-12-21), der des Radios noch nicht.
    Profil behält es, einer mit uneindeutigem Namen wird ausgelassen (`--json` gibt die Profile
    aus). Er ist gegen NetBox noch nicht gelaufen.
 3. **„Board erfassen“** als Helper. **Gebaut (2026-12-21)** für Ethernet-Ports und Switch-Chips
-   (`helper/board_profile.rs`, `hw_facts/capture.rs`): Menü „Mehr Aktionen“ der Geräteseite,
+   (`helper/board_profile.rs`, `hw_facts/capture.rs`): Menü „Weitere Aktionen“ der Geräteseite,
    liest `/interface/ethernet` und `/interface/ethernet/switch`, zeigt das Profil als Schritt des
    Plans und schreibt es an den Device Type (`dcim/device-types/<id>`, Feld `hw_profile`),
    rückgängig wie die übrigen Helper. Er liest auch die installierten Pakete und die Funkmodule

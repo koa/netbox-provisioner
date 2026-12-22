@@ -256,7 +256,7 @@ nicht; eine Revision wie `r2` schon): Sonst warnt der Kopf der Geräteseite. Unt
 `CRS326-24G-2S+`, `CRS354-48G-4S+2Q+`, `CCR1009-7G-1C-1S+`, `CCR1009-8G-1S-1S+`, `CCR2004-1G-12S+2XS`, dazu `RB941-2nD` (hAP lite), `RB5009UPr+S+`, `wAPG-5HaxD2HaxD` (wAP ax), die Boards
 der [Funkbrücken](#funkbrücke) und `RB912UAG-2HPnD`. Ein **anderes Modell** bekommt sein
 **Board-Profil** (Custom Field `hw_profile` am Device Type, [Custom Fields](custom-fields.md),
-[Board-Profile](concepts/board-profiles.md)): auf der Geräteseite „Mehr Aktionen“ → „Board
+[Board-Profile](concepts/board-profiles.md)): auf der Geräteseite „Weitere Aktionen“ → „Board
 erfassen“ liest es vom laufenden Gerät. Ohne Profil und ohne Eintrag in `hw_facts.rs` bricht die
 Generierung mit `NoPortsFound` ab.
 

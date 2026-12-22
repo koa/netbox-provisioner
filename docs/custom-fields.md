@@ -253,7 +253,7 @@ Was der Provisioner von einem Board wissen muss, das `hw_facts.rs` nicht kennt: 
 (Namen, Zahl, `l2mtu`, `advertise`, PoE-out) und Switch-Chips mit ihren Ports. Ein Device Type
 mit Profil braucht keinen Eintrag im Code; das Profil geht dem eingebauten Stand vor.
 **Das Feld wird vom Provisioner geschrieben, nicht von Hand** (im Import `ui_editable: "no"`):
-auf der Geräteseite unter „Mehr Aktionen“ → „Board erfassen“, das den Device Type des Geräts
+auf der Geräteseite unter „Weitere Aktionen“ → „Board erfassen“, das den Device Type des Geräts
 aus dem laufenden Gerät befüllt. Das Feld muss dafür in NetBox angelegt sein.
 Ein ungültiges Profil wird nie benutzt: Die Konfiguration entsteht dann nicht, mit der
 Meldung, was nicht stimmt. Felder und Werte, die diese Version nicht kennt, werden ignoriert.
