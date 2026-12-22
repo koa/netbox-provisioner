@@ -59,6 +59,88 @@ pub struct PoeGroupInput {
     pub high: Option<u32>,
 }
 
+/// What the device type's interface templates (name and type, as NetBox gives them) say against
+/// the ethernet ports a profile describes (their factory names): a port without a template can't
+/// be cabled or addressed in NetBox, a template without a port is one the board doesn't have. The
+/// radios, bridges and other virtual interfaces among the templates don't count.
+fn template_notes(ports: &[String], templates: &[(String, String)]) -> Vec<String> {
+    const MAX: usize = 8;
+    let short = |names: Vec<&str>| {
+        let more = names.len().saturating_sub(MAX);
+        let mut text = names.into_iter().take(MAX).collect::<Vec<_>>().join(", ");
+        if more > 0 {
+            text.push_str(&format!(" und {more} weitere"));
+        }
+        text
+    };
+    let wired: Vec<&(String, String)> = templates
+        .iter()
+        .filter(|(name, kind)| {
+            !(kind == "virtual"
+                || kind == "bridge"
+                || kind == "lag"
+                || kind.starts_with("ieee802.11")
+                || kind.starts_with("other-wireless")
+                || name.starts_with("wlan")
+                || name.starts_with("wifi"))
+        })
+        .collect();
+    if templates.is_empty() {
+        return vec![
+            "Interface Templates: der Device Type hat keine, Kabel und Adressen lassen sich an seinen Geräten nicht dokumentieren"
+                .to_owned(),
+        ];
+    }
+    let mut notes = Vec::new();
+    let without_template: Vec<&str> = ports
+        .iter()
+        .map(String::as_str)
+        .filter(|port| !wired.iter().any(|(name, _)| name == port))
+        .collect();
+    if !without_template.is_empty() {
+        notes.push(format!(
+            "Interface Templates: fehlen für die Ports {}",
+            short(without_template)
+        ));
+    }
+    let without_port: Vec<&str> = wired
+        .iter()
+        .map(|(name, _)| name.as_str())
+        .filter(|name| !ports.iter().any(|port| port == name))
+        .collect();
+    if !without_port.is_empty() {
+        notes.push(format!(
+            "Interface Templates: ohne Port am Gerät {}",
+            short(without_port)
+        ));
+    }
+    notes
+}
+
+/// The interface templates of device type `id`: name and type.
+async fn read_templates(id: u32) -> Result<Vec<(String, String)>, crate::netbox::NetboxError> {
+    let answer = crate::netbox::rest::NetboxRest::reader()?
+        .find(
+            "dcim/interface-templates/",
+            &[("devicetype_id", &id.to_string()), ("limit", "1000")],
+        )
+        .await?;
+    Ok(answer["results"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|template| {
+            Some((
+                template["name"].as_str()?.to_owned(),
+                template["type"]["value"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_owned(),
+            ))
+        })
+        .collect())
+}
+
 /// The notes of `capture` that the profile, with what the operator gave and what the device
 /// type had, answers already.
 fn answered(note: &str, profile: &BoardProfile) -> bool {
@@ -176,6 +258,21 @@ pub async fn plan(device: &DeviceAccess, input: &BoardProfileInput) -> Result<Ne
     );
     let profile = &captured.profile;
     captured.unresolved.retain(|note| !answered(note, profile));
+    // the templates NetBox has for the type, against the ports the profile gives
+    let ports: Vec<String> = captured
+        .profile
+        .ethernet_ports()
+        .iter()
+        .map(|port| port.default_name.to_string())
+        .collect();
+    match read_templates(device_type_id).await {
+        Ok(templates) => captured
+            .unresolved
+            .extend(template_notes(&ports, &templates)),
+        Err(error) => captured
+            .unresolved
+            .push(format!("Interface Templates nicht lesbar: {error}")),
+    }
     let value = serde_json::to_value(&captured.profile)
         .map_err(|error| Error::Preview(error.to_string().into()))?;
     // what was typed has to be a profile this version reads

@@ -195,7 +195,9 @@ l2mtu der Ports am Gerät bestätigt (2026-12-21), der des Radios noch nicht.
    zur Zeit, das Gerät sagt es nicht). Das Profil muss die Ports des Geräts genau
    wiedergeben (geprüft: erzeugte gegen gelesene Namen in Reihenfolge); was nicht geht (ein
    unbekannter Chip, Ports wie `qsfpplus1-1`) steht im Plan unter „von Hand zu ergänzen“ oder
-   bricht ab. Noch nicht: der Abgleich mit den Interface Templates.
+   bricht ab. Der Abgleich mit den Interface Templates (2026-12-22): ein Port ohne Template, ein
+   Template ohne Port und ein Device Type ohne Templates stehen im Plan unter „noch offen“; sie
+   verhindern das Schreiben nicht.
 4. **Aufräumen:** `hw_facts.rs` auf das verkleinern, was NetBox nicht tragen kann, `BOARD_ALIASES`
    entfällt.
 

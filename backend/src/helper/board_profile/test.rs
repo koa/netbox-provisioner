@@ -255,3 +255,51 @@ fn a_chip_note_is_answered_once_its_features_are_named() {
         &with_unknown_chip()
     ));
 }
+
+fn templates(list: &[(&str, &str)]) -> Vec<(String, String)> {
+    list.iter()
+        .map(|(name, kind)| ((*name).to_owned(), (*kind).to_owned()))
+        .collect()
+}
+
+fn names(list: &[&str]) -> Vec<String> {
+    list.iter().map(|name| (*name).to_owned()).collect()
+}
+
+/// Templates that fit the ports say nothing; the radios and virtual ones among them don't count.
+#[test]
+fn templates_that_fit_the_ports_have_no_note() {
+    let ports = names(&["ether1", "ether2", "sfp1"]);
+    let fitting = templates(&[
+        ("ether1", "1000base-t"),
+        ("ether2", "1000base-t"),
+        ("sfp1", "1000base-x-sfp"),
+        ("wlan1", "ieee802.11ac"),
+        ("lo", "virtual"),
+        ("bridge", "bridge"),
+    ]);
+    assert!(template_notes(&ports, &fitting).is_empty());
+}
+
+#[test]
+fn a_port_without_a_template_and_a_template_without_a_port_are_named() {
+    let ports = names(&["ether1", "ether2", "ether3"]);
+    let notes = template_notes(
+        &ports,
+        &templates(&[("ether1", "1000base-t"), ("ether9", "1000base-t")]),
+    );
+    assert_eq!(notes.len(), 2);
+    assert!(notes[0].contains("fehlen für die Ports ether2, ether3"));
+    assert!(notes[1].contains("ohne Port am Gerät ether9"));
+}
+
+#[test]
+fn a_device_type_without_templates_is_one_note_and_long_lists_are_cut() {
+    let ports = names(&["ether1"]);
+    let notes = template_notes(&ports, &[]);
+    assert_eq!(notes.len(), 1);
+    assert!(notes[0].contains("hat keine"));
+    let many: Vec<String> = (1..=20).map(|n| format!("ether{n}")).collect();
+    let notes = template_notes(&many, &templates(&[("ether1", "1000base-t")]));
+    assert!(notes[0].contains("und 11 weitere"), "{}", notes[0]);
+}
