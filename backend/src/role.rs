@@ -60,13 +60,22 @@ pub async fn of(subject: Option<&str>, user: Option<&UserInfo>) -> Role {
     }
 }
 
+/// What NetBox gave for each user's owners, and when.
+static KNOWN: LazyLock<Mutex<HashMap<Box<str>, Known>>> = LazyLock::new(Default::default);
+
+struct Known {
+    at: Instant,
+    owners: Box<[OwnerId]>,
+}
+
+/// Forgets the owners kept for every user: NetBox changed (its webhook, `netbox_refresh`), so
+/// the next request asks again instead of waiting for [`OWNERS_AGE`].
+pub fn forget_owners() {
+    KNOWN.lock_anyway().clear();
+}
+
 /// The owners NetBox has `username` in, at most [`OWNERS_AGE`] old.
 async fn owners_of(username: &str) -> Result<Box<[OwnerId]>, netbox::NetboxError> {
-    static KNOWN: LazyLock<Mutex<HashMap<Box<str>, Known>>> = LazyLock::new(Default::default);
-    struct Known {
-        at: Instant,
-        owners: Box<[OwnerId]>,
-    }
     if let Some(known) = KNOWN.lock_anyway().get(username)
         && known.at.elapsed() < OWNERS_AGE
     {

@@ -237,12 +237,18 @@ PREFIXES = {
 AGGREGATES = ["192.168.0.0/16", V6.format("8000::/50")]
 # what the provisioner reads, whose changes start a round of the automatic rollout
 # (docs/deployment.md, „Webhook aus NetBox“)
+# everything the topology query reads (`netbox/fetch_topology.rs`): a change of one is read at
+# once (`backend/src/netbox_refresh.rs`) and starts a round of the automatic rollout
 WEBHOOK_OBJECTS = [
-    "dcim.site", "dcim.device", "dcim.interface", "dcim.cable", "dcim.frontport",
-    "dcim.rearport", "dcim.macaddress", "ipam.ipaddress", "ipam.prefix", "ipam.aggregate",
-    "ipam.iprange", "ipam.vlan", "ipam.vlangroup", "ipam.service", "wireless.wirelesslan",
-    "wireless.wirelesslangroup", "wireless.wirelesslink", "extras.configcontext",
-    "tenancy.tenant", "circuits.circuittermination",
+    "dcim.site", "dcim.sitegroup", "dcim.region", "dcim.location", "dcim.device",
+    "dcim.devicetype", "dcim.devicerole", "dcim.platform", "dcim.interface", "dcim.cable",
+    "dcim.frontport", "dcim.rearport", "dcim.macaddress", "ipam.ipaddress", "ipam.prefix",
+    "ipam.aggregate", "ipam.iprange", "ipam.vlan", "ipam.vlangroup", "ipam.service",
+    "ipam.asn", "wireless.wirelesslan", "wireless.wirelesslangroup", "wireless.wirelesslink",
+    "extras.configcontext", "tenancy.tenant", "circuits.circuit",
+    "circuits.circuittermination", "vpn.tunnel", "vpn.tunneltermination", "vpn.ipsecprofile",
+    "vpn.ikepolicy", "vpn.ikeproposal", "vpn.ipsecpolicy", "vpn.ipsecproposal", "users.owner",
+    "users.ownergroup",
 ]
 
 

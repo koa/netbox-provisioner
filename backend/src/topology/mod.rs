@@ -69,6 +69,19 @@ impl TopologyHolder {
             Err(err) => Err(err),
         }
     }
+    /// Reads NetBox now, unless a reading is going on: that one is the answer then, begun after
+    /// the change that asks for this (the webhook's, `netbox_refresh`).
+    pub async fn fetch_now(&self) -> Result<(), NetboxError> {
+        if self.fixed {
+            return Ok(());
+        }
+        if let Ok(_fetching) = self.fetching.try_lock() {
+            return self.fetch().await;
+        }
+        // one is going on, perhaps begun before the change: wait for it, then read again
+        let _waited = self.fetching.lock().await;
+        self.fetch().await
+    }
     /// The topology as fetched last, fetched again first if it is older than 10 s.
     async fn load(&self) -> Option<Arc<Topology>> {
         let outdated = || async {

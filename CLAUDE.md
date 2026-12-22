@@ -857,7 +857,11 @@ device's `knownDiff` that „Abweichung von NetBox“ works out from the stored 
 asks it is no change
 (two live pages would keep asking for each other); „Neu laden“ drops the device's
 facts (`refreshDevice`), so every page showing it reads anew. While a subscription is open
-NetBox is read every 10 s (`live::watch_netbox`). Within one GraphQL request every record is
+NetBox is read every 10 s (`live::watch_netbox`); a call of NetBox' webhook reads it at once, topology
+and the residents' owners (`netbox_refresh`: calls taken together, read 1 s after the last, at
+the latest 5 s after the first; lab: 1.3 to 1.7 s from the change), so what the webhook's event
+rule lacks (`WEBHOOK_OBJECTS` in `local/netbox/seed-lab.py`: everything `fetch_topology.rs`
+reads) shows after those 10 s. Within one GraphQL request every record is
 loaded once, unless waiting for a condition: each operation (a query, a mutation, a round of a
 subscription) keeps the topology it got first (`TopologyHolder::current`, `operation::topology`)
 and what a NetBox reader or the package sizes got by URL (`operation::netbox`,

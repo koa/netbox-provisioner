@@ -80,9 +80,18 @@ CD, Secrets, Gateway) macht der Betreiber von Hand.
   `https://<provisioner>/netbox-webhook`, Methode `POST`, Content-Type `application/json`, mit
   demselben Secret (NetBox signiert mit HMAC-SHA512 im Header `X-Hook-Signature`), und eine
   Event Rule, die ihn bei Erstellen, Ändern und Löschen der Objekte auslöst, die der
-  Provisioner liest (Sites, Geräte, Interfaces, Kabel, Front- und Rear-Ports,
-  MAC-Adressen, IP-Adressen, Prefixe, Aggregates, IP-Ranges, VLANs, VLAN-Gruppen, Services, WLANs,
-  WLAN-Gruppen, Wireless Links, Config Contexts, Tenants, Circuit Terminations). NetBox
+  Provisioner liest (Sites, Site-Gruppen, Regionen, Locations, Geräte, Device Types, Device
+  Roles, Plattformen, Interfaces, Kabel, Front- und Rear-Ports, MAC-Adressen, IP-Adressen,
+  Prefixe, Aggregates, IP-Ranges, VLANs, VLAN-Gruppen, Services, ASNs, WLANs, WLAN-Gruppen,
+  Wireless Links, Config Contexts, Tenants, Circuits und ihre Terminations, Tunnel mit
+  Terminations und IPsec-Profilen samt IKE- und IPsec-Policies und -Proposals, Owner und
+  Owner-Gruppen; `local/netbox/seed-lab.py` hat die Liste).
+  **Der Webhook liest NetBox auch sofort neu** (`netbox_refresh`): die Topologie und die Owner der
+  Anwohner, die sonst bis zu 10 s und 30 s alt sein dürfen, gelten nach rund einer Sekunde neu
+  (Aufrufe einer Änderung kommen pro Objekt, ein Import gibt hunderte: sie werden zusammengefasst,
+  gelesen wird 1 s nach dem letzten, spätestens 5 s nach dem ersten). Das Lesen alle 10 s bei
+  offenen Seiten bleibt, ein Webhook kann ausfallen. Ein Objekttyp, der in der Event Rule fehlt,
+  zeigt sich also nach höchstens 10 s statt sofort. NetBox
   schickt Webhooks aus seinem `rqworker`, der laufen muss. Ohne Webhook rollt die Automatik
   nur alle 30 min aus. Der Zustand der Automatik liegt in `state_dir/auto_rollout.json`.
   Die **Aggregates** in NetBox sind der eigene Adressraum: Eine neue Adresse ausserhalb hält die

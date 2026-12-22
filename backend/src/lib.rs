@@ -19,6 +19,7 @@ pub mod journal;
 pub mod lock;
 pub mod metrics;
 pub mod netbox;
+pub mod netbox_refresh;
 pub mod network_state;
 pub mod operation;
 pub mod role;

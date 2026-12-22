@@ -196,8 +196,8 @@ async fn www_ca() -> HttpResponse {
     }
 }
 
-/// NetBox' webhook (an event rule on every change): the automatic rollout runs a round once
-/// NetBox is quiet. Only with `netbox_webhook_secret`, and only a call NetBox signed with it.
+/// NetBox' webhook (an event rule on every change): NetBox is read again at once
+/// (`backend::netbox_refresh`) and the automatic rollout runs a round once NetBox is quiet. Only with `netbox_webhook_secret`, and only a call NetBox signed with it.
 #[actix_web::post("/netbox-webhook")]
 async fn netbox_webhook(request: HttpRequest, body: actix_web::web::Bytes) -> HttpResponse {
     let Some(secret) = CONFIG.netbox_webhook_secret.as_deref() else {
@@ -212,6 +212,8 @@ async fn netbox_webhook(request: HttpRequest, body: actix_web::web::Bytes) -> Ht
         warn!("NetBox webhook: call without a valid signature refused");
         return HttpResponse::Forbidden().finish();
     }
+    // the page's data first, then the rollout (which reads NetBox itself once it is quiet)
+    backend::netbox_refresh::changed();
     backend::auto_rollout::netbox_changed();
     HttpResponse::NoContent().finish()
 }
@@ -298,6 +300,7 @@ async fn main() -> Result<(), BackendError> {
     topology.fetch().await?;
     backend::job::resume::resume_saved_jobs(&topology).await;
     backend::graphql::live::watch_netbox(topology.clone());
+    backend::netbox_refresh::start(topology.clone());
     backend::auto_rollout::register(&registry);
     backend::auto_rollout::start(topology.clone());
     backend::device::netinstall::store::start();
