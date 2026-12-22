@@ -300,7 +300,7 @@ async fn ipv6_goes_in_a_session_of_its_own() {
     let connection = super::connection(session, plan.asn);
     assert_eq!(
         connection.afi,
-        mikrotik_model::model::RoutingBgpConnectionAfi::Ipv6
+        std::collections::BTreeSet::from([mikrotik_model::model::RoutingBgpConnectionAfi::Ipv6])
     );
     assert_eq!(
         connection.output_filter_chain.unwrap().to_string(),

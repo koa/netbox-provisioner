@@ -310,6 +310,18 @@ async fn bgp_from_netbox_carries_the_groups_prefixes() {
         );
         tokio::time::sleep(Duration::from_secs(3)).await;
     }
+    // the sessions read too, with every field an established one reports
+    let sessions = collect_resource::<mikrotik_model::model::RoutingBgpSessionState>(&hub)
+        .await
+        .expect("sessions");
+    assert_eq!(
+        sessions
+            .iter()
+            .filter(|session| session.established == Some(true))
+            .count(),
+        2,
+        "{sessions:#?}"
+    );
     assert!(answers_ping(&hub, "10.3.0.1".parse().unwrap(), 2).await);
     assert!(answers_ping(&hub, "fd00:3::1".parse().unwrap(), 2).await);
     for (device, node) in devices.iter().zip([&hub, &spoke]) {
@@ -319,18 +331,18 @@ async fn bgp_from_netbox_carries_the_groups_prefixes() {
     }
 }
 
-/// BGP set up by hand, an instance, connections and a filter rule added with only what they
-/// need, reads: RouterOS leaves out what such an entry has at its default
-/// (router-schmidrueti: `Undefined field connect`), which mikrotik-model takes for it.
+/// BGP set up by hand reads. An instance, connections and a filter rule added with only what
+/// they need: RouterOS leaves out what such an entry has at its default (router-schmidrueti:
+/// `Undefined field connect`), which mikrotik-model takes for it. And an instance, a
+/// connection and a rule with every field set away from its default (router-schmidrueti:
+/// `afi: ip,ipv6`): each reads back as written.
 #[tokio::test]
 #[ignore]
 async fn bgp_set_up_by_hand_is_read() {
     use crate::chr_network::golden_image::ensure_golden_image;
     use crate::chr_network::qemu::nix_unavailable;
     use crate::chr_network::vm::boot_node;
-    use mikrotik_model::model::{
-        RoutingBgpConnection, RoutingBgpConnectionAfi, RoutingBgpInstance, RoutingFilterRule,
-    };
+    use mikrotik_model::model::{RoutingBgpConnection, RoutingBgpInstance, RoutingFilterRule};
     use mikrotik_model::resource::run_script;
     if nix_unavailable() {
         eprintln!("skipping: `nix` is not available in this environment");
@@ -369,5 +381,175 @@ async fn bgp_set_up_by_hand_is_read() {
     // what RouterOS has without them
     assert!(by_hand.cfg.connect && by_hand.cfg.listen && !by_hand.cfg.disabled);
     assert!(!by_hand.cfg.multihop && !by_hand.cfg.use_bfd);
-    assert_eq!(by_hand.cfg.afi, RoutingBgpConnectionAfi::Ip);
+    // no `afi` is RouterOS' `ip`
+    assert!(by_hand.cfg.afi.is_empty());
+    every_field_reads(&api).await;
+}
+
+/// Sets every field of a BGP instance, connection and filter rule away from its default and
+/// compares what mikrotik-model reads with what was written.
+async fn every_field_reads(api: &backend::device::access::Session) {
+    use mikrotik_model::ascii::AsciiString;
+    use mikrotik_model::model::{
+        RoutingBgpConnection, RoutingBgpConnectionAfi, RoutingBgpConnectionCfg,
+        RoutingBgpConnectionCiscoVplsNlriLenFmt, RoutingBgpConnectionInputAttrErrorHandling,
+        RoutingBgpConnectionLocalRole, RoutingBgpConnectionNexthopChoice, RoutingBgpInstance,
+        RoutingBgpInstanceCfg, RoutingFilterRule, RoutingFilterRuleCfg, RoutingOriginateDefault,
+        RoutingRedistribute,
+    };
+    use mikrotik_model::resource::run_script;
+    use mikrotik_model::value::IpOrInterface;
+    use std::collections::BTreeSet;
+    run_script(
+        api,
+        "/routing/table/add name=full fib\n\
+         /routing/filter/rule/add chain=full-in rule=\"accept\" comment=full disabled=yes\n\
+         /routing/filter/rule/add chain=full-out rule=\"accept\"\n\
+         /routing/bgp/instance/add name=full as=65001 cluster-id=1.2.3.4 comment=full \
+         disabled=yes ignore-as-path-len=yes multipath=2 router-id=main routing-table=full \
+         vrf=main\n\
+         /routing/bgp/template/add name=full as=65009\n\
+         /routing/bgp/connection/add name=full instance=full \
+         afi=ip,ipv6,l2vpn,l2vpn-cisco,vpnv4,vpnv6,evpn as=65001 cisco-vpls-nlri-len-fmt=bits \
+         comment=full connect=no disabled=yes hold-time=1m input.accept-communities=a \
+         input.accept-ext-communities=b input.accept-large-communities=c \
+         input.accept-nlri=d input.add-path=ip,ipv6 input.affinity=alone input.allow-as=3 \
+         input.attr-error-handling=revised input.filter=full-in input.filter-communities=e \
+         input.filter-ext-communities=f input.filter-large-communities=g \
+         input.filter-nlri=h input.filter-unknown=i input.limit-process-routes-ipv4=1000 \
+         input.limit-process-routes-ipv6=100 keepalive-time=20s listen=no \
+         local.address=192.0.2.2 local.port=1179 local.role=ibgp local.ttl=5 multihop=yes \
+         nexthop-choice=force-self output.add-path=ipv6 output.affinity=input \
+         output.as-override=yes output.default-originate=if-installed \
+         output.default-prepend=2 output.filter-chain=full-out output.filter-select=j \
+         output.keep-sent-attributes=yes output.network=k output.network-blackhole=yes \
+         output.no-client-to-client-reflection=yes output.no-early-cut=yes \
+         output.redistribute=connected,static,rip,ospf,isis,bgp,vpn,dhcp,fantasy,modem,\
+         bgp-mpls-vpn,slaac output.remove-private-as=yes remote.address=192.0.2.1 \
+         remote.allowed-as=l remote.as=65002 remote.port=1180 remote.ttl=6 \
+         routing-table=full save-to=m tcp-md5-key=n templates=full,default use-bfd=yes \
+         vrf=main",
+        "bgp-every-field",
+    )
+    .await
+    .expect("BGP with every field");
+    let text = |text: &str| Some(AsciiString::from(text));
+    let instance = collect_resource::<RoutingBgpInstance>(api)
+        .await
+        .expect("instances")
+        .into_iter()
+        .find(|instance| instance.cfg.name == "full".into())
+        .expect("full instance");
+    assert_eq!(
+        instance.cfg,
+        RoutingBgpInstanceCfg {
+            _as: 65001,
+            cluster_id: text("1.2.3.4"),
+            comment: text("full"),
+            disabled: true,
+            ignore_as_path_len: Some(true),
+            multipath: Some(2),
+            name: "full".into(),
+            router_id: text("main"),
+            routing_table: text("full"),
+            vrf: "main".into(),
+        }
+    );
+    let connection = collect_resource::<RoutingBgpConnection>(api)
+        .await
+        .expect("connections")
+        .into_iter()
+        .find(|connection| connection.cfg.name == "full".into())
+        .expect("full connection");
+    use RoutingRedistribute::*;
+    assert_eq!(
+        connection.cfg,
+        RoutingBgpConnectionCfg {
+            afi: BTreeSet::from([
+                RoutingBgpConnectionAfi::Ip,
+                RoutingBgpConnectionAfi::Ipv6,
+                RoutingBgpConnectionAfi::L2Vpn,
+                RoutingBgpConnectionAfi::L2VpnCisco,
+                RoutingBgpConnectionAfi::Vpnv4,
+                RoutingBgpConnectionAfi::Vpnv6,
+                RoutingBgpConnectionAfi::Evpn,
+            ]),
+            _as: Some(65001),
+            cisco_vpls_nlri_len_fmt: Some(RoutingBgpConnectionCiscoVplsNlriLenFmt::Bits),
+            comment: text("full"),
+            connect: false,
+            disabled: true,
+            hold_time: text("1m"),
+            input_accept_communities: text("a"),
+            input_accept_ext_communities: text("b"),
+            input_accept_large_communities: text("c"),
+            input_accept_nlri: text("d"),
+            input_add_path: text("ip,ipv6"),
+            input_affinity: text("alone"),
+            input_allow_as: Some(3),
+            input_attr_error_handling: Some(RoutingBgpConnectionInputAttrErrorHandling::Revised),
+            input_filter: text("full-in"),
+            input_filter_communities: text("e"),
+            input_filter_ext_communities: text("f"),
+            input_filter_large_communities: text("g"),
+            input_filter_nlri: text("h"),
+            input_filter_unknown: text("i"),
+            input_limit_process_routes_ipv_4: Some(1000),
+            input_limit_process_routes_ipv_6: Some(100),
+            instance: "full".into(),
+            keepalive_time: text("20s"),
+            listen: false,
+            local_address: Some(IpOrInterface::Ip("192.0.2.2".parse().unwrap())),
+            local_port: Some(1179),
+            local_role: RoutingBgpConnectionLocalRole::Ibgp,
+            local_ttl: Some(5),
+            multihop: true,
+            name: "full".into(),
+            nexthop_choice: Some(RoutingBgpConnectionNexthopChoice::ForceSelf),
+            output_add_path: text("ipv6"),
+            output_affinity: text("input"),
+            output_as_override: Some(true),
+            output_default_originate: Some(RoutingOriginateDefault::IfInstalled),
+            output_default_prepend: Some(2),
+            output_filter_chain: text("full-out"),
+            output_filter_select: text("j"),
+            output_keep_sent_attributes: Some(true),
+            output_network: text("k"),
+            output_network_blackhole: Some(true),
+            output_no_client_to_client_reflection: Some(true),
+            output_no_early_cut: Some(true),
+            output_redistribute: BTreeSet::from([
+                Connected, Static, Rip, Ospf, Isis, Bgp, Vpn, Dhcp, Fantasy, Modem, BgpMplsVpn,
+                Slaac,
+            ]),
+            output_remove_private_as: Some(true),
+            remote_address: IpOrInterface::Ip("192.0.2.1".parse().unwrap()),
+            remote_allowed_as: text("l"),
+            remote_as: Some(65002),
+            remote_port: Some(1180),
+            remote_ttl: Some(6),
+            routing_table: "full".into(),
+            save_to: text("m"),
+            // the API reports it, unlike the console's print
+            tcp_md_5_key: text("n"),
+            templates: BTreeSet::from(["full".into(), "default".into()]),
+            use_bfd: true,
+            vrf: text("main"),
+        }
+    );
+    let rule = collect_resource::<RoutingFilterRule>(api)
+        .await
+        .expect("rules")
+        .into_iter()
+        .find(|rule| rule.cfg.chain == "full-in".into())
+        .expect("full rule");
+    assert_eq!(
+        rule.cfg,
+        RoutingFilterRuleCfg {
+            chain: "full-in".into(),
+            comment: text("full"),
+            disabled: true,
+            rule: text("accept"),
+        }
+    );
 }

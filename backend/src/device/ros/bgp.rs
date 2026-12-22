@@ -404,7 +404,7 @@ impl BgpDataTarget {
                 ignore_as_path_len: None,
                 multipath: None,
                 name: AsciiString::from(INSTANCE),
-                router_id: plan.router_id,
+                router_id: plan.router_id.map(|id| id.to_string().as_str().into()),
                 routing_table: None,
                 vrf: AsciiString::from("main"),
             }),
@@ -421,10 +421,10 @@ impl BgpDataTarget {
 
 fn connection(session: &BgpSession, asn: u32) -> RoutingBgpConnectionCfg {
     RoutingBgpConnectionCfg {
-        afi: match session.local {
+        afi: BTreeSet::from([match session.local {
             IpAddr::V4(_) => RoutingBgpConnectionAfi::Ip,
             IpAddr::V6(_) => RoutingBgpConnectionAfi::Ipv6,
-        },
+        }]),
         // RouterOS reports the instance's AS and VRF at the connection too (CHR 7.24.6)
         _as: Some(asn),
         cisco_vpls_nlri_len_fmt: None,
