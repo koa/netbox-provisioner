@@ -318,3 +318,56 @@ async fn bgp_from_netbox_carries_the_groups_prefixes() {
         assert!(left.is_empty(), "{}: {left:#?}", access.name());
     }
 }
+
+/// BGP set up by hand, an instance, connections and a filter rule added with only what they
+/// need, reads: RouterOS leaves out what such an entry has at its default
+/// (router-schmidrueti: `Undefined field connect`), which mikrotik-model takes for it.
+#[tokio::test]
+#[ignore]
+async fn bgp_set_up_by_hand_is_read() {
+    use crate::chr_network::golden_image::ensure_golden_image;
+    use crate::chr_network::qemu::nix_unavailable;
+    use crate::chr_network::vm::boot_node;
+    use mikrotik_model::model::{
+        RoutingBgpConnection, RoutingBgpConnectionAfi, RoutingBgpInstance, RoutingFilterRule,
+    };
+    use mikrotik_model::resource::run_script;
+    if nix_unavailable() {
+        eprintln!("skipping: `nix` is not available in this environment");
+        return;
+    }
+    let golden = ensure_golden_image(&crate::cache_dir(), crate::TEST_PASSWORD)
+        .await
+        .expect("golden image build failed");
+    let work_dir = std::env::temp_dir().join("chr-network-bgp-by-hand");
+    let node = boot_node(&golden, &work_dir, "by-hand", &[], crate::TEST_PASSWORD)
+        .await
+        .expect("node boot failed");
+    let api = node.connect_api(crate::TEST_PASSWORD).await.expect("api");
+    run_script(
+        &api,
+        "/routing/bgp/instance/add name=by-hand as=65001\n\
+         /routing/bgp/connection/add name=by-hand instance=by-hand \
+         remote.address=192.0.2.1 remote.as=65002 local.role=ebgp\n\
+         /routing/bgp/connection/add name=by-hand-v6 instance=by-hand afi=ipv6 \
+         remote.address=2001:db8::1 remote.as=65002 local.role=ebgp\n\
+         /routing/filter/rule/add chain=by-hand rule=\"accept\"",
+        "bgp-by-hand",
+    )
+    .await
+    .expect("BGP by hand");
+    let instances = collect_resource::<RoutingBgpInstance>(&api).await;
+    let connections = collect_resource::<RoutingBgpConnection>(&api).await;
+    let rules = collect_resource::<RoutingFilterRule>(&api).await;
+    assert!(instances.is_ok(), "instances: {:?}", instances.err());
+    assert!(rules.is_ok(), "rules: {:?}", rules.err());
+    let connections = connections.expect("connections");
+    let by_hand = connections
+        .iter()
+        .find(|connection| connection.cfg.name == "by-hand".into())
+        .expect("by-hand");
+    // what RouterOS has without them
+    assert!(by_hand.cfg.connect && by_hand.cfg.listen && !by_hand.cfg.disabled);
+    assert!(!by_hand.cfg.multihop && !by_hand.cfg.use_bfd);
+    assert_eq!(by_hand.cfg.afi, RoutingBgpConnectionAfi::Ip);
+}
