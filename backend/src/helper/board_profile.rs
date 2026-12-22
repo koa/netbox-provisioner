@@ -7,8 +7,12 @@
 use super::{NetboxPlan, PlanStep, UpdateBoardProfile, plan_device};
 use crate::{
     Error,
-    device::ros::hw_facts::{
-        self, BoardProfile, PoeGroupRun, PoeKind, ReadPort, ReadRadios, ReadSwitch, ReadWireless,
+    device::{
+        access::collect_if_present,
+        ros::hw_facts::{
+            self, BoardProfile, PoeGroupRun, PoeKind, ReadPort, ReadRadios, ReadSwitch,
+            ReadWireless,
+        },
     },
     topology::access::{DeviceTarget, device::DeviceAccess},
 };
@@ -212,7 +216,7 @@ async fn read(
         ..ReadRadios::default()
     };
     if has("wireless") {
-        radios.wireless = collect_resource::<InterfaceWireless>(client)
+        radios.wireless = collect_if_present::<InterfaceWireless>(client)
             .await?
             .iter()
             .filter_map(|radio| {
@@ -223,10 +227,12 @@ async fn read(
                 })
             })
             .collect();
-        radios.w60g = collect_resource::<InterfaceW60G>(client).await?.len();
+        radios.w60g = collect_if_present::<InterfaceW60G>(client).await?.len();
     }
     if has("wifi-qcom") || has("wifi-qcom-ac") {
-        radios.wifi = collect_resource::<InterfaceWifiRadio>(client).await?.len();
+        radios.wifi = collect_if_present::<InterfaceWifiRadio>(client)
+            .await?
+            .len();
     }
     Ok((ports, switches, problem, radios))
 }

@@ -291,16 +291,25 @@ fn a_board_without_radios_has_neither_package_nor_radios() {
 }
 
 #[test]
-fn radios_that_do_not_make_a_run_and_a_bridge_antenna_are_left_to_the_operator() {
+fn radios_that_do_not_make_a_run_are_left_to_the_operator() {
     let read = radios(&["wireless"], &[("wlan1", 1600), ("wlan2", 1598)], 0, 0);
     let captured = capture(&four_ports(), &[], &read).expect("captured");
     assert!(captured.profile.radios.is_empty());
     assert_eq!(captured.unresolved.len(), 1);
+}
+
+/// A point-to-point board (one port) has its antenna's gain left to the operator; an access
+/// point with several ports reports one too (a wAP ac: 3 dBi), which says nothing.
+#[test]
+fn only_a_board_with_one_port_asks_for_its_antenna_gain() {
+    let one_port = vec![port("ether1", 1598, None)];
     let mut read = radios(&["wireless"], &[("wlan1", 1600)], 0, 0);
     read.wireless[0].antenna_gain = Some(14);
-    let captured = capture(&four_ports(), &[], &read).expect("captured");
+    let captured = capture(&one_port, &[], &read).expect("captured");
     assert_eq!(captured.profile.radios.len(), 1);
     assert!(captured.unresolved[0].contains("14 dBi"));
+    let captured = capture(&four_ports(), &[], &read).expect("captured");
+    assert!(captured.unresolved.is_empty());
 }
 
 #[test]

@@ -200,12 +200,16 @@ fn capture_radios(profile: &mut BoardProfile, read: &ReadRadios, unresolved: &mu
                     .into(),
             );
         }
-        // a point-to-point board has its antenna in the board: only the operator knows
-        if let Some(gain) = read
-            .wireless
-            .iter()
-            .filter_map(|radio| radio.antenna_gain)
-            .find(|gain| *gain > 0)
+        // a point-to-point board (one ethernet port beside its radio) has its antenna in the
+        // board, only the operator knows the gain; an access point reports one too (a wAP ac
+        // 3 dBi, lab-wap) that is no setting of the board
+        let ports: usize = profile.ethernet.iter().map(|run| run.count).sum();
+        if ports <= 1
+            && let Some(gain) = read
+                .wireless
+                .iter()
+                .filter_map(|radio| radio.antenna_gain)
+                .find(|gain| *gain > 0)
         {
             unresolved.push(format!(
                 "Antennengewinn {gain} dBi gemeldet: bei einem Richtfunk-Board mit fester Antenne im Formular eintragen"
