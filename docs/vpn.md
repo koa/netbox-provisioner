@@ -116,7 +116,8 @@ aus. Wie es in NetBox steht: [NetBox-Modellierung](netbox-modeling.md#bgp).
 - **ASN:** die NetBox-ASN der Site des Geräts (IPAM, `ASN`, an der Site), in der Instanz
   `netbox` mit der Primär-IPv4 als `router-id`; zwischen zwei Sites eBGP, innerhalb einer iBGP.
   Ohne ASN erzeugt das Gerät nicht (`BGP_WITHOUT_ASN`). Die Instanzen gibt es ab RouterOS 7.20
-  (`NO_BGP_INSTANCES`).
+  (`NO_BGP_INSTANCES`). Lässt sich das BGP eines Geräts nicht lesen, etwa ein Eintrag von Hand
+  mit einem Feld, das mikrotik-model nicht kennt, nennt `BGP_UNREADABLE` den Grund.
 - **Sitzung:** pro Tunnel-Ende und Adressfamilie eine Verbindung, beide durch denselben Tunnel:
   über die IPv4 der beiden Tunnel-Interfaces im selben Netz eine mit dem Namen des Interfaces
   (`afi=ip`), über ihre IPv6 eine mit `-v6` dahinter (`afi=ipv6`, eigene Ketten

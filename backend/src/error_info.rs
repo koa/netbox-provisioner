@@ -546,6 +546,13 @@ impl From<&SetupError> for ErrorInfo {
             SetupError::NoBgpInstances { interface } => {
                 ("NO_BGP_INSTANCES", one("interface", interface))
             }
+            SetupError::BgpUnreadable { interface, reason } => (
+                "BGP_UNREADABLE",
+                vec![
+                    ("interface", interface.to_string()),
+                    ("reason", reason.to_string()),
+                ],
+            ),
             SetupError::WireguardWithoutPort { interface } => {
                 ("WIREGUARD_WITHOUT_PORT", one("interface", interface))
             }

@@ -390,6 +390,13 @@ pub enum SetupError {
         "NetBox has a BGP session at {interface}, but the device has no BGP instances (RouterOS 7.20 or newer)"
     )]
     NoBgpInstances { interface: Box<str> },
+    #[error(
+        "NetBox has a BGP session at {interface}, but the device's BGP can't be read: {reason}"
+    )]
+    BgpUnreadable {
+        interface: Box<str>,
+        reason: Box<str>,
+    },
     #[error("the WireGuard tunnel at {interface} has no tunnel ID in NetBox, its port")]
     WireguardWithoutPort { interface: Box<str> },
     #[error("NetBox has a WireGuard tunnel at {interface}, but no wireguard_secret is set")]

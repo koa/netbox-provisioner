@@ -530,6 +530,12 @@ pub fn server(problem: &impl Problem) -> String {
              (RouterOS 7.20 oder neuer)",
             p("interface")
         ),
+        "BGP_UNREADABLE" => format!(
+            "NetBox hat eine BGP-Sitzung an {}, aber das BGP auf dem Gerät lässt sich nicht \
+             lesen (wohl ein Eintrag von Hand, den der Provisioner nicht kennt): {}",
+            p("interface"),
+            p("reason")
+        ),
         "WIREGUARD_WITHOUT_PORT" => format!(
             "Der WireGuard-Tunnel an {} hat in NetBox keine Tunnel-ID, seinen Port",
             p("interface")

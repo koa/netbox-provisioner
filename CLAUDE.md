@@ -783,8 +783,8 @@ hub, `vpn_hub`, every one of them) and `bgp-in-<if>` (never the own site's, the 
 commented `netbox-provisioner: tunnel <id>` and owned rules are the provisioner's. A filter rule
 provides its chain, and an address in an `IpOrInterface` field refers to no interface
 (mikrotik-model `RosValue::referenced`). BGP is read on every device where it can be
-(7.20+ for the instances); a device needing it without fails (`NO_BGP_INSTANCES`,
-`BGP_WITHOUT_ASN`, `BGP_WITHOUT_ADDRESS`). A batch reads the established sessions before
+(7.20+ for the instances); a device needing it without fails (`NO_BGP_INSTANCES`; tables
+it can't read, `BGP_UNREADABLE` with the model's error, `BGP_WITHOUT_ASN`, `BGP_WITHOUT_ADDRESS`). A batch reads the established sessions before
 (`device::bgp_back`, a session named `<connection>-<n>`) and takes its fallbacks away only once
 each whose connection the plan keeps is up again (`BatchIncomplete.bgp_missing`,
 `FallbackLeftReason::BgpMissing`): an ASN changed at one end goes back (lab). Alone, the apply

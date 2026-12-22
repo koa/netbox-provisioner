@@ -85,6 +85,8 @@ pub struct DeviceCfg {
     /// BGP (`bgp`), where the device has it (RouterOS 7.20+) and its entries can be read
     bgp_current: Option<BgpDataCurrent>,
     bgp_target: Option<BgpDataTarget>,
+    /// why BGP wasn't read where the device has the tables (an entry the model can't read)
+    bgp_unread: Option<Box<str>>,
     /// WireGuard (`wireguard`), where the device has it (RouterOS 7)
     wireguard_current: Option<WireguardDataCurrent>,
     wireguard_target: Option<WireguardDataTarget>,
@@ -253,12 +255,17 @@ impl DeviceCfg {
         match (self.bgp_target.as_mut(), self.bgp_current.as_ref(), &bgp) {
             (Some(target), Some(current), bgp) => target.generate_from(current, bgp.as_ref()),
             (_, _, Some(plan)) => {
-                return Err(SetupError::NoBgpInstances {
-                    interface: plan
-                        .sessions
-                        .first()
-                        .map(|session| session.name.to_string().into())
-                        .unwrap_or_default(),
+                let interface = plan
+                    .sessions
+                    .first()
+                    .map(|session| session.name.to_string().into())
+                    .unwrap_or_default();
+                return Err(match &self.bgp_unread {
+                    Some(reason) => SetupError::BgpUnreadable {
+                        interface,
+                        reason: reason.clone(),
+                    },
+                    None => SetupError::NoBgpInstances { interface },
                 });
             }
             _ => {}
@@ -951,11 +958,16 @@ impl DeviceCfg {
         };
         // BGP: a device without the instances (before 7.20) has none to manage; one whose hand-made
         // BGP the model can't read only matters where NetBox needs BGP there (`generate_from`)
-        let (bgp_current, bgp_target) = match BgpDataCurrent::fetch(client).await {
-            Ok(current) => (Some(current), Some(BgpDataTarget::new(model))),
+        let (bgp_current, bgp_target, bgp_unread) = match BgpDataCurrent::fetch(client).await {
+            Ok(current) => (Some(current), Some(BgpDataTarget::new(model)), None),
+            Err(mikrotik_model::resource::Error::Trap(trap))
+                if crate::device::access::is_missing_table(trap.category, &trap.message) =>
+            {
+                (None, None, None)
+            }
             Err(error) => {
                 log::debug!("BGP of {} not read: {error}", device.name());
-                (None, None)
+                (None, None, Some(error.to_string().into()))
             }
         };
         // A device in no Wireless LAN Group serves no WLAN where NetBox uses none of its radios:
@@ -1007,6 +1019,7 @@ impl DeviceCfg {
             wireguard_target,
             wireguard_secret: None,
             bgp_current,
+            bgp_unread,
             bgp_target,
             wifi_warnings: Box::default(),
             idle_radios,
