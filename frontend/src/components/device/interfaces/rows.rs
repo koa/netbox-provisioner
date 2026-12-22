@@ -237,6 +237,10 @@ pub(crate) fn action(action: RowAction, device: u32) -> Option<Action> {
             HelperKind::Loopback,
             HelperPreset::Kind(HelperKind::Loopback),
         ),
+        ActionHelper::BoardProfile => (
+            HelperKind::BoardProfile,
+            HelperPreset::Kind(HelperKind::BoardProfile),
+        ),
         ActionHelper::Connection => (
             HelperKind::Connection,
             match (interface, action.peer) {

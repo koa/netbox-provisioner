@@ -70,6 +70,8 @@ pub enum ActionKind {
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Enum)]
 pub enum ActionHelper {
     Loopback,
+    /// „Board erfassen“: the board profile of the device's device type, read from the device
+    BoardProfile,
     Connection,
     Disconnect,
     CustomerNet,
@@ -311,18 +313,27 @@ impl DeviceAccess {
                         | FindingKind::PrimaryIpv4NotOnLoopback(_)
                 )
             });
-        let loopback_actions = loopback_missing
-            .then_some(RowAction {
-                kind: ActionKind::Suggestion,
-                helper: ActionHelper::Loopback,
-                interface: None,
-                peer: None,
-                vlan: None,
-                seen: None,
-                address: None,
-                lease: None,
-            })
+        // without a profile there are no ports to build on: the board comes first
+        let profile_missing = device_findings.iter().any(|f| {
+            matches!(
+                f.kind,
+                FindingKind::DeviceTypeWithoutProfile(_) | FindingKind::BoardProfileInvalid(_)
+            )
+        });
+        let device_action = |helper| RowAction {
+            kind: ActionKind::Suggestion,
+            helper,
+            interface: None,
+            peer: None,
+            vlan: None,
+            seen: None,
+            address: None,
+            lease: None,
+        };
+        let loopback_actions = profile_missing
+            .then(|| device_action(ActionHelper::BoardProfile))
             .into_iter()
+            .chain(loopback_missing.then(|| device_action(ActionHelper::Loopback)))
             .collect();
         InterfaceView {
             rows: rows.into_iter().map(|of| of.row).collect(),

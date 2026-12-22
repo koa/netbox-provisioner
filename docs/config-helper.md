@@ -673,7 +673,8 @@ Vorschau, dann rückgängig. Ein Haltegrund des Rollouts kam dabei nicht.
 
 ### Board erfassen
 
-Geräteseite → „Mehr Aktionen“ → „Board erfassen“. Liest vom laufenden Gerät die Ethernet-Ports
+Geräteseite → „Mehr Aktionen“ → „Board erfassen“, oder der Vorschlag in „Was fehlt noch“, wo der
+Device Type kein Profil hat (er steht vor „Loopback“). Liest vom laufenden Gerät die Ethernet-Ports
 (`default-name`, `l2mtu`, `advertise`, PoE-out, Switch) und die Switch-Chips und schreibt daraus
 das **Board-Profil** (`hw_profile`) an den **Device Type** in NetBox; jedes Gerät dieses Typs
 nimmt es danach, der Provisioner braucht keinen Eintrag in `hw_facts.rs`

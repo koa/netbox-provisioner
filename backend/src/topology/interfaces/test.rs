@@ -801,3 +801,40 @@ fn open_steps_go_from_the_loopback_to_the_rows() {
         "{steps:#?}"
     );
 }
+
+/// A device whose device type has neither profile nor table entry gets „Board erfassen“ as the
+/// first thing to do, before the loopback it lacks as well; with a board the table knows it has
+/// none.
+#[test]
+fn a_device_type_without_a_profile_offers_the_capture_first() {
+    let mut net = Net::new();
+    let (r1, r2) = (net.r1, net.r2);
+    net.builder.devices.get_mut(&r2).unwrap().primary_ip_v4 = None;
+    net.builder.devices.get_mut(&r2).unwrap().device_type = "RB750Gr2".into();
+    let topology = Arc::new(net.builder.build());
+
+    let view = topology.get_device_by_id(&r2).unwrap().interface_view();
+    let helpers = view
+        .loopback_actions
+        .iter()
+        .map(|action| action.helper)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        helpers,
+        [ActionHelper::BoardProfile, ActionHelper::Loopback]
+    );
+    // the open step offers the first
+    let steps = view.open_steps();
+    assert_eq!(
+        steps[0].action.as_ref().map(|a| a.helper),
+        Some(ActionHelper::BoardProfile)
+    );
+
+    // r1 has a board the table knows
+    let view = topology.get_device_by_id(&r1).unwrap().interface_view();
+    assert!(
+        view.loopback_actions
+            .iter()
+            .all(|action| action.helper != ActionHelper::BoardProfile)
+    );
+}

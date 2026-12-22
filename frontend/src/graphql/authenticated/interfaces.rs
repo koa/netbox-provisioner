@@ -141,6 +141,7 @@ pub enum ActionKind {
 #[derive(cynic::Enum, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ActionHelper {
     Loopback,
+    BoardProfile,
     Connection,
     Disconnect,
     CustomerNet,

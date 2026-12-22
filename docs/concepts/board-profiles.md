@@ -169,7 +169,8 @@ l2mtu der Ports am Gerät bestätigt (2026-12-21), der des Radios noch nicht.
    aus `hw_facts.rs` einmal als JSON ausgeben und in NetBox eintragen. **Befunde gebaut
    (2026-12-21)**: `DeviceTypeWithoutProfile` (RouterOS-Gerät, Device Type ohne Profil und ohne
    Tabelleneintrag) und `BoardProfileInvalid`, beide Fehler am Gerät; der Hinweis nennt „Board
-   erfassen“, ein Knopf im Befund fehlt noch. **Export gebaut (2026-12-22)**: `hw_facts::table_profile`
+   erfassen“; der Knopf dazu steht im Schritt „Was fehlt noch“ der Geräteseite
+   (`ActionHelper::BoardProfile`, vor der Loopback, 2026-12-22). **Export gebaut (2026-12-22)**: `hw_facts::table_profile`
    baut aus den eigenen Funktionen der Tabelle das Profil jedes ihrer 31 Boards mit Ports (Test:
    jedes Profil gibt Ports, Chips, Funkpaket, Radios und PoE-Gruppen genau so zurück wie die
    Tabelle; ein Test hält die Liste `BOARDS` vollständig), und `cargo run -p backend --example
@@ -188,8 +189,7 @@ l2mtu der Ports am Gerät bestätigt (2026-12-21), der des Radios noch nicht.
    zur Zeit, das Gerät sagt es nicht). Das Profil muss die Ports des Geräts genau
    wiedergeben (geprüft: erzeugte gegen gelesene Namen in Reihenfolge); was nicht geht (ein
    unbekannter Chip, Ports wie `qsfpplus1-1`) steht im Plan unter „von Hand zu ergänzen“ oder
-   bricht ab. Noch nicht: der Abgleich mit den Interface Templates und das Angebot im Befund
-   „Device Type ohne Profil“.
+   bricht ab. Noch nicht: der Abgleich mit den Interface Templates.
 4. **Aufräumen:** `hw_facts.rs` auf das verkleinern, was NetBox nicht tragen kann, `BOARD_ALIASES`
    entfällt.
 
