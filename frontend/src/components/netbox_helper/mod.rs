@@ -9,6 +9,7 @@
 //! queries it chooses from: `link` („Verbindung“, „Verbindung abräumen“), `flags`, `net`
 //! („Kunden-Netz“), `port_vlan`, `poe`, `radio` („Funkbrücke“), `new_device` („Neues Gerät“). `choice` is what all share: the
 //! preset a helper opens with, the helper shown and its input.
+mod board_profile;
 mod choice;
 mod flags;
 mod lease;
@@ -40,6 +41,7 @@ use crate::{
     i18n::helper as t,
     target::SelectedTarget,
 };
+use board_profile::{BoardProfileChoice, BoardProfileMsg};
 use choice::{Choice, HelperChoice, NetEntry, NetRange, helper};
 use cynic::MutationBuilder;
 use flags::{Flag, FlagFindings, FlagInterface, FlagsMsg, fetch_flag_interfaces};
@@ -134,6 +136,8 @@ pub struct NetboxHelper {
     /// „Lease übernehmen“: the lease and the client chosen
     lease: LeaseChoice,
     lease_options: Option<Result<LeaseTakeoverOptions, FrontendError>>,
+    /// „Board erfassen“: what the device doesn't report
+    board_profile: BoardProfileChoice,
     /// „Umbenennen“: the devices and their new names
     rename: RenameChoice,
     /// every device, to rename with the page's one
@@ -171,6 +175,7 @@ pub enum NetboxHelperMsg {
     NewDevice(NewDeviceMsg),
     Lease(LeaseMsg),
     Rename(RenameMsg),
+    BoardProfile(BoardProfileMsg),
     RadioDisconnectLink(bool),
     Plan(HelperChoice, Result<Box<NetboxPlanQuery>, FrontendError>),
     LoadPreview,
@@ -210,7 +215,8 @@ helper_msg!(
     Radio(RadioMsg),
     NewDevice(NewDeviceMsg),
     Lease(LeaseMsg),
-    Rename(RenameMsg)
+    Rename(RenameMsg),
+    BoardProfile(BoardProfileMsg)
 );
 
 impl Component for NetboxHelper {
@@ -352,6 +358,7 @@ impl Component for NetboxHelper {
             new_device_options: None,
             lease,
             lease_options: None,
+            board_profile: BoardProfileChoice::default(),
             rename: RenameChoice::new(ctx.props().id),
             rename_devices: None,
             planned: None,
@@ -550,6 +557,7 @@ impl Component for NetboxHelper {
             NetboxHelperMsg::NewDevice(msg) => return self.update_new_device(ctx, msg),
             NetboxHelperMsg::Lease(msg) => return self.update_lease(ctx, msg),
             NetboxHelperMsg::Rename(msg) => return self.update_rename(ctx, msg),
+            NetboxHelperMsg::BoardProfile(msg) => return self.update_board_profile(ctx, msg),
         }
         true
     }
@@ -631,6 +639,9 @@ impl Component for NetboxHelper {
                     }
                     if self.kind == HelperKind::Rename {
                         { self.rename_form(ctx) }
+                    }
+                    if self.kind == HelperKind::BoardProfile {
+                        { self.board_profile_form(ctx) }
                     }
                     if self.kind == HelperKind::RadioDisconnect {
                         <Form>
@@ -717,7 +728,9 @@ impl NetboxHelper {
     fn choice(&self) -> Option<HelperChoice> {
         match self.kind {
             HelperKind::Loopback => Some(HelperChoice::Loopback),
-            HelperKind::BoardProfile => Some(HelperChoice::BoardProfile),
+            HelperKind::BoardProfile => Some(HelperChoice::BoardProfile(
+                self.board_profile.planned.clone(),
+            )),
             HelperKind::Rename => self.rename_choice().map(HelperChoice::Rename),
             HelperKind::Connection => Some(HelperChoice::Connection {
                 interface: self.link.port?,

@@ -176,7 +176,7 @@ l2mtu der Ports am Gerät bestätigt (2026-12-21), der des Radios noch nicht.
    Plans und schreibt es an den Device Type (`dcim/device-types/<id>`, Feld `hw_profile`),
    rückgängig wie die übrigen Helper. Er liest auch die installierten Pakete und die Funkmodule
    (`/interface/wireless`, `/interface/wifi/radio`, `/interface/w60g`, je nach Paket) und leitet
-   Funkpaket und Radios ab. Von Hand bleiben: die PoE-Grenzen (stehen nur auf der Produktseite),
+   Funkpaket und Radios ab. Von Hand (im Formular des Helpers, Stand 2026-12-22) bleiben: die PoE-Grenzen (stehen nur auf der Produktseite),
    der Antennengewinn eines Richtfunk-Boards, `runs_wireless` (ein wAP ac läuft mit einem Paket
    zur Zeit, das Gerät sagt es nicht). Das Profil muss die Ports des Geräts genau
    wiedergeben (geprüft: erzeugte gegen gelesene Namen in Reihenfolge); was nicht geht (ein

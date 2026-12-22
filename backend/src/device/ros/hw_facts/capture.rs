@@ -141,7 +141,7 @@ pub fn capture(
     if ports.iter().any(|port| port.poe_out.is_some()) {
         // the limits are on the product page, a device doesn't report them
         unresolved.push(
-            "PoE-Grenzen (Strom je Gruppe von Ports, Produktseite) von Hand eintragen".into(),
+            "PoE-Grenzen (Strom je Gruppe von Ports, Produktseite) im Formular eintragen".into(),
         );
     }
     // what the profile generates is what the device has
@@ -208,7 +208,7 @@ fn capture_radios(profile: &mut BoardProfile, read: &ReadRadios, unresolved: &mu
             .find(|gain| *gain > 0)
         {
             unresolved.push(format!(
-                "Antennengewinn {gain} dBi gemeldet: bei einem Richtfunk-Board mit fester Antenne von Hand eintragen"
+                "Antennengewinn {gain} dBi gemeldet: bei einem Richtfunk-Board mit fester Antenne im Formular eintragen"
             ));
         }
     }

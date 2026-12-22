@@ -25,7 +25,7 @@ use std::{borrow::Cow, collections::BTreeSet, ops::RangeInclusive, time::Duratio
 mod capture;
 mod profile;
 pub use capture::{PoeKind, ReadPort, ReadRadios, ReadSwitch, ReadWireless, capture};
-pub use profile::{BoardProfile, ProfileError};
+pub use profile::{BoardProfile, PoeGroupRun, ProfileError};
 
 /// The RouterOS 7 package a board's radios need: `wireless` for the 802.11 radios of the old
 /// stack (`/interface/wireless`) and the 60 GHz ones (`/interface/w60g`), `wifi-qcom` or

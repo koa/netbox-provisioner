@@ -111,7 +111,7 @@ pub enum Helper {
     /// new names of devices, for the first of them
     Rename(rename::RenameInput),
     /// the board profile of the device's device type, read from the device, for the device
-    BoardProfile(u32),
+    BoardProfile(board_profile::BoardProfileInput),
 }
 
 impl Helper {
@@ -137,15 +137,20 @@ impl Helper {
             Helper::ConnectDevice(input) => connect_device::plan(topology, input).await,
             Helper::DeviceLocation(input) => device_location::plan(topology, input),
             Helper::Rename(input) => rename::plan(topology, input),
-            Helper::BoardProfile(_) => board_profile::plan(&self.device(topology)?).await,
+            Helper::BoardProfile(input) => {
+                board_profile::plan(&self.device(topology)?, input).await
+            }
         }
     }
     /// The device the plan is for, whose job writes it.
     pub fn device(&self, topology: &Arc<Topology>) -> Result<DeviceAccess, Error> {
         match self {
-            Helper::Loopback(id) | Helper::BoardProfile(id) => topology
+            Helper::Loopback(id) => topology
                 .get_device_by_id(&DeviceId(*id))
                 .ok_or(Error::UnknownDevice(*id)),
+            Helper::BoardProfile(input) => topology
+                .get_device_by_id(&DeviceId(input.device))
+                .ok_or(Error::UnknownDevice(input.device)),
             Helper::Connection(input) => topology
                 .get_interface_by_id(crate::topology::InterfaceId(input.interface))
                 .and_then(|interface| interface.device())

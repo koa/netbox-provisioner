@@ -113,12 +113,23 @@ pub struct LinkPreset {
     pub peer: u32,
 }
 
+/// What „Board erfassen“ is given besides the device's report: none (`None`) leaves what the
+/// device type's profile has.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BoardProfileEntries {
+    /// ports, mA, mA above 30 V
+    pub poe_groups: Option<Vec<(String, u32, Option<u32>)>>,
+    pub antenna_gain: Option<u32>,
+    pub runs_wireless: Option<bool>,
+}
+
 /// The helper chosen, with what it needs.
 #[derive(Debug, Clone, PartialEq)]
 pub enum HelperChoice {
     Loopback,
-    /// the board profile of the device's device type, read from the device
-    BoardProfile,
+    /// the board profile of the device's device type, read from the device, with what the
+    /// operator adds
+    BoardProfile(BoardProfileEntries),
     Connection {
         interface: u32,
         peer: u32,
@@ -224,7 +235,21 @@ pub(crate) fn helper(choice: HelperChoice, id: u32) -> input::Helper {
     let device = id as i32;
     match choice {
         HelperChoice::Loopback => Helper::Loopback(device),
-        HelperChoice::BoardProfile => Helper::BoardProfile(device),
+        HelperChoice::BoardProfile(entries) => Helper::BoardProfile(BoardProfileInput {
+            device,
+            poe_groups: entries.poe_groups.map(|groups| {
+                groups
+                    .into_iter()
+                    .map(|(ports, low, high)| PoeGroupInput {
+                        ports,
+                        low: low as i32,
+                        high: high.map(|high| high as i32),
+                    })
+                    .collect()
+            }),
+            antenna_gain: entries.antenna_gain.map(|gain| gain as i32),
+            runs_wireless: entries.runs_wireless,
+        }),
         HelperChoice::Connection {
             interface,
             peer,

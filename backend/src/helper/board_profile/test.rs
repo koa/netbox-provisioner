@@ -56,3 +56,103 @@ fn the_preview_gives_every_device_of_the_type_the_profile() {
     let configured: Vec<_> = plan.changed_devices(&[]).iter().map(|d| d.id()).collect();
     assert!(configured.contains(&device.id()));
 }
+
+fn captured() -> BoardProfile {
+    BoardProfile::from_json(&serde_json::json!({
+        "schema": 1,
+        "ethernet": [{ "name": "ether", "count": 5, "l2mtu": 1598, "advertise": ["1G-baseT-full"] }],
+        "radio_package": "wireless",
+        "radios": [{ "stack": "wireless", "count": 1, "l2mtu": 1600 }]
+    }))
+    .expect("valid")
+}
+
+fn input() -> BoardProfileInput {
+    BoardProfileInput::default()
+}
+
+/// What the operator gives goes into the profile; what is left out stays as the device type has it.
+#[test]
+fn entries_of_the_operator_are_merged_and_kept() {
+    let mut profile = captured();
+    let groups = vec![PoeGroupInput {
+        ports: " 2-5 ".into(),
+        low: 2000,
+        high: Some(2000),
+    }];
+    merge(
+        &mut profile,
+        None,
+        &BoardProfileInput {
+            poe_groups: Some(groups),
+            antenna_gain: Some(14),
+            runs_wireless: Some(true),
+            ..input()
+        },
+    );
+    assert_eq!(profile.poe_groups.len(), 1);
+    assert_eq!(profile.poe_groups[0].ports, "2-5");
+    assert_eq!(profile.radios[0].antenna_gain, Some(14));
+    assert!(profile.runs_wireless);
+    // read again, with nothing typed: the entries of the device type stay
+    let mut again = captured();
+    merge(&mut again, Some(&profile), &input());
+    assert_eq!(again.poe_groups, profile.poe_groups);
+    assert_eq!(again.radios[0].antenna_gain, Some(14));
+    assert!(again.runs_wireless);
+    // an empty list takes the groups away, a gain of 0 the gain
+    merge(
+        &mut again,
+        Some(&profile),
+        &BoardProfileInput {
+            poe_groups: Some(vec![]),
+            antenna_gain: Some(0),
+            ..input()
+        },
+    );
+    assert!(again.poe_groups.is_empty());
+    assert_eq!(again.radios[0].antenna_gain, None);
+}
+
+#[test]
+fn an_entry_answers_its_note_only() {
+    let mut profile = captured();
+    assert!(!answered("PoE-Grenzen (Strom je Gruppe)", &profile));
+    assert!(!answered("Antennengewinn 14 dBi gemeldet", &profile));
+    merge(
+        &mut profile,
+        None,
+        &BoardProfileInput {
+            poe_groups: Some(vec![PoeGroupInput {
+                ports: "1".into(),
+                low: 600,
+                high: None,
+            }]),
+            ..input()
+        },
+    );
+    assert!(answered("PoE-Grenzen (Strom je Gruppe)", &profile));
+    assert!(!answered("Antennengewinn 14 dBi gemeldet", &profile));
+    // a note of something else stays
+    assert!(!answered("Switch-Chip nicht lesbar", &profile));
+}
+
+/// What was typed is checked like any profile: a port range out of order is refused.
+#[test]
+fn a_bad_entry_makes_an_invalid_profile() {
+    let mut profile = captured();
+    merge(
+        &mut profile,
+        None,
+        &BoardProfileInput {
+            poe_groups: Some(vec![PoeGroupInput {
+                ports: "5-2".into(),
+                low: 600,
+                high: None,
+            }]),
+            ..input()
+        },
+    );
+    let value = serde_json::to_value(&profile).expect("json");
+    assert!(BoardProfile::from_json(&value).is_err());
+}

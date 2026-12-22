@@ -329,7 +329,17 @@ pub const BOARD_PROFILE: &str = "Board erfassen";
 pub const BOARD_PROFILE_HINT: &str = "Liest die Ethernet-Ports und Switch-Chips vom Gerät und \
     schreibt sie als Board-Profil an den Device Type in NetBox. Jedes Gerät dieses Typs nimmt \
     es danach; der Provisioner braucht dafür keinen Eintrag im Code. Was das Gerät so nicht \
-    meldet, steht im Plan und wird von Hand ergänzt. Das Gerät muss erreichbar sein.";
+    meldet (PoE-Grenzen, Antennengewinn), trägst du unten ein; was du leer lässt, bleibt, wie es \
+    im Profil steht. Das Gerät muss erreichbar sein.";
+pub const BOARD_PROFILE_MANUAL: &str = "Was das Gerät nicht meldet:";
+pub const BOARD_PROFILE_POE_PORTS: &str = "PoE-Gruppe: Ports (ether-Nummern)";
+pub const BOARD_PROFILE_POE_LOW: &str = "Strom bis 30 V (mA)";
+pub const BOARD_PROFILE_POE_HIGH: &str = "Strom über 30 V (mA, leer: keiner)";
+pub const BOARD_PROFILE_POE_ADD: &str = "PoE-Gruppe hinzufügen";
+pub const BOARD_PROFILE_POE_REMOVE: &str = "Gruppe entfernen";
+pub const BOARD_PROFILE_GAIN: &str = "Antennengewinn (dBi) eines Richtfunk-Boards; 0 nimmt ihn weg";
+pub const BOARD_PROFILE_RUNS_WIRELESS: &str =
+    "Die wifi-Funkmodule laufen auch mit dem Paket wireless";
 pub const RENAME: &str = "Umbenennen";
 pub const RENAME_HINT: &str = "Gibt dem Gerät einen neuen Namen in NetBox, auch mehreren auf \
     einmal (ein Tausch, eine Kette: nur am Ende muss jeder Name einmal vorkommen). Die Labels \
@@ -712,7 +722,7 @@ pub fn update_board_profile(
     };
     if !unresolved.is_empty() {
         text.push_str(&format!(
-            " (von Hand zu ergänzen: {})",
+            " (noch offen, im Formular zu ergänzen: {})",
             unresolved.join("; ")
         ));
     }

@@ -682,7 +682,9 @@ nicht in einer Form meldet, die das Profil tragen kann (ein unbekannter Chip), s
 Hand zu ergänzen“. Auch Funkpaket und Funkmodule liest er (aus den installierten Paketen und den Tabellen
 `/interface/wireless`, `/interface/wifi/radio`, `/interface/w60g`). PoE-Grenzen, den
 Antennengewinn eines Richtfunk-Boards und ein Board, das `wireless` und `wifi` kann, meldet das
-Gerät nicht: der Plan nennt sie unter „von Hand zu ergänzen“. Das Profil muss die Ports genau so
+Gerät nicht: der Plan nennt sie unter „noch offen“, und im Formular des Helpers trägst du sie
+ein (PoE-Gruppen mit ihren Strom-Grenzen, Antennengewinn, „läuft auch mit wireless“). Was du leer
+lässt, bleibt, wie es im Profil des Device Types steht; ein erneutes Erfassen verliert sie nicht. Das Profil muss die Ports genau so
 erzeugen, wie das Gerät sie meldet, sonst
 bricht der Helper ab, statt etwas Falsches zu schreiben. Das Feld `hw_profile` muss in NetBox
 angelegt sein ([Custom Fields](custom-fields.md)).

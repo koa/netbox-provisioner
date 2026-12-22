@@ -24,7 +24,22 @@ pub enum Helper {
     AddressTakeover(AddressTakeoverInput),
     LeaseTakeover(LeaseTakeoverInput),
     Rename(RenameInput),
-    BoardProfile(i32),
+    BoardProfile(BoardProfileInput),
+}
+
+#[derive(cynic::InputObject, Debug, Clone)]
+pub struct BoardProfileInput {
+    pub device: i32,
+    pub poe_groups: Option<Vec<PoeGroupInput>>,
+    pub antenna_gain: Option<i32>,
+    pub runs_wireless: Option<bool>,
+}
+
+#[derive(cynic::InputObject, Debug, Clone)]
+pub struct PoeGroupInput {
+    pub ports: String,
+    pub low: i32,
+    pub high: Option<i32>,
 }
 
 #[derive(cynic::InputObject, Debug, Clone)]

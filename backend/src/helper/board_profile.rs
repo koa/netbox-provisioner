@@ -7,7 +7,9 @@
 use super::{NetboxPlan, PlanStep, UpdateBoardProfile, plan_device};
 use crate::{
     Error,
-    device::ros::hw_facts::{self, PoeKind, ReadPort, ReadRadios, ReadSwitch, ReadWireless},
+    device::ros::hw_facts::{
+        self, BoardProfile, PoeGroupRun, PoeKind, ReadPort, ReadRadios, ReadSwitch, ReadWireless,
+    },
     topology::access::{DeviceTarget, device::DeviceAccess},
 };
 use i18n::changelog::Plan;
@@ -24,7 +26,78 @@ use tokio::time::timeout;
 
 const TIMEOUT: Duration = Duration::from_secs(20);
 
-pub async fn plan(device: &DeviceAccess) -> Result<NetboxPlan, Error> {
+/// What a device doesn't report about its board, as the operator gives it: kept from the
+/// profile the device type has when left out (`None`), replaced when given (an empty list
+/// takes the groups away).
+#[derive(Debug, Clone, Default, PartialEq, Eq, async_graphql::InputObject)]
+pub struct BoardProfileInput {
+    pub device: u32,
+    /// the PoE out groups with their current limits
+    pub poe_groups: Option<Vec<PoeGroupInput>>,
+    /// the integrated antenna's gain in dBi of a point-to-point board
+    pub antenna_gain: Option<u32>,
+    /// the board's `wifi` radios also run with `wireless`
+    pub runs_wireless: Option<bool>,
+}
+
+/// Ports sharing one PoE current limit (`hw_facts::profile::PoeGroupRun`).
+#[derive(Debug, Clone, PartialEq, Eq, async_graphql::InputObject)]
+pub struct PoeGroupInput {
+    /// `5` or `2-5`: the `ether` numbers
+    pub ports: String,
+    /// in mA
+    pub low: u32,
+    /// in mA above 30 V, none where the board feeds none at it
+    pub high: Option<u32>,
+}
+
+/// The notes of `capture` that the profile, with what the operator gave and what the device
+/// type had, answers already.
+fn answered(note: &str, profile: &BoardProfile) -> bool {
+    (note.starts_with("PoE-Grenzen") && !profile.poe_groups.is_empty())
+        || (note.starts_with("Antennengewinn")
+            && profile.radios.iter().any(|run| run.antenna_gain.is_some()))
+}
+
+/// What the operator gave and what the device type has already, put into the profile read.
+fn merge(profile: &mut BoardProfile, before: Option<&BoardProfile>, input: &BoardProfileInput) {
+    if let Some(before) = before {
+        profile.poe_groups = before.poe_groups.clone();
+        profile.runs_wireless = before.runs_wireless;
+        let gain = before.radios.iter().find_map(|run| run.antenna_gain);
+        for run in profile
+            .radios
+            .iter_mut()
+            .filter(|run| run.stack == "wireless")
+        {
+            run.antenna_gain = gain;
+        }
+    }
+    if let Some(groups) = &input.poe_groups {
+        profile.poe_groups = groups
+            .iter()
+            .map(|group| PoeGroupRun {
+                ports: group.ports.trim().to_owned(),
+                low: group.low,
+                high: group.high,
+            })
+            .collect();
+    }
+    if let Some(gain) = input.antenna_gain {
+        for run in profile
+            .radios
+            .iter_mut()
+            .filter(|run| run.stack == "wireless")
+        {
+            run.antenna_gain = (gain > 0).then_some(gain);
+        }
+    }
+    if let Some(runs_wireless) = input.runs_wireless {
+        profile.runs_wireless = runs_wireless;
+    }
+}
+
+pub async fn plan(device: &DeviceAccess, input: &BoardProfileInput) -> Result<NetboxPlan, Error> {
     let device_type_id = device
         .device_type_id()
         .ok_or_else(|| Error::NoDeviceTypeId(device.name().into()))?;
@@ -39,8 +112,17 @@ pub async fn plan(device: &DeviceAccess) -> Result<NetboxPlan, Error> {
             .unresolved
             .push(format!("Switch-Chip nicht lesbar: {problem}"));
     }
+    merge(
+        &mut captured.profile,
+        device.hw_profile().ok().flatten().as_ref(),
+        input,
+    );
+    let profile = &captured.profile;
+    captured.unresolved.retain(|note| !answered(note, profile));
     let value = serde_json::to_value(&captured.profile)
         .map_err(|error| Error::Preview(error.to_string().into()))?;
+    // what was typed has to be a profile this version reads
+    BoardProfile::from_json(&value).map_err(|error| Error::BoardRead(error.to_string().into()))?;
     if device.hw_profile_json() == Some(&value) {
         return Err(Error::NothingToChange);
     }
