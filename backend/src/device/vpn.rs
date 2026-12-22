@@ -27,9 +27,10 @@ use mikrotik_model::{
     ascii::AsciiString,
     command::Reads,
     model::{
-        InterfaceEoipState, InterfaceGre6State, InterfaceGreState, InterfaceIpipState,
+        InterfaceEoipState, InterfaceGre6SeenState, InterfaceGreState, InterfaceIpipState,
         InterfaceOvpnClientState, InterfaceOvpnServerState, InterfaceWireguardSeenPeersState,
-        InterfaceWireguardSeenState, IpIpsecPeerState, IpIpsecPolicyState, RoutingBgpSessionState,
+        InterfaceWireguardSeenState, IpIpsecSeenPeerState, IpIpsecSeenPolicyState,
+        RoutingBgpSessionState,
     },
 };
 use std::time::Duration;
@@ -182,13 +183,13 @@ pub struct VpnTables {
     pub wireguard: Box<[InterfaceWireguardSeenState]>,
     pub wireguard_peers: Box<[InterfaceWireguardSeenPeersState]>,
     pub gre: Box<[InterfaceGreState]>,
-    pub gre6: Box<[InterfaceGre6State]>,
+    pub gre6: Box<[InterfaceGre6SeenState]>,
     pub ipip: Box<[InterfaceIpipState]>,
     pub eoip: Box<[InterfaceEoipState]>,
     pub ovpn_clients: Box<[InterfaceOvpnClientState]>,
     pub ovpn_bindings: Box<[InterfaceOvpnServerState]>,
-    pub ipsec_peers: Box<[IpIpsecPeerState]>,
-    pub ipsec_policies: Box<[IpIpsecPolicyState]>,
+    pub ipsec_peers: Box<[IpIpsecSeenPeerState]>,
+    pub ipsec_policies: Box<[IpIpsecSeenPolicyState]>,
     pub bgp_sessions: Box<[RoutingBgpSessionState]>,
 }
 

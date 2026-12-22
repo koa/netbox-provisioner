@@ -461,6 +461,45 @@ fn wireguard_ports(device: &DeviceAccess) -> Vec<Rule> {
         .collect()
 }
 
+/// The rules letting the GRE tunnels of `device` in from the internet (C22), IPv6 only like
+/// GRE6: GRE from the other end's `outside_ip`, with IPsec also IKE (UDP 500, 4500) and ESP
+/// from there. Decrypted, GRE comes in from the same address; the policy (`level=require`)
+/// drops GRE from there that came in the clear. A `disabled` tunnel stays closed.
+fn gre_rules(device: &DeviceAccess) -> Vec<Rule> {
+    let mut rules = Vec::new();
+    for end in super::ipsec::ends_at(device)
+        .iter()
+        .filter(|end| !end.disabled)
+    {
+        let Some(remote) = end.remote else {
+            continue;
+        };
+        let from = Some(IpNet::from(IpAddr::V6(remote)));
+        if end.ipsec.is_some() {
+            rules.push(Rule {
+                protocol: Some("udp"),
+                dst_port: Some("500,4500".into()),
+                src_address: from,
+                ..Rule::new("input", &format!("ike {remote}"), Action::Accept)
+            });
+            rules.push(Rule {
+                protocol: Some("ipsec-esp"),
+                src_address: from,
+                ..Rule::new("input", &format!("esp {remote}"), Action::Accept)
+            });
+        }
+        rules.push(Rule {
+            protocol: Some("gre"),
+            src_address: from,
+            ..Rule::new("input", &format!("gre {remote}"), Action::Accept)
+        });
+    }
+    // two tunnels to the same address need its rules once
+    let mut seen = BTreeSet::new();
+    rules.retain(|rule| seen.insert(rule.name.clone()));
+    rules
+}
+
 /// The rules letting the provisioner in from `networks` (its `api_networks`), each of
 /// `family`'s.
 fn provisioner(family: Family, networks: &[IpNet]) -> Vec<Rule> {
@@ -497,6 +536,8 @@ impl BaseDeviceDataTarget {
         self.ip_firewall_filter.extend(v4.iter().map(Rule::v4));
         let mut v6 = perimeter(Family::V6, stage, blacklist);
         before_drop(&mut v6);
+        let drop = v6.iter().position(|rule| rule.last).unwrap_or(v6.len());
+        v6.splice(drop..drop, gre_rules(device));
         let open = forwards
             .openings
             .iter()

@@ -559,6 +559,26 @@ impl From<&SetupError> for ErrorInfo {
             SetupError::NoWireguardSecret { interface } => {
                 ("NO_WIREGUARD_SECRET", one("interface", interface))
             }
+            SetupError::GreWithoutOutsideIp { interface } => {
+                ("GRE_WITHOUT_OUTSIDE_IP", one("interface", interface))
+            }
+            SetupError::IpsecUnsupported { interface, value } => (
+                "IPSEC_UNSUPPORTED",
+                vec![
+                    ("interface", interface.to_string()),
+                    ("value", value.to_string()),
+                ],
+            ),
+            SetupError::NoIpsecSecret { interface } => {
+                ("NO_IPSEC_SECRET", one("interface", interface))
+            }
+            SetupError::IpsecUnreadable { interface, reason } => (
+                "IPSEC_UNREADABLE",
+                vec![
+                    ("interface", interface.to_string()),
+                    ("reason", reason.to_string()),
+                ],
+            ),
             SetupError::WlanVlansNotTagged(device) => {
                 ("WLAN_VLANS_UNTAGGED", one("device", device))
             }

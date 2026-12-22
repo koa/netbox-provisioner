@@ -153,8 +153,8 @@ erreicht; was dort fehlt, muss zuerst in NetBox.
 
 Zwei Arten von Verbindungen, beide mit NetBox' eigenem VPN-Modell (Z59). Geprüft in der
 Lab-NetBox (4.7.3): die Felder und Auswahlwerte unten, Custom Fields an Tunnel-Terminations;
-Interfaces haben nur den Typ `virtual` für Tunnel. Nicht geprüft: ob NetBox `gre` zusammen mit
-einem IPsec-Profil annimmt.
+Interfaces haben nur den Typ `virtual` für Tunnel; `gre` zusammen mit einem IPsec-Profil
+(2026-12-22).
 
 Für beide gilt:
 
@@ -181,11 +181,11 @@ Für beide gilt:
 | Termination `outside_ip` | die IPv6-Adresse des Hubs aus dem Loopback-Pool (im festen delegierten Prefix, an `lo`), nicht die dynamische am Uplink |
 
 Auf dem Gerät: `/interface gre6` (GRE über IPv6) mit lokaler und entfernter Adresse aus den
-beiden `outside_ip`. IPsec dazu entweder mit `ipsec-secret` am GRE-Interface (bei `gre6` nicht
-geprüft) (RouterOS legt Peer und Policy selbst
-an, das NetBox-Profil wäre dann nur Beschreibung) oder ausdrücklich als Peer, Identity, Profil,
-Proposal und Policy im Transport-Modus aus dem NetBox-Profil. Vorschlag: ausdrücklich, damit das
-Profil in NetBox gilt; welche Proposals die Hubs in Hardware rechnen, ist zu prüfen.
+beiden `outside_ip`, IPsec ausdrücklich als Peer, Identity, Profil, Proposal und Policy im
+Transport-Modus aus dem NetBox-Profil, damit das Profil in NetBox gilt (`gre6` kann auch
+`ipsec-secret`, CHR 7.24.6, dann aber mit den Standard-Proposals). Gebaut
+([VPNs](../vpn.md#gre-mit-ipsec-aus-netbox), 2026-12-22); welche Proposals die Hubs in Hardware
+rechnen, ist zu prüfen.
 
 **IPv4 / WireGuard (Spoke zu Hub):**
 
@@ -237,5 +237,6 @@ Clients, die kein WireGuard können.
 - Die offenen Punkte unter „BGP aus NetBox“ und „WireGuard erzeugen“.
 - Welche Gegenstellen RouterOS sind, die der Provisioner erreicht, und welche nicht (Server,
   fremde Router).
-- Ob NetBox `gre` mit einem IPsec-Profil annimmt, ob `gre6` `ipsec-secret` kann, und welche
-  Proposals CCR2004 und RB5009 in Hardware rechnen.
+- Welche Proposals CCR2004 und RB5009 in Hardware rechnen (`/ip ipsec installed-sa print`, Flag
+  `H`). Geklärt (2026-12-22): NetBox nimmt `gre` mit einem IPsec-Profil an (Lab-NetBox 4.7.3),
+  `gre6` kann `ipsec-secret` (CHR 7.24.6).

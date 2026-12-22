@@ -73,8 +73,8 @@ pub struct L2Setup<N: NameGenerator> {
     pub single_ports: Box<[SingleInterfaceEntry]>,
     pub simple_bridges: Box<[SimpleBridge]>,
     pub tagged_bridges: Box<[TaggedBridge]>,
-    /// the ends of NetBox' WireGuard tunnels: interfaces of their own, never in a bridge
-    /// (`super::wireguard`)
+    /// the ends of NetBox' WireGuard and GRE tunnels: interfaces of their own, never in a
+    /// bridge (`super::wireguard`, `super::ipsec`)
     pub tunnels: Box<[TunnelInterface]>,
     /// the board's switch chips (`for_switch_chips`), none if unknown
     pub switch_chips: SwitchChips,
@@ -442,6 +442,11 @@ impl<G: NameGenerator> L2Setup<G> {
         let wireguard = super::wireguard::ends_at(device)
             .into_iter()
             .map(|end| end.interface)
+            .chain(
+                super::ipsec::ends_at(device)
+                    .into_iter()
+                    .map(|end| end.interface),
+            )
             .collect::<HashSet<_>>();
         let mut tunnels = Vec::new();
         for interface in device.interfaces() {

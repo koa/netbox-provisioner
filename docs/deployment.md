@@ -69,9 +69,10 @@ CD, Secrets, Gateway) macht der Betreiber von Hand.
   Credentials an. Ein altes Geheimnis bleibt, solange Segmente seine Version haben.
 - **WireGuard** ([VPNs](vpn.md#wireguard-aus-netbox)): `wireguard_secret` (ein Secret im
   Chart, `value` oder `secretKeyRef`, als `APP_SETTINGS__WIREGUARD_SECRET`), aus dem jeder
-  WireGuard-Schlüssel der Tunnel in NetBox abgeleitet wird. Ohne erzeugt der Provisioner kein
-  WireGuard: ein Gerät mit einem WireGuard-Tunnel in NetBox erzeugt dann nicht
-  (`NO_WIREGUARD_SECRET`). Ein neues Geheimnis gibt jedem Ende einen neuen Schlüssel, die
+  WireGuard-Schlüssel der Tunnel in NetBox abgeleitet wird, ebenso der Pre-Shared Key eines
+  GRE-Tunnels mit IPsec ([VPNs](vpn.md#gre-mit-ipsec-aus-netbox)). Ohne erzeugt der Provisioner
+  keines von beiden: ein Gerät mit einem solchen Tunnel in NetBox erzeugt dann nicht
+  (`NO_WIREGUARD_SECRET`, `NO_IPSEC_SECRET`). Ein neues Geheimnis gibt jedem Ende einen neuen Schlüssel, die
   beiden Enden eines Tunnels müssen also zusammen angewendet werden.
 - **Webhook aus NetBox** (das [automatische Rollout](auto-rollout.md)):
   `netbox_webhook_secret` (ein Secret im Chart, `value` oder `secretKeyRef`). Ohne antwortet

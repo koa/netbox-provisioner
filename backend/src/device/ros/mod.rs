@@ -38,6 +38,7 @@ pub mod fallback;
 mod firewall;
 pub mod graphql;
 pub(crate) mod hw_facts;
+pub mod ipsec;
 pub mod l2;
 pub(super) mod l3hw;
 mod maintenance;
@@ -257,6 +258,29 @@ mikrotik_model!(
     ),
 );
 
+// GRE over IPv6 with IPsec of NetBox' `gre` tunnels (`ipsec`): read where the device has the
+// tables; the entries commented (a profile named) by the provisioner are its own
+mikrotik_model!(
+    name = IpsecData,
+    detect = new,
+    fields(
+        gre(by_key(path = "interface/gre6", key = name)),
+        profile(by_key(path = "ip/ipsec/profile", key = name)),
+        proposal(by_key(path = "ip/ipsec/proposal", key = name)),
+        peer(by_key(path = "ip/ipsec/peer", key = name)),
+        identity(by_id(
+            path = "ip/ipsec/identity",
+            keys(peer),
+            owned = "netbox-provisioner:"
+        )),
+        policy(by_id(
+            path = "ip/ipsec/policy",
+            keys(peer),
+            owned = "netbox-provisioner:"
+        )),
+    ),
+);
+
 mikrotik_model!(
     name = L3HwData,
     detect = new,
@@ -401,6 +425,26 @@ pub enum SetupError {
     WireguardWithoutPort { interface: Box<str> },
     #[error("NetBox has a WireGuard tunnel at {interface}, but no wireguard_secret is set")]
     NoWireguardSecret { interface: Box<str> },
+    #[error("the GRE tunnel at {interface} needs an IPv6 outside_ip at both ends in NetBox")]
+    GreWithoutOutsideIp { interface: Box<str> },
+    #[error(
+        "the IPsec profile of the tunnel at {interface} asks for {value}, which RouterOS can't take"
+    )]
+    IpsecUnsupported {
+        interface: Box<str>,
+        value: Box<str>,
+    },
+    #[error(
+        "NetBox has a GRE tunnel with IPsec at {interface}, but no wireguard_secret is set, its pre-shared key's"
+    )]
+    NoIpsecSecret { interface: Box<str> },
+    #[error(
+        "NetBox has a GRE tunnel at {interface}, but the device's GRE6 and IPsec can't be read: {reason}"
+    )]
+    IpsecUnreadable {
+        interface: Box<str>,
+        reason: Box<str>,
+    },
     #[error(
         "the WLANs of {0}'s Wireless LAN Group have different VLANs, which its 802.11ac radios \
          (wifi-qcom-ac) can't tag: give it the radios of the legacy CAPsMAN in NetBox (wlan1, \

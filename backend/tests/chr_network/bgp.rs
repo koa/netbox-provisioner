@@ -1,5 +1,5 @@
-//! Scope: CHR test of BGP over a tunnel from NetBox (`device::ros::bgp`); not the tunnel
-//! itself (`wireguard.rs`).
+//! Scope: CHR test of BGP over a tunnel from NetBox (`device::ros::bgp`), over WireGuard and over
+//! GRE with IPsec (`device::ros::ipsec`); not WireGuard itself (`wireguard.rs`).
 //!
 //! A hub and a spoke on a cable with IPv4 and IPv6, each at a site with its ASN, a WireGuard
 //! tunnel between them carrying the BGP group `intern`. Both ends have their IPv6 on the cable
@@ -47,6 +47,8 @@ async fn diff(node: &backend::device::access::Session, device: &DeviceAccess) ->
             mutation.resource.starts_with(b"routing/bgp")
                 || mutation.resource.starts_with(b"routing/filter")
                 || mutation.resource.starts_with(b"interface/wireguard")
+                || mutation.resource.starts_with(b"interface/gre6")
+                || mutation.resource.starts_with(b"ip/ipsec")
         })
         .filter(|mutation| {
             !mutation.fields.is_empty()
@@ -83,6 +85,50 @@ async fn bgp_routes(node: &backend::device::access::Session) -> Vec<String> {
 #[tokio::test]
 #[ignore]
 async fn bgp_from_netbox_carries_the_groups_prefixes() {
+    carries_the_groups_prefixes(Tunnel::Wireguard).await;
+}
+
+/// The same over GRE with IPsec between the two IPv6 addresses on the cable (`device::ros::ipsec`):
+/// besides, each end's IPsec policy has its SAs.
+#[tokio::test]
+#[ignore]
+async fn bgp_over_gre_with_ipsec_carries_the_groups_prefixes() {
+    carries_the_groups_prefixes(Tunnel::GreIpsec).await;
+}
+
+/// What the tunnel between hub and spoke runs on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Tunnel {
+    Wireguard,
+    GreIpsec,
+}
+
+/// The concept's profile between the hubs: IKEv2 with AES-256-CBC, SHA-256 and ECP256, ESP
+/// with AES-256-GCM and PFS group 19.
+fn hub_profile() -> backend::topology::IpsecProfileData {
+    use backend::topology::{EspProposalData, IkeProposalData, IpsecProfileData};
+    IpsecProfileData {
+        name: "hub-gre".into(),
+        mode: "esp".into(),
+        ike_version: 2,
+        ike_mode: None,
+        ike: Box::new([IkeProposalData {
+            authentication_method: "preshared-keys".into(),
+            encryption: "aes-256-cbc".into(),
+            authentication: Some("hmac-sha256".into()),
+            group: 19,
+            lifetime: Some(28800),
+        }]),
+        pfs_group: Some(19),
+        esp: Box::new([EspProposalData {
+            encryption: Some("aes-256-gcm".into()),
+            authentication: None,
+            lifetime: Some(3600),
+        }]),
+    }
+}
+
+async fn carries_the_groups_prefixes(kind: Tunnel) {
     if crate::chr_network::qemu::nix_unavailable() {
         eprintln!("skipping: `nix` is not available in this environment");
         return;
@@ -224,7 +270,16 @@ async fn bgp_from_netbox_carries_the_groups_prefixes() {
         builder.interfaces.insert(
             tunnel,
             Interface {
-                name: format!("wg-{}", if name == "hub" { "spoke" } else { "hub" }).into(),
+                name: format!(
+                    "{}-{}",
+                    if kind == Tunnel::Wireguard {
+                        "wg"
+                    } else {
+                        "gre"
+                    },
+                    if name == "hub" { "spoke" } else { "hub" }
+                )
+                .into(),
                 device,
                 ips: Box::new(in_tunnel),
                 ..Default::default()
@@ -249,7 +304,11 @@ async fn bgp_from_netbox_carries_the_groups_prefixes() {
         TunnelData {
             name: "hub – spoke".into(),
             status: "active".into(),
-            encapsulation: "wireguard".into(),
+            encapsulation: match kind {
+                Tunnel::Wireguard => "wireguard",
+                Tunnel::GreIpsec => "gre",
+            }
+            .into(),
             tunnel_id: Some(13300),
             ends: ends
                 .iter()
@@ -262,6 +321,7 @@ async fn bgp_from_netbox_carries_the_groups_prefixes() {
                 })
                 .collect(),
             bgp_groups: Box::new(["intern".into()]),
+            ipsec: (kind == Tunnel::GreIpsec).then(hub_profile),
             ..Default::default()
         },
     );
@@ -269,7 +329,7 @@ async fn bgp_from_netbox_carries_the_groups_prefixes() {
         .iter()
         .map(|device| (*device, DeviceType::RB750Gr3))
         .collect::<HashMap<_, _>>();
-    let work_dir = Path::new("/tmp").join("chr-network-bgp");
+    let work_dir = Path::new("/tmp").join(format!("chr-network-bgp-{kind:?}"));
     let nodes = boot_scenario(&golden, &builder, &boards, &work_dir, crate::TEST_PASSWORD)
         .await
         .expect("scenario boot failed");
@@ -322,6 +382,19 @@ async fn bgp_from_netbox_carries_the_groups_prefixes() {
         2,
         "{sessions:#?}"
     );
+    if kind == Tunnel::GreIpsec {
+        for node in [&hub, &spoke] {
+            let policies = collect_resource::<mikrotik_model::model::IpIpsecSeenPolicyState>(node)
+                .await
+                .expect("policies");
+            assert!(
+                policies
+                    .iter()
+                    .any(|policy| policy.ph_2_state.as_deref() == Some(&b"established"[..])),
+                "{policies:#?}"
+            );
+        }
+    }
     assert!(answers_ping(&hub, "10.3.0.1".parse().unwrap(), 2).await);
     assert!(answers_ping(&hub, "fd00:3::1".parse().unwrap(), 2).await);
     for (device, node) in devices.iter().zip([&hub, &spoke]) {

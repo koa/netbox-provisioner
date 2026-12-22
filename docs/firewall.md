@@ -42,6 +42,7 @@ Das übrige Netz routet weiter ohne Regel. Ohne solches Interface schreibt der G
 | `input` | SSH-Stufen, siehe unten | `input ssh blacklist`, `… stage3`, `… stage2`, `… stage1` |
 | `input` | SSH (TCP 22) annehmen | `input ssh` |
 | `input` | die [WireGuard-Tunnel](vpn.md#wireguard-aus-netbox) des Geräts: UDP an jeder `tunnel_id`, einmal pro Port, nicht für einen `disabled` | `input wireguard <port>` |
+| `input` (nur IPv6) | die [GRE-Tunnel](vpn.md#gre-mit-ipsec-aus-netbox) des Geräts, von der `outside_ip` der Gegenseite: GRE, mit IPsec-Profil auch IKE (UDP 500, 4500) und ESP; nicht für einen `disabled` | `input ike <Adresse>`, `input esp <Adresse>`, `input gre <Adresse>` |
 | `input` | den Rest verwerfen (API, Winbox, DNS, SOCKS …) | `last input drop` |
 | `forward` | `established,related` annehmen | `forward established` |
 | `forward` | `invalid` verwerfen | `forward invalid` |

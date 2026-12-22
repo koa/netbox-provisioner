@@ -2,9 +2,9 @@
 use super::*;
 use mikrotik_model::{
     model::{
-        InterfaceGre6StateBuilder, InterfaceOvpnClientStateBuilder,
+        InterfaceGre6SeenStateBuilder, InterfaceOvpnClientStateBuilder,
         InterfaceWireguardSeenPeersStateBuilder, InterfaceWireguardSeenStateBuilder,
-        IpIpsecPeerStateBuilder, IpIpsecPolicyStateBuilder, RoutingBgpSessionStateBuilder,
+        IpIpsecSeenPeerStateBuilder, IpIpsecSeenPolicyStateBuilder, RoutingBgpSessionStateBuilder,
     },
     resource::{DeserializeRosBuilder, DeserializeRosResource},
 };
@@ -62,7 +62,7 @@ fn tables() -> VpnTables {
                 ("disabled", "false"),
             ]),
         ]),
-        gre6: Box::new([row::<InterfaceGre6StateBuilder, _>(&[
+        gre6: Box::new([row::<InterfaceGre6SeenStateBuilder, _>(&[
             (".id", "*7"),
             ("name", "gre6-hub"),
             ("local-address", "2001:db8::2"),
@@ -82,13 +82,13 @@ fn tables() -> VpnTables {
         ])]),
         ipsec_peers: Box::new([
             // the one the GRE6 tunnel's `ipsec-secret` makes, named after it
-            row::<IpIpsecPeerStateBuilder, _>(&[
+            row::<IpIpsecSeenPeerStateBuilder, _>(&[
                 (".id", "*1"),
                 ("name", "gre6-hub"),
                 ("address", "2001:db8::1/128"),
                 ("dynamic", "true"),
             ]),
-            row::<IpIpsecPeerStateBuilder, _>(&[
+            row::<IpIpsecSeenPeerStateBuilder, _>(&[
                 (".id", "*2"),
                 ("name", "office"),
                 ("address", "198.51.100.7/32"),
@@ -97,12 +97,12 @@ fn tables() -> VpnTables {
             ]),
         ]),
         ipsec_policies: Box::new([
-            row::<IpIpsecPolicyStateBuilder, _>(&[
+            row::<IpIpsecSeenPolicyStateBuilder, _>(&[
                 (".id", "*1000000"),
                 ("peer", "gre6-hub"),
                 ("ph2-state", "established"),
             ]),
-            row::<IpIpsecPolicyStateBuilder, _>(&[
+            row::<IpIpsecSeenPolicyStateBuilder, _>(&[
                 (".id", "*1000001"),
                 ("peer", "office"),
                 ("ph2-state", "no-phase2"),
@@ -403,6 +403,7 @@ async fn netbox_answers_a_tunnel() {
         "tunnel_id": null,
         "description": "office router",
         "custom_field_data": {},
+        "ipsec_profile": null,
         "terminations": [{
             "id": "9",
             "role": "hub",

@@ -2,7 +2,8 @@
 
 Die Seite „VPNs“ (`/vpn`, im Kopf jeder Seite neben „Zustand“) zeigt, was die Router an Tunneln
 und BGP-Sitzungen haben, so wie sie es melden. Sie ist der erste Schritt von C22: erst sehen, was
-heute läuft, dann in NetBox dokumentieren, dann WireGuard und BGP daraus erzeugen (unten). Was
+heute läuft, dann in NetBox dokumentieren, dann WireGuard, GRE mit IPsec und BGP daraus erzeugen
+(unten). Was
 davon noch nicht gebaut ist, steht im [Konzept](concepts/vpn.md).
 
 ## Was gelesen wird
@@ -33,7 +34,8 @@ Gerät, das nicht antwortet, steht unter „Nicht gelesen“ mit dem Grund; eine
 Sitzung in einer Zeile unter „Ohne VPN und BGP“.
 
 Die Tabellen sind in mikrotik-model reine Lese-Tabellen (`interface/Wireguard.txt`,
-`interface/Tunnel.txt`, `ip/Ipsec.txt`, `/routing/bgp/session`), jedes Feld ausser dem Namen
+`interface/Tunnel.txt`, `ip/Ipsec.txt`, `/routing/bgp/session`; WireGuard, GRE6 und IPsec als
+`…-seen` neben den Tabellen, die der Provisioner schreibt), jedes Feld ausser dem Namen
 optional, geprüft an CHR 7.24.6 mit einem Tunnel jeder Art. Schlüssel, Passphrasen und
 Passwörter sind dort `secret`; die Seite liest sie mit der Tabelle, gibt sie aber nie heraus.
 
@@ -106,6 +108,57 @@ in NetBox steht: [NetBox-Modellierung](netbox-modeling.md#vpn-tunnel).
   Handshake beginnen. Ein `disabled` Tunnel bleibt zu.
 - **Ohne WireGuard:** Ein Gerät ohne die Tabelle (RouterOS 6) hat nichts zu behalten oder zu
   entfernen.
+
+## GRE mit IPsec aus NetBox
+
+Einen Tunnel mit `encapsulation` `gre` erzeugt der Provisioner als GRE über IPv6
+(`device::ros::ipsec`), nicht im Status `planned`; `disabled` macht das Interface aus. Er ist für
+zwei Enden mit festen Adressen gedacht, die Hubs über ihr statisches IPv6
+([Konzept](concepts/vpn.md#wireguard-oder-ipsec)). Wie er in NetBox steht:
+[NetBox-Modellierung](netbox-modeling.md#rezept-gre-tunnel-mit-ipsec-zwischen-hubs).
+
+- **Interface:** pro Ende `/interface/gre6` mit dem Namen des NetBox-Interfaces, von der eigenen
+  `outside_ip` zur `outside_ip` der Gegenseite, `mtu` aus NetBox oder `auto`. Beide Enden
+  brauchen eine IPv6 als `outside_ip` und beide Terminations an einem Gerät in NetBox
+  (`GRE_WITHOUT_OUTSIDE_IP`). Im L2-Aufbau ist es ein Interface für sich wie ein WireGuard-Tunnel,
+  Adressen, `ospf` und BGP wie dort.
+- **IPsec aus dem IPsec-Profil des Tunnels:** pro Tunnel ein IKE-Profil, ein ESP-Proposal und ein
+  Peer namens `netbox-tunnel-<ID>`, eine Identity mit Pre-Shared Key und eine Policy im
+  Transport-Modus, die für GRE zwischen den beiden Adressen ESP verlangt (`level=require`). Ohne
+  Profil läuft GRE unverschlüsselt.
+
+  | NetBox | RouterOS |
+  |---|---|
+  | IKE-Proposals: Verschlüsselung, Authentisierung, Gruppe, SA-Lebensdauer | Profil: `enc-algorithm` (`aes-256-cbc` wird `aes-256`), `hash-algorithm` (`hmac-sha256` wird `sha256`), `dh-group` (19 wird `ecp256`), `lifetime` (die kürzeste, sonst 1d) |
+  | IKE-Policy: `version`, `mode` | Peer: `exchange-mode` `ike2`, bei Version 1 `main` oder `aggressive` |
+  | IPsec-Proposals: Verschlüsselung, Authentisierung, SA-Lebensdauer in Sekunden | Proposal: `enc-algorithms`, `auth-algorithms` (bei GCM leer), `lifetime` (die kürzeste, sonst 30m) |
+  | IPsec-Policy: `pfs_group` | Proposal: `pfs-group` (leer: `none`) |
+  | Profil: `mode` | nur `esp` |
+
+  Was RouterOS nicht nehmen kann, erzeugt nicht (`IPSEC_UNSUPPORTED` mit dem Wert aus NetBox):
+  - GCM für IKE: Das Profil kennt nur `aes-128`, `aes-192`, `aes-256`, `3des` und `des`.
+  - `hmac-sha384` für ESP.
+  - Eine Authentisierung neben GCM in ESP: RouterOS lehnt sie ab („AEAD already provides
+    authentication“).
+  - Mehrere IKE-Hashes.
+  - Eine DH-Gruppe ausser 1, 2, 5, 14–21 und 31 (31, `x25519`, nur für IKE).
+  - Zertifikate statt Pre-Shared Keys, und `ah`.
+
+  Die SA-Lebensdauer in Daten (`sa_lifetime_data`) wertet der Provisioner nicht aus.
+- **Schlüssel:** der Pre-Shared Key `HMAC-SHA256(wireguard_secret, "ipsec <Tunnel>")` in Base64,
+  an beiden Enden derselbe, aus demselben Geheimnis wie die WireGuard-Schlüssel. Das Feld
+  `preshared_key` der IKE-Policy in NetBox bleibt leer. Ohne `wireguard_secret` erzeugt ein Gerät
+  mit einem solchen Tunnel nicht (`NO_IPSEC_SECRET`).
+- **Was bleibt:** Die Einträge des Provisioners tragen den Kommentar `netbox-provisioner: tunnel
+  <ID>` (das Profil, das keinen Kommentar hat, seinen Namen) und gehen mit dem Tunnel. Jedes
+  andere GRE6-Interface und jeder andere IPsec-Eintrag bleibt: die von Hand, die
+  Standard-Einträge (Profil und Proposal `default`, die Vorlage der Policies) und die dynamischen
+  eines `ipsec-secret`. Lassen sich die Tabellen auf einem Gerät nicht lesen, erzeugt es nur
+  dann nicht, wenn NetBox dort einen GRE-Tunnel hat (`IPSEC_UNREADABLE`).
+- **Firewall:** Auf einem Gerät mit Uplink lässt die Perimeter-Firewall von der `outside_ip` der
+  Gegenseite GRE herein, mit IPsec zudem IKE (UDP 500, 4500) und ESP (`input ike|esp|gre
+  <Adresse>`, nur IPv6). Entschlüsselt kommt GRE von derselben Adresse; unverschlüsseltes GRE von
+  dort verwirft die Policy.
 
 ## BGP aus NetBox
 
@@ -197,3 +250,12 @@ aus. Wie es in NetBox steht: [NetBox-Modellierung](netbox-modeling.md#bgp).
   mit `BgpMissing` stehen, er löste 96 s nach dem Start aus, lab-crs226 kam mit der ASN von
   vorher und beiden Sitzungen zurück. Mit dem Rollout an brachte es lab-hex nach, die
   Sitzungen kamen wieder, und das Apply nahm den Fallback erst dann weg.
+- **GRE mit IPsec erzeugt** (CHR-Test `bgp_over_gre_with_ipsec_carries_the_groups_prefixes`, CHR
+  7.24.6, 2026-12-22): derselbe Aufbau mit einem Tunnel `gre` und dem Profil des Konzepts (IKEv2
+  mit AES-256-CBC, SHA-256 und ECP256, ESP mit AES-256-GCM und PFS-Gruppe 19) zwischen den
+  IPv6-Adressen am Kabel. Beide Policies haben ihre Phase 2, beide Sitzungen kommen hoch, jeder
+  lernt die Adressen des anderen, der zweite Diff ist leer. Vorher von Hand auf zwei CHRs: dieselben
+  Einträge, `installed-sa` mit AES-GCM, Ping durch den Tunnel. Lab-NetBox 4.7.3 (2026-12-22):
+  Ein Tunnel `gre` mit IPsec-Profil wird angenommen, auch ohne `preshared_key` in der IKE-Policy.
+  Nicht geprüft: auf echten Hubs, und welche Proposals CCR2004 und RB5009 in Hardware rechnen
+  (`installed-sa` zeigt das mit dem Flag `H`, „hw-aead“).

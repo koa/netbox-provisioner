@@ -7,8 +7,9 @@ use crate::device::ros::l2::{EndpointNameGenerator, KeptNames, L2Setup, NameGene
 use crate::device::ros::script::Script;
 use crate::device::ros::{
     BgpDataCurrent, BgpDataTarget, CapsManDeviceDataCurrent, CapsManDeviceDataTarget,
-    L3HwDataCurrent, L3HwDataTarget, SwitchTableDataCurrent, SwitchTableDataTarget,
-    WifiDeviceDataCurrent, WifiDeviceDataTarget, WireguardDataCurrent, WireguardDataTarget,
+    IpsecDataCurrent, IpsecDataTarget, L3HwDataCurrent, L3HwDataTarget, SwitchTableDataCurrent,
+    SwitchTableDataTarget, WifiDeviceDataCurrent, WifiDeviceDataTarget, WireguardDataCurrent,
+    WireguardDataTarget,
 };
 use crate::{
     Error,
@@ -92,6 +93,11 @@ pub struct DeviceCfg {
     wireguard_target: Option<WireguardDataTarget>,
     /// the secret of the WireGuard keys (`wireguard_secret`), which `generate_for` sets
     wireguard_secret: Option<Box<str>>,
+    /// GRE6 and IPsec (`ipsec`), where the device has the tables and their entries can be read
+    ipsec_current: Option<IpsecDataCurrent>,
+    ipsec_target: Option<IpsecDataTarget>,
+    /// why GRE6 and IPsec weren't read where the device has the tables
+    ipsec_unread: Option<Box<str>>,
     /// the radios (default names) CAPsMAN has bound, which RouterOS flags dynamic and
     /// refuses to change
     bound_radios: Box<[AsciiString]>,
@@ -251,6 +257,20 @@ impl DeviceCfg {
         ) {
             target.generate_from(current, &[], "")?;
         }
+        let gre = super::ipsec::ends_at(device);
+        match (self.ipsec_target.as_mut(), self.ipsec_current.as_ref()) {
+            (Some(target), Some(current)) => {
+                target.generate_from(current, &gre, self.wireguard_secret.as_deref())?
+            }
+            _ => {
+                if let Some(end) = gre.first() {
+                    return Err(SetupError::IpsecUnreadable {
+                        interface: end.name.to_string().into(),
+                        reason: self.ipsec_unread.clone().unwrap_or_default(),
+                    });
+                }
+            }
+        }
         let bgp = super::bgp::plan(device)?;
         match (self.bgp_target.as_mut(), self.bgp_current.as_ref(), &bgp) {
             (Some(target), Some(current), bgp) => target.generate_from(current, bgp.as_ref()),
@@ -293,6 +313,12 @@ impl DeviceCfg {
                 self.wireguard_current
                     .iter()
                     .flat_map(super::wireguard::own_interfaces)
+                    .cloned(),
+            )
+            .chain(
+                self.ipsec_current
+                    .iter()
+                    .flat_map(super::ipsec::own_interfaces)
                     .cloned(),
             )
             .collect::<Vec<_>>();
@@ -406,6 +432,9 @@ impl DeviceCfg {
             mutations.extend(target.generate_mutations(current)?);
         }
         if let (Some(target), Some(current)) = (&self.wireguard_target, &self.wireguard_current) {
+            mutations.extend(target.generate_mutations(current)?);
+        }
+        if let (Some(target), Some(current)) = (&self.ipsec_target, &self.ipsec_current) {
             mutations.extend(target.generate_mutations(current)?);
         }
         if let (Some(target), Some(current)) = (&self.bgp_target, &self.bgp_current) {
@@ -970,6 +999,20 @@ impl DeviceCfg {
                 (None, None, Some(error.to_string().into()))
             }
         };
+        // GRE6 and IPsec: as BGP, unread entries only matter where NetBox has a GRE tunnel there
+        let (ipsec_current, ipsec_target, ipsec_unread) =
+            match IpsecDataCurrent::fetch(client).await {
+                Ok(current) => (Some(current), Some(IpsecDataTarget::new(model)), None),
+                Err(mikrotik_model::resource::Error::Trap(trap))
+                    if crate::device::access::is_missing_table(trap.category, &trap.message) =>
+                {
+                    (None, None, None)
+                }
+                Err(error) => {
+                    log::debug!("GRE6 and IPsec of {} not read: {error}", device.name());
+                    (None, None, Some(error.to_string().into()))
+                }
+            };
         // A device in no Wireless LAN Group serves no WLAN where NetBox uses none of its radios:
         // the target switches a CAP of `/interface/wifi` off, one of `/interface/wireless`
         // stays as it is, off after the initial setup. On an AP missing from its group in
@@ -1018,6 +1061,9 @@ impl DeviceCfg {
             wireguard_current,
             wireguard_target,
             wireguard_secret: None,
+            ipsec_current,
+            ipsec_target,
+            ipsec_unread,
             bgp_current,
             bgp_unread,
             bgp_target,

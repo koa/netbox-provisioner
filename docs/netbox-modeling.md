@@ -746,8 +746,11 @@ an dem beide Enden lauschen (jeder Tunnel eines Geräts einen eigenen). Das Inte
 für sich, nie in einer Bridge: Seine Adressen (ein `/31` aus dem Transfer-Pool), `ospf` und die
 `mtu` (sonst 1420) gelten wie an jedem anderen. Die Rolle `spoke` baut auf und hält das NAT mit
 einem Keepalive offen; ein Ende mit `outside_ip` oder `endpoint` wird von der Gegenseite
-angewählt. Wer aufbaut, folgt aber zuerst aus `vpn_hub` der Geräte (unten). Die übrigen Arten
-werden nur gelesen und auf der Seite „VPNs“ gezeigt.
+angewählt. Wer aufbaut, folgt aber zuerst aus `vpn_hub` der Geräte (unten).
+
+Ein Tunnel mit `encapsulation` `gre` wird als GRE über IPv6 erzeugt, mit einem IPsec-Profil
+verschlüsselt ([VPNs](vpn.md#gre-mit-ipsec-aus-netbox), Rezept unten). Die übrigen Arten werden
+nur gelesen und auf der Seite „VPNs“ gezeigt.
 
 ### BGP
 
@@ -837,6 +840,36 @@ Routen dazu lernen beide über BGP.
   Schlüssel und beiden ASNs. Ihren öffentlichen Schlüssel (und, wenn wir aufbauen, ihre Adresse)
   trägt man auf unserem Gerät von Hand als Peer am Tunnel-Interface ein. Diese Peers lässt der
   Provisioner stehen.
+
+### Rezept: GRE-Tunnel mit IPsec zwischen Hubs
+
+Für zwei Enden mit festem IPv6, die Hubs. Ein Ende mit dynamischer Adresse oder hinter NAT
+bleibt bei WireGuard.
+
+1. **Einmal das IPsec-Profil** (VPN → IPSec):
+   - IKE-Proposal: Authentisierung `Pre-shared keys`, Verschlüsselung `AES (256-bit CBC)`,
+     Authentisierung `SHA-256 HMAC`, Gruppe 19, SA-Lebensdauer etwa 28800. Kein GCM: IKE kann
+     es in RouterOS nicht.
+   - IKE-Policy: Version 2, das Proposal; den Pre-Shared Key leer lassen, der Provisioner leitet
+     ihn ab.
+   - IPsec-Proposal: Verschlüsselung `AES (256-bit GCM)`, Authentisierung leer (GCM
+     authentisiert selbst), SA-Lebensdauer etwa 3600 Sekunden.
+   - IPsec-Policy: das Proposal, PFS-Gruppe 19.
+   - IPsec-Profil: Modus `ESP`, die beiden Policies.
+2. **Interfaces:** an jedem Hub ein Interface vom Typ `virtual` mit dem Namen auf dem Gerät
+   (`gre-<Gegenseite>`), den inneren Adressen (ein `/31`, ein `/127`) und, wenn gewünscht, der
+   `mtu` (ohne `auto`: RouterOS rechnet ESP dabei nicht ein, TCP passt sich über
+   `clamp-tcp-mss` an).
+3. **Tunnel:** `encapsulation` `GRE`, das IPsec-Profil, Status zuerst `planned`. Zwei
+   Terminations, Rolle `peer`, je an diesem Interface, `outside_ip` die IPv6-Loopback des Hubs.
+4. **BGP** wie beim WireGuard-Tunnel: `bgp_groups` am Tunnel, die ASN der Sites, die Gruppen an
+   den Prefixen.
+5. **Prüfen und aktivieren:** in den Diffs beider Hubs das `gre6`-Interface, die IPsec-Einträge
+   `netbox-tunnel-<ID>` und die Freigaben in der Perimeter-Firewall; dann `active`, beide Enden
+   zusammen. Auf „VPNs“ zeigt GRE6 „läuft“, die BGP-Sitzung „verbunden“.
+
+Umstieg von einem WireGuard-Tunnel: den GRE-Tunnel mit denselben `bgp_groups` daneben aufbauen,
+dann laufen zwei Sitzungen; erst wenn die neue steht, den WireGuard-Tunnel löschen.
 
 ## Was nicht ausgewertet wird
 

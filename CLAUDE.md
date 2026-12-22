@@ -339,7 +339,8 @@ whose IP no NetBox interface of the device has, but those on interfaces of a typ
 doesn't manage (`interface_live::hand_made_interfaces`, by `/interface` type: tunnels, PPPoE
 clients), which the generator keeps as they are (`BaseDeviceDataTarget::keep_hand_made_addresses`,
 by name: not an Ethernet port, bridge, VLAN, VXLAN, radio, `lo`, a removed `*N` or one of the
-provisioner's own WireGuard interfaces, `wireguard::own_interfaces`, also of a tunnel gone), like BGP;
+provisioner's own WireGuard and GRE6 interfaces, `wireguard::own_interfaces`,
+`ipsec::own_interfaces`, also of a tunnel gone), like BGP;
 `LiveRow.device_only_addresses` at the row of
 their NetBox interface, by port name or another address there, else `other_addresses`; offered
 only when NetBox has the IP nowhere; `helper::address_takeover`: `CreateAddress` on that
@@ -769,6 +770,20 @@ with `BgpSession::sent`), the secret passed in (`netbox_ends(device, secret)`), 
 `CONFIG` in tests. Who connects out (the keepalive) follows the devices' custom
 field `vpn_hub` (`WireguardEnd::connects_out`: the weaker hub, none below any; NetBox's `spoke`
 only between equals).
+A NetBox tunnel `gre` (not `planned`) is generated as GRE over IPv6 (`device::ros::ipsec`,
+`IpsecData`, read where the tables are, unread only an error where NetBox has such a tunnel,
+`IPSEC_UNREADABLE`): `/interface/gre6` named as in NetBox from its own IPv6 `outside_ip` to the
+other's (`GRE_WITHOUT_OUTSIDE_IP` without both), MTU from NetBox or `auto`, one of its own in
+`L2Setup::tunnels`; with the tunnel's IPsec profile (`TunnelData.ipsec`, `IpsecProfileData`, NetBox's
+values) an IKE profile, an ESP proposal and a peer `netbox-tunnel-<id>`, an identity with the
+pre-shared key `HMAC-SHA256(wireguard_secret, "ipsec <tunnel>")` (`NO_IPSEC_SECRET` without) and a
+transport-mode policy requiring ESP for GRE between the two addresses; NetBox's values mapped
+(`ike_profile`, `esp_proposal`), what RouterOS can't take `IPSEC_UNSUPPORTED` with the value (GCM
+for IKE, sha384 for ESP, an authentication beside GCM, unknown DH groups, certificates, `ah`).
+Own entries by the tunnel comment (a profile by its name); other GRE6 and IPsec entries, the
+default and dynamic ones too, stay. The perimeter lets IKE, ESP and GRE in from the other end
+(`gre_rules`, IPv6 only). The VPN page reads GRE6 and IPsec as `InterfaceGre6Seen*`,
+`IpIpsecSeen*`. CHR test `bgp_over_gre_with_ipsec_carries_the_groups_prefixes`.
 A tunnel with BGP groups (custom field `bgp_groups`, a choice set, on prefix and tunnel) gets a
 session per end and family (`device::ros::bgp`, `BgpData`: instance `netbox` with the site's
 NetBox ASN, `SiteData.asn`, from `asns` of the site; a connection named as the tunnel interface
@@ -1443,7 +1458,8 @@ MikroTik's bruteforce guide (from the last stage back, so a connection takes one
 from the config context `ssh_stage_time`/`ssh_blacklist_time`, else 1 min and 10 min: the
 guide's 10 days would lock an operator out that long), UDP at each `tunnel_id` of the
 device's WireGuard tunnels but `disabled` ones (`wireguard_ports`, `input wireguard <port>`,
-every end: either may start a handshake), on `forward` IPv4's dstnat,
+every end: either may start a handshake), on IPv6 GRE, IKE and ESP from the other end of its GRE
+tunnels (`gre_rules`), on `forward` IPv4's dstnat,
 then the drops. `api_networks` come right after `invalid` (`allow_provisioner`, from
 `generate_for` like `setup_services`, which tests call on `DeviceCfg` themselves): the
 provisioner's SSH must never count in the stages (an update logs in and uploads several times).

@@ -116,6 +116,7 @@ fn hub_and_spoke() -> (
             description: "office router, not ours".into(),
             ends: Box::new([end(outside, "peer", None)]),
             bgp_groups: Box::new([]),
+            ipsec: None,
         },
     );
     (builder.into(), hub, spoke)

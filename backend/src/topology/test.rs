@@ -188,6 +188,10 @@ pub(crate) fn example_response() -> serde_json::Value {
                 tunnel
                     .entry("custom_field_data")
                     .or_insert_with(|| serde_json::json!({}));
+                // and before their IPsec profiles were: none encrypted
+                tunnel
+                    .entry("ipsec_profile")
+                    .or_insert(serde_json::Value::Null);
             }
         }
         // and before the sites' ASNs were: no site speaks BGP

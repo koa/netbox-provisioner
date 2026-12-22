@@ -794,3 +794,132 @@ async fn a_wireguard_port_gets_through_the_perimeter() {
     let without_uplink = with_tunnels(false).await;
     assert!(without_uplink.ip_firewall_filter.is_empty());
 }
+
+/// A router with an uplink and a GRE tunnel with IPsec lets IKE, ESP and GRE in from the other
+/// end's `outside_ip`, over IPv6 only, before the drop of `input`; a tunnel without a profile
+/// only GRE.
+#[tokio::test]
+async fn a_gre_tunnel_gets_through_the_perimeter() {
+    use crate::topology::{IpAddressData, IpsecProfileData, TunnelData, TunnelEnd};
+    let mut builder = TopologyBuilder::default();
+    let mut device = |name: &str| {
+        let id = builder.devices.next_id();
+        builder.devices.insert(
+            id,
+            Device {
+                name: name.into(),
+                has_routeros: true,
+                ..Default::default()
+            },
+        );
+        id
+    };
+    let (core, other) = (device("core"), device("other"));
+    let mut address = |ip: &str| {
+        let id = builder.ip_addresses.next_id();
+        builder.ip_addresses.insert(
+            id,
+            IpAddressData {
+                ip: ip.parse().unwrap(),
+                interface: None,
+                prefix: None,
+            },
+        );
+        id
+    };
+    let addresses = [
+        "2001:db8:a::1/128",
+        "2001:db8:b::1/128",
+        "2001:db8:c::1/128",
+    ]
+    .map(&mut address);
+    let mut interface = |device, name: &str, number: Option<u16>| {
+        let id = builder.interfaces.next_id();
+        builder.interfaces.insert(
+            id,
+            Interface {
+                name: name.into(),
+                device,
+                external: number.map(PhysicalPortId::Ethernet),
+                enable_dhcp_client: number.is_some(),
+                internet: number.is_some(),
+                ..Default::default()
+            },
+        );
+        id
+    };
+    interface(core, "ether1", Some(1));
+    for (local, remote, ipsec, index) in [
+        ("gre-b", addresses[1], true, 0),
+        ("gre-c", addresses[2], false, 1),
+    ] {
+        let at_core = interface(core, local, None);
+        let at_other = interface(other, &format!("gre-core{index}"), None);
+        let id = builder.tunnels.next_id();
+        builder.tunnels.insert(
+            id,
+            TunnelData {
+                name: "tunnel".into(),
+                status: "active".into(),
+                encapsulation: "gre".into(),
+                ends: Box::new([
+                    TunnelEnd {
+                        interface: Some(at_core),
+                        role: "peer".into(),
+                        outside_ip: Some(addresses[0]),
+                        ..Default::default()
+                    },
+                    TunnelEnd {
+                        interface: Some(at_other),
+                        role: "peer".into(),
+                        outside_ip: Some(remote),
+                        ..Default::default()
+                    },
+                ]),
+                ipsec: ipsec.then(IpsecProfileData::default),
+                ..Default::default()
+            },
+        );
+    }
+    let topology: TopologyHolder = builder.into();
+    let core = topology.devices_by_id(core).await.unwrap();
+    let mut target = BaseDeviceDataTarget::new(b"CRS326-24G-2S+").unwrap();
+    target.generate_from(&core, KeepNameGenerator).unwrap();
+    assert!(
+        !v4_comments(&target)
+            .iter()
+            .any(|c| c.contains("gre") || c.contains("esp") || c.contains("ike"))
+    );
+    let comments = v6_comments(&target);
+    let tunnel = comments
+        .iter()
+        .filter(|c| c.contains("2001:db8"))
+        .map(String::as_str)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        tunnel,
+        [
+            "netbox-provisioner: input ike 2001:db8:b::1",
+            "netbox-provisioner: input esp 2001:db8:b::1",
+            "netbox-provisioner: input gre 2001:db8:b::1",
+            "netbox-provisioner: input gre 2001:db8:c::1",
+        ],
+        "{comments:#?}"
+    );
+    let at = |name: &str| comments.iter().position(|c| c.ends_with(name));
+    assert!(at("input gre 2001:db8:c::1") < at("last input drop"));
+    let esp = target
+        .ipv_6_firewall_filter
+        .iter()
+        .find(|rule| {
+            rule.comment
+                .as_ref()
+                .is_some_and(|c| c.to_string().ends_with("esp 2001:db8:b::1"))
+        })
+        .unwrap();
+    assert_eq!(esp.protocol.as_ref().unwrap().to_string(), "ipsec-esp");
+    assert_eq!(
+        esp.in_interface_list.as_ref().unwrap().to_string(),
+        "uplink"
+    );
+}

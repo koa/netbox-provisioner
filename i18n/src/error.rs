@@ -545,6 +545,26 @@ pub fn server(problem: &impl Problem) -> String {
              fehlt: ohne sie erzeugt der Provisioner keine Schlüssel",
             p("interface")
         ),
+        "GRE_WITHOUT_OUTSIDE_IP" => format!(
+            "Der GRE-Tunnel an {} braucht in NetBox an beiden Enden eine IPv6 als outside_ip",
+            p("interface")
+        ),
+        "IPSEC_UNSUPPORTED" => format!(
+            "Das IPsec-Profil des Tunnels an {} verlangt {}, was RouterOS so nicht kann",
+            p("interface"),
+            p("value")
+        ),
+        "IPSEC_UNREADABLE" => format!(
+            "NetBox hat einen GRE-Tunnel an {}, aber GRE6 und IPsec auf dem Gerät lassen sich \
+             nicht lesen (wohl ein Eintrag von Hand, den der Provisioner nicht kennt): {}",
+            p("interface"),
+            p("reason")
+        ),
+        "NO_IPSEC_SECRET" => format!(
+            "NetBox hat einen GRE-Tunnel mit IPsec an {}, aber die Einstellung wireguard_secret \
+             fehlt: aus ihr leitet der Provisioner den Pre-Shared Key ab",
+            p("interface")
+        ),
         "PORT_IN_BRIDGES" => port_in_bridges(problem),
         "NO_ADDRESS_ON_PREFIX" => format!("Prefix {} hat in NetBox kein Netz", p("prefix")),
         "NO_AP_MGMT_INTERFACE" => "Kein Management-Interface für den AP festgelegt".into(),

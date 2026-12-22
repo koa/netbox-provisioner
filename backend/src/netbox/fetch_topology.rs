@@ -51,6 +51,53 @@ pub struct Tunnel {
     pub description: String,
     pub terminations: Vec<TunnelTermination>,
     pub custom_field_data: JSON,
+    /// how a `gre` tunnel is encrypted (`device::ros::ipsec`)
+    pub ipsec_profile: Option<IpsecProfile>,
+}
+
+#[derive(cynic::QueryFragment, Serialize, Debug, Clone)]
+#[cynic(graphql_type = "IPSecProfileType", rename_all = "None")]
+pub struct IpsecProfile {
+    pub id: Id,
+    pub name: String,
+    /// `esp` or `ah`
+    pub mode: String,
+    pub ike_policy: IkePolicy,
+    pub ipsec_policy: IpsecPolicy,
+}
+
+#[derive(cynic::QueryFragment, Serialize, Debug, Clone)]
+#[cynic(graphql_type = "IKEPolicyType", rename_all = "None")]
+pub struct IkePolicy {
+    pub version: i32,
+    /// IKEv1's `main` or `aggressive`
+    pub mode: Option<String>,
+    pub proposals: Vec<IkeProposal>,
+}
+
+#[derive(cynic::QueryFragment, Serialize, Debug, Clone)]
+#[cynic(graphql_type = "IKEProposalType", rename_all = "None")]
+pub struct IkeProposal {
+    pub authentication_method: String,
+    pub encryption_algorithm: String,
+    pub authentication_algorithm: Option<String>,
+    pub group: i32,
+    pub sa_lifetime: Option<i32>,
+}
+
+#[derive(cynic::QueryFragment, Serialize, Debug, Clone)]
+#[cynic(graphql_type = "IPSecPolicyType", rename_all = "None")]
+pub struct IpsecPolicy {
+    pub pfs_group: Option<i32>,
+    pub proposals: Vec<IpsecProposal>,
+}
+
+#[derive(cynic::QueryFragment, Serialize, Debug, Clone)]
+#[cynic(graphql_type = "IPSecProposalType", rename_all = "None")]
+pub struct IpsecProposal {
+    pub encryption_algorithm: Option<String>,
+    pub authentication_algorithm: Option<String>,
+    pub sa_lifetime_seconds: Option<i32>,
 }
 
 #[derive(cynic::QueryFragment, Serialize, Debug, Clone)]

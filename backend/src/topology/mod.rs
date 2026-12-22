@@ -711,6 +711,43 @@ pub struct TunnelData {
     /// custom field `bgp_groups`: the BGP groups whose prefixes it carries; with one, its ends
     /// speak BGP (`device::ros::bgp`)
     pub bgp_groups: Box<[Box<str>]>,
+    /// NetBox's `ipsec_profile`: how a `gre` tunnel is encrypted (`device::ros::ipsec`)
+    pub ipsec: Option<IpsecProfileData>,
+}
+/// A tunnel's IPsec profile, its values as NetBox names them (`aes-256-gcm`, `hmac-sha256`,
+/// DH group numbers).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct IpsecProfileData {
+    pub name: Box<str>,
+    /// `esp` or `ah`
+    pub mode: Box<str>,
+    /// the IKE policy's `version`, 1 or 2
+    pub ike_version: u8,
+    /// the IKE policy's `mode` for IKEv1: `main` or `aggressive`
+    pub ike_mode: Option<Box<str>>,
+    pub ike: Box<[IkeProposalData]>,
+    /// the IPsec policy's `pfs_group`
+    pub pfs_group: Option<u32>,
+    pub esp: Box<[EspProposalData]>,
+}
+/// An IKE proposal of an [`IpsecProfileData`].
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct IkeProposalData {
+    /// `preshared-keys`, `certificates`, `rsa-signatures`, `dsa-signatures`
+    pub authentication_method: Box<str>,
+    pub encryption: Box<str>,
+    pub authentication: Option<Box<str>>,
+    pub group: u32,
+    /// seconds
+    pub lifetime: Option<u32>,
+}
+/// An IPsec (ESP) proposal of an [`IpsecProfileData`].
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct EspProposalData {
+    pub encryption: Option<Box<str>>,
+    pub authentication: Option<Box<str>>,
+    /// seconds
+    pub lifetime: Option<u32>,
 }
 /// A termination of a tunnel.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

@@ -9,14 +9,14 @@ use crate::{
     },
     topology::{
         Cable, CableId, CablePort, CircuitTermination, CircuitTerminationId, Device, DeviceId,
-        DeviceRole, Duplex, FrontPort, FrontPortId, Interface, InterfaceId, IpAddressData,
-        IpAddressId, IpPrefixData, IpPrefixId, IpRangeData, IpRangeId, LocationData, LocationId,
-        OwnerData, OwnerId, PhysicalPortId, PoeMode, PortType, PrefixFirewall, PrefixPool, Radio,
-        RadioLink, RadioRole, RearPort, RearPortId, RegionId, Scope, ServiceData, ServiceId,
-        ServicePort, ServiceTags, SiteData, SiteGroupId, SiteId, Topology, TunnelData, TunnelEnd,
-        TunnelId, VlanData, VlanGroupData, VlanGroupId, VlanId, VxlanData, VxlanId,
-        WirelessLinkEnd, WlanAuth, WlanData, WlanGroupData, WlanGroupId, WlanId, WlanOpenSettings,
-        WlanWpaSettings,
+        DeviceRole, Duplex, EspProposalData, FrontPort, FrontPortId, IkeProposalData, Interface,
+        InterfaceId, IpAddressData, IpAddressId, IpPrefixData, IpPrefixId, IpRangeData, IpRangeId,
+        IpsecProfileData, LocationData, LocationId, OwnerData, OwnerId, PhysicalPortId, PoeMode,
+        PortType, PrefixFirewall, PrefixPool, Radio, RadioLink, RadioRole, RearPort, RearPortId,
+        RegionId, Scope, ServiceData, ServiceId, ServicePort, ServiceTags, SiteData, SiteGroupId,
+        SiteId, Topology, TunnelData, TunnelEnd, TunnelId, VlanData, VlanGroupData, VlanGroupId,
+        VlanId, VxlanData, VxlanId, WirelessLinkEnd, WlanAuth, WlanData, WlanGroupData,
+        WlanGroupId, WlanId, WlanOpenSettings, WlanWpaSettings,
     },
 };
 use ipnet::IpNet;
@@ -1041,10 +1041,47 @@ fn tunnels(tunnel_list: Vec<fetch_topology::Tunnel>) -> HashMap<TunnelId, Tunnel
                     description: tunnel.description.into(),
                     ends,
                     bgp_groups: groups(&tunnel.custom_field_data.bgp_groups),
+                    ipsec: tunnel.ipsec_profile.map(ipsec_profile),
                 },
             ))
         })
         .collect()
+}
+
+fn ipsec_profile(profile: fetch_topology::IpsecProfile) -> IpsecProfileData {
+    let seconds = |value: Option<i32>| value.and_then(|value| u32::try_from(value).ok());
+    IpsecProfileData {
+        name: profile.name.into(),
+        mode: profile.mode.into(),
+        ike_version: u8::try_from(profile.ike_policy.version).unwrap_or_default(),
+        ike_mode: profile.ike_policy.mode.map(Into::into),
+        ike: profile
+            .ike_policy
+            .proposals
+            .into_iter()
+            .map(|proposal| IkeProposalData {
+                authentication_method: proposal.authentication_method.into(),
+                encryption: proposal.encryption_algorithm.into(),
+                authentication: proposal.authentication_algorithm.map(Into::into),
+                group: u32::try_from(proposal.group).unwrap_or_default(),
+                lifetime: seconds(proposal.sa_lifetime),
+            })
+            .collect(),
+        pfs_group: profile
+            .ipsec_policy
+            .pfs_group
+            .and_then(|group| u32::try_from(group).ok()),
+        esp: profile
+            .ipsec_policy
+            .proposals
+            .into_iter()
+            .map(|proposal| EspProposalData {
+                encryption: proposal.encryption_algorithm.map(Into::into),
+                authentication: proposal.authentication_algorithm.map(Into::into),
+                lifetime: seconds(proposal.sa_lifetime_seconds),
+            })
+            .collect(),
+    }
 }
 
 /// The NetBox services with tag `forward`, `guest` or `protected`: their addresses and ports,
