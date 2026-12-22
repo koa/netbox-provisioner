@@ -22,6 +22,8 @@ pub enum BoardProfileMsg {
     /// the antenna gain typed, dBi
     Gain(String),
     RunsWireless(bool),
+    /// feature `n` of an unknown chip on or off
+    ChipFeature(usize, bool),
     /// the fields left or confirmed: planned
     Commit,
 }
@@ -43,9 +45,21 @@ pub struct BoardProfileChoice {
     gain: String,
     runs_wireless: bool,
     runs_touched: bool,
+    /// which of [`CHIP_FEATURES`] the operator named, once one was touched
+    chip_features: [bool; CHIP_FEATURES.len()],
+    chip_touched: bool,
     /// what was planned
     pub(super) planned: BoardProfileEntries,
 }
+
+/// What an unknown chip may do: the name in the profile and the words for it.
+const CHIP_FEATURES: [(&str, &str); 5] = [
+    ("bridge-offload", t::BOARD_PROFILE_CHIP_BRIDGE),
+    ("vlan-filtering-offload", t::BOARD_PROFILE_CHIP_VLAN),
+    ("igmp-snooping-offload", t::BOARD_PROFILE_CHIP_IGMP),
+    ("l3-offload", t::BOARD_PROFILE_CHIP_L3),
+    ("vlans-in-switch-table", t::BOARD_PROFILE_CHIP_TABLE),
+];
 
 impl BoardProfileChoice {
     /// The entries as typed: the rows with ports and a limit, the gain if a number.
@@ -64,6 +78,14 @@ impl BoardProfileChoice {
             }),
             antenna_gain: self.gain.trim().parse().ok(),
             runs_wireless: self.runs_touched.then_some(self.runs_wireless),
+            chip_features: self.chip_touched.then(|| {
+                CHIP_FEATURES
+                    .iter()
+                    .zip(self.chip_features)
+                    .filter(|(_, on)| *on)
+                    .map(|((name, _), _)| (*name).to_owned())
+                    .collect()
+            }),
         }
     }
 }
@@ -116,6 +138,13 @@ impl NetboxHelper {
                 choice.runs_wireless = on;
                 choice.runs_touched = true;
                 self.plan_board_profile(ctx);
+            }
+            BoardProfileMsg::ChipFeature(index, on) => {
+                if let Some(feature) = choice.chip_features.get_mut(index) {
+                    *feature = on;
+                    choice.chip_touched = true;
+                    self.plan_board_profile(ctx);
+                }
             }
             BoardProfileMsg::Commit => self.plan_board_profile(ctx),
         }
@@ -204,6 +233,14 @@ impl NetboxHelper {
                     checked={choice.runs_wireless}
                     onchange={ctx.link().callback(BoardProfileMsg::RunsWireless)}
                 />
+                <p>{t::BOARD_PROFILE_CHIP}</p>
+                { for CHIP_FEATURES.iter().enumerate().map(|(index, (_, label))| html! {
+                    <Switch
+                        label={*label}
+                        checked={choice.chip_features[index]}
+                        onchange={ctx.link().callback(move |on| BoardProfileMsg::ChipFeature(index, on))}
+                    />
+                }) }
             </Form>
         }
     }

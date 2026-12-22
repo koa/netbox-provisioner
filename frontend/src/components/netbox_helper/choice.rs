@@ -121,6 +121,8 @@ pub struct BoardProfileEntries {
     pub poe_groups: Option<Vec<(String, u32, Option<u32>)>>,
     pub antenna_gain: Option<u32>,
     pub runs_wireless: Option<bool>,
+    /// what a switch chip the code has no name for offloads (the names of the profile)
+    pub chip_features: Option<Vec<String>>,
 }
 
 /// The helper chosen, with what it needs.
@@ -249,6 +251,7 @@ pub(crate) fn helper(choice: HelperChoice, id: u32) -> input::Helper {
             }),
             antenna_gain: entries.antenna_gain.map(|gain| gain as i32),
             runs_wireless: entries.runs_wireless,
+            chip_features: entries.chip_features,
         }),
         HelperChoice::Connection {
             interface,

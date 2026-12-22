@@ -10,7 +10,7 @@ use crate::{
     device::{
         access::collect_if_present,
         ros::hw_facts::{
-            self, BoardProfile, PoeGroupRun, PoeKind, ReadPort, ReadRadios, ReadSwitch,
+            self, BoardProfile, Features, PoeGroupRun, PoeKind, ReadPort, ReadRadios, ReadSwitch,
             ReadWireless,
         },
     },
@@ -42,6 +42,10 @@ pub struct BoardProfileInput {
     pub antenna_gain: Option<u32>,
     /// the board's `wifi` radios also run with `wireless`
     pub runs_wireless: Option<bool>,
+    /// what a switch chip the code has no name for offloads (`bridge-offload`,
+    /// `vlan-filtering-offload`, `igmp-snooping-offload`, `l3-offload`,
+    /// `vlans-in-switch-table`); names the code doesn't know are left out
+    pub chip_features: Option<Vec<String>>,
 }
 
 /// Ports sharing one PoE current limit (`hw_facts::profile::PoeGroupRun`).
@@ -58,7 +62,15 @@ pub struct PoeGroupInput {
 /// The notes of `capture` that the profile, with what the operator gave and what the device
 /// type had, answers already.
 fn answered(note: &str, profile: &BoardProfile) -> bool {
+    let described = || {
+        profile
+            .chips
+            .iter()
+            .filter(|chip| chip.family == "other")
+            .all(|chip| !chip.features.is_empty())
+    };
     (note.starts_with("PoE-Grenzen") && !profile.poe_groups.is_empty())
+        || (note.starts_with("Switch-Chip") && note.contains("unbekannt") && described())
         || (note.starts_with("Antennengewinn")
             && profile.radios.iter().any(|run| run.antenna_gain.is_some()))
 }
@@ -72,6 +84,20 @@ fn merge(
 ) {
     if let Some(before) = before {
         profile.routerboard_models = before.routerboard_models.clone();
+        // a chip the code has no name for keeps what was said it does
+        for chip in profile
+            .chips
+            .iter_mut()
+            .filter(|chip| chip.family == "other")
+        {
+            if let Some(said) = before
+                .chips
+                .iter()
+                .find(|said| said.family == "other" && said.ports == chip.ports)
+            {
+                chip.features = said.features.clone();
+            }
+        }
         profile.poe_groups = before.poe_groups.clone();
         profile.runs_wireless = before.runs_wireless;
         let gain = before.radios.iter().find_map(|run| run.antenna_gain);
@@ -110,6 +136,20 @@ fn merge(
     }
     if let Some(runs_wireless) = input.runs_wireless {
         profile.runs_wireless = runs_wireless;
+    }
+    if let Some(features) = &input.chip_features {
+        let known: Vec<String> = Features::NAMES
+            .into_iter()
+            .filter(|name| features.iter().any(|given| given == name))
+            .map(str::to_owned)
+            .collect();
+        for chip in profile
+            .chips
+            .iter_mut()
+            .filter(|chip| chip.family == "other")
+        {
+            chip.features = known.clone();
+        }
     }
 }
 

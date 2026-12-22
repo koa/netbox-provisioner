@@ -588,3 +588,40 @@ fn a_profile_without_names_is_the_device_types_model_and_an_empty_name_is_refuse
         Err(ProfileError::Models(_))
     ));
 }
+
+/// A chip the code has no name for does what its profile says and nothing else; a name the code
+/// doesn't know is ignored.
+#[test]
+fn a_chip_of_the_family_other_offloads_what_its_profile_names() {
+    use super::{Features, SwitchChip};
+    use crate::topology::PhysicalPortId;
+    let described = |features: serde_json::Value| {
+        let mut json = rb750gr2_profile();
+        json["chips"] = serde_json::json!([{
+            "family": "other", "ports": "ether1-5", "features": features
+        }]);
+        let profile = super::BoardProfile::from_json(&json).expect("valid");
+        SwitchChips::of_device(Some(&profile), b"X")
+            .chip_of(PhysicalPortId::Ethernet(1))
+            .expect("a chip at ether1")
+    };
+    // nothing named: nothing offloaded
+    let none = described(serde_json::json!([]));
+    assert_eq!(none, SwitchChip::Described(Features::default()));
+    assert!(!none.offloads_bridges() && !none.offloads_vlan_filtering());
+    assert!(!none.routes() && !none.offloads_igmp_snooping() && !none.vlans_in_switch_table());
+    // what is named, and a name of a later version
+    let some = described(serde_json::json!([
+        "bridge-offload",
+        "vlan-filtering-offload",
+        "something-newer"
+    ]));
+    assert!(some.offloads_bridges() && some.offloads_vlan_filtering());
+    assert!(!some.routes() && !some.offloads_igmp_snooping());
+    let all = described(serde_json::json!(Features::NAMES));
+    assert!(all.routes() && all.offloads_igmp_snooping() && all.vlans_in_switch_table());
+    assert_eq!(
+        Features::from_names(&Features::NAMES).names(),
+        Features::NAMES
+    );
+}

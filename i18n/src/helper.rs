@@ -338,6 +338,13 @@ pub const BOARD_PROFILE_POE_HIGH: &str = "Strom über 30 V (mA, leer: keiner)";
 pub const BOARD_PROFILE_POE_ADD: &str = "PoE-Gruppe hinzufügen";
 pub const BOARD_PROFILE_POE_REMOVE: &str = "Gruppe entfernen";
 pub const BOARD_PROFILE_GAIN: &str = "Antennengewinn (dBi) eines Richtfunk-Boards; 0 nimmt ihn weg";
+pub const BOARD_PROFILE_CHIP: &str = "Was ein Switch-Chip kann, den der Provisioner nicht kennt \
+    (ohne Angabe lagert er nichts auf ihn aus):";
+pub const BOARD_PROFILE_CHIP_BRIDGE: &str = "Eine Bridge bleibt in Hardware";
+pub const BOARD_PROFILE_CHIP_VLAN: &str = "Eine Bridge mit VLAN-Filter bleibt in Hardware";
+pub const BOARD_PROFILE_CHIP_IGMP: &str = "Eine Bridge mit IGMP-/MLD-Snooping bleibt in Hardware";
+pub const BOARD_PROFILE_CHIP_L3: &str = "Er routet in Hardware (L3)";
+pub const BOARD_PROFILE_CHIP_TABLE: &str = "Seine VLANs gehören in die Tabellen des Switches";
 pub const BOARD_PROFILE_RUNS_WIRELESS: &str =
     "Die wifi-Funkmodule laufen auch mit dem Paket wireless";
 pub const RENAME: &str = "Umbenennen";

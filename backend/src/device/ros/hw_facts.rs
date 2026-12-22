@@ -26,6 +26,8 @@ mod capture;
 mod profile;
 mod table_profile;
 pub use capture::{PoeKind, ReadPort, ReadRadios, ReadSwitch, ReadWireless, capture};
+#[cfg(test)]
+pub use profile::ChipRun;
 pub use profile::{BoardProfile, PoeGroupRun, ProfileError};
 pub use table_profile::{BOARDS, table_profile};
 
@@ -344,38 +346,113 @@ pub enum SwitchChip {
     /// IPQ-PPE, QCA8386, 98PX1012: hAP ax², hAP ax³, cAP ax, CCR2004-1G-12S+2XS (reports
     /// `Marvell-98PX1012`)
     IpqPpe,
+    /// A chip the table doesn't name, by what a board's profile says it offloads
+    /// ([`Features`]); what it doesn't say it doesn't.
+    Described(Features),
+}
+
+/// What a switch chip offloads, as a board profile names it (`features` of a chip of the family
+/// `other`). Every one is off until named: a missing one gives a correct but slower
+/// configuration, one assumed wrongly a broken one. Names the code doesn't know are ignored, so a
+/// later version may add some.
+#[derive(Debug, Copy, Clone, Eq, PartialEq, Default)]
+pub struct Features {
+    /// `bridge-offload`: a bridge stays in hardware at all
+    pub bridges: bool,
+    /// `vlan-filtering-offload`: a VLAN-filtering bridge stays in hardware
+    pub vlan_filtering: bool,
+    /// `igmp-snooping-offload`: a bridge with IGMP/MLD snooping stays in hardware
+    pub igmp_snooping: bool,
+    /// `l3-offload`: it routes in hardware
+    pub routes: bool,
+    /// `vlans-in-switch-table`: its VLANs belong in the switch's own tables
+    pub vlans_in_switch_table: bool,
+}
+
+impl Features {
+    /// The names a profile may list, in the order of the fields.
+    pub const NAMES: [&'static str; 5] = [
+        "bridge-offload",
+        "vlan-filtering-offload",
+        "igmp-snooping-offload",
+        "l3-offload",
+        "vlans-in-switch-table",
+    ];
+
+    /// The features of these names; a name not in [`Features::NAMES`] is left out.
+    pub fn from_names<S: AsRef<str>>(names: &[S]) -> Self {
+        let has = |name: &str| names.iter().any(|n| n.as_ref() == name);
+        Features {
+            bridges: has("bridge-offload"),
+            vlan_filtering: has("vlan-filtering-offload"),
+            igmp_snooping: has("igmp-snooping-offload"),
+            routes: has("l3-offload"),
+            vlans_in_switch_table: has("vlans-in-switch-table"),
+        }
+    }
+
+    /// The names of the features that are on.
+    pub fn names(self) -> Vec<&'static str> {
+        [
+            self.bridges,
+            self.vlan_filtering,
+            self.igmp_snooping,
+            self.routes,
+            self.vlans_in_switch_table,
+        ]
+        .into_iter()
+        .zip(Self::NAMES)
+        .filter_map(|(on, name)| on.then_some(name))
+        .collect()
+    }
 }
 
 impl SwitchChip {
     /// Whether it offloads a bridge at all.
     pub fn offloads_bridges(self) -> bool {
-        !matches!(self, SwitchChip::IpqPpe)
+        match self {
+            SwitchChip::IpqPpe => false,
+            SwitchChip::Described(features) => features.bridges,
+            _ => true,
+        }
     }
     /// Whether a VLAN-filtering bridge stays in hardware.
     pub fn offloads_vlan_filtering(self) -> bool {
-        matches!(
-            self,
-            SwitchChip::Prestera | SwitchChip::Marvell88E6 | SwitchChip::MediaTek
-        )
+        match self {
+            SwitchChip::Described(features) => features.vlan_filtering,
+            chip => matches!(
+                chip,
+                SwitchChip::Prestera | SwitchChip::Marvell88E6 | SwitchChip::MediaTek
+            ),
+        }
     }
     /// Whether VLANs belong in the switch's own tables (`/interface/ethernet/switch/vlan`,
     /// `egress-vlan-tag`, `ingress-vlan-translation`): a VLAN-filtering bridge runs on the CPU
     /// there (E17; MikroTik's manual „Basic VLAN switching“, 7.24).
     pub fn vlans_in_switch_table(self) -> bool {
-        matches!(self, SwitchChip::Crs1xx)
+        match self {
+            SwitchChip::Described(features) => features.vlans_in_switch_table,
+            chip => matches!(chip, SwitchChip::Crs1xx),
+        }
     }
     /// Whether it routes in hardware (L3 hardware offloading, `l3hw`): a Prestera does, IPv6 too
     /// (lab-np2, CRS318-16P-2S+ on 7.24.6). MikroTik lists others with fewer features; they
     /// aren't checked.
     pub fn routes(self) -> bool {
-        matches!(self, SwitchChip::Prestera)
+        match self {
+            SwitchChip::Described(features) => features.routes,
+            chip => matches!(chip, SwitchChip::Prestera),
+        }
     }
     /// Whether a bridge with IGMP/MLD snooping stays in hardware.
     pub fn offloads_igmp_snooping(self) -> bool {
-        matches!(
-            self,
-            SwitchChip::Prestera | SwitchChip::Marvell88E6 | SwitchChip::Crs1xx
-        )
+        match self {
+            SwitchChip::Described(features) => features.igmp_snooping,
+            chip => matches!(
+                chip,
+                SwitchChip::Prestera | SwitchChip::Marvell88E6 | SwitchChip::Crs1xx
+            ),
+        }
     }
 }
 

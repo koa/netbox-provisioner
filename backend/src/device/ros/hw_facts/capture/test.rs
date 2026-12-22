@@ -54,7 +54,8 @@ fn the_rb750gr2_of_1og_tv() {
         captured.profile.chips,
         [ChipRun {
             family: "qca8337".into(),
-            ports: "all".into()
+            ports: "all".into(),
+            features: vec![]
         }]
     );
 }
@@ -143,7 +144,10 @@ fn a_chip_the_provisioner_does_not_know_is_left_to_the_operator() {
         &ReadRadios::default(),
     )
     .expect("captured");
-    assert!(captured.profile.chips.is_empty());
+    // it is in the profile as a chip that offloads nothing yet, and the note says so
+    assert_eq!(captured.profile.chips.len(), 1);
+    assert_eq!(captured.profile.chips[0].family, "other");
+    assert!(captured.profile.chips[0].features.is_empty());
     assert_eq!(captured.unresolved.len(), 1);
     assert!(captured.unresolved[0].contains("XY-9999"));
 }

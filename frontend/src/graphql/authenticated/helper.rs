@@ -33,6 +33,7 @@ pub struct BoardProfileInput {
     pub poe_groups: Option<Vec<PoeGroupInput>>,
     pub antenna_gain: Option<i32>,
     pub runs_wireless: Option<bool>,
+    pub chip_features: Option<Vec<String>>,
 }
 
 #[derive(cynic::InputObject, Debug, Clone)]

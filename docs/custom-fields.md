@@ -300,3 +300,15 @@ oder bei einem Richtfunk-Board mit fester Antenne mit `antenna_gain` in dBi stat
 Läufe zählen weiter wie RouterOS (`ether` 1 Port, dann 4 mit `"poe_out": "power-cycle"`).
 `family`: `prestera`, `marvell88e6`, `mediatek`, `crs1xx`, `qca8337`, `atheros8227`, `ipq-ppe`;
 `ports`: `all`, `ether1-5` oder `ether1-5+sfp1`.
+
+Ein Chip, den der Code nicht kennt, hat die Familie `other` und sagt in `features`, was er auslagert:
+`bridge-offload` (eine Bridge bleibt in Hardware), `vlan-filtering-offload`,
+`igmp-snooping-offload`, `l3-offload` (routet in Hardware), `vlans-in-switch-table` (seine VLANs
+gehören in die Tabellen des Switches). Was nicht genannt ist, gilt als nicht vorhanden: eine
+korrekte, aber langsamere Konfiguration (die CPU bridgt). Ein Name, den diese Version nicht kennt,
+wird ignoriert; für eine bekannte Familie sind `features` ohne Wirkung.
+
+```json
+"chips": [{ "family": "other", "ports": "all",
+            "features": ["bridge-offload", "vlan-filtering-offload"] }]
+```

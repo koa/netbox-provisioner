@@ -4,8 +4,8 @@
 //! What a profile says is what `hw_facts` knows of a board by its model, so a device type with a
 //! profile needs no entry there. It is written by the provisioner, not by hand.
 use super::{
-    ChipPorts, PoeGroup, PoeOut, Ports, RadioPackage, SwitchChip, SwitchChips, build_runs,
-    w60g_port, wireless_bridge_port,
+    ChipPorts, Features, PoeGroup, PoeOut, Ports, RadioPackage, SwitchChip, SwitchChips,
+    build_runs, w60g_port, wireless_bridge_port,
 };
 use mikrotik_model::{
     hwconfig::{EthernetNamePattern, generate_wlan},
@@ -92,10 +92,16 @@ pub struct EthernetRun {
 /// The ports of a board on one switch chip.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 pub struct ChipRun {
-    /// `prestera`, `marvell88e6`, `mediatek`, `crs1xx`, `qca8337`, `atheros8227`, `ipq-ppe`
+    /// `prestera`, `marvell88e6`, `mediatek`, `crs1xx`, `qca8337`, `atheros8227`, `ipq-ppe`, or
+    /// `other` for one the code has no name for (then `features` says what it does)
     pub family: String,
     /// `all` (every port that isn't a radio), `ether1-5`, or `ether1-5+sfp1`
     pub ports: String,
+    /// of a chip of the family `other`: what it offloads (`bridge-offload`,
+    /// `vlan-filtering-offload`, `igmp-snooping-offload`, `l3-offload`, `vlans-in-switch-table`);
+    /// none named is none offloaded. Ignored for a family the code knows
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub features: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -323,6 +329,7 @@ impl ChipRun {
             "qca8337" => SwitchChip::Qca8337,
             "atheros8227" => SwitchChip::Atheros8227,
             "ipq-ppe" => SwitchChip::IpqPpe,
+            "other" => SwitchChip::Described(Features::from_names(&self.features)),
             _ => return Err(problem("unknown family".to_owned())),
         };
         let ports = match self.ports.as_str() {

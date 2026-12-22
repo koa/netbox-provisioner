@@ -121,7 +121,10 @@ pub fn capture(
     let chips = switches
         .iter()
         .filter_map(|switch| match chip(switch, ports) {
-            Ok(chip) => Some(chip),
+            Ok((chip, note)) => {
+                unresolved.extend(note);
+                Some(chip)
+            }
             Err(problem) => {
                 unresolved.push(problem);
                 None
@@ -250,14 +253,20 @@ fn split_name(name: &str) -> Option<(&'static str, usize)> {
     None
 }
 
-/// The chip of `switch` with its ports, or what is left to the operator.
-fn chip(switch: &ReadSwitch, ports: &[ReadPort]) -> Result<ChipRun, String> {
-    let family = family(&switch.kind).ok_or_else(|| {
-        format!(
-            "Switch-Chip `{}` ({}) ist dem Provisioner unbekannt",
-            switch.kind, switch.name
-        )
-    })?;
+/// The chip of `switch` with its ports, and a note where it is one the code has no name for: it
+/// is a chip of the family `other` then, offloading nothing until the operator names what it does.
+/// Err where its ports can't be described.
+fn chip(switch: &ReadSwitch, ports: &[ReadPort]) -> Result<(ChipRun, Option<String>), String> {
+    let (family, note) = match family(&switch.kind) {
+        Some(family) => (family, None),
+        None => (
+            "other",
+            Some(format!(
+                "Switch-Chip `{}` ({}) ist dem Provisioner unbekannt: ohne Angabe lagert er nichts auf ihn aus; was der Chip kann, wählst du im Formular",
+                switch.kind, switch.name
+            )),
+        ),
+    };
     let on: Vec<&ReadPort> = ports
         .iter()
         .filter(|port| port.switch.as_deref() == Some(&*switch.name))
@@ -272,10 +281,14 @@ fn chip(switch: &ReadSwitch, ports: &[ReadPort]) -> Result<ChipRun, String> {
             )
         })?
     };
-    Ok(ChipRun {
-        family: family.to_owned(),
-        ports: spec,
-    })
+    Ok((
+        ChipRun {
+            family: family.to_owned(),
+            ports: spec,
+            features: Vec::new(),
+        },
+        note,
+    ))
 }
 
 /// `ether1-5`, or `ether1-5+sfp1`, for ports that are those.

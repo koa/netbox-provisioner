@@ -1,7 +1,10 @@
 //! Scope: Tests of the plan step of „Board erfassen“ in NetBox's preview; reading a device is
 //! tested with `hw_facts::capture`.
 use super::*;
-use crate::{device::ros::hw_facts::BoardProfile, topology::test::example_topology};
+use crate::{
+    device::ros::hw_facts::{BoardProfile, ChipRun},
+    topology::test::example_topology,
+};
 
 /// The step writes the profile to its device type, in the preview that every device of the type
 /// has it, and a device of another type doesn't.
@@ -182,4 +185,73 @@ fn the_reported_model_becomes_a_name_of_the_board() {
     let mut chr = captured();
     merge(&mut chr, None, &input(), None);
     assert!(chr.routerboard_models.is_empty());
+}
+
+fn with_unknown_chip() -> BoardProfile {
+    let mut profile = captured();
+    profile.chips = vec![ChipRun {
+        family: "other".into(),
+        ports: "all".into(),
+        features: vec![],
+    }];
+    profile
+}
+
+/// What the operator says an unknown chip does goes to every chip the code has no name for, the
+/// names the code doesn't know are left out, and what the device type has already stays.
+#[test]
+fn the_features_of_an_unknown_chip_are_taken_and_kept() {
+    let mut profile = with_unknown_chip();
+    merge(
+        &mut profile,
+        None,
+        &BoardProfileInput {
+            chip_features: Some(vec![
+                "vlan-filtering-offload".into(),
+                "bridge-offload".into(),
+                "made-up".into(),
+            ]),
+            ..input()
+        },
+        None,
+    );
+    assert_eq!(
+        profile.chips[0].features,
+        ["bridge-offload", "vlan-filtering-offload"]
+    );
+    // read again, nothing typed: the same chip keeps them
+    let mut again = with_unknown_chip();
+    merge(&mut again, Some(&profile), &input(), None);
+    assert_eq!(again.chips[0].features, profile.chips[0].features);
+    // a chip the code knows takes none
+    let mut known = captured();
+    known.chips = vec![ChipRun {
+        family: "qca8337".into(),
+        ports: "all".into(),
+        features: vec![],
+    }];
+    merge(
+        &mut known,
+        None,
+        &BoardProfileInput {
+            chip_features: Some(vec!["bridge-offload".into()]),
+            ..input()
+        },
+        None,
+    );
+    assert!(known.chips[0].features.is_empty());
+}
+
+#[test]
+fn a_chip_note_is_answered_once_its_features_are_named() {
+    let note = "Switch-Chip `XY-9999` (switch1) ist dem Provisioner unbekannt: ohne Angabe";
+    let mut profile = with_unknown_chip();
+    assert!(!answered(note, &profile));
+    profile.chips[0].features = vec!["bridge-offload".into()];
+    assert!(answered(note, &profile));
+    // a note about the ports of a chip isn't this one
+    assert!(!answered(
+        "Switch-Chip nicht lesbar: no answer",
+        &with_unknown_chip()
+    ));
 }

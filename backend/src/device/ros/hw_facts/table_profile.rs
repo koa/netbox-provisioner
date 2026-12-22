@@ -78,6 +78,12 @@ pub fn table_profile(model: &[u8]) -> Option<BoardProfile> {
         .iter()
         .map(|(chip, ports)| ChipRun {
             family: family_name(*chip).to_owned(),
+            features: match chip {
+                SwitchChip::Described(features) => {
+                    features.names().into_iter().map(str::to_owned).collect()
+                }
+                _ => Vec::new(),
+            },
             ports: match ports {
                 ChipPorts::All => "all".to_owned(),
                 ChipPorts::Ether(range) => format!("ether{}-{}", range.start(), range.end()),
@@ -161,6 +167,7 @@ fn family_name(chip: SwitchChip) -> &'static str {
         SwitchChip::Qca8337 => "qca8337",
         SwitchChip::Atheros8227 => "atheros8227",
         SwitchChip::IpqPpe => "ipq-ppe",
+        SwitchChip::Described(_) => "other",
     }
 }
 
