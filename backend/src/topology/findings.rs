@@ -409,8 +409,8 @@ pub struct TunnelRef {
 }
 /// The end of a WireGuard tunnel at `interface` is one the other end connects to (it doesn't
 /// connect out itself, or the other does, `device::ros::wireguard::connects_out`), but its
-/// termination has neither `outside_ip` nor `endpoint`: the other end doesn't know where to
-/// send, the tunnel doesn't come up.
+/// termination has neither `outside_ip` nor `endpoint`, nor its device a global IPv6 at `lo`:
+/// the other end doesn't know where to send, the tunnel doesn't come up.
 #[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
 pub struct TunnelEndUnreachable {
     pub interface: InterfaceRef,
@@ -761,7 +761,11 @@ fn vpn_hubs(topo: &Arc<Topology>, findings: &mut Vec<Finding>) {
                 Some((other, _)) => connects_out(other_hub.flatten(), &other.role, Some(own_hub)),
                 None => !out,
             };
-            if (!out || other_out) && end.outside_ip.is_none() && end.endpoint.is_none() {
+            if (!out || other_out)
+                && end.outside_ip.is_none()
+                && end.endpoint.is_none()
+                && device.loopback_ipv6().is_none()
+            {
                 findings.push(Finding {
                     severity: Severity::Error,
                     devices: Box::new([device.id()]),

@@ -5,8 +5,9 @@
 //!
 //! A tunnel is generated when NetBox has it with the encapsulation `gre`, not `planned`
 //! (`disabled` makes the interface disabled), with both ends at an interface of a device in
-//! NetBox and an IPv6 `outside_ip` at each: GRE needs both addresses, and only the hubs' fixed
-//! IPv6 has them (`docs/concepts/vpn.md#wireguard-oder-ipsec`). The end's interface is an
+//! NetBox and an IPv6 at each, its `outside_ip` or else the one global IPv6 at its device's `lo`
+//! (`tunnel::outside`): GRE needs both addresses, and only the hubs' fixed IPv6 has them
+//! (`docs/concepts/vpn.md#wireguard-oder-ipsec`). The end's interface is an
 //! `/interface/gre6` from its own `outside_ip` to the other's, with the name and MTU of NetBox's
 //! interface (RouterOS' `auto` without one).
 //!
@@ -87,13 +88,9 @@ impl GreEnd {
 /// The GRE tunnels NetBox ends at `device`.
 pub fn ends_at(device: &DeviceAccess) -> Vec<GreEnd> {
     let topology = device.topology();
-    let outside = |end: &crate::topology::TunnelEnd| {
-        end.outside_ip
-            .and_then(|address| topology.ip_address(address))
-            .and_then(|address| match address.ip.addr() {
-                IpAddr::V6(address) => Some(address),
-                IpAddr::V4(_) => None,
-            })
+    let outside = |end: &crate::topology::TunnelEnd| match super::tunnel::outside(topology, end) {
+        Some(IpAddr::V6(address)) => Some(address),
+        _ => None,
     };
     let mut ends = Vec::new();
     for (id, tunnel) in topology.tunnels() {
@@ -109,6 +106,7 @@ pub fn ends_at(device: &DeviceAccess) -> Vec<GreEnd> {
                         .device()
                         .is_some_and(|owner| owner.id() == device.id())
                 })
+                .filter(super::tunnel::fits)
             else {
                 continue;
             };

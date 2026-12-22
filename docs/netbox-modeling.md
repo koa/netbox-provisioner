@@ -739,6 +739,10 @@ läuft ein WireGuard-Tunnel über IPv6, sonst über IPv4 (die IPv4-`outside_ip` 
 `endpoint`); ein Ende mit statischem IPv6 und dynamischer IPv4 hat also die IPv6 als
 `outside_ip` und den DDNS-Namen als `endpoint`. Innen trägt der Tunnel beide Familien. Liegt die Gegenstelle ausserhalb NetBox, hat der
 Tunnel nur die eigene Termination, die Gegenstelle steht in seiner Beschreibung (Z60).
+Die Termination hängt nie an `lo`, einem Port oder einer Bridge (sonst erzeugt das Gerät nicht,
+`TUNNEL_AT_WRONG_INTERFACE`); die Adresse an `lo` gehört in die `outside_ip`. Ohne `outside_ip`
+nimmt der Provisioner die eine globale IPv6 an `lo` des Geräts: bei GRE immer, bei WireGuard nur,
+wo die Gegenseite sonst nichts hat ([VPNs](vpn.md#termination-und-aussenadresse)).
 
 Ein Tunnel mit `encapsulation` `wireguard` wird erzeugt ([VPNs](vpn.md#wireguard-aus-netbox)),
 ausser im Status `planned` (`disabled`: das Interface aus). Er braucht die `tunnel_id`, den Port,
@@ -861,7 +865,9 @@ bleibt bei WireGuard.
    `mtu` (ohne `auto`: RouterOS rechnet ESP dabei nicht ein, TCP passt sich über
    `clamp-tcp-mss` an).
 3. **Tunnel:** `encapsulation` `GRE`, das IPsec-Profil, Status zuerst `planned`. Zwei
-   Terminations, Rolle `peer`, je an diesem Interface, `outside_ip` die IPv6-Loopback des Hubs.
+   Terminations, Rolle `peer`, je an diesem Interface (nicht an `lo`). `outside_ip` leer lassen:
+   Dann läuft GRE von der globalen IPv6 an `lo` des Hubs. Nur wo `lo` mehrere hat, oder der
+   Tunnel über eine andere Adresse laufen soll, die `outside_ip` setzen.
 4. **BGP** wie beim WireGuard-Tunnel: `bgp_groups` am Tunnel, die ASN der Sites, die Gruppen an
    den Prefixen.
 5. **Prüfen und aktivieren:** in den Diffs beider Hubs das `gre6`-Interface, die IPsec-Einträge

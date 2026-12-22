@@ -10,7 +10,8 @@
 //! one interface per pair of ends, the routing decides: the tunnel carries IPv4 and IPv6
 //! whatever it runs over), where it is reached ([`endpoint`]: over IPv6 where both ends have an
 //! IPv6 `outside_ip`, else over IPv4, at its `outside_ip` or the custom field `endpoint`, a DDNS
-//! name RouterOS resolves anew once the address behind it stops answering) and, at the end
+//! name RouterOS resolves anew once the address behind it stops answering, else the one global
+//! IPv6 at its device's `lo`, `tunnel::loopback`) and, at the end
 //! that connects out, a keepalive holding
 //! the NAT open: the weaker hub by the devices' `vpn_hub` (none below any), with equal ones
 //! the termination NetBox names `spoke`. A
@@ -115,14 +116,11 @@ pub fn ends_at(device: &DeviceAccess) -> Vec<WireguardEnd> {
                         .device()
                         .is_some_and(|owner| owner.id() == device.id())
                 })
+                .filter(super::tunnel::fits)
             else {
                 continue;
             };
-            let outside = |end: &crate::topology::TunnelEnd| {
-                end.outside_ip
-                    .and_then(|address| topology.ip_address(address))
-                    .map(|address| address.ip.addr())
-            };
+            let outside = |end: &crate::topology::TunnelEnd| super::tunnel::explicit(topology, end);
             let other = tunnel
                 .ends
                 .iter()
@@ -136,7 +134,13 @@ pub fn ends_at(device: &DeviceAccess) -> Vec<WireguardEnd> {
                             .get_interface_by_id(interface)
                             .and_then(|at| at.device())
                             .and_then(|device| device.vpn_hub()),
-                        endpoint: endpoint(outside(end), outside(other), other.endpoint.as_deref()),
+                        // the other's loopback only where it has nothing else: a tunnel that
+                        // runs over IPv4 or a name keeps doing so
+                        endpoint: endpoint(outside(end), outside(other), other.endpoint.as_deref())
+                            .or_else(|| {
+                                super::tunnel::loopback(topology, other)
+                                    .map(|address| address.to_string().into())
+                            }),
                     })
                 });
             ends.push(WireguardEnd {

@@ -546,7 +546,14 @@ pub fn server(problem: &impl Problem) -> String {
             p("interface")
         ),
         "GRE_WITHOUT_OUTSIDE_IP" => format!(
-            "Der GRE-Tunnel an {} braucht in NetBox an beiden Enden eine IPv6 als outside_ip",
+            "Der GRE-Tunnel an {} braucht an beiden Enden eine IPv6: die outside_ip der \
+             Termination, sonst genau eine globale IPv6 an lo des Geräts",
+            p("interface")
+        ),
+        "TUNNEL_AT_WRONG_INTERFACE" => format!(
+            "Ein Tunnel endet in NetBox an {}: Er braucht ein eigenes Interface vom Typ \
+             virtual, nicht lo, einen Port oder eine Bridge. Die Adresse, über die er läuft, \
+             gehört in die outside_ip der Termination",
             p("interface")
         ),
         "IPSEC_UNSUPPORTED" => format!(

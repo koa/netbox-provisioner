@@ -286,6 +286,26 @@ impl DeviceAccess {
     pub fn credentials(&self) -> Option<&str> {
         self.data().and_then(|d| Device::credentials(d))
     }
+    /// The one global IPv6 (2000::/3) NetBox has at the device's `lo`: where a tunnel runs from
+    /// when its termination names no `outside_ip` (`device::ros::tunnel`). None without, or with
+    /// several: which of them is meant, only `outside_ip` says.
+    pub fn loopback_ipv6(&self) -> Option<std::net::Ipv6Addr> {
+        let mut global = self
+            .interfaces()
+            .iter()
+            .filter(|interface| interface.name() == "lo")
+            .flat_map(|interface| interface.ips())
+            .filter_map(|address| match address.addr()? {
+                IpAddr::V6(address) if address.segments()[0] & 0xe000 == 0x2000 => Some(address),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        global.dedup();
+        match global[..] {
+            [address] => Some(address),
+            _ => None,
+        }
+    }
     pub fn interfaces(&self) -> Box<[InterfaceAccess]> {
         self.topology
             .devices

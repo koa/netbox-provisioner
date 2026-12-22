@@ -68,6 +68,19 @@ Tunnels).
   Konfiguration. Ihren öffentlichen Schlüssel trägt man an diesem Ende von Hand als Peer ein:
   Die Peers eines solchen Tunnels bleiben, wie sie sind.
 
+## Termination und Aussenadresse
+
+Was WireGuard und GRE gemeinsam haben (`device::ros::tunnel`):
+
+- **Termination an einem eigenen Interface:** Die Termination nennt das Tunnel-Interface,
+  in NetBox vom Typ `virtual`: nicht `lo`, keinen physischen Port, keine Bridge und keinen ihrer
+  Ports. An einem solchen würde der Provisioner das Interface selbst zum Tunnel machen (`lo` zu
+  einem GRE6-Interface `lo`, seine Adressen zu denen des Tunnels). Ein Gerät mit einer solchen
+  Termination eines erzeugten Tunnels erzeugt deshalb nicht (`TUNNEL_AT_WRONG_INTERFACE`), und
+  das Ende zählt nicht als Tunnel.
+- **Aussenadresse:** die `outside_ip` der Termination, sonst die eine globale IPv6 an `lo` des
+  Geräts (eine ULA oder IPv4 dort zählt nicht, mehrere globale lassen die Wahl `outside_ip`).
+
 ## WireGuard aus NetBox
 
 Einen Tunnel mit `encapsulation` `wireguard` erzeugt der Provisioner selbst
@@ -84,7 +97,10 @@ in NetBox steht: [NetBox-Modellierung](netbox-modeling.md#vpn-tunnel).
 - **Über IPv6, wo möglich:** Haben beide Enden eine IPv6 als `outside_ip` (die Loopback-Adresse aus
   dem Pool: die Adressen am Anschluss sind dynamisch, nur das delegierte Prefix ist fest), läuft
   der Tunnel über IPv6 (`endpoint-address` die IPv6 der Gegenseite). Sonst über IPv4: die IPv4-`outside_ip` der
-  Gegenseite, sonst ihr `endpoint` (DDNS-Name), und nur wenn sie nichts anderes hat, ihre IPv6.
+  Gegenseite, sonst ihr `endpoint` (DDNS-Name), und nur wenn sie nichts anderes hat, ihre IPv6;
+  hat sie gar nichts davon, die globale IPv6 an ihrem `lo`. Ein Tunnel, der heute über IPv4 oder
+  einen Namen läuft, bleibt also dabei; über IPv6 läuft er, wo beide Enden ihre IPv6 als
+  `outside_ip` haben.
   Was der Tunnel trägt, hängt nicht davon ab: Er trägt IPv4 und IPv6, mit den Adressen, die
   NetBox am Tunnel-Interface hat (etwa ein `/31` und ein `/127`). Ohne Endpunkt meldet RouterOS `endpoint-port=0`, das setzt das
   Ziel so. Hat der Tunnel nur eine Termination (Gegenstelle ausserhalb NetBox, Z60), bleiben die
@@ -118,9 +134,11 @@ zwei Enden mit festen Adressen gedacht, die Hubs über ihr statisches IPv6
 [NetBox-Modellierung](netbox-modeling.md#rezept-gre-tunnel-mit-ipsec-zwischen-hubs).
 
 - **Interface:** pro Ende `/interface/gre6` mit dem Namen des NetBox-Interfaces, von der eigenen
-  `outside_ip` zur `outside_ip` der Gegenseite, `mtu` aus NetBox oder `auto`. Beide Enden
-  brauchen eine IPv6 als `outside_ip` und beide Terminations an einem Gerät in NetBox
-  (`GRE_WITHOUT_OUTSIDE_IP`). Im L2-Aufbau ist es ein Interface für sich wie ein WireGuard-Tunnel,
+  Aussenadresse zu der der Gegenseite, `mtu` aus NetBox oder `auto`. Die Aussenadresse eines
+  Endes ist die IPv6 seiner `outside_ip`, ohne sie die eine globale IPv6 (2000::/3) an `lo` des
+  Geräts: die feste Loopback eines Hubs. Beide Enden brauchen eine und beide Terminations ein
+  Gerät in NetBox (`GRE_WITHOUT_OUTSIDE_IP`); bei mehreren globalen IPv6 an `lo` sagt nur
+  `outside_ip`, welche gemeint ist. Im L2-Aufbau ist es ein Interface für sich wie ein WireGuard-Tunnel,
   Adressen, `ospf` und BGP wie dort.
 - **IPsec aus dem IPsec-Profil des Tunnels:** pro Tunnel ein IKE-Profil, ein ESP-Proposal und ein
   Peer namens `netbox-tunnel-<ID>`, eine Identity mit Pre-Shared Key und eine Policy im

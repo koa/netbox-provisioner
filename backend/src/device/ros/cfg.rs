@@ -165,6 +165,10 @@ impl DeviceCfg {
         device: &DeviceAccess,
         name_generator: N,
     ) -> Result<(), SetupError> {
+        // a tunnel at lo or a port would turn that interface into the tunnel
+        if let Some(error) = super::tunnel::misplaced(device) {
+            return Err(error);
+        }
         // RouterOS gave the ports other factory names than when they were named: renaming by
         // them would put names, addresses and bridges on other sockets
         let moved = moved_ports(&self.base_target, &self.base_current);

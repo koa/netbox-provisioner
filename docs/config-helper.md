@@ -104,7 +104,7 @@ ist eine Prüfung:
   routet (`RoutedByCpu`, Warnung): Seine Ports gehen über die CPU, damit die Firewall sieht, was
   geroutet wird ([L3-Hardware-Offloading](firewall.md#l3-hardware-offloading)).
 - Ein WireGuard-Tunnel ([VPNs](vpn.md#bgp-aus-netbox)): ein Ende, zu dem die Gegenstelle
-  aufbaut, hat weder `outside_ip` noch `endpoint` (`TunnelEndUnreachable`, Fehler), oder die
+  aufbaut, hat weder `outside_ip` noch `endpoint` noch eine globale IPv6 an `lo` (`TunnelEndUnreachable`, Fehler), oder die
   Rolle `hub`/`spoke` der Termination widerspricht `vpn_hub` der Geräte (`HubRoleContradicts`,
   Warnung).
 - Pool fehlt oder ist fast voll (`PoolMissing`, `PoolNearlyFull`, siehe [Pools](#pools)).

@@ -55,6 +55,7 @@ mod switch_table;
 pub(crate) mod syslog;
 #[cfg(test)]
 mod test;
+pub mod tunnel;
 pub mod warning;
 pub mod watchdog;
 pub mod wireguard;
@@ -425,8 +426,14 @@ pub enum SetupError {
     WireguardWithoutPort { interface: Box<str> },
     #[error("NetBox has a WireGuard tunnel at {interface}, but no wireguard_secret is set")]
     NoWireguardSecret { interface: Box<str> },
-    #[error("the GRE tunnel at {interface} needs an IPv6 outside_ip at both ends in NetBox")]
+    #[error(
+        "the GRE tunnel at {interface} needs an IPv6 at both ends: outside_ip, or one global IPv6 at lo"
+    )]
     GreWithoutOutsideIp { interface: Box<str> },
+    #[error(
+        "a tunnel ends at {interface} in NetBox: it needs an interface of its own (type virtual), not lo, a port or a bridge"
+    )]
+    TunnelAtWrongInterface { interface: Box<str> },
     #[error(
         "the IPsec profile of the tunnel at {interface} asks for {value}, which RouterOS can't take"
     )]
