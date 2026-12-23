@@ -142,6 +142,23 @@ NetBox-Name). Passen keine oder mehrere, bleibt es leer, etwa bei einer Funkstre
 Neu sind `mikrotik_up` und der PoE-Status. Der Blackbox-Ping (`probe_icmp_*`) gehört zum
 Uplink-Ping von C8.
 
+## Alarme
+
+Mit `prometheusRule.enabled` legt das Chart eine `PrometheusRule` für den Prometheus Operator an
+(`labels` für den Regel-Selector der Prometheus-Instanz, z. B. `release: kube-prometheus-stack`;
+`alertLabels` für die Route des Alertmanagers). Die Schwellen stehen in `values.yaml`:
+
+| Alert | Bedingung | Vorgabe |
+|---|---|---|
+| `MikrotikDeviceDown` | `mikrotik_up == 0` | 10 min |
+| `MikrotikCpuHigh` | Mittel der CPU-Last über 10 min > 80 % | 15 min |
+| `MikrotikCpuElevated` | Mittel über 1 h > 50 % | 2 h |
+
+`MikrotikCpuElevated` fängt eine Last, die lange mässig hoch bleibt, etwa einen hängenden
+Routing-Prozess (CRS318, 2026-12-22: 3 % auf 50 % bis zum Reboot); `MikrotikCpuHigh` würde sie nie
+melden. Die Alerts tragen `device` und `site`; der Empfänger kommt aus der Route des
+Alertmanagers, nicht aus dem Chart.
+
 ## Dashboards
 
 In `charts/netbox-provisioner/dashboards/`, mit `grafanaDashboard.enabled` ConfigMaps für den

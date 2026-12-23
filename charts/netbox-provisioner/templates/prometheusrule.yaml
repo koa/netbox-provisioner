@@ -1,0 +1,49 @@
+{{- if .Values.prometheusRule.enabled }}
+# Alert rules for the metrics of the devices (docs/device-metrics.md), for the Prometheus
+# Operator; the Alertmanager routes them.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "netbox-provisioner.fullname" . }}
+  labels:
+    {{- include "netbox-provisioner.labels" . | nindent 4 }}
+    {{- with .Values.prometheusRule.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    - name: netbox-provisioner.mikrotik
+      rules:
+        - alert: MikrotikDeviceDown
+          expr: mikrotik_up == 0
+          for: {{ .Values.prometheusRule.deviceDownFor }}
+          labels:
+            severity: critical
+            {{- with .Values.prometheusRule.alertLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: {{ `"{{ $labels.device }} ({{ $labels.site }}): the provisioner gets no answer"` }}
+        - alert: MikrotikCpuHigh
+          expr: avg_over_time(mikrotik_system_cpu_load_ratio[10m]) > {{ .Values.prometheusRule.cpuHigh.ratio }}
+          for: {{ .Values.prometheusRule.cpuHigh.for }}
+          labels:
+            severity: warning
+            {{- with .Values.prometheusRule.alertLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: {{ `"{{ $labels.device }} ({{ $labels.site }}): CPU above {{ $value | humanizePercentage }} (10 min average)"` }}
+        # a load that stays moderate for hours (a stuck routing process): the first rule never
+        # fires for it
+        - alert: MikrotikCpuElevated
+          expr: avg_over_time(mikrotik_system_cpu_load_ratio[1h]) > {{ .Values.prometheusRule.cpuElevated.ratio }}
+          for: {{ .Values.prometheusRule.cpuElevated.for }}
+          labels:
+            severity: warning
+            {{- with .Values.prometheusRule.alertLabels }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          annotations:
+            summary: {{ `"{{ $labels.device }} ({{ $labels.site }}): CPU for hours at {{ $value | humanizePercentage }} (1 h average)"` }}
+{{- end }}

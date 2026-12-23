@@ -53,3 +53,8 @@ persistence:
   existingClaim: provisioner-state
   netinstall:
     existingClaim: provisioner-netinstall
+
+prometheusRule:
+  enabled: true
+  labels: {release: prometheus}
+  alertLabels: {team: network}

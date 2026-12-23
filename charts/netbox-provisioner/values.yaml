@@ -171,6 +171,23 @@ serviceMonitor:
   scrapeTimeout: 25s
   labels: {}
 
+# Alert rules for the Prometheus Operator (templates/prometheusrule.yaml): a device that doesn't
+# answer, a high CPU load, a load that stays moderate for hours. Routing to a receiver is the
+# Alertmanager's job.
+prometheusRule:
+  enabled: false
+  # e.g. `release: kube-prometheus-stack`, the label the Prometheus selects rules by
+  labels: {}
+  # added to the labels of every alert, e.g. for the Alertmanager's route
+  alertLabels: {}
+  deviceDownFor: 10m
+  cpuHigh:
+    ratio: 0.8
+    for: 15m
+  cpuElevated:
+    ratio: 0.5
+    for: 2h
+
 # The Grafana dashboards of the chart (dashboards/) as a ConfigMap for the Grafana sidecar,
 # which loads every ConfigMap carrying its label; the dashboard picks the default Prometheus
 # data source.

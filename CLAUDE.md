@@ -850,7 +850,7 @@ ages go to the frontend. The metrics (`device_query_*`, `fact_cache_*`) go into 
 path's last part, `access::command_label`; per path they'd be too many series), every outcome's series created at 0 on a kind's first asking over a way
 (`increase` drops a new series' first sample); their Grafana dashboard is
 `charts/netbox-provisioner/dashboards/device-queries.json`, a ConfigMap for the Grafana
-sidecar with `grafanaDashboard.enabled`.
+sidecar with `grafanaDashboard.enabled`. `prometheusRule.enabled` adds a `PrometheusRule` (device down, CPU high, CPU elevated for hours; docs/device-metrics.md "Alarme").
 
 `operation` counts what each GraphQL operation (a query, a mutation, each answer of a
 subscription) sends to the devices: a `task_local` scope `Reader` notes each command into by

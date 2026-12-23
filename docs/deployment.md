@@ -176,7 +176,7 @@ hängt bei Bedarf einen ephemeren Debug-Container an.
 - **Log:** `logLevel` (Vorgabe `info`) wird `LOG_LEVEL`, mit Stufen pro Modul nach env_logger
   (`info,backend::device=debug`); ohne sie loggt das Binary alles ab `debug`.
 - **Netz nach innen:** Die Container-Ports folgen `server_port` und `server_mgmt_port`; ein
-  `Service` für beide, `ServiceMonitor` optional, ebenso das Grafana-Dashboard
+  `Service` für beide, `ServiceMonitor` optional, ebenso die Alarm-Regeln (`prometheusRule`, [Metriken](device-metrics.md#alarme)) und das Grafana-Dashboard
   (`grafanaDashboard`: eine ConfigMap mit dem Label, nach dem der Grafana-Sidecar sucht, Vorgabe
   `grafana_dashboard: "1"`; ein Upgrade des Charts bringt es auf den Stand). Statt Ingress eine `HTTPRoute` (Gateway API) an
   ein Gateway des Betreibers; die OIDC-Callback-URL ist ihr Host ([Login](login.md)). Der
