@@ -67,16 +67,16 @@ pub fn misplaced(device: &DeviceAccess) -> Option<SetupError> {
     tunnels.sort_by_key(|(id, _)| **id);
     tunnels
         .into_iter()
-        .flat_map(|(_, tunnel)| tunnel.ends.iter())
-        .filter_map(|end| end.interface)
-        .filter_map(|interface| topology.get_interface_by_id(interface))
-        .filter(|interface| {
+        .flat_map(|(_, tunnel)| tunnel.ends.iter().map(move |end| (tunnel, end)))
+        .filter_map(|(tunnel, end)| Some((tunnel, topology.get_interface_by_id(end.interface?)?)))
+        .filter(|(_, interface)| {
             interface
                 .device()
                 .is_some_and(|owner| owner.id() == device.id())
         })
-        .find(|interface| !fits(interface))
-        .map(|interface| SetupError::TunnelAtWrongInterface {
+        .find(|(_, interface)| !fits(interface))
+        .map(|(tunnel, interface)| SetupError::TunnelAtWrongInterface {
+            tunnel: tunnel.name.clone(),
             interface: interface.name().into(),
         })
 }

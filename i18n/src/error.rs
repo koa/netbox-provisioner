@@ -551,9 +551,10 @@ pub fn server(problem: &impl Problem) -> String {
             p("interface")
         ),
         "TUNNEL_AT_WRONG_INTERFACE" => format!(
-            "Ein Tunnel endet in NetBox an {}: Er braucht ein eigenes Interface vom Typ \
-             virtual, nicht lo, einen Port oder eine Bridge. Die Adresse, über die er läuft, \
-             gehört in die outside_ip der Termination",
+            "Die Termination des Tunnels „{}“ hängt in NetBox an {}. Sie gehört an ein eigenes \
+             Interface vom Typ virtual (etwa gre-<Gegenseite>) mit den Adressen im Tunnel. Von \
+             lo nimmt der Provisioner von selbst die Adresse, über die der Tunnel läuft",
+            p("tunnel"),
             p("interface")
         ),
         "IPSEC_UNSUPPORTED" => format!(

@@ -562,9 +562,13 @@ impl From<&SetupError> for ErrorInfo {
             SetupError::GreWithoutOutsideIp { interface } => {
                 ("GRE_WITHOUT_OUTSIDE_IP", one("interface", interface))
             }
-            SetupError::TunnelAtWrongInterface { interface } => {
-                ("TUNNEL_AT_WRONG_INTERFACE", one("interface", interface))
-            }
+            SetupError::TunnelAtWrongInterface { tunnel, interface } => (
+                "TUNNEL_AT_WRONG_INTERFACE",
+                vec![
+                    ("tunnel", tunnel.to_string()),
+                    ("interface", interface.to_string()),
+                ],
+            ),
             SetupError::IpsecUnsupported { interface, value } => (
                 "IPSEC_UNSUPPORTED",
                 vec![

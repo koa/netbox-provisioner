@@ -431,9 +431,12 @@ pub enum SetupError {
     )]
     GreWithoutOutsideIp { interface: Box<str> },
     #[error(
-        "a tunnel ends at {interface} in NetBox: it needs an interface of its own (type virtual), not lo, a port or a bridge"
+        "the tunnel {tunnel} ends at {interface} in NetBox: its termination belongs at an interface of its own (type virtual), not lo, a port or a bridge"
     )]
-    TunnelAtWrongInterface { interface: Box<str> },
+    TunnelAtWrongInterface {
+        tunnel: Box<str>,
+        interface: Box<str>,
+    },
     #[error(
         "the IPsec profile of the tunnel at {interface} asks for {value}, which RouterOS can't take"
     )]

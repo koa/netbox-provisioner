@@ -157,7 +157,8 @@ async fn a_tunnel_at_lo_or_a_port_fails() {
         assert!(
             matches!(
                 misplaced(&a),
-                Some(SetupError::TunnelAtWrongInterface { ref interface }) if &**interface == at
+                Some(SetupError::TunnelAtWrongInterface { ref tunnel, ref interface })
+                    if &**interface == at && &**tunnel == "a – b"
             ),
             "{encapsulation} at {at}"
         );
