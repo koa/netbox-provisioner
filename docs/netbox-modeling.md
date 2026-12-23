@@ -35,14 +35,21 @@ Netz nicht erreichen, als Weg des Provisioners: Startet eines davon neu, erreich
 Provisioner kein Gerät mehr. Diese kommen zuletzt und allein dran, nie als Pilot
 ([Updates im ganzen Netz](network-update.md)).
 
-An Prefixen markieren zwei Tags, woraus der Config-Helper Adressen vergibt
-([Config-Helper](config-helper.md#prefixe)). Die Config ändern sie nicht; die Befunde melden
-einen fehlenden oder fast vollen Pool (unter 10 % frei):
+An Prefixen markieren drei Tags, woraus der Config-Helper Adressen vergibt
+([Config-Helper](config-helper.md#prefixe)). Die Befunde melden einen fehlenden oder fast vollen
+Pool (unter 10 % frei; `tunnel-endpoint` nur, wo es Tunnel gibt):
 
-| Tag-Slug   | Bedeutung, wenn am Prefix gesetzt                                   |
-|------------|---------------------------------------------------------------------|
-| `loopback` | daraus kommen die Loopback-Adressen (je ein Prefix für IPv4 und IPv6) |
-| `transfer` | daraus kommen die Transfernetze zwischen Routern (nur IPv4)          |
+| Tag-Slug          | Bedeutung, wenn am Prefix gesetzt                                   |
+|-------------------|---------------------------------------------------------------------|
+| `loopback`        | daraus kommen die Loopback-Adressen (je ein Prefix für IPv4 und IPv6) |
+| `transfer`        | daraus kommen die Transfernetze zwischen Routern (IPv4 `/31`, IPv6 `/127` für Tunnel) |
+| `tunnel-endpoint` | daraus kommen die Adressen an `lo`, von denen Tunnel laufen (IPv6, `/128`) |
+
+`tunnel-endpoint` ändert auch die Config: Ein Tunnel ohne `outside_ip` läuft von der Adresse an
+`lo` in diesem Pool ([VPNs](vpn.md#termination-und-aussenadresse)). Das Prefix darf in keiner
+BGP-Gruppe liegen, auch nicht unter einem Prefix mit `bgp_groups`: Sonst lernt die Gegenseite
+den Weg zum Endpunkt über den Tunnel selbst, und er flattert (Befund `TunnelEndpointCarried`).
+Die `bgp_groups` gehören deshalb an die Netze darin, nicht an das ganze delegierte Prefix.
 
 Ein Pool gilt netzweit, solange er keinen Scope hat. Mit einem Scope (Site, Location, Region oder
 Site-Gruppe, am Prefix selbst oder an einem Prefix darüber) gilt er nur für die Sites, die der
@@ -864,6 +871,15 @@ Routen dazu lernen beide über BGP.
 Für zwei Enden mit festem IPv6, die Hubs. Ein Ende mit dynamischer Adresse oder hinter NAT
 bleibt bei WireGuard.
 
+**Mit dem Helfer** (am Hub, Zeile Loopback, „GRE-Tunnel“; nur an Geräten mit `vpn_hub`,
+[Config-Helper](config-helper.md#gre-tunnel)): Einmal das IPsec-Profil wie in Schritt 1 unten
+und ein Prefix mit dem Tag `tunnel-endpoint` je Site (ein kleines IPv6-Prefix im delegierten,
+ohne BGP-Gruppe), dann legt der Helfer Endpunkte, Interfaces, Adressen, Tunnel und Terminations
+an, den Tunnel als `planned`. Danach Schritt 5. „GRE-Tunnel abräumen“ an der Zeile des
+Tunnel-Interfaces nimmt ihn wieder heraus.
+
+**Von Hand:**
+
 1. **Einmal das IPsec-Profil** (VPN → IPSec):
    - IKE-Proposal: Authentisierung `Pre-shared keys`, Verschlüsselung `AES (256-bit CBC)`,
      Authentisierung `SHA-256 HMAC`, Gruppe 19, SA-Lebensdauer etwa 28800. Kein GCM: IKE kann
@@ -879,9 +895,9 @@ bleibt bei WireGuard.
    `mtu` (ohne `auto`: RouterOS rechnet ESP dabei nicht ein, TCP passt sich über
    `clamp-tcp-mss` an).
 3. **Tunnel:** `encapsulation` `GRE`, das IPsec-Profil, Status zuerst `planned`. Zwei
-   Terminations, Rolle `peer`, je an diesem Interface (nicht an `lo`). `outside_ip` leer lassen:
-   Dann läuft GRE von der globalen IPv6 an `lo` des Hubs. Nur wo `lo` mehrere hat, oder der
-   Tunnel über eine andere Adresse laufen soll, die `outside_ip` setzen.
+   Terminations, Rolle `peer`, je an diesem Interface (nicht an `lo`). `outside_ip` die Adresse
+   an `lo` aus dem Pool `tunnel-endpoint`; leer läuft GRE von dieser Adresse, sonst von der
+   einzigen globalen IPv6 an `lo`.
 4. **BGP** wie beim WireGuard-Tunnel: `bgp_groups` am Tunnel, die ASN der Sites, die Gruppen an
    den Prefixen.
 5. **Prüfen und aktivieren:** in den Diffs beider Hubs das `gre6`-Interface, die IPsec-Einträge

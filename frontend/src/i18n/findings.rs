@@ -236,7 +236,12 @@ pub fn routed_by_cpu(interface: Html, uplink: bool) -> Html {
     html!(<>{interface}{format!(" {why}: Seine Switch-Ports routet nicht der Chip, sondern die CPU (L3-Hardware-Offloading dort aus). Das kostet den Router; ein CRS318 brauchte bei 165 Mbit/s etwa ein Drittel seiner CPU statt 1 %.")}</>)
 }
 pub fn tunnel_end_unreachable(interface: Html, tunnel: Html) -> Html {
-    html!(<>{"Die Gegenstelle im Tunnel "}{tunnel}{" baut zu "}{interface}{" auf, aber dessen Termination hat weder outside_ip noch endpoint: Sie weiss nicht, wohin, der Tunnel kommt nicht zustande."}</>)
+    html!(<>{"Die Gegenstelle im Tunnel "}{tunnel}{" baut zu "}{interface}{" auf, aber dessen Termination hat weder outside_ip noch endpoint, und das Gerät hat an lo keine globale IPv6: Sie weiss nicht, wohin, der Tunnel kommt nicht zustande."}</>)
+}
+/// `address` where the tunnel at `interface` runs from, `prefix` the one of its BGP groups
+/// holding it
+pub fn tunnel_endpoint_carried(interface: Html, tunnel: Html, address: &str, prefix: &str) -> Html {
+    html!(<>{"Der Tunnel "}{tunnel}{" läuft an "}{interface}{" von "}<code>{address}</code>{" aus, doch die Adresse liegt in "}<code>{prefix}</code>{", das BGP durch denselben Tunnel trägt: Die Gegenstelle lernt den Weg dorthin über den Tunnel selbst, und er flattert. Die Adresse gehört in ein Prefix ohne BGP-Gruppe, getaggt tunnel-endpoint (Helfer „Tunnel-Endpunkt“)."}</>)
 }
 /// `role` NetBox's at `interface`, `hub` its device's `vpn_hub`, `other` the other end (none
 /// outside NetBox) with its device's

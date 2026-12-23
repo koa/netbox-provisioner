@@ -25,6 +25,19 @@ pub enum Plan {
     Loopback {
         device: Box<str>,
     },
+    /// a device's tunnel endpoint at `lo`
+    TunnelEndpoint {
+        device: Box<str>,
+    },
+    /// a GRE tunnel between two devices
+    GreTunnel {
+        a: Box<str>,
+        b: Box<str>,
+    },
+    /// a GRE tunnel taken out of NetBox
+    GreTunnelCleared {
+        tunnel: Box<str>,
+    },
     /// a direct link between two routers
     Connection {
         a: Port,
@@ -122,6 +135,9 @@ pub enum Plan {
 pub fn plan(plan: &Plan) -> String {
     match plan {
         Plan::Loopback { device } => format!("Loopback {device}"),
+        Plan::TunnelEndpoint { device } => format!("Tunnel-Endpunkt {device}"),
+        Plan::GreTunnel { a, b } => format!("GRE-Tunnel {a} – {b}"),
+        Plan::GreTunnelCleared { tunnel } => format!("GRE-Tunnel abräumen {tunnel}"),
         Plan::Connection { a, b } => format!("Verbindung {a} – {b}"),
         Plan::ConnectionCleared { port } => format!("Verbindung abräumen {port}"),
         Plan::CableTakeover { connection } => {

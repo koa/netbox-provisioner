@@ -5,10 +5,11 @@
 
 use super::{
     CableEnd, CreateAddress, CreateCable, CreateDevice, CreateInterface, CreateIpRange,
-    CreatePrefix, CreateWirelessLink, DeleteAddress, DeleteCable, DeleteInterface, DeletePrefix,
-    DeleteWirelessLink, Helper, NetboxPlan, ObjectId, PlanInterface, PlanStep, SetPrimaryIp,
-    UpdateBoardProfile, UpdateDeviceLocation, UpdateDeviceName, UpdateInterface, UpdatePort,
-    UpdatePortVlan, UpdateWirelessLan, UpdateWirelessLink, flags,
+    CreatePrefix, CreateTunnel, CreateTunnelTermination, CreateWirelessLink, DeleteAddress,
+    DeleteCable, DeleteInterface, DeletePrefix, DeleteTunnel, DeleteWirelessLink, Helper,
+    NetboxPlan, ObjectId, PlanInterface, PlanStep, SetPrimaryIp, UpdateBoardProfile,
+    UpdateDeviceLocation, UpdateDeviceName, UpdateInterface, UpdatePort, UpdatePortVlan,
+    UpdateWirelessLan, UpdateWirelessLink, flags,
 };
 use crate::{
     Error,
@@ -189,7 +190,132 @@ async fn write_step(
             delete_prefix(rest, delete, ids, log).await?;
             None
         }
+        PlanStep::CreateTunnel(create) => Some(create_tunnel(rest, create, log).await?),
+        PlanStep::CreateTunnelTermination(create) => {
+            Some(create_tunnel_termination(rest, create, ids, log).await?)
+        }
+        PlanStep::DeleteTunnel(delete) => {
+            delete_tunnel(rest, delete, ids, log).await?;
+            None
+        }
     })
+}
+
+/// Creates the tunnel once no tunnel has its name.
+async fn create_tunnel(rest: &NetboxRest, create: &CreateTunnel, log: &Log) -> Result<u32, Error> {
+    let existing = rest.find("vpn/tunnels/", &[("name", &create.name)]).await?;
+    if existing["count"].as_u64() != Some(0) {
+        return Err(Error::NetboxChanged(
+            format!("{} exists already", create.name).into(),
+        ));
+    }
+    let mut body = json!({
+        "name": create.name,
+        "status": create.status,
+        "encapsulation": create.encapsulation,
+        "custom_fields": { "bgp_groups": create.bgp_groups },
+    });
+    if let Some(profile) = create.ipsec_profile_id {
+        body["ipsec_profile"] = json!(profile);
+    }
+    let object = rest.create("vpn/tunnels/", body).await?;
+    logged_create(log, "vpn/tunnels", &object)
+}
+
+/// Creates the termination once the interface terminates no tunnel.
+async fn create_tunnel_termination(
+    rest: &NetboxRest,
+    create: &CreateTunnelTermination,
+    ids: &Ids,
+    log: &Log,
+) -> Result<u32, Error> {
+    let interface = ids.netbox(create.interface.id)?;
+    let existing = rest
+        .find(
+            "vpn/tunnel-terminations/",
+            &[
+                ("termination_type", "dcim.interface"),
+                ("termination_id", &interface.to_string()),
+            ],
+        )
+        .await?;
+    if existing["count"].as_u64() != Some(0) {
+        return Err(Error::NetboxChanged(
+            format!(
+                "{} {} terminates a tunnel already",
+                create.interface.device.name, create.interface.name
+            )
+            .into(),
+        ));
+    }
+    let body = json!({
+        "tunnel": ids.netbox(create.tunnel)?,
+        "role": create.role,
+        "termination_type": "dcim.interface",
+        "termination_id": interface,
+        "outside_ip": ids.netbox(create.outside_ip_id)?,
+    });
+    let object = rest.create("vpn/tunnel-terminations/", body).await?;
+    logged_create(log, "vpn/tunnel-terminations", &object)
+}
+
+/// Deletes the tunnel's terminations, then the tunnel, once it still has its name: each to be
+/// created again by `undo`, the tunnel first.
+async fn delete_tunnel(
+    rest: &NetboxRest,
+    delete: &DeleteTunnel,
+    ids: &Ids,
+    log: &Log,
+) -> Result<(), Error> {
+    let id = ids.netbox(delete.id)?;
+    let path = format!("vpn/tunnels/{id}/");
+    let current = rest.get(&path).await?;
+    if current["name"].as_str() != Some(&*delete.name) {
+        return Err(Error::NetboxChanged(delete.name.clone()));
+    }
+    let terminations = rest
+        .find(
+            "vpn/tunnel-terminations/",
+            &[("tunnel_id", &id.to_string())],
+        )
+        .await?;
+    for termination in terminations["results"].as_array().into_iter().flatten() {
+        let Some(termination_id) = termination["id"].as_u64() else {
+            continue;
+        };
+        let body = recreate(
+            termination,
+            &[
+                "tunnel",
+                "role",
+                "termination_type",
+                "termination_id",
+                "outside_ip",
+                "tags",
+                "custom_fields",
+            ],
+        );
+        let path = format!("vpn/tunnel-terminations/{termination_id}/");
+        deleted(rest, log, &path, termination, body, delete.id).await?;
+    }
+    let body = recreate(
+        &current,
+        &[
+            "name",
+            "status",
+            "group",
+            "encapsulation",
+            "ipsec_profile",
+            "tenant",
+            "tunnel_id",
+            "description",
+            "comments",
+            "tags",
+            "custom_fields",
+        ],
+    );
+    deleted(rest, log, &path, &current, body, delete.id).await?;
+    Ok(())
 }
 
 /// Creates the device once no device has its name.
@@ -790,6 +916,7 @@ fn to_undo(written: &[NetboxWritten]) -> impl Iterator<Item = &NetboxWritten> {
 #[derive(Debug, Default)]
 struct Recreated {
     interfaces: std::collections::HashMap<u64, u64>,
+    tunnels: std::collections::HashMap<u64, u64>,
 }
 
 impl Recreated {
@@ -800,6 +927,12 @@ impl Recreated {
             .and_then(|id| id.trim_end_matches('/').parse().ok());
         if let (Some(old), Some(new)) = (old, created["id"].as_u64()) {
             self.interfaces.insert(old, new);
+        }
+        let tunnel = path
+            .strip_prefix("vpn/tunnels/")
+            .and_then(|id| id.trim_end_matches('/').parse().ok());
+        if let (Some(old), Some(new)) = (tunnel, created["id"].as_u64()) {
+            self.tunnels.insert(old, new);
         }
     }
 
@@ -814,6 +947,15 @@ impl Recreated {
         };
         if body["assigned_object_type"] == "dcim.interface" {
             new(&mut body["assigned_object_id"]);
+        }
+        // a tunnel's termination: its interface and its tunnel
+        if body["termination_type"] == "dcim.interface" {
+            new(&mut body["termination_id"]);
+            if let Some(id) = body.get_mut("tunnel")
+                && let Some(new) = id.as_u64().and_then(|old| self.tunnels.get(&old))
+            {
+                *id = json!(new);
+            }
         }
         for field in ["interface_a", "interface_b", "bridge", "parent"] {
             if let Some(id) = body.get_mut(field) {

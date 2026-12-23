@@ -225,25 +225,43 @@ async fn next_free(
     plan: &mut NetboxPlan,
     sites: &[SiteId],
 ) -> Result<FreeNetwork, Error> {
+    next_free_in(topology, rest, routes, plan, sites, false).await
+}
+
+/// [`next_free`] for IPv4 (a `/31`) or IPv6 (a `/127`), passing over the networks `plan`
+/// creates already.
+pub(crate) async fn next_free_in(
+    topology: &Arc<Topology>,
+    rest: &NetboxRest,
+    routes: &Routes,
+    plan: &mut NetboxPlan,
+    sites: &[SiteId],
+    v6: bool,
+) -> Result<FreeNetwork, Error> {
+    let (length, version) = if v6 { (127, 6) } else { (31, 4) };
     let mut looked_at = 0;
-    for PrefixRef { id, net: pool } in
-        topology.pool_prefixes_for(PrefixPool::Transfer, false, sites)
-    {
+    for PrefixRef { id, net: pool } in topology.pool_prefixes_for(PrefixPool::Transfer, v6, sites) {
         let free = rest
             .get(&format!("ipam/prefixes/{}/available-prefixes/", id.0))
             .await?;
         let mut candidates = Vec::new();
         for block in free.as_array().into_iter().flatten() {
             if let Some(Ok(block)) = block["prefix"].as_str().map(str::parse::<IpNet>)
-                && let Ok(subnets) = block.subnets(31)
+                && let Ok(subnets) = block.subnets(length)
             {
                 candidates.extend(subnets.take(CANDIDATES));
             }
         }
         for net in candidates {
+            let planned = plan.steps.iter().any(|step| {
+                matches!(step, PlanStep::CreatePrefix(create) if *create.prefix == *net.to_string())
+            });
+            if planned {
+                continue;
+            }
             looked_at += 1;
             if looked_at > CANDIDATES {
-                return Err(Error::NoFreeAddress("transfer", 4));
+                return Err(Error::NoFreeAddress("transfer", version));
             }
             let taken = [net.network(), net.broadcast()]
                 .into_iter()
@@ -268,7 +286,7 @@ async fn next_free(
             }
         }
     }
-    Err(Error::NoFreeAddress("transfer", 4))
+    Err(Error::NoFreeAddress("transfer", version))
 }
 
 #[cfg(test)]

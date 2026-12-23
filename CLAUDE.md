@@ -774,6 +774,18 @@ A termination of a generated tunnel at `lo`, a port, a bridge or a bridge's port
 device (`tunnel::misplaced`, `TUNNEL_AT_WRONG_INTERFACE`, first in `DeviceCfg::generate_from`)
 and is no tunnel end (`tunnel::fits`): it would turn that interface into the tunnel. A
 WireGuard end reaches the other at its `lo`'s global IPv6 only where it has nothing else.
+A tunnel end without `outside_ip` runs from its device's endpoint, the address at `lo` in a
+prefix tagged `tunnel-endpoint` (`PrefixPool::TunnelEndpoint`, `tunnel::endpoint`), before the
+one global IPv6 there; the finding `TunnelEndpointCarried` names an end whose address lies in a
+prefix its tunnel's BGP groups carry (the other end would route the tunnel into itself). The
+helpers `tunnel_endpoint` (a `/128` of that pool at `lo`; „Loopback“ skips such an address) and
+`gre_tunnel` (at a hub, `vpn_hub`: endpoints, interfaces `gre-<other>`, a `/31` and, with an IPv6
+transfer pool, a `/127`, `CreateTunnel` `planned` with profile and groups, `CreateTunnelTermination`;
+the profile read over REST for the preview, `read_ipsec_profile`; `plan_remove`: `DeleteTunnel`,
+its terminations first, each recreated by `undo` with `Recreated` mapping tunnels too, then the
+interfaces' addresses, the interfaces, their prefixes) write them; the row of a tunnel's interface
+offers only that and „Flags“. The preview writes a planned interface's id into `termination_id`
+bit for bit as an `i32` (GraphQL's `Int`), `topology::fetch::tunnels` reads it back as `u32`.
 A NetBox tunnel `gre` (not `planned`) is generated as GRE over IPv6 (`device::ros::ipsec`,
 `IpsecData`, read where the tables are, unread only an error where NetBox has such a tunnel,
 `IPSEC_UNREADABLE`): `/interface/gre6` named as in NetBox from its own IPv6 to the other's

@@ -98,6 +98,7 @@ pub enum FindingKind {
     RoutedByCpu(RoutedByCpu),
     TunnelEndUnreachable(TunnelEndUnreachable),
     HubRoleContradicts(HubRoleContradicts),
+    TunnelEndpointCarried(TunnelEndpointCarried),
 }
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Enum)]
@@ -416,6 +417,20 @@ pub struct TunnelEndUnreachable {
     pub interface: InterfaceRef,
     pub tunnel: TunnelRef,
 }
+/// The tunnel at `interface` runs from `address` (its `outside_ip`, else the endpoint or global
+/// IPv6 at its device's `lo`, `device::ros::tunnel::outside`), but that address lies in
+/// `prefix`, which BGP carries through the same tunnel (its `bgp_groups`): the other end learns
+/// the way to `address` through the tunnel, the tunnel's own packets go into it, and it flaps.
+/// The address belongs into a prefix of no BGP group, tagged `tunnel-endpoint`.
+#[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+pub struct TunnelEndpointCarried {
+    pub interface: InterfaceRef,
+    pub tunnel: TunnelRef,
+    /// the address the tunnel runs from, `2001:db8::1`
+    pub address: Box<str>,
+    /// the widest prefix of the tunnel's groups holding it, `2001:db8::/48`
+    pub prefix: Box<str>,
+}
 /// NetBox names the end of a WireGuard tunnel at `interface` `hub` or `spoke` (`role`), but the
 /// devices' `vpn_hub` say otherwise: `hub` at a device without `vpn_hub` or below the other's,
 /// `spoke` above it. The provisioner follows `vpn_hub` (who connects out, who passes routes on).
@@ -611,6 +626,7 @@ fn collect(topo: &Arc<Topology>) -> Box<[Finding]> {
     internal_firewalls(topo, &devices, &mut findings);
     routed_by_cpu(&devices, &mut findings);
     vpn_hubs(topo, &mut findings);
+    tunnel_endpoints(topo, &mut findings);
     findings.sort_by_key(|finding| finding.severity);
     findings.into_boxed_slice()
 }
@@ -800,6 +816,60 @@ fn vpn_hubs(topo: &Arc<Topology>, findings: &mut Vec<Finding>) {
     }
 }
 
+/// The ends of the tunnels the provisioner generates (not `planned`) with BGP groups whose
+/// address lies in a prefix those groups carry (`TunnelEndpointCarried`).
+fn tunnel_endpoints(topo: &Arc<Topology>, findings: &mut Vec<Finding>) {
+    use crate::device::ros::tunnel;
+    let mut tunnels = topo
+        .tunnels()
+        .iter()
+        .filter(|(_, t)| {
+            tunnel::GENERATED.contains(&&*t.encapsulation)
+                && &*t.status != "planned"
+                && !t.bgp_groups.is_empty()
+        })
+        .collect::<Vec<_>>();
+    if tunnels.is_empty() {
+        return;
+    }
+    tunnels.sort_by_key(|(id, _)| **id);
+    let carried = topo.bgp_prefixes();
+    for (id, data) in tunnels {
+        for end in data.ends.iter() {
+            let Some(interface) = end.interface.and_then(|i| topo.get_interface_by_id(i)) else {
+                continue;
+            };
+            let Some(device) = interface.device().filter(DeviceAccess::has_routeros) else {
+                continue;
+            };
+            let Some(address) = tunnel::outside(topo, end) else {
+                continue;
+            };
+            let Some(prefix) = carried
+                .iter()
+                .filter(|prefix| prefix.net.contains(&address))
+                .filter(|prefix| prefix.groups.iter().any(|g| data.bgp_groups.contains(g)))
+                .min_by_key(|prefix| prefix.net.prefix_len())
+            else {
+                continue;
+            };
+            findings.push(Finding {
+                severity: Severity::Error,
+                devices: Box::new([device.id()]),
+                kind: FindingKind::TunnelEndpointCarried(TunnelEndpointCarried {
+                    interface: interface_ref(&interface),
+                    tunnel: TunnelRef {
+                        id: id.0,
+                        name: data.name.clone(),
+                    },
+                    address: address.to_string().into(),
+                    prefix: prefix.net.to_string().into(),
+                }),
+            });
+        }
+    }
+}
+
 /// The watchdog targets of `devices`: none where one is expected (`NoWayToRoot`), or one that
 /// can't be read (`WatchdogTargetInvalid`).
 fn watchdogs(topo: &Arc<Topology>, devices: &[DeviceAccess], findings: &mut Vec<Finding>) {
@@ -858,11 +928,12 @@ fn pools(topo: &Topology, findings: &mut Vec<Finding>) {
             let (size, used) = by_scope.entry(topo.scope_of_prefix(*id)).or_default();
             *size = size.saturating_add(host_count(&prefix.prefix));
             *used = used.saturating_add(match pool {
-                PrefixPool::Loopback => topo
-                    .ip_addresses
-                    .values()
-                    .filter(|a| prefix.prefix.contains(&a.ip.addr()))
-                    .count() as u128,
+                PrefixPool::Loopback | PrefixPool::TunnelEndpoint => {
+                    topo.ip_addresses
+                        .values()
+                        .filter(|a| prefix.prefix.contains(&a.ip.addr()))
+                        .count() as u128
+                }
                 PrefixPool::Transfer => prefix
                     .children
                     .iter()

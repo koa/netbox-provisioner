@@ -101,6 +101,12 @@ pub enum ActionHelper {
     /// „Lease übernehmen“: the static DHCP lease of `address` (`lease`), which only the
     /// device has, as a client device in NetBox
     LeaseTakeover,
+    /// „Tunnel-Endpunkt“: the address at `lo` tunnels run from
+    TunnelEndpoint,
+    /// „GRE-Tunnel“: a GRE tunnel to another device
+    GreTunnel,
+    /// „GRE-Tunnel abräumen“: the GRE tunnel ending at `interface`
+    GreTunnelRemove,
 }
 
 /// Something the device still lacks in NetBox (E12, the device page's „Was fehlt noch“): the
@@ -330,10 +336,25 @@ impl DeviceAccess {
             address: None,
             lease: None,
         };
+        // at a hub (`vpn_hub`) with its loopback: a GRE tunnel, and its endpoint where a pool has
+        // one to give and it has none
+        let hub = self.has_routeros() && !loopback_missing && self.vpn_hub().is_some();
+        let endpoint_missing = hub
+            && crate::device::ros::tunnel::endpoint(self).is_none()
+            && !self
+                .topology()
+                .pool_prefixes(crate::topology::PrefixPool::TunnelEndpoint, true)
+                .is_empty();
+        let edit = |helper| RowAction {
+            kind: ActionKind::Edit,
+            ..device_action(helper)
+        };
         let loopback_actions = profile_missing
             .then(|| device_action(ActionHelper::BoardProfile))
             .into_iter()
             .chain(loopback_missing.then(|| device_action(ActionHelper::Loopback)))
+            .chain(endpoint_missing.then(|| edit(ActionHelper::TunnelEndpoint)))
+            .chain(hub.then(|| edit(ActionHelper::GreTunnel)))
             .collect();
         InterfaceView {
             rows: rows.into_iter().map(|of| of.row).collect(),
@@ -589,6 +610,33 @@ fn actions(topology: &Arc<Topology>, row: &InterfaceRow, bridge_device: bool) ->
             row.untagged_vlan.as_ref().map(|vlan| vlan.id),
         )
     };
+    // a tunnel's own interface: no task of a port, only taking its tunnel away
+    let tunnel = topology.tunnels().values().find(|tunnel| {
+        tunnel
+            .ends
+            .iter()
+            .any(|end| end.interface == Some(InterfaceId(row.interface.id)))
+    });
+    if let Some(tunnel) = tunnel {
+        let mut actions = Vec::new();
+        if &*tunnel.encapsulation == "gre" {
+            actions.push(action(
+                ActionKind::Remove,
+                ActionHelper::GreTunnelRemove,
+                own,
+                None,
+                None,
+            ));
+        }
+        actions.push(action(
+            ActionKind::Edit,
+            ActionHelper::Flags,
+            own,
+            None,
+            None,
+        ));
+        return actions;
+    }
     let mut actions = Vec::new();
     match row.task {
         InterfaceTask::Loopback | InterfaceTask::Uplink => {}
@@ -934,6 +982,7 @@ impl FindingKind {
             FindingKind::InternalFirewallTagsDiffer(f) => vec![f.interface.id],
             FindingKind::RoutedByCpu(f) => vec![f.interface.id],
             FindingKind::TunnelEndUnreachable(f) => vec![f.interface.id],
+            FindingKind::TunnelEndpointCarried(f) => vec![f.interface.id],
             FindingKind::HubRoleContradicts(f) => vec![f.interface.id],
             FindingKind::VlanWithoutGroup(f) => vec![f.interface.id],
             FindingKind::MtuMismatch(f) => vec![f.interface.id, f.far_end.id],

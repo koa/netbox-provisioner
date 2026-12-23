@@ -168,3 +168,84 @@ async fn a_tunnel_at_lo_or_a_port_fails() {
         assert!(misplaced(&b).is_none());
     }
 }
+
+/// A device with its loopback and an endpoint (an address of a prefix tagged
+/// `tunnel-endpoint`) at `lo`: tunnels run from the endpoint, and „Loopback“ leaves the
+/// endpoint alone, asking nothing of it (no step, no router or NetBox read).
+#[tokio::test]
+async fn the_endpoint_comes_before_the_loopback() {
+    use crate::topology::{IpPrefixData, PrefixPool};
+    let mut builder = TopologyBuilder::default();
+    let device = builder.devices.next_id();
+    let pool = builder.ip_prefixes.next_id();
+    builder.ip_prefixes.insert(
+        pool,
+        IpPrefixData {
+            prefix: "2001:db8:e::/64".parse().unwrap(),
+            addresses: Box::new([]),
+            children: Box::new([]),
+            parent: None,
+            ranges: Box::new([]),
+            pool: Some(PrefixPool::TunnelEndpoint),
+            scope: None,
+            dhcp_lease_time: None,
+            firewall: Default::default(),
+            bgp_groups: Box::new([]),
+        },
+    );
+    let mut address = |ip: &str| {
+        let id = builder.ip_addresses.next_id();
+        builder.ip_addresses.insert(
+            id,
+            IpAddressData {
+                ip: ip.parse().unwrap(),
+                interface: None,
+                prefix: None,
+            },
+        );
+        id
+    };
+    let v4 = address("10.0.0.1/32");
+    let v6 = address("2001:db8:1::1/128");
+    let endpoint = address("2001:db8:e::1/128");
+    builder.devices.insert(
+        device,
+        Device {
+            name: "hub".into(),
+            has_routeros: true,
+            primary_ip_v4: Some(v4),
+            primary_ip_v6: Some(v6),
+            ..Default::default()
+        },
+    );
+    let lo = builder.interfaces.next_id();
+    builder.interfaces.insert(
+        lo,
+        Interface {
+            name: "lo".into(),
+            device,
+            ips: Box::new([v4, endpoint, v6]),
+            ..Default::default()
+        },
+    );
+    let topology: TopologyHolder = builder.into();
+    let device = topology.devices_by_id(device).await.unwrap();
+    assert_eq!(
+        super::endpoint(&device).and_then(|a| a.addr()),
+        Some("2001:db8:e::1".parse().unwrap())
+    );
+    // two global IPv6 at lo: only the endpoint pool tells which
+    assert_eq!(device.loopback_ipv6(), None);
+    let end = TunnelEnd {
+        interface: Some(lo),
+        ..Default::default()
+    };
+    assert_eq!(
+        super::loopback(device.topology(), &end),
+        Some("2001:db8:e::1".parse().unwrap())
+    );
+    let plan = crate::helper::loopback::plan(&device)
+        .await
+        .expect("a plan");
+    assert!(plan.steps.is_empty(), "{:?}", plan.steps);
+}

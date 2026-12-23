@@ -634,6 +634,13 @@ impl DeviceAccess {
     async fn poe_options(&self) -> crate::helper::poe::PoeOptions {
         crate::helper::poe::options(self)
     }
+    /// What the helper „GRE-Tunnel“ can choose from: the other devices, NetBox's IPsec
+    /// profiles (read over REST) and the BGP groups.
+    async fn gre_tunnel_options(
+        &self,
+    ) -> Result<crate::helper::gre_tunnel::GreTunnelOptions, crate::error_info::ApiError> {
+        Ok(crate::helper::gre_tunnel::options(self).await?)
+    }
     /// The radio bridge devices of the network, for the helper „Funkbrücke“.
     async fn radio_bridge_candidates(
         &self,

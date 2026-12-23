@@ -903,14 +903,17 @@ pub struct PrefixFirewall {
     /// the networks that reach it (`protected_access`)
     pub protected_access: Box<[IpPrefixId]>,
 }
-/// What a prefix with one of the tags `loopback` or `transfer` hands out: all prefixes with
-/// the same tag and IP version form one pool (`docs/config-helper.md`).
+/// What a prefix with one of the tags `loopback`, `transfer` or `tunnel-endpoint` hands out:
+/// all prefixes with the same tag and IP version form one pool (`docs/config-helper.md`).
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, async_graphql::Enum)]
 pub enum PrefixPool {
     /// `/32` and `/128` on `lo`
     Loopback,
     /// The networks between two routers
     Transfer,
+    /// `/128` on `lo` a tunnel runs from (`device::ros::tunnel`): in no BGP group, so the other
+    /// end never learns it through the tunnel itself
+    TunnelEndpoint,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Union)]
 pub enum WlanAuth {

@@ -753,6 +753,7 @@ impl Builder {
                 .find_map(|tag| match tag.slug.as_str() {
                     "loopback" => Some(PrefixPool::Loopback),
                     "transfer" => Some(PrefixPool::Transfer),
+                    "tunnel-endpoint" => Some(PrefixPool::TunnelEndpoint),
                     _ => None,
                 });
             let dhcp_lease_time = prefix_data
@@ -1013,11 +1014,12 @@ fn tunnels(tunnel_list: Vec<fetch_topology::Tunnel>) -> HashMap<TunnelId, Tunnel
                         .as_ref()
                         .is_some_and(|kind| kind.app_label == "dcim" && kind.model == "interface");
                     TunnelEnd {
+                        // bit for bit: a helper's preview gives an interface it creates an id
+                        // above `i32::MAX` (`ObjectId::preview_id`), NetBox's ids are below
                         interface: end
                             .termination_id
                             .filter(|_| at_interface)
-                            .and_then(|id| u32::try_from(id).ok())
-                            .map(InterfaceId),
+                            .map(|id| InterfaceId(id as u32)),
                         role: end.role.into(),
                         outside_ip: end
                             .outside_ip

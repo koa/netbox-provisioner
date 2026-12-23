@@ -78,8 +78,15 @@ Was WireGuard und GRE gemeinsam haben (`device::ros::tunnel`):
   einem GRE6-Interface `lo`, seine Adressen zu denen des Tunnels). Ein Gerät mit einer solchen
   Termination eines erzeugten Tunnels erzeugt deshalb nicht (`TUNNEL_AT_WRONG_INTERFACE`), und
   das Ende zählt nicht als Tunnel.
-- **Aussenadresse:** die `outside_ip` der Termination, sonst die eine globale IPv6 an `lo` des
-  Geräts (eine ULA oder IPv4 dort zählt nicht, mehrere globale lassen die Wahl `outside_ip`).
+- **Aussenadresse:** die `outside_ip` der Termination, sonst der Endpunkt des Geräts (die
+  Adresse an `lo` in einem Prefix mit dem Tag `tunnel-endpoint`), sonst die eine globale IPv6 an
+  `lo` (eine ULA oder IPv4 dort zählt nicht, mehrere globale lassen die Wahl `outside_ip`).
+- **Keine Schleife:** Läge die Aussenadresse in einem Prefix, das BGP durch denselben Tunnel
+  trägt, lernte die Gegenseite den Weg dorthin über den Tunnel selbst: Seine eigenen Pakete
+  gingen hinein, und er flatterte. Der Befund `TunnelEndpointCarried` meldet das; der Pool
+  `tunnel-endpoint` liegt in keiner BGP-Gruppe ([NetBox-Modellierung](netbox-modeling.md#tags)).
+- **Anlegen:** Die Helfer „Tunnel-Endpunkt“, „GRE-Tunnel“ und „GRE-Tunnel abräumen“
+  ([Config-Helper](config-helper.md#gre-tunnel)).
 
 ## WireGuard aus NetBox
 

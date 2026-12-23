@@ -58,6 +58,13 @@ description: The prefix the transfer networks between routers are taken from (/3
 weight: 1000
 object_types: ipam.prefix
 ---
+name: tunnel-endpoint
+slug: tunnel-endpoint
+color: 3f51b5
+description: The prefix (IPv6, in no BGP group) the addresses at lo tunnels run from are taken from
+weight: 1000
+object_types: ipam.prefix
+---
 name: netbox-provisioner
 slug: netbox-provisioner
 color: 607d8b

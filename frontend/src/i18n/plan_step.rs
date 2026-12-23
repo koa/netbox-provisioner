@@ -153,6 +153,23 @@ pub fn describe(step: &Step) -> String {
             &update.unresolved,
         ),
         Step::UpdateDeviceName(update) => t::update_device_name(&update.name_before, &update.name),
+        Step::CreateTunnel(create) => t::create_tunnel(
+            &create.name,
+            &create.encapsulation,
+            &create.status,
+            create.ipsec_profile.as_deref(),
+            &create.bgp_groups,
+        ),
+        Step::CreateTunnelTermination(create) => t::create_tunnel_termination(
+            &create.tunnel_name,
+            port(&create.interface),
+            &create.role,
+            &create.outside_ip,
+        ),
+        Step::DeleteTunnel(delete) => t::delete_tunnel(
+            &delete.name,
+            &delete.ends.iter().map(port).collect::<Vec<_>>(),
+        ),
         Step::Unknown => t::UNKNOWN_STEP.into(),
     }
 }

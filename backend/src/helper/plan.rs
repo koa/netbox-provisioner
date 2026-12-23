@@ -34,6 +34,9 @@ pub enum PlanStep {
     UpdateDeviceLocation(UpdateDeviceLocation),
     UpdateDeviceName(UpdateDeviceName),
     UpdateBoardProfile(UpdateBoardProfile),
+    CreateTunnel(CreateTunnel),
+    CreateTunnelTermination(CreateTunnelTermination),
+    DeleteTunnel(DeleteTunnel),
 }
 
 /// An object a step refers to: one NetBox has, or the one step `n` of the plan creates
@@ -442,6 +445,51 @@ pub struct UpdatePortVlan {
     pub vlan: Option<VlanRef>,
     pub vlan_before: Option<VlanRef>,
     pub tagged_before: Box<[VlanRef]>,
+}
+
+/// A new tunnel (`vpn.tunnel`, C22) of NetBox's `encapsulation`, its terminations in the steps
+/// after it.
+#[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+pub struct CreateTunnel {
+    pub name: Box<str>,
+    /// `gre`, `wireguard`
+    pub encapsulation: Box<str>,
+    /// `planned`: the operator switches it to `active` once the diffs look right
+    pub status: Box<str>,
+    /// its IPsec profile's name
+    pub ipsec_profile: Option<Box<str>>,
+    /// the custom field `bgp_groups`
+    pub bgp_groups: Vec<Box<str>>,
+    #[graphql(skip)]
+    pub ipsec_profile_id: Option<u32>,
+    /// the profile as the topology's query has it (`fetch_topology::IpsecProfile`), for the
+    /// preview
+    #[graphql(skip)]
+    pub ipsec_profile_json: Option<Box<str>>,
+}
+
+/// A termination of `tunnel` at `interface`, the tunnel running from `outside_ip`.
+#[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+pub struct CreateTunnelTermination {
+    #[graphql(skip)]
+    pub tunnel: ObjectId,
+    pub tunnel_name: Box<str>,
+    pub interface: PlanInterface,
+    /// `peer`, `hub`, `spoke`
+    pub role: Box<str>,
+    /// with its length, `2001:db8::1/128`
+    pub outside_ip: Box<str>,
+    #[graphql(skip)]
+    pub outside_ip_id: ObjectId,
+}
+
+/// The tunnel `id` with its terminations, at `ends`.
+#[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+pub struct DeleteTunnel {
+    #[graphql(skip)]
+    pub id: ObjectId,
+    pub name: Box<str>,
+    pub ends: Vec<PlanInterface>,
 }
 
 /// The interface `interface`, a virtual one without addresses left (they go in earlier

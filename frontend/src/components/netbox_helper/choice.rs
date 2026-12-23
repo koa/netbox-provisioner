@@ -61,6 +61,8 @@ pub enum HelperPreset {
         mac: String,
         name: Option<String>,
     },
+    /// „GRE-Tunnel abräumen“: the GRE tunnel ending at this interface
+    GreTunnelRemove(u32),
 }
 
 /// „Funkbrücke“ from a router port: the helper is the bridge device's, its router side set.
@@ -93,7 +95,8 @@ impl HelperPreset {
             | HelperPreset::CableTakeover { .. }
             | HelperPreset::BridgeLeave(_)
             | HelperPreset::AddressTakeover { .. }
-            | HelperPreset::LeaseTakeover { .. } => false,
+            | HelperPreset::LeaseTakeover { .. }
+            | HelperPreset::GreTunnelRemove(_) => false,
         }
     }
     /// The device whose helper it is, `page` where it isn't another one's.
@@ -201,6 +204,15 @@ pub enum HelperChoice {
     },
     /// devices and their new names, the page's first
     Rename(Vec<(u32, String)>),
+    TunnelEndpoint,
+    GreTunnel {
+        peer: u32,
+        ipsec_profile: Option<u32>,
+        bgp_groups: Vec<String>,
+        mtu: Option<u16>,
+    },
+    /// the GRE tunnel ending at this interface
+    GreTunnelRemove(u32),
 }
 
 /// Where „Kunden-Netz“ puts the network.
@@ -237,6 +249,23 @@ pub(crate) fn helper(choice: HelperChoice, id: u32) -> input::Helper {
     let device = id as i32;
     match choice {
         HelperChoice::Loopback => Helper::Loopback(device),
+        HelperChoice::TunnelEndpoint => Helper::TunnelEndpoint(device),
+        HelperChoice::GreTunnel {
+            peer,
+            ipsec_profile,
+            bgp_groups,
+            mtu,
+        } => Helper::GreTunnel(GreTunnelInput {
+            device,
+            peer: peer as i32,
+            ipsec_profile: ipsec_profile.map(|id| id as i32),
+            bgp_groups,
+            mtu: mtu.map(i32::from),
+        }),
+        HelperChoice::GreTunnelRemove(interface) => Helper::GreTunnelRemove(GreTunnelRemoveInput {
+            device,
+            interface: interface as i32,
+        }),
         HelperChoice::BoardProfile(entries) => Helper::BoardProfile(BoardProfileInput {
             device,
             poe_groups: entries.poe_groups.map(|groups| {
@@ -445,6 +474,12 @@ pub enum HelperKind {
     LeaseTakeover,
     /// from the device page's head: new names for it and others
     Rename,
+    /// from the loopback row of a hub
+    TunnelEndpoint,
+    /// from the loopback row of a hub
+    GreTunnel,
+    /// only from a tunnel's row: it needs the tunnel's interface
+    GreTunnelRemove,
 }
 
 impl HelperKind {
@@ -477,6 +512,9 @@ impl Display for HelperKind {
             HelperKind::AddressTakeover => t::ADDRESS_TAKEOVER,
             HelperKind::LeaseTakeover => t::LEASE_TAKEOVER,
             HelperKind::Rename => t::RENAME,
+            HelperKind::TunnelEndpoint => t::TUNNEL_ENDPOINT,
+            HelperKind::GreTunnel => t::GRE_TUNNEL,
+            HelperKind::GreTunnelRemove => t::GRE_TUNNEL_REMOVE,
         })
     }
 }

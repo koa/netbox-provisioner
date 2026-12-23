@@ -68,9 +68,15 @@ pub(crate) async fn add_to(
     let mut rest = None;
     for v6 in [false, true] {
         let version = if v6 { IpVersion::V6 } else { IpVersion::V4 };
+        // a tunnel's endpoint at `lo` is no loopback (`tunnel_endpoint`)
+        let endpoints = device
+            .topology()
+            .pool_prefixes(PrefixPool::TunnelEndpoint, true);
         let existing = lo.iter().flat_map(|lo| lo.ips()).find(|ip| {
-            ip.net()
-                .is_some_and(|net| matches!(net, IpNet::V6(_)) == v6)
+            ip.net().is_some_and(|net| {
+                matches!(net, IpNet::V6(_)) == v6
+                    && !endpoints.iter().any(|pool| pool.net.contains(&net.addr()))
+            })
         });
         let (address_id, address) = match &existing {
             Some(ip) => (
@@ -89,7 +95,7 @@ pub(crate) async fn add_to(
                 }
                 let rest = rest.as_ref().expect("read above");
                 let FreeAddress { prefix, host } =
-                    next_free(device, rest, routes, plan, v6).await?;
+                    next_free(device, rest, routes, plan, PrefixPool::Loopback, v6).await?;
                 let address = IpNet::new(host, if v6 { 128 } else { 32 })
                     .map_err(|error| Error::Preview(error.to_string().into()))?
                     .to_string();
@@ -127,25 +133,26 @@ pub(crate) async fn add_to(
 }
 
 /// An address NetBox has free in a pool ([`next_free`]).
-struct FreeAddress {
+pub(crate) struct FreeAddress {
     /// the pool's prefix it is in
-    prefix: IpNet,
-    host: IpAddr,
+    pub prefix: IpNet,
+    pub host: IpAddr,
 }
 
 /// How many free addresses of a pool prefix are looked at: past that many in use but not
 /// documented, NetBox is too far off for a helper to pick one.
 const CANDIDATES: usize = 32;
 
-/// The first address of the loopback pool for the IP version and the device's site
-/// (`Topology::pool_prefixes_for`) that NetBox has free (`available-ips`) and the network
-/// doesn't route, and the prefix it is in. The routed ones
-/// passed over go into `plan.undocumented`.
-async fn next_free(
+/// The first address of `pool` (the loopback or tunnel endpoint pool) for the IP version and the
+/// device's site (`Topology::pool_prefixes_for`) that NetBox has free (`available-ips`) and the
+/// network doesn't route, and the prefix it is in. The routed ones passed over go into
+/// `plan.undocumented`.
+pub(crate) async fn next_free(
     device: &DeviceAccess,
     rest: &NetboxRest,
     routes: &Routes,
     plan: &mut NetboxPlan,
+    pool: PrefixPool,
     v6: bool,
 ) -> Result<FreeAddress, Error> {
     let sites = device
@@ -153,11 +160,7 @@ async fn next_free(
         .map(|site| site.id())
         .into_iter()
         .collect::<Vec<_>>();
-    for PrefixRef { id, net: prefix } in
-        device
-            .topology()
-            .pool_prefixes_for(PrefixPool::Loopback, v6, &sites)
-    {
+    for PrefixRef { id, net: prefix } in device.topology().pool_prefixes_for(pool, v6, &sites) {
         let free = rest
             .get(&format!(
                 "ipam/prefixes/{}/available-ips/?limit={CANDIDATES}",
@@ -189,5 +192,10 @@ async fn next_free(
             }
         }
     }
-    Err(Error::NoFreeAddress("loopback", if v6 { 6 } else { 4 }))
+    let name = match pool {
+        PrefixPool::Loopback => "loopback",
+        PrefixPool::Transfer => "transfer",
+        PrefixPool::TunnelEndpoint => "tunnel-endpoint",
+    };
+    Err(Error::NoFreeAddress(name, if v6 { 6 } else { 4 }))
 }

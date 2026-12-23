@@ -300,6 +300,12 @@ impl Links<'_> {
             Kind::TunnelEndUnreachable(f) => {
                 t::tunnel_end_unreachable(self.interface(&f.interface), self.tunnel(&f.tunnel))
             }
+            Kind::TunnelEndpointCarried(f) => t::tunnel_endpoint_carried(
+                self.interface(&f.interface),
+                self.tunnel(&f.tunnel),
+                &f.address,
+                &f.prefix,
+            ),
             Kind::HubRoleContradicts(f) => t::hub_role_contradicts(
                 self.interface(&f.interface),
                 self.tunnel(&f.tunnel),

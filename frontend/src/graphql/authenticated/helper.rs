@@ -25,6 +25,24 @@ pub enum Helper {
     LeaseTakeover(LeaseTakeoverInput),
     Rename(RenameInput),
     BoardProfile(BoardProfileInput),
+    TunnelEndpoint(i32),
+    GreTunnel(GreTunnelInput),
+    GreTunnelRemove(GreTunnelRemoveInput),
+}
+
+#[derive(cynic::InputObject, Debug, Clone)]
+pub struct GreTunnelInput {
+    pub device: i32,
+    pub peer: i32,
+    pub ipsec_profile: Option<i32>,
+    pub bgp_groups: Vec<String>,
+    pub mtu: Option<i32>,
+}
+
+#[derive(cynic::InputObject, Debug, Clone)]
+pub struct GreTunnelRemoveInput {
+    pub device: i32,
+    pub interface: i32,
 }
 
 #[derive(cynic::InputObject, Debug, Clone)]

@@ -62,6 +62,15 @@ pub fn server(problem: &impl Problem) -> String {
         "UNKNOWN_DEVICE_NAME" => format!("Gerät {} gibt es in NetBox nicht (mehr)", p("device")),
         "UNKNOWN_SITE" => format!("Site {} gibt es in NetBox nicht", p("id")),
         "UNKNOWN_INTERFACE" => format!("Interface {} gibt es in NetBox nicht", p("id")),
+        "UNKNOWN_TUNNEL" => format!(
+            "An Interface {} dieses Geräts endet in NetBox kein GRE-Tunnel",
+            p("id")
+        ),
+        "TUNNEL_EXISTS" => format!(
+            "Zwischen den beiden hat NetBox schon den GRE-Tunnel „{}“",
+            p("tunnel")
+        ),
+        "INTERFACE_TAKEN" => format!("NetBox hat {} schon", p("interface")),
         "NO_TOPOLOGY" => "NetBox liess sich nicht lesen".into(),
         "TIMEOUT" => format!("Keine Antwort von {}", p("address")),
         "NO_ADDRESS" => format!("{} hat in NetBox keine Adresse", p("device")),

@@ -22,6 +22,7 @@ pub mod device_location;
 pub mod disconnect;
 pub mod flags;
 pub mod foreign_radio_bridge;
+pub mod gre_tunnel;
 pub mod lease_takeover;
 pub mod loopback;
 pub mod new_device;
@@ -33,15 +34,17 @@ pub mod radio_disconnect;
 pub mod rename;
 pub mod routes;
 pub mod sequence;
+pub mod tunnel_endpoint;
 pub mod wlan;
 mod write;
 
 pub use plan::{
     CableEnd, CreateAddress, CreateCable, CreateDevice, CreateInterface, CreateIpRange,
-    CreatePrefix, CreateWirelessLink, DeleteAddress, DeleteCable, DeleteInterface, DeletePrefix,
-    DeleteWirelessLink, LocationRef, ObjectId, PlanDevice, PlanInterface, PlanStep, SetPrimaryIp,
-    UpdateBoardProfile, UpdateDeviceLocation, UpdateDeviceName, UpdateInterface, UpdatePort,
-    UpdatePortVlan, UpdateWirelessLan, UpdateWirelessLink,
+    CreatePrefix, CreateTunnel, CreateTunnelTermination, CreateWirelessLink, DeleteAddress,
+    DeleteCable, DeleteInterface, DeletePrefix, DeleteTunnel, DeleteWirelessLink, LocationRef,
+    ObjectId, PlanDevice, PlanInterface, PlanStep, SetPrimaryIp, UpdateBoardProfile,
+    UpdateDeviceLocation, UpdateDeviceName, UpdateInterface, UpdatePort, UpdatePortVlan,
+    UpdateWirelessLan, UpdateWirelessLink,
 };
 pub(crate) use plan::{PlanId, plan_device, plan_interface};
 pub use write::{FieldChange, NetboxUndone, NetboxWritten, undo, write};
@@ -112,6 +115,12 @@ pub enum Helper {
     Rename(rename::RenameInput),
     /// the board profile of the device's device type, read from the device, for the device
     BoardProfile(board_profile::BoardProfileInput),
+    /// the endpoint at `lo` tunnels run from, for the device of this id
+    TunnelEndpoint(u32),
+    /// a GRE tunnel between two devices, for the first
+    GreTunnel(gre_tunnel::GreTunnelInput),
+    /// a GRE tunnel out of NetBox, for a device at it
+    GreTunnelRemove(gre_tunnel::GreTunnelRemoveInput),
 }
 
 impl Helper {
@@ -140,14 +149,21 @@ impl Helper {
             Helper::BoardProfile(input) => {
                 board_profile::plan(&self.device(topology)?, input).await
             }
+            Helper::TunnelEndpoint(_) => tunnel_endpoint::plan(&self.device(topology)?).await,
+            Helper::GreTunnel(input) => gre_tunnel::plan(topology, input).await,
+            Helper::GreTunnelRemove(input) => gre_tunnel::plan_remove(topology, input),
         }
     }
     /// The device the plan is for, whose job writes it.
     pub fn device(&self, topology: &Arc<Topology>) -> Result<DeviceAccess, Error> {
         match self {
-            Helper::Loopback(id) => topology
+            Helper::Loopback(id) | Helper::TunnelEndpoint(id) => topology
                 .get_device_by_id(&DeviceId(*id))
                 .ok_or(Error::UnknownDevice(*id)),
+            Helper::GreTunnel(gre_tunnel::GreTunnelInput { device, .. })
+            | Helper::GreTunnelRemove(gre_tunnel::GreTunnelRemoveInput { device, .. }) => topology
+                .get_device_by_id(&DeviceId(*device))
+                .ok_or(Error::UnknownDevice(*device)),
             Helper::BoardProfile(input) => topology
                 .get_device_by_id(&DeviceId(input.device))
                 .ok_or(Error::UnknownDevice(input.device)),
@@ -377,6 +393,12 @@ impl NetboxPlan {
                 PlanStep::DeleteAddress(delete) => touched.push(delete.interface.device.id),
                 PlanStep::UpdatePort(update) => touched.push(update.interface.device.id),
                 PlanStep::DeleteInterface(delete) => touched.push(delete.interface.device.id),
+                PlanStep::CreateTunnelTermination(create) => {
+                    touched.push(create.interface.device.id)
+                }
+                PlanStep::DeleteTunnel(delete) => {
+                    touched.extend(delete.ends.iter().map(|end| end.device.id))
+                }
                 PlanStep::CreateWirelessLink(link) => {
                     touched.extend([link.a.device.id, link.b.device.id])
                 }
@@ -404,6 +426,7 @@ impl NetboxPlan {
                 | PlanStep::CreateDevice(_)
                 | PlanStep::CreatePrefix(_)
                 | PlanStep::CreateIpRange(_)
+                | PlanStep::CreateTunnel(_)
                 | PlanStep::DeletePrefix(_) => {}
             }
         }
@@ -802,6 +825,54 @@ impl NetboxPlan {
                         .and_then(|device| device["interfaces"].as_array_mut())
                     {
                         interfaces.retain(|interface| interface["id"] != id.as_str());
+                    }
+                }
+                PlanStep::CreateTunnel(create) => {
+                    let profile = create
+                        .ipsec_profile_json
+                        .as_deref()
+                        .and_then(|profile| serde_json::from_str::<Value>(profile).ok())
+                        .unwrap_or(Value::Null);
+                    if let Some(tunnels) = json["tunnel_list"].as_array_mut() {
+                        tunnels.push(json!({
+                            "id": created_id(index),
+                            "name": create.name,
+                            "status": create.status,
+                            "encapsulation": create.encapsulation,
+                            "tunnel_id": null,
+                            "description": "",
+                            "terminations": [],
+                            "custom_field_data": { "bgp_groups": create.bgp_groups },
+                            "ipsec_profile": profile,
+                        }));
+                    }
+                }
+                PlanStep::CreateTunnelTermination(create) => {
+                    let tunnel = target_id(create.tunnel);
+                    // GraphQL's `Int` is an i32: the preview's ids above `i32::MAX` go bit for
+                    // bit, as the topology reads them back (`topology::fetch::tunnels`)
+                    let interface = create.interface.id.preview_id() as i32;
+                    if let Some(terminations) = json["tunnel_list"]
+                        .as_array_mut()
+                        .into_iter()
+                        .flatten()
+                        .find(|candidate| candidate["id"] == tunnel.as_str())
+                        .and_then(|tunnel| tunnel["terminations"].as_array_mut())
+                    {
+                        terminations.push(json!({
+                            "id": created_id(index),
+                            "role": create.role,
+                            "termination_type": { "app_label": "dcim", "model": "interface" },
+                            "termination_id": interface,
+                            "outside_ip": { "id": target_id(create.outside_ip_id) },
+                            "custom_field_data": {},
+                        }));
+                    }
+                }
+                PlanStep::DeleteTunnel(delete) => {
+                    let id = delete.id.preview_id().to_string();
+                    if let Some(tunnels) = json["tunnel_list"].as_array_mut() {
+                        tunnels.retain(|tunnel| tunnel["id"] != id.as_str());
                     }
                 }
                 PlanStep::DeleteWirelessLink(delete) => {

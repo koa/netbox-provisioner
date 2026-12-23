@@ -71,8 +71,34 @@ pub enum PlanStep {
     UpdateDeviceLocation(UpdateDeviceLocation),
     UpdateDeviceName(UpdateDeviceName),
     UpdateBoardProfile(UpdateBoardProfile),
+    CreateTunnel(CreateTunnel),
+    CreateTunnelTermination(CreateTunnelTermination),
+    DeleteTunnel(DeleteTunnel),
     #[cynic(fallback)]
     Unknown,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct CreateTunnel {
+    pub name: String,
+    pub encapsulation: String,
+    pub status: String,
+    pub ipsec_profile: Option<String>,
+    pub bgp_groups: Vec<String>,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct CreateTunnelTermination {
+    pub tunnel_name: String,
+    pub interface: PlanInterface,
+    pub role: String,
+    pub outside_ip: String,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct DeleteTunnel {
+    pub name: String,
+    pub ends: Vec<PlanInterface>,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]

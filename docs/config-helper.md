@@ -107,6 +107,10 @@ ist eine Prüfung:
   aufbaut, hat weder `outside_ip` noch `endpoint` noch eine globale IPv6 an `lo` (`TunnelEndUnreachable`, Fehler), oder die
   Rolle `hub`/`spoke` der Termination widerspricht `vpn_hub` der Geräte (`HubRoleContradicts`,
   Warnung).
+- Ein Tunnel mit BGP-Gruppen, der von einer Adresse läuft, die in einem Prefix seiner Gruppen
+  liegt (`TunnelEndpointCarried`, Fehler, [VPNs](vpn.md#termination-und-aussenadresse)): Die
+  Gegenseite lernt den Weg dorthin über den Tunnel selbst, und er flattert. Die Adresse gehört in
+  ein Prefix ohne Gruppe mit dem Tag `tunnel-endpoint` (Helfer „Tunnel-Endpunkt“).
 - Pool fehlt oder ist fast voll (`PoolMissing`, `PoolNearlyFull`, siehe [Pools](#pools)).
 - Die Befunde der Interface-Ansicht (ein L3-Übergang pro VLAN, tagged VLAN am Port, Strecke
   unvollständig, Label, VLAN ohne Port), siehe [dort](interface-view.md#was-geprüft-wird).
@@ -671,6 +675,44 @@ Im Lab geprüft (`lab_helpers.rs`, Fall `rename`, 2026-12-07): lab-crs226 als �
 lab-np2 mit dem neuen Port-Namen an `ether8`, vom automatischen Rollout angewendet wie in der
 Vorschau, dann rückgängig. Ein Haltegrund des Rollouts kam dabei nicht.
 
+### Tunnel-Endpunkt
+
+An einem Hub (`vpn_hub`) in der Zeile Loopback, solange er keinen hat
+(`helper::tunnel_endpoint`): die nächste freie `/128` aus dem Pool `tunnel-endpoint` seiner Site
+an `lo` (ohne `lo` legt er es an). Von ihr laufen die Tunnel des Geräts, wo die Termination keine
+`outside_ip` hat. Das Prefix liegt in keiner BGP-Gruppe, so lernt die Gegenseite den Weg dorthin
+nie über den Tunnel selbst. „Loopback“ hält eine solche Adresse nicht für die IPv6-Loopback.
+
+### GRE-Tunnel
+
+An einem Hub in der Zeile Loopback (`helper::gre_tunnel`): ein GRE-Tunnel zu einem anderen
+RouterOS-Gerät, gewählt werden die Gegenseite, das IPsec-Profil von NetBox (oder keines), die
+BGP-Gruppen (die an Prefixen und Tunneln vorkommen) und die MTU (ohne 1380: GRE über IPv6 und ESP
+brauchen gut 100 Byte). Der Plan:
+
+1. an beiden Enden der Tunnel-Endpunkt, wo er fehlt (wie „Tunnel-Endpunkt“);
+2. an beiden ein Interface `gre-<Gegenseite>` vom Typ `virtual` mit der MTU;
+3. das nächste freie `/31` aus dem Transfer-Pool mit einer Adresse an jedem Ende, dazu ein
+   `/127`, wo ein IPv6-Transfer-Pool ist (darüber laufen die BGP-Sitzungen);
+4. der Tunnel, `gre`, Status `planned`, mit Profil und Gruppen (`CreateTunnel`);
+5. zwei Terminations `peer` an den neuen Interfaces, ihr Endpunkt als `outside_ip`
+   (`CreateTunnelTermination`).
+
+Hat NetBox zwischen den beiden schon einen GRE-Tunnel (`TUNNEL_EXISTS`) oder ein Interface des
+Namens (`INTERFACE_TAKEN`), plant er nichts. Danach in den Diffs beider Enden prüfen und den
+Tunnel in NetBox auf `active` stellen. Für die Vorschau liest er das Profil mit seinen Policies
+und Proposals über REST, wie die Topologie es aus GraphQL hat. Die Vorschau setzt die IDs der
+neuen Interfaces bitgleich als `i32` in `termination_id` (GraphQL kennt nur `Int`), die Topologie
+liest sie so zurück.
+
+### GRE-Tunnel abräumen
+
+An der Zeile eines Tunnel-Interfaces, dessen Tunnel `gre` ist (eine solche Zeile bietet sonst nur
+„Flags“): löscht den Tunnel mit seinen Terminations (`DeleteTunnel`, erst die Terminations, dann
+den Tunnel, jedes zum Wiederanlegen), die Adressen auf seinen Interfaces, die Interfaces und die
+Prefixe dieser Adressen. Die Endpunkte an `lo` bleiben. „Rückgängig“ legt Tunnel und
+Terminations wieder an, die Terminations am neuen Tunnel und an den neu angelegten Interfaces.
+
 ### Board erfassen
 
 Geräteseite → „Weitere Aktionen“ → „Board erfassen“, oder der Vorschlag in „Was fehlt noch“, wo der
@@ -774,8 +816,8 @@ für `transfer` `172.17.0.0/24` (Richtfunk) und `172.17.1.0/24` (direkt), für `
   Site oder Location, dann die einer Site-Gruppe oder Region, je nach Adresse. Bei einer
   Verbindung zählen die Sites beider Router. Hat keine Site einen eigenen Pool, nimmt er die
   Pools ohne Scope, nie den Pool einer anderen Site (`Topology::pool_prefixes_for`). Das gilt
-  für „Loopback“, „Verbindung“, „Funkbrücke“ und „Richtfunk“. Beim Abräumen zählt jede Adresse
-  in irgendeinem Pool.
+  für „Loopback“, „Verbindung“, „Funkbrücke“, „Richtfunk“, „Tunnel-Endpunkt“ und „GRE-Tunnel“.
+  Beim Abräumen zählt jede Adresse in irgendeinem Pool.
 - **Befund.** Gibt es für eine IP-Version gar keinen Pool, meldet das `PoolMissing`. Ist ein Pool
   fast voll, meldet das `PoolNearlyFull`; der Pool eines Scopes zählt dabei für sich und der
   Befund nennt den Scope. Der Helfer vergibt dann nur, was noch geht.

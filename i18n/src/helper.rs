@@ -36,6 +36,29 @@ pub struct Change<T> {
 
 pub const TITLE: &str = "NetBox ergänzen";
 pub const LOOPBACK: &str = "Loopback";
+pub const TUNNEL_ENDPOINT: &str = "Tunnel-Endpunkt";
+pub const GRE_TUNNEL: &str = "GRE-Tunnel";
+pub const GRE_TUNNEL_REMOVE: &str = "GRE-Tunnel abräumen";
+pub const TUNNEL_ENDPOINT_HINT: &str = "Legt an lo die nächste freie Adresse aus dem Pool \
+    tunnel-endpoint der Site an: die Adresse, von der die Tunnel des Geräts laufen. Sie liegt \
+    in keiner BGP-Gruppe, so lernt die Gegenstelle den Weg dorthin nie über den Tunnel selbst.";
+pub const GRE_TUNNEL_HINT: &str = "Legt einen GRE-Tunnel zum anderen Gerät an: an beiden \
+    Enden den Tunnel-Endpunkt an lo, falls er fehlt, ein Interface gre-<Gegenseite> mit einem \
+    /31 aus dem Transfer-Pool (und einem /127, wo es einen IPv6-Transfer-Pool gibt), den Tunnel \
+    im Status planned mit dem IPsec-Profil und den BGP-Gruppen und seine beiden Terminations. \
+    Prüfe danach die Diffs beider Enden und stelle den Tunnel in NetBox auf active.";
+pub const GRE_TUNNEL_REMOVE_HINT: &str = "Löscht den GRE-Tunnel mit seinen Terminations, die \
+    Adressen auf seinen Interfaces, die Interfaces und ihre Prefixe. Die Tunnel-Endpunkte an lo \
+    bleiben, andere Tunnel können von ihnen laufen.";
+pub const GRE_PEER: &str = "Gegenseite";
+pub const CHOOSE_GRE_PEER: &str = "Gerät wählen";
+pub const GRE_IPSEC_PROFILE: &str = "IPsec-Profil";
+pub const GRE_NO_IPSEC: &str = "Ohne IPsec (unverschlüsselt)";
+pub const GRE_BGP_GROUPS: &str = "BGP-Gruppen";
+pub const GRE_NO_BGP_GROUPS: &str = "NetBox hat noch keine BGP-Gruppen an Prefixen oder Tunneln.";
+pub const GRE_MTU: &str = "MTU der Tunnel-Interfaces";
+pub const GRE_NO_ENDPOINT_POOL: &str = "Kein Prefix hat das Tag tunnel-endpoint: Ein Gerät \
+    ohne Tunnel-Endpunkt bekommt keinen, der Plan schlägt dann fehl.";
 pub const CONNECTION: &str = "Verbindung";
 pub const CONNECTION_HINT: &str = "Verbindet zwei Router direkt: Kabel, falls es fehlt, ein /31 \
     aus dem Transfer-Pool mit je einer Adresse an beiden Enden, ospf, dieselbe MTU und als \
@@ -320,6 +343,42 @@ pub fn update_port_vlan(
 pub fn delete_interface(interface: Port) -> String {
     format!("Interface {interface} löschen")
 }
+/// a new tunnel: `encapsulation` NetBox's (`gre`), `status` its (`planned`)
+pub fn create_tunnel(
+    name: &str,
+    encapsulation: &str,
+    status: &str,
+    ipsec_profile: Option<&str>,
+    bgp_groups: &[String],
+) -> String {
+    let mut text = format!("Tunnel „{name}“ anlegen ({encapsulation}, Status {status}");
+    if let Some(profile) = ipsec_profile {
+        text.push_str(&format!(", IPsec-Profil {profile}"));
+    }
+    if !bgp_groups.is_empty() {
+        text.push_str(&format!(", BGP-Gruppen {}", bgp_groups.join(", ")));
+    }
+    text.push(')');
+    text
+}
+/// a termination of the tunnel `tunnel` at `interface`, running from `outside_ip`
+pub fn create_tunnel_termination(
+    tunnel: &str,
+    interface: Port,
+    role: &str,
+    outside_ip: &str,
+) -> String {
+    format!("Termination von „{tunnel}“ an {interface} ({role}, outside_ip {outside_ip})")
+}
+/// the tunnel `name` with its terminations at `ends`
+pub fn delete_tunnel(name: &str, ends: &[Port]) -> String {
+    let ends = ends
+        .iter()
+        .map(|end| end.to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("Tunnel „{name}“ mit seinen Terminations an {ends} löschen")
+}
 pub const BRIDGE_LEAVE: &str = "Aus Bridge lösen";
 pub const BRIDGE_LEAVE_HINT: &str = "Nimmt den Port aus seiner Bridge, mit den VLANs des Ports \
     selbst: danach ist er frei. Sein Kabel bleibt, die Bridge mit ihrem Netz auch.";
@@ -542,6 +601,7 @@ pub fn finding_kind(kind: String) -> String {
         "InternalFirewallWithoutGateway" => "interne Firewall ohne Gateway".into(),
         "RoutedByCpu" => "über die CPU geroutet".into(),
         "TunnelEndUnreachable" => "Tunnel-Ende ohne Adresse".into(),
+        "TunnelEndpointCarried" => "Tunnel-Endpunkt in BGP-Gruppe".into(),
         "HubRoleContradicts" => "Rolle gegen vpn_hub".into(),
         "LoopbackWithoutOspf" => "Loopback ohne OSPF".into(),
         "VlanWithoutGroup" => "VLAN ohne Gruppe".into(),

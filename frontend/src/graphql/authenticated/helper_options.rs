@@ -375,3 +375,45 @@ pub struct NewDeviceDevice {
 pub struct SiteId {
     pub id: i32,
 }
+
+/// What „GRE-Tunnel“ chooses from (`DeviceAccess.greTunnelOptions`).
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+#[cynic(graphql_type = "Query", variables = "DeviceVariables")]
+pub struct GreTunnelOptionsQuery {
+    pub topology: GreTunnelTopology,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+#[cynic(graphql_type = "TopologyHolder", variables = "DeviceVariables")]
+pub struct GreTunnelTopology {
+    #[arguments(id: $id)]
+    pub device_by_id: Option<GreTunnelDevice>,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+#[cynic(graphql_type = "DeviceAccess")]
+pub struct GreTunnelDevice {
+    pub gre_tunnel_options: GreTunnelOptions,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct GreTunnelOptions {
+    pub peers: Vec<GreTunnelPeer>,
+    pub ipsec_profiles: Vec<IpsecProfileChoice>,
+    pub bgp_groups: Vec<String>,
+    pub endpoint_pool: bool,
+    pub default_mtu: i32,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+#[cynic(graphql_type = "DeviceRef")]
+pub struct GreTunnelPeer {
+    pub id: i32,
+    pub name: String,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct IpsecProfileChoice {
+    pub id: i32,
+    pub name: String,
+}

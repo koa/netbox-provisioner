@@ -8,13 +8,16 @@
 //! tunnel's), so such a device generates nothing ([`SetupError::TunnelAtWrongInterface`]) and
 //! the tunnels leave such an end out.
 //!
-//! Where an end runs from is its termination's `outside_ip`, else the one global IPv6 at its
-//! device's `lo` (`DeviceAccess::loopback_ipv6`): the hubs' fixed loopback in the delegated
-//! prefix, which is what `outside_ip` names there anyway.
+//! Where an end runs from is its termination's `outside_ip`, else its device's endpoint at
+//! `lo` (an address in a prefix tagged `tunnel-endpoint`, [`endpoint`]), else the one global
+//! IPv6 at `lo` (`DeviceAccess::loopback_ipv6`): the hubs' fixed loopback in the delegated
+//! prefix, which is what `outside_ip` names there anyway. An endpoint address lies in no BGP
+//! group, so the other end never learns the way to it through the tunnel itself (finding
+//! `TunnelEndpointCarried`).
 use super::SetupError;
 use crate::topology::{
-    Topology, TunnelEnd,
-    access::{device::DeviceAccess, interface::InterfaceAccess},
+    PrefixPool, Topology, TunnelEnd,
+    access::{device::DeviceAccess, interface::InterfaceAccess, ip_addresses::IpAddressAccess},
 };
 use std::{net::IpAddr, sync::Arc};
 
@@ -45,12 +48,41 @@ pub fn explicit(topology: &Arc<Topology>, end: &TunnelEnd) -> Option<IpAddr> {
         .map(|address| address.ip.addr())
 }
 
-/// The one global IPv6 at the `lo` of `end`'s device.
+/// The endpoint of `end`'s device ([`endpoint`]), else the one global IPv6 at its `lo`.
 pub fn loopback(topology: &Arc<Topology>, end: &TunnelEnd) -> Option<std::net::Ipv6Addr> {
-    end.interface
+    let device = end
+        .interface
         .and_then(|interface| topology.get_interface_by_id(interface))
-        .and_then(|interface| interface.device())
-        .and_then(|device| device.loopback_ipv6())
+        .and_then(|interface| interface.device())?;
+    match endpoint(&device).and_then(|address| address.addr()) {
+        Some(IpAddr::V6(address)) => Some(address),
+        _ => device.loopback_ipv6(),
+    }
+}
+
+/// The address at `device`'s `lo` in a prefix tagged `tunnel-endpoint`, if it has exactly one.
+pub fn endpoint(device: &DeviceAccess) -> Option<IpAddressAccess> {
+    let topology = device.topology();
+    let pools = topology
+        .pool_prefixes(PrefixPool::TunnelEndpoint, true)
+        .into_iter()
+        .map(|prefix| prefix.net)
+        .collect::<Vec<_>>();
+    let mut found = device
+        .interfaces()
+        .iter()
+        .filter(|interface| interface.name() == "lo")
+        .flat_map(|interface| interface.ips())
+        .filter(|address| {
+            address
+                .addr()
+                .is_some_and(|ip| pools.iter().any(|pool| pool.contains(&ip)))
+        })
+        .collect::<Vec<_>>();
+    match found.len() {
+        1 => found.pop(),
+        _ => None,
+    }
 }
 
 /// The first termination of a generated tunnel (not `planned`) at `device` naming an

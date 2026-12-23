@@ -76,6 +76,15 @@ pub enum Error {
     UnknownSite(u32),
     #[error("No interface {0}")]
     UnknownInterface(u32),
+    /// an interface (its id) at which NetBox has no GRE tunnel of the device
+    #[error("No GRE tunnel at interface {0} of the device")]
+    UnknownTunnel(u32),
+    /// a GRE tunnel NetBox has between the two devices already, by its name
+    #[error("NetBox has the GRE tunnel {0} between them already")]
+    TunnelExists(Box<str>),
+    /// an interface a helper would create (`device interface`) that NetBox has already
+    #[error("NetBox has {0} already")]
+    InterfaceTaken(Box<str>),
     #[error("No topology: NetBox couldn't be read")]
     NoTopology,
     #[error("No answer from {0}")]

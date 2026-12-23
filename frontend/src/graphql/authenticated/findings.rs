@@ -82,6 +82,7 @@ pub enum FindingKind {
     RoutedByCpu(RoutedByCpu),
     TunnelEndUnreachable(TunnelEndUnreachable),
     HubRoleContradicts(HubRoleContradicts),
+    TunnelEndpointCarried(TunnelEndpointCarried),
     #[cynic(fallback)]
     Unknown,
 }
@@ -132,6 +133,7 @@ impl FindingKind {
             FindingKind::RoutedByCpu(_) => "RoutedByCpu",
             FindingKind::TunnelEndUnreachable(_) => "TunnelEndUnreachable",
             FindingKind::HubRoleContradicts(_) => "HubRoleContradicts",
+            FindingKind::TunnelEndpointCarried(_) => "TunnelEndpointCarried",
             FindingKind::Unknown => "Unknown",
         }
     }
@@ -393,6 +395,14 @@ pub struct TunnelEndUnreachable {
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct TunnelEndpointCarried {
+    pub interface: InterfaceRef,
+    pub tunnel: TunnelRef,
+    pub address: String,
+    pub prefix: String,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
 pub struct HubRoleContradicts {
     pub interface: InterfaceRef,
     pub tunnel: TunnelRef,
@@ -434,6 +444,7 @@ pub enum ScopeKind {
 pub enum PrefixPool {
     Loopback,
     Transfer,
+    TunnelEndpoint,
     #[cynic(fallback)]
     Other,
 }

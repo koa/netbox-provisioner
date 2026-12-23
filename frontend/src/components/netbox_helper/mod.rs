@@ -12,6 +12,7 @@
 mod board_profile;
 mod choice;
 mod flags;
+mod gre;
 mod lease;
 mod link;
 mod net;
@@ -45,6 +46,7 @@ use board_profile::{BoardProfileChoice, BoardProfileMsg};
 use choice::{Choice, HelperChoice, NetEntry, NetRange, helper};
 use cynic::MutationBuilder;
 use flags::{Flag, FlagFindings, FlagInterface, FlagsMsg, fetch_flag_interfaces};
+use gre::{GreChoice, GreMsg, fetch_gre_options};
 use lease::{LeaseChoice, LeaseMsg, fetch_lease_options};
 use link::{LinkChoice, LinkMsg, fetch_ports};
 use net::{NetChoice, NetMsg, NetOptions, fetch_net_options};
@@ -138,6 +140,13 @@ pub struct NetboxHelper {
     lease_options: Option<Result<LeaseTakeoverOptions, FrontendError>>,
     /// „Board erfassen“: what the device doesn't report
     board_profile: BoardProfileChoice,
+    /// „GRE-Tunnel“: what is chosen and what to choose from
+    gre: GreChoice,
+    gre_options: Option<
+        Result<crate::graphql::authenticated::helper_options::GreTunnelOptions, FrontendError>,
+    >,
+    /// „GRE-Tunnel abräumen“: the tunnel's interface
+    gre_remove: Option<u32>,
     /// „Umbenennen“: the devices and their new names
     rename: RenameChoice,
     /// every device, to rename with the page's one
@@ -176,6 +185,7 @@ pub enum NetboxHelperMsg {
     Lease(LeaseMsg),
     Rename(RenameMsg),
     BoardProfile(BoardProfileMsg),
+    Gre(GreMsg),
     RadioDisconnectLink(bool),
     Plan(HelperChoice, Result<Box<NetboxPlanQuery>, FrontendError>),
     LoadPreview,
@@ -216,7 +226,8 @@ helper_msg!(
     NewDevice(NewDeviceMsg),
     Lease(LeaseMsg),
     Rename(RenameMsg),
-    BoardProfile(BoardProfileMsg)
+    BoardProfile(BoardProfileMsg),
+    Gre(GreMsg)
 );
 
 impl Component for NetboxHelper {
@@ -238,6 +249,7 @@ impl Component for NetboxHelper {
         let mut flags_of = None;
         let mut new_device = NewDeviceChoice::default();
         let mut lease = LeaseChoice::default();
+        let mut gre_remove = None;
         let kind = match &ctx.props().preset {
             None => HelperKind::Loopback,
             Some(HelperPreset::Kind(kind)) => *kind,
@@ -319,6 +331,10 @@ impl Component for NetboxHelper {
                 address_takeover = Some((*interface, address.clone()));
                 HelperKind::AddressTakeover
             }
+            Some(HelperPreset::GreTunnelRemove(interface)) => {
+                gre_remove = Some(*interface);
+                HelperKind::GreTunnelRemove
+            }
             // the flow chooses the bridge device first: not here
             Some(HelperPreset::RadioChoose { .. }) => HelperKind::RadioBridge,
         };
@@ -359,6 +375,9 @@ impl Component for NetboxHelper {
             lease,
             lease_options: None,
             board_profile: BoardProfileChoice::default(),
+            gre: GreChoice::default(),
+            gre_options: None,
+            gre_remove,
             rename: RenameChoice::new(ctx.props().id),
             rename_devices: None,
             planned: None,
@@ -501,6 +520,9 @@ impl Component for NetboxHelper {
                             | HelperKind::LeaseTakeover
                             | HelperKind::Rename
                             | HelperKind::BoardProfile
+                            | HelperKind::TunnelEndpoint
+                            | HelperKind::GreTunnel
+                            | HelperKind::GreTunnelRemove
                     );
                 self.removed = removed;
                 if removed {
@@ -558,6 +580,7 @@ impl Component for NetboxHelper {
             NetboxHelperMsg::Lease(msg) => return self.update_lease(ctx, msg),
             NetboxHelperMsg::Rename(msg) => return self.update_rename(ctx, msg),
             NetboxHelperMsg::BoardProfile(msg) => return self.update_board_profile(ctx, msg),
+            NetboxHelperMsg::Gre(msg) => return self.update_gre(ctx, msg),
         }
         true
     }
@@ -604,6 +627,9 @@ impl Component for NetboxHelper {
             HelperKind::PortVlan => t::PORT_VLAN_HINT,
             HelperKind::CableTakeover => t::CABLE_TAKEOVER_HINT,
             HelperKind::Rename => t::RENAME_HINT,
+            HelperKind::TunnelEndpoint => t::TUNNEL_ENDPOINT_HINT,
+            HelperKind::GreTunnel => t::GRE_TUNNEL_HINT,
+            HelperKind::GreTunnelRemove => t::GRE_TUNNEL_REMOVE_HINT,
         };
         let content = html! {<>
                     {error}
@@ -642,6 +668,9 @@ impl Component for NetboxHelper {
                     }
                     if self.kind == HelperKind::BoardProfile {
                         { self.board_profile_form(ctx) }
+                    }
+                    if self.kind == HelperKind::GreTunnel {
+                        { self.gre_form(ctx) }
                     }
                     if self.kind == HelperKind::RadioDisconnect {
                         <Form>
@@ -702,6 +731,9 @@ impl NetboxHelper {
         if kind == HelperKind::Rename && self.rename_devices.is_none() {
             fetch_rename_devices(ctx.link().clone());
         }
+        if kind == HelperKind::GreTunnel && self.gre_options.is_none() {
+            fetch_gre_options(ctx.link().clone(), ctx.props().id);
+        }
         if kind == HelperKind::Flags {
             if self.flag_interfaces.is_none() {
                 fetch_flag_interfaces(ctx.link().clone(), ctx.props().id);
@@ -728,6 +760,14 @@ impl NetboxHelper {
     fn choice(&self) -> Option<HelperChoice> {
         match self.kind {
             HelperKind::Loopback => Some(HelperChoice::Loopback),
+            HelperKind::TunnelEndpoint => Some(HelperChoice::TunnelEndpoint),
+            HelperKind::GreTunnel => Some(HelperChoice::GreTunnel {
+                peer: self.gre.peer?,
+                ipsec_profile: self.gre.ipsec_profile,
+                bgp_groups: self.gre.bgp_groups.iter().cloned().collect(),
+                mtu: self.gre.mtu.trim().parse().ok(),
+            }),
+            HelperKind::GreTunnelRemove => Some(HelperChoice::GreTunnelRemove(self.gre_remove?)),
             HelperKind::BoardProfile => Some(HelperChoice::BoardProfile(
                 self.board_profile.planned.clone(),
             )),

@@ -157,6 +157,9 @@ pub enum ActionHelper {
     NewDevice,
     AddressTakeover,
     LeaseTakeover,
+    TunnelEndpoint,
+    GreTunnel,
+    GreTunnelRemove,
     #[cynic(fallback)]
     Other,
 }
