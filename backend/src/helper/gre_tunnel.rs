@@ -379,7 +379,10 @@ pub async fn options(device: &DeviceAccess) -> Result<GreTunnelOptions, Error> {
         .collect();
     // the choice set of the custom field, and those in use (a choice taken out of the set)
     let choices = rest
-        .find("extras/custom-field-choice-sets/", &[("name", "bgp_groups")])
+        .find(
+            "extras/custom-field-choice-sets/",
+            &[("name", "bgp_groups")],
+        )
         .await?;
     let mut bgp_groups = choices["results"]
         .as_array()
@@ -391,15 +394,15 @@ pub async fn options(device: &DeviceAccess) -> Result<GreTunnelOptions, Error> {
     bgp_groups.extend(
         topology
             .bgp_prefixes()
-        .into_iter()
-        .flat_map(|prefix| prefix.groups.into_iter())
-        .chain(
-            topology
-                .tunnels()
-                .values()
-                .flat_map(|tunnel| tunnel.bgp_groups.iter().cloned()),
-        )
-        .map(String::from),
+            .into_iter()
+            .flat_map(|prefix| prefix.groups.into_iter())
+            .chain(
+                topology
+                    .tunnels()
+                    .values()
+                    .flat_map(|tunnel| tunnel.bgp_groups.iter().cloned()),
+            )
+            .map(String::from),
     );
     bgp_groups.sort();
     bgp_groups.dedup();
