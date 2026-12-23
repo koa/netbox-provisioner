@@ -174,6 +174,11 @@ pub(crate) async fn next_free(
             .filter_map(|free| free["address"].as_str())
             .filter_map(|address| address.parse::<IpNet>().ok());
         for candidate in candidates {
+            // an IPv6 prefix's first address is its subnet-router anycast (RFC 4291), which
+            // NetBox hands out in a pool all the same
+            if v6 && candidate.addr() == prefix.network() {
+                continue;
+            }
             let planned = plan.steps.iter().any(|step| {
                 matches!(step, PlanStep::CreateAddress(create)
                     if create.address.split('/').next() == Some(&candidate.addr().to_string()))

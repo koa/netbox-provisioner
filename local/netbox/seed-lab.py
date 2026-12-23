@@ -225,6 +225,8 @@ CABLES = [
 PREFIXES = {
     "192.168.100.0/26": {"tags": ["loopback"], "is_pool": True},
     V6.format("8000::/64"): {"tags": ["loopback"], "is_pool": True},
+    # the addresses at lo tunnels run from, in no BGP group (lab_helpers.rs, gre_tunnel_and_remove)
+    V6.format("8001::/64"): {"tags": ["tunnel-endpoint"], "is_pool": True},
     "192.168.101.0/24": {"tags": ["transfer"], "is_pool": True},
     "192.168.101.0/29": {}, "192.168.101.8/31": {}, "192.168.101.14/31": {},
     "192.168.101.28/30": {}, "192.168.101.32/30": {},
@@ -302,6 +304,21 @@ def main():
         if extra.get("site"):
             values |= {"scope_type": "dcim.site", "scope_id": site}
         nb.ensure("ipam/prefixes", {"prefix": prefix}, values)
+    # the IPsec profile „GRE-Tunnel“ takes in lab_helpers.rs: IKEv2 AES-256-CBC, SHA-256,
+    # group 19; ESP AES-256-GCM, PFS group 19 (docs/netbox-modeling.md, the GRE recipe)
+    ike = nb.ensure("vpn/ike-proposals", {"name": "lab-gre-ike"},
+                    {"authentication_method": "preshared-keys",
+                     "encryption_algorithm": "aes-256-cbc",
+                     "authentication_algorithm": "hmac-sha256", "group": 19,
+                     "sa_lifetime": 28800})["id"]
+    esp = nb.ensure("vpn/ipsec-proposals", {"name": "lab-gre-esp"},
+                    {"encryption_algorithm": "aes-256-gcm", "sa_lifetime_seconds": 3600})["id"]
+    ike_policy = nb.ensure("vpn/ike-policies", {"name": "lab-gre-ike"},
+                           {"version": 2, "proposals": [ike]})["id"]
+    ipsec_policy = nb.ensure("vpn/ipsec-policies", {"name": "lab-gre-esp"},
+                             {"proposals": [esp], "pfs_group": 19})["id"]
+    nb.ensure("vpn/ipsec-profiles", {"name": "lab-gre"},
+              {"mode": "esp", "ike_policy": ike_policy, "ipsec_policy": ipsec_policy})
 
     vlans = {}
     for group_name, group in VLAN_GROUPS.items():

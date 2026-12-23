@@ -208,10 +208,17 @@ pub enum SiteError {
     ApplyFailed,
 }
 
+/// When the round under way began, before it read NetBox ([`RoundDone::started`]).
+static ROUND_STARTED: std::sync::Mutex<SystemTime> = std::sync::Mutex::new(SystemTime::UNIX_EPOCH);
+
 /// What a round did.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RoundDone {
+    /// when it was over
     pub at: SystemTime,
+    /// when it began, before it read NetBox: a change written after this is the next round's
+    #[serde(default = "unix_epoch")]
+    pub started: SystemTime,
     pub outcome: RoundOutcome,
     /// the devices it applied (or tried to)
     pub applied: Box<[RoundDevice]>,
@@ -380,6 +387,8 @@ pub fn start(topology: TopologyHolder) {
                 _ = WAKE.notified() => {}
                 _ = tokio::time::sleep_until(next) => {}
             }
+            // before NetBox is read: a change written after this is the next round's
+            *ROUND_STARTED.lock_anyway() = SystemTime::now();
             let again = match topology.fetch().await {
                 Ok(()) => match topology.current().await {
                     Some(current) => round(current).await,
@@ -691,6 +700,10 @@ async fn apply(members: &[DeviceAccess], bystanders: Vec<DeviceAccess>) -> Appli
     }
 }
 
+fn unix_epoch() -> SystemTime {
+    SystemTime::UNIX_EPOCH
+}
+
 /// Keeps what the round did; when the next is due.
 fn finish(
     outcome: RoundOutcome,
@@ -699,9 +712,11 @@ fn finish(
     held_by: &[RoundDevice],
     held: &[HeldDevice],
 ) -> Duration {
+    let started = *ROUND_STARTED.lock_anyway();
     let mut state = STATE.lock_anyway();
     state.last = Some(RoundDone {
         at: SystemTime::now(),
+        started,
         outcome,
         applied: applied.into(),
         deferred: deferred.into(),

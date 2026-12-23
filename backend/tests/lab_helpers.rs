@@ -119,6 +119,9 @@ impl Lab {
             .await?)
     }
 
+    /// The RouterOS devices of the site that answer: one that doesn't (an SXT whose radio
+    /// link is down, one without hardware) is left out, said on stderr; the rollout defers
+    /// it too.
     async fn routeros_devices(&self) -> anyhow::Result<Vec<LabDevice>> {
         let data = self
             .query(&format!(
@@ -126,16 +129,24 @@ impl Lab {
                 self.site
             ))
             .await?;
-        Ok(data["topology"]["siteById"]["devices"]
+        let mut devices = Vec::new();
+        for device in data["topology"]["siteById"]["devices"]
             .as_array()
             .context("the site")?
             .iter()
             .filter(|device| device["hasRouteros"] == true)
-            .map(|device| LabDevice {
+        {
+            let device = LabDevice {
                 id: device["id"].as_u64().unwrap_or_default() as u32,
                 name: device["name"].as_str().unwrap_or_default().into(),
-            })
-            .collect())
+            };
+            if self.connected(device.id).await.is_ok() {
+                devices.push(device);
+            } else {
+                eprintln!("{} doesn't answer: left out", device.name);
+            }
+        }
+        Ok(devices)
     }
 
     async fn device_id(&self, name: &str) -> anyhow::Result<u32> {
@@ -410,14 +421,15 @@ impl Lab {
         answering: &[(u32, &str)],
     ) -> anyhow::Result<()> {
         let query = format!(
-            "{{ topology {{ siteById(id: {}) {{ autoRollout {{ lastRound {{ age outcome held {{ device {{ id }} reasons }} }} }} }} }} }}",
+            "{{ topology {{ siteById(id: {}) {{ autoRollout {{ lastRound {{ startedAge outcome held {{ device {{ id }} reasons }} }} }} }} }} }}",
             self.site
         );
         let deadline = Instant::now() + ROLLOUT_TIMEOUT;
         loop {
             let data = self.query(&query).await?;
             let round = &data["topology"]["siteById"]["autoRollout"]["lastRound"];
-            let after = round["age"]
+            // begun after `since`: one begun before read NetBox without what came since
+            let after = round["startedAge"]
                 .as_u64()
                 .is_some_and(|age| Duration::from_secs(age) < since.elapsed());
             if after && round["outcome"] == "HELD_BACK" {
@@ -461,7 +473,7 @@ impl Lab {
         names: &BTreeMap<u32, String>,
     ) -> anyhow::Result<()> {
         let query = format!(
-            "{{ topology {{ siteById(id: {}) {{ autoRollout {{ error {{ __typename }} lastRound {{ age outcome applied {{ id name }} heldBy {{ name }} held {{ device {{ name }} reasons }} deferred {{ name }} }} }} }} }} }}",
+            "{{ topology {{ siteById(id: {}) {{ autoRollout {{ error {{ __typename }} lastRound {{ startedAge outcome applied {{ id name }} heldBy {{ name }} held {{ device {{ name }} reasons }} deferred {{ name }} }} }} }} }} }}",
             self.site
         );
         let deadline = Instant::now() + ROLLOUT_TIMEOUT;
@@ -471,7 +483,8 @@ impl Lab {
             let rollout = &data["topology"]["siteById"]["autoRollout"];
             ensure!(rollout["error"].is_null(), "rollout: {}", rollout["error"]);
             let round = &rollout["lastRound"];
-            let after = round["age"]
+            // begun after `since`: one begun before read NetBox without what came since
+            let after = round["startedAge"]
                 .as_u64()
                 .is_some_and(|age| Duration::from_secs(age) < since.elapsed());
             if after {
@@ -644,6 +657,49 @@ impl Lab {
             self.take_back(&written.write, false).await?;
         }
         result
+    }
+
+    /// Writes `helper`'s plan, then the removal `removal` names once it is in NetBox (an id
+    /// the write gives), undoes that removal (NetBox creates what it deleted again) and takes
+    /// it out once more, each checked like [`Self::write_checked`]; the lab is as before after,
+    /// `helper` plans as before.
+    async fn try_removal_undone(
+        &self,
+        helper: &str,
+        removal: impl AsyncFn(&Lab) -> anyhow::Result<String>,
+    ) -> anyhow::Result<()> {
+        let (fingerprint, _) = self.plan_fingerprint(helper).await?;
+        let written = self.write_checked(helper).await?;
+        if let Err(error) = written.checked {
+            self.take_back(&written.write, false).await?;
+            return Err(error);
+        }
+        let first = removal(self).await?;
+        let removed = self.write_checked(&first).await?;
+        removed.checked?;
+        self.take_back(&removed.write, true).await?;
+        // what the undo created again has new ids
+        let again = removal(self).await?;
+        let removed = self.write_checked(&again).await?;
+        removed.checked?;
+        self.same_plan(helper, &fingerprint).await
+    }
+
+    /// The id of NetBox's IPsec profile `name`, as „GRE-Tunnel“ at `device` offers it.
+    async fn ipsec_profile_id(&self, device: u32, name: &str) -> anyhow::Result<u32> {
+        let data = self
+            .query(&format!(
+                "{{ topology {{ deviceById(id: {device}) {{ greTunnelOptions {{ ipsecProfiles {{ id name }} }} }} }} }}"
+            ))
+            .await?;
+        data["topology"]["deviceById"]["greTunnelOptions"]["ipsecProfiles"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|profile| profile["name"] == name)
+            .and_then(|profile| profile["id"].as_u64())
+            .map(|id| id as u32)
+            .with_context(|| format!("no IPsec profile {name}"))
     }
 
     async fn same_plan(&self, helper: &str, fingerprint: &str) -> anyhow::Result<()> {
@@ -856,4 +912,33 @@ async fn swap_without_serial() {
     lab.all_like_netbox(&lab.routeros_devices().await.unwrap())
         .await
         .unwrap();
+}
+
+/// „GRE-Tunnel“ between lab-hex and lab-crs226 with the IPsec profile `lab-gre` and the BGP
+/// group `intern` (`local/netbox/seed-lab.py`): their endpoints from the pool tagged
+/// `tunnel-endpoint`, interfaces `gre-<other>`, a `/31` of the transfer pool and the tunnel as
+/// `planned`, so the devices get the endpoints and the interfaces' addresses but no tunnel yet.
+/// Taken out with „GRE-Tunnel abräumen“, that undone (NetBox creates tunnel and terminations
+/// again on the new interfaces), taken out once more: the lab as before.
+#[tokio::test]
+#[ignore]
+async fn gre_tunnel_and_remove() {
+    let lab = Lab::from_env();
+    let hex = lab.device_id("lab-hex").await.expect("lab-hex");
+    let crs226 = lab.device_id("lab-crs226").await.expect("lab-crs226");
+    let profile = lab
+        .ipsec_profile_id(hex, "lab-gre")
+        .await
+        .expect("the IPsec profile of local/netbox/seed-lab.py");
+    let gre = format!(
+        "{{ greTunnel: {{ device: {hex}, peer: {crs226}, ipsecProfile: {profile}, bgpGroups: [\"intern\"] }} }}"
+    );
+    lab.try_removal_undone(&gre, async |lab: &Lab| {
+        let interface = lab.interface_id(hex, "gre-lab-crs226").await?;
+        Ok(format!(
+            "{{ greTunnelRemove: {{ device: {hex}, interface: {interface} }} }}"
+        ))
+    })
+    .await
+    .unwrap();
 }

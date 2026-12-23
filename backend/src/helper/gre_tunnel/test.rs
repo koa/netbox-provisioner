@@ -195,12 +195,31 @@ fn hubs_with(extra: impl FnOnce(&mut TopologyBuilder)) -> (TopologyHolder, Devic
             ..Default::default()
         },
     );
+    // the endpoints' pools
+    for net in ["2001:db8:a::/64", "2001:db8:b::/64"] {
+        let id = builder.ip_prefixes.next_id();
+        builder.ip_prefixes.insert(
+            id,
+            IpPrefixData {
+                prefix: net.parse().unwrap(),
+                addresses: Box::new([]),
+                children: Box::new([]),
+                parent: None,
+                ranges: Box::new([]),
+                pool: Some(PrefixPool::TunnelEndpoint),
+                scope: None,
+                dhcp_lease_time: None,
+                firewall: Default::default(),
+                bgp_groups: Box::new([]),
+            },
+        );
+    }
     extra(&mut builder);
     (builder.into(), devices[0])
 }
 
-/// „GRE-Tunnel abräumen“ takes the tunnel, the addresses on its interfaces, the interfaces
-/// and their prefix, in that order; the endpoints at `lo` stay.
+/// „GRE-Tunnel abräumen“ takes the tunnel, the addresses on its interfaces, the interfaces,
+/// the endpoints at `lo` (no other tunnel ends at either device) and the prefix.
 #[tokio::test]
 async fn removing_takes_tunnel_addresses_interfaces_and_prefix() {
     let (holder, a) = hubs();
@@ -242,6 +261,8 @@ async fn removing_takes_tunnel_addresses_interfaces_and_prefix() {
             "address 10.255.97.1/31",
             "interface a gre-b",
             "interface b gre-a",
+            "address 2001:db8:a::1/128",
+            "address 2001:db8:b::1/128",
             "prefix 10.255.97.0/31",
         ]
     );
@@ -273,7 +294,6 @@ async fn an_endpoint_the_tunnel_carries_is_a_finding() {
             for (net, groups, pool) in [
                 ("2001:db8::/32", grouped == "2001:db8::/32", None),
                 ("2001:db8:a:1::/64", grouped == "2001:db8:a:1::/64", None),
-                ("2001:db8:a::/112", false, Some(PrefixPool::TunnelEndpoint)),
             ] {
                 let id = builder.ip_prefixes.next_id();
                 builder.ip_prefixes.insert(

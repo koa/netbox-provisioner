@@ -16,10 +16,10 @@
 //! `TunnelEndpointCarried`).
 use super::SetupError;
 use crate::topology::{
-    PrefixPool, Topology, TunnelEnd,
+    InterfaceId, PrefixPool, Topology, TunnelEnd,
     access::{device::DeviceAccess, interface::InterfaceAccess, ip_addresses::IpAddressAccess},
 };
-use std::{net::IpAddr, sync::Arc};
+use std::{collections::HashSet, net::IpAddr, sync::Arc};
 
 #[cfg(test)]
 mod test;
@@ -83,6 +83,40 @@ pub fn endpoint(device: &DeviceAccess) -> Option<IpAddressAccess> {
         1 => found.pop(),
         _ => None,
     }
+}
+
+/// The interfaces of `device` a tunnel the provisioner generates ends at, by whether that
+/// tunnel is `planned`: the tunnels set an active one up themselves (its MTU too), a planned
+/// one's interface waits, left out, until its tunnel is active.
+pub fn ends_of_generated(device: &DeviceAccess) -> (HashSet<InterfaceId>, HashSet<InterfaceId>) {
+    let topology = device.topology();
+    let mut active = HashSet::new();
+    let mut planned = HashSet::new();
+    for tunnel in topology
+        .tunnels()
+        .values()
+        .filter(|tunnel| GENERATED.contains(&&*tunnel.encapsulation))
+    {
+        for interface in tunnel
+            .ends
+            .iter()
+            .filter_map(|end| end.interface)
+            .filter_map(|interface| topology.get_interface_by_id(interface))
+            .filter(|interface| {
+                interface
+                    .device()
+                    .is_some_and(|owner| owner.id() == device.id())
+                    && fits(interface)
+            })
+        {
+            if &*tunnel.status == "planned" {
+                planned.insert(interface.id());
+            } else {
+                active.insert(interface.id());
+            }
+        }
+    }
+    (active, planned)
 }
 
 /// The first termination of a generated tunnel (not `planned`) at `device` naming an

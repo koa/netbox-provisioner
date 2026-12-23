@@ -679,7 +679,9 @@ Vorschau, dann rückgängig. Ein Haltegrund des Rollouts kam dabei nicht.
 
 An einem Hub (`vpn_hub`) in der Zeile Loopback, solange er keinen hat
 (`helper::tunnel_endpoint`): die nächste freie `/128` aus dem Pool `tunnel-endpoint` seiner Site
-an `lo` (ohne `lo` legt er es an). Von ihr laufen die Tunnel des Geräts, wo die Termination keine
+an `lo` (ohne `lo` legt er es an). Die erste Adresse eines IPv6-Prefixes, die
+Subnet-Router-Anycast-Adresse, lässt er aus, wie „Loopback“ auch: NetBox gibt sie in einem Pool
+als frei aus. Von ihr laufen die Tunnel des Geräts, wo die Termination keine
 `outside_ip` hat. Das Prefix liegt in keiner BGP-Gruppe, so lernt die Gegenseite den Weg dorthin
 nie über den Tunnel selbst. „Loopback“ hält eine solche Adresse nicht für die IPv6-Loopback.
 
@@ -709,9 +711,16 @@ liest sie so zurück.
 
 An der Zeile eines Tunnel-Interfaces, dessen Tunnel `gre` ist (eine solche Zeile bietet sonst nur
 „Flags“): löscht den Tunnel mit seinen Terminations (`DeleteTunnel`, erst die Terminations, dann
-den Tunnel, jedes zum Wiederanlegen), die Adressen auf seinen Interfaces, die Interfaces und die
-Prefixe dieser Adressen. Die Endpunkte an `lo` bleiben. „Rückgängig“ legt Tunnel und
-Terminations wieder an, die Terminations am neuen Tunnel und an den neu angelegten Interfaces.
+den Tunnel, jedes zum Wiederanlegen), die Adressen auf seinen Interfaces, die Interfaces, den
+Endpunkt an `lo` eines Geräts, an dem kein anderer Tunnel endet, und die Prefixe dieser Adressen.
+„Rückgängig“ legt Tunnel und Terminations wieder an, die Terminations am neuen Tunnel und an den
+neu angelegten Interfaces.
+
+Lab-Test `gre_tunnel_and_remove` (`backend/tests/lab_helpers.rs`, 2026-12-23): „GRE-Tunnel“
+zwischen lab-hex und lab-crs226 mit dem Profil `lab-gre` und der Gruppe `intern`
+(`local/netbox/seed-lab.py`), abgeräumt, das Abräumen rückgängig gemacht, wieder abgeräumt; nach
+jedem Schritt das Rollout gegen die Vorschau und jedes Gerät wie NetBox. Solange der Tunnel
+`planned` ist, bekommen die Geräte nur ihren Endpunkt.
 
 ### Board erfassen
 

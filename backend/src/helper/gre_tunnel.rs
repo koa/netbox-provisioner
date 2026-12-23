@@ -13,8 +13,8 @@
 //!   termination `peer` at each interface with its endpoint as `outside_ip`.
 //!
 //! „GRE-Tunnel abräumen“ takes a GRE tunnel out again: the tunnel with its terminations, the
-//! addresses on its interfaces and their prefixes, the interfaces. The endpoints stay, other
-//! tunnels may run from them.
+//! addresses on its interfaces and their prefixes, the interfaces, and the endpoint of a device
+//! no other tunnel ends at (another may run from it).
 use super::{
     CreateAddress, CreateInterface, CreatePrefix, CreateTunnel, CreateTunnelTermination,
     DeleteAddress, DeleteInterface, DeletePrefix, DeleteTunnel, NetboxPlan, ObjectId, PlanId,
@@ -71,7 +71,7 @@ pub struct GreTunnelOptions {
     pub peers: Vec<crate::topology::findings::DeviceRef>,
     /// NetBox's IPsec profiles
     pub ipsec_profiles: Vec<IpsecProfileChoice>,
-    /// the BGP groups NetBox's prefixes and tunnels have
+    /// the BGP groups: the choice set `bgp_groups` and those prefixes and tunnels have
     pub bgp_groups: Vec<String>,
     /// whether a prefix is tagged `tunnel-endpoint`: without, a device without an endpoint gets
     /// none
@@ -314,6 +314,32 @@ pub fn plan_remove(
             interface: plan_interface(end),
         }));
     }
+    // an endpoint no other tunnel of its device runs from
+    for end in &ends {
+        let Some(owner) = end.device() else { continue };
+        let others = topology.tunnels().iter().any(|(id, other)| {
+            *id != tunnel_id
+                && other.ends.iter().any(|other_end| {
+                    other_end
+                        .interface
+                        .and_then(|interface| topology.get_interface_by_id(interface))
+                        .and_then(|interface| interface.device())
+                        .is_some_and(|device| device.id() == owner.id())
+                })
+        });
+        if others {
+            continue;
+        }
+        if let Some(endpoint) = crate::device::ros::tunnel::endpoint(&owner)
+            && let (Some(net), Some(lo)) = (endpoint.net(), endpoint.interface())
+        {
+            plan.steps.push(PlanStep::DeleteAddress(DeleteAddress {
+                id: endpoint.plan_id(endpoint.id().0),
+                address: net.to_string().into(),
+                interface: plan_interface(&lo),
+            }));
+        }
+    }
     for (id, net) in prefixes {
         plan.steps.push(PlanStep::DeletePrefix(DeletePrefix {
             id,
@@ -351,8 +377,20 @@ pub async fn options(device: &DeviceAccess) -> Result<GreTunnelOptions, Error> {
             })
         })
         .collect();
-    let mut bgp_groups = topology
-        .bgp_prefixes()
+    // the choice set of the custom field, and those in use (a choice taken out of the set)
+    let choices = rest
+        .find("extras/custom-field-choice-sets/", &[("name", "bgp_groups")])
+        .await?;
+    let mut bgp_groups = choices["results"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|set| set["extra_choices"].as_array().cloned().unwrap_or_default())
+        .filter_map(|choice| choice[0].as_str().map(String::from))
+        .collect::<Vec<_>>();
+    bgp_groups.extend(
+        topology
+            .bgp_prefixes()
         .into_iter()
         .flat_map(|prefix| prefix.groups.into_iter())
         .chain(
@@ -361,8 +399,8 @@ pub async fn options(device: &DeviceAccess) -> Result<GreTunnelOptions, Error> {
                 .values()
                 .flat_map(|tunnel| tunnel.bgp_groups.iter().cloned()),
         )
-        .map(String::from)
-        .collect::<Vec<_>>();
+        .map(String::from),
+    );
     bgp_groups.sort();
     bgp_groups.dedup();
     Ok(GreTunnelOptions {

@@ -201,7 +201,10 @@ welchem Gerät fehlt, ob die Site bereit ist oder im Fehler, die
 letzte Runde, die zurückgestellten Geräte und die anhaltenden manuellen, jedes mit „Freigeben
 und mit ausrollen“ und „Als Stand übernehmen“, und die Änderungen, die noch nicht überall
 sind, mit dem Stand pro Gerät. Sie abonniert den Zustand: jede Änderung daran meldet
-`facts::Change::AutoRollout`.
+`facts::Change::AutoRollout`. Die letzte Runde nennt, wie lange sie vorbei ist (`age`) und wie lange
+sie begann (`startedAge`, bevor sie NetBox las): Was danach geschrieben wurde, nimmt erst die
+nächste Runde mit. Der Lab-Test der Helfer wartet deshalb auf eine Runde, die nach dem Schreiben
+begann; eine, die vorher begann und danach endete, hatte noch das alte NetBox (2026-12-23).
 
 ## Im Lab geprüft (2026-11-17)
 

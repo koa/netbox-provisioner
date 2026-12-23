@@ -50,8 +50,14 @@ impl BaseDeviceDataTarget {
     /// The L3 MTU NetBox gives an Ethernet port, with its L2 MTU raised to carry it (a
     /// `wlan` radio gets it in `WirelessDeviceDataTarget`).
     pub(super) fn setup_mtu(&mut self, device: &DeviceAccess) -> Result<(), SetupError> {
-        for port in device.interfaces() {
-            match (port.external_port(), port_mtu(&port)?) {
+        // a tunnel's interface: the tunnel sets its MTU, a planned one's waits
+        let (active, planned) = super::tunnel::ends_of_generated(device);
+        for port in device
+            .interfaces()
+            .iter()
+            .filter(|port| !active.contains(&port.id()) && !planned.contains(&port.id()))
+        {
+            match (port.external_port(), port_mtu(port)?) {
                 (_, None) | (Some(PhysicalPortId::Wlan(_)), _) => {}
                 (Some(port_id), Some(mtu)) => {
                     let ethernet_port = self

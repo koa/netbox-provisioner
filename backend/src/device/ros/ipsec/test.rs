@@ -140,6 +140,18 @@ fn two_hubs(
     crate::topology::DeviceId,
     crate::topology::DeviceId,
 ) {
+    two_hubs_with(outside, "active")
+}
+
+/// [`two_hubs`] with the tunnel's `status`.
+fn two_hubs_with(
+    outside: bool,
+    status: &str,
+) -> (
+    crate::topology::TopologyHolder,
+    crate::topology::DeviceId,
+    crate::topology::DeviceId,
+) {
     let mut builder = TopologyBuilder::default();
     let device = |builder: &mut TopologyBuilder, name: &str| {
         let id = builder.devices.next_id();
@@ -191,7 +203,7 @@ fn two_hubs(
         id,
         TunnelData {
             name: "hub-a – hub-b".into(),
-            status: "active".into(),
+            status: status.into(),
             encapsulation: "gre".into(),
             ends: Box::new([
                 TunnelEnd {
@@ -386,4 +398,33 @@ async fn gre_needs_both_outside_ips_and_ipsec_the_secret() {
         target.generate_from(&empty, &ends_at(&a), None),
         Err(SetupError::NoIpsecSecret { .. })
     ));
+}
+
+/// The whole base config generates with the tunnel's interface having an MTU in NetBox: the
+/// tunnel sets it, no port does. A planned tunnel's interface waits: neither its address nor
+/// an interface of it yet.
+#[tokio::test]
+async fn the_base_config_leaves_the_tunnel_to_the_tunnel() {
+    use crate::device::ros::{BaseDeviceDataTarget, l2::KeepNameGenerator};
+    let addresses = |target: &BaseDeviceDataTarget| {
+        target
+            .ipv_4_address
+            .keys()
+            .map(|address| address.to_string())
+            .collect::<Vec<_>>()
+    };
+    let (topology, a, _) = two_hubs(true);
+    let device = topology.devices_by_id(a).await.unwrap();
+    let mut target = BaseDeviceDataTarget::new(b"CRS326-24G-2S+").unwrap();
+    target
+        .generate_from(&device, KeepNameGenerator)
+        .expect("generates with the tunnel's MTU");
+    assert!(addresses(&target).contains(&"10.255.97.0/31".to_string()));
+    let (topology, a, _) = two_hubs_with(true, "planned");
+    let device = topology.devices_by_id(a).await.unwrap();
+    let mut target = BaseDeviceDataTarget::new(b"CRS326-24G-2S+").unwrap();
+    target
+        .generate_from(&device, KeepNameGenerator)
+        .expect("generates with the planned tunnel's MTU");
+    assert!(!addresses(&target).contains(&"10.255.97.0/31".to_string()));
 }

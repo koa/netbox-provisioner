@@ -448,8 +448,13 @@ impl<G: NameGenerator> L2Setup<G> {
                     .map(|end| end.interface),
             )
             .collect::<HashSet<_>>();
+        // a planned tunnel's interface waits for its tunnel: nothing of it yet
+        let (_, planned) = super::tunnel::ends_of_generated(device);
         let mut tunnels = Vec::new();
         for interface in device.interfaces() {
+            if planned.contains(&interface.id()) {
+                continue;
+            }
             if wireguard.contains(&interface.id()) {
                 tunnels.push(TunnelInterface {
                     name: AsciiString::from(interface.name()),

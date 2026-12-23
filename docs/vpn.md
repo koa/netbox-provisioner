@@ -78,6 +78,11 @@ Was WireGuard und GRE gemeinsam haben (`device::ros::tunnel`):
   einem GRE6-Interface `lo`, seine Adressen zu denen des Tunnels). Ein Gerät mit einer solchen
   Termination eines erzeugten Tunnels erzeugt deshalb nicht (`TUNNEL_AT_WRONG_INTERFACE`), und
   das Ende zählt nicht als Tunnel.
+- **Interface eines Tunnels:** Seine MTU setzt der Tunnel (`/interface/wireguard`,
+  `/interface/gre6`), nicht die Port-Einstellungen. Ist der Tunnel `planned`, wartet sein
+  Interface: Der Provisioner erzeugt weder es noch seine Adressen, bis der Tunnel `active` ist
+  (Lab, 2026-12-23: vorher scheiterte die Konfiguration an der MTU eines solchen Interfaces,
+  `MTU_NOT_SUPPORTED`, auch an einem aktiven).
 - **Aussenadresse:** die `outside_ip` der Termination, sonst der Endpunkt des Geräts (die
   Adresse an `lo` in einem Prefix mit dem Tag `tunnel-endpoint`), sonst die eine globale IPv6 an
   `lo` (eine ULA oder IPv4 dort zählt nicht, mehrere globale lassen die Wahl `outside_ip`).

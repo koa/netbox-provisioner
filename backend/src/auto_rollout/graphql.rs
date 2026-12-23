@@ -125,8 +125,11 @@ pub struct LastRound {
     pub held_by: Box<[RoundDevice]>,
     /// automatic devices whose changes wait for an admin, and why
     pub held: Box<[HeldDevice]>,
-    /// seconds since
+    /// seconds since it was over
     pub age: u64,
+    /// seconds since it began, before it read NetBox: what was written since is the next
+    /// round's (`backend/tests/lab_helpers.rs` waits for one begun after its write)
+    pub started_age: u64,
 }
 
 fn age(at: SystemTime) -> u64 {
@@ -207,6 +210,7 @@ pub fn of_site(topology: &Arc<Topology>, site: SiteId) -> SiteAutoRollout {
         last_round: state.last.map(
             |RoundDone {
                  at,
+                 started,
                  outcome,
                  applied,
                  deferred,
@@ -219,6 +223,7 @@ pub fn of_site(topology: &Arc<Topology>, site: SiteId) -> SiteAutoRollout {
                 held_by,
                 held,
                 age: age(at),
+                started_age: age(started),
             },
         ),
         released: state.released_diffs.keys().map(|id| id.0).collect(),

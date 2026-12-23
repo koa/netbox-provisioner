@@ -783,8 +783,12 @@ helpers `tunnel_endpoint` (a `/128` of that pool at `lo`; „Loopback“ skips s
 transfer pool, a `/127`, `CreateTunnel` `planned` with profile and groups, `CreateTunnelTermination`;
 the profile read over REST for the preview, `read_ipsec_profile`; `plan_remove`: `DeleteTunnel`,
 its terminations first, each recreated by `undo` with `Recreated` mapping tunnels too, then the
-interfaces' addresses, the interfaces, their prefixes) write them; the row of a tunnel's interface
-offers only that and „Flags“. The preview writes a planned interface's id into `termination_id`
+interfaces' addresses, the interfaces, an endpoint no other tunnel of its device uses, their
+prefixes) write them; the row of a tunnel's interface offers only that and „Flags“. A tunnel's
+interface gets its MTU from the tunnel, never `setup_mtu`, and a `planned` one's is left out of
+`L2Setup` with its addresses until the tunnel is active (`tunnel::ends_of_generated`; before,
+an MTU there failed the whole config, lab). Pools skip an IPv6 prefix's first address (the
+subnet-router anycast NetBox hands out). Lab test `gre_tunnel_and_remove`. The preview writes a planned interface's id into `termination_id`
 bit for bit as an `i32` (GraphQL's `Int`), `topology::fetch::tunnels` reads it back as `u32`.
 A NetBox tunnel `gre` (not `planned`) is generated as GRE over IPv6 (`device::ros::ipsec`,
 `IpsecData`, read where the tables are, unread only an error where NetBox has such a tunnel,
