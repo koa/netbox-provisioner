@@ -11,7 +11,7 @@ use crate::{
     graphql::{
         authenticated::batch_apply::{
             ApplyBatch, ApplyBatchVariables, BatchCandidate as Candidate, BatchCandidates,
-            BatchDevice, DeviceVariables, PlanVariables,
+            BatchDevice, DeviceVariables, PartnerLink, PlanVariables,
         },
         request, request_response,
     },
@@ -107,8 +107,12 @@ impl Component for BatchApply {
             }
             BatchMessage::Candidates(candidates) => {
                 if let Ok(candidates) = &candidates {
-                    self.picked
-                        .extend(candidates.iter().filter(|c| c.partner).map(|c| c.device.id));
+                    self.picked.extend(
+                        candidates
+                            .iter()
+                            .filter(|c| c.link.is_some())
+                            .map(|c| c.device.id),
+                    );
                 }
                 self.candidates = Some(candidates);
                 self.plan_all(ctx);
@@ -293,8 +297,11 @@ impl BatchApply {
             if let Some(site) = site {
                 {" "}<span class="batch-site">{format!("({})", site.name)}</span>
             }
-            if candidate.partner {
-                {" "}<span class="batch-partner">{t::PARTNER}</span>
+            if let Some(link) = candidate.link {
+                {" "}<span class="batch-partner">{match link {
+                    PartnerLink::Radio => t::PARTNER_RADIO,
+                    PartnerLink::Tunnel => t::PARTNER_TUNNEL,
+                }}</span>
             }
         </>};
         html! {

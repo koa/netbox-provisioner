@@ -4,10 +4,13 @@ pub const TITLE: &str = "Gemeinsam anwenden";
 pub const EXPLANATION: &str = "Alle ausgewählten Geräte und dieses bekommen ihre Änderungen \
     mit einem gemeinsamen Fallback: er wird erst weggenommen, wenn alle wieder erreichbar \
     sind, sonst laden alle die Konfiguration von vorher. Für die beiden Enden einer \
-    Funkstrecke, die nur zusammen wieder eine Verbindung haben.";
+    Funkstrecke oder eines WireGuard-Tunnels, die nur zusammen wieder eine Verbindung haben.";
 pub const NO_CANDIDATES: &str = "Keine anderen RouterOS-Geräte an diesem Standort oder am \
-    anderen Ende einer Funkstrecke.";
-pub const PARTNER: &str = "Funkstrecke";
+    anderen Ende einer Funkstrecke oder eines WireGuard-Tunnels.";
+/// a partner at the other end of a wireless link
+pub const PARTNER_RADIO: &str = "Funkstrecke";
+/// a partner at the other end of a WireGuard tunnel
+pub const PARTNER_TUNNEL: &str = "VPN-Tunnel";
 /// the page's own device in the list, with its changes in the batch
 pub const THIS_DEVICE: &str = "Dieses Gerät";
 pub const IN_LINE: &str = "Keine Änderungen";

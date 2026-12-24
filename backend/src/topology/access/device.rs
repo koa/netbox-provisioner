@@ -412,8 +412,18 @@ impl DeviceAccess {
 #[derive(async_graphql::SimpleObject)]
 pub struct BatchCandidate {
     device: DeviceAccess,
-    /// at the other end of one of its wireless links or WireGuard tunnels
-    partner: bool,
+    /// how it is at the other end, if it is: then the two have a link only together
+    link: Option<PartnerLink>,
+}
+
+/// What a device and its partner in a batch share, which works only once both have their
+/// changes.
+#[derive(async_graphql::Enum, Copy, Clone, Debug, PartialEq, Eq)]
+pub enum PartnerLink {
+    /// a wireless link
+    Radio,
+    /// a WireGuard tunnel
+    Tunnel,
 }
 
 #[Object]
@@ -464,21 +474,29 @@ impl DeviceAccess {
             .map(|device| device.with_max_age(max_age))
     }
     /// The devices to apply together with this one (`applyBatch`): the other ends of its
-    /// wireless links and WireGuard tunnels (`partner`), then the RouterOS devices of its site
-    /// and theirs.
+    /// wireless links and WireGuard tunnels (`link`; a wireless link before a tunnel), then
+    /// the RouterOS devices of its site and theirs.
     async fn batch_candidates(&self) -> Vec<BatchCandidate> {
-        let mut partners = crate::device::batch::wireless_partners(self);
-        partners.extend(crate::device::batch::tunnel_partners(self));
+        let mut partners = crate::device::batch::wireless_partners(self)
+            .into_iter()
+            .map(|device| (device, PartnerLink::Radio))
+            .chain(
+                crate::device::batch::tunnel_partners(self)
+                    .into_iter()
+                    .map(|device| (device, PartnerLink::Tunnel)),
+            )
+            .collect::<Vec<_>>();
         let mut sites: Vec<SiteAccess> = self.site().into_iter().collect();
-        sites.extend(partners.iter().filter_map(DeviceAccess::site));
+        sites.extend(partners.iter().filter_map(|(device, _)| device.site()));
         let mut seen = std::collections::HashSet::from([self.id()]);
         let mut candidates: Vec<BatchCandidate> = Vec::new();
-        partners.sort_by(|a, b| a.name().cmp(b.name()));
-        for device in partners {
+        // stable: a device at both ends of a wireless link and a tunnel keeps the link
+        partners.sort_by(|(a, _), (b, _)| a.name().cmp(b.name()));
+        for (device, link) in partners {
             if seen.insert(device.id()) {
                 candidates.push(BatchCandidate {
                     device,
-                    partner: true,
+                    link: Some(link),
                 });
             }
         }
@@ -490,10 +508,7 @@ impl DeviceAccess {
         others.sort_by(|a, b| a.name().cmp(b.name()));
         for device in others {
             if seen.insert(device.id()) {
-                candidates.push(BatchCandidate {
-                    device,
-                    partner: false,
-                });
+                candidates.push(BatchCandidate { device, link: None });
             }
         }
         candidates

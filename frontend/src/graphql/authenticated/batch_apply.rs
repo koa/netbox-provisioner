@@ -32,8 +32,14 @@ pub struct CandidatesDevice {
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
 pub struct BatchCandidate {
-    pub partner: bool,
+    pub link: Option<PartnerLink>,
     pub device: CandidateDevice,
+}
+
+#[derive(cynic::Enum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PartnerLink {
+    Radio,
+    Tunnel,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
