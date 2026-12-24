@@ -48,8 +48,8 @@ pub const GRE_TUNNEL_HINT: &str = "Legt einen GRE-Tunnel zum anderen Gerät an: 
     im Status planned mit dem IPsec-Profil und den BGP-Gruppen und seine beiden Terminations. \
     Prüfe danach die Diffs beider Enden und stelle den Tunnel in NetBox auf active.";
 pub const GRE_TUNNEL_REMOVE_HINT: &str = "Löscht den GRE-Tunnel mit seinen Terminations, die \
-    Adressen auf seinen Interfaces, die Interfaces und ihre Prefixe. Die Tunnel-Endpunkte an lo \
-    bleiben, andere Tunnel können von ihnen laufen.";
+    Adressen auf seinen Interfaces, die Interfaces und ihre Prefixe. Den Tunnel-Endpunkt an lo \
+    löscht er nur an einem Gerät, an dem kein anderer Tunnel mehr endet.";
 pub const TUNNEL_INTERFACE: &str = "Tunnel-Interface";
 pub const TUNNEL_INTERFACE_HINT: &str = "Hängt die Terminations, die am falschen Interface \
     hängen, an ein eigenes Interface des Tunnels: ein virtuelles gre-<Gegenseite> (wg- bei \
