@@ -610,12 +610,17 @@ fn actions(topology: &Arc<Topology>, row: &InterfaceRow, bridge_device: bool) ->
             row.untagged_vlan.as_ref().map(|vlan| vlan.id),
         )
     };
-    // a tunnel's own interface: no task of a port, only taking its tunnel away
+    // a tunnel's own interface: no task of a port, only taking its tunnel away; not `lo` or a
+    // port a termination hangs at by mistake (`TunnelAtWrongInterface`), which keep their own
+    let own_interface = topology
+        .get_interface_by_id(InterfaceId(row.interface.id))
+        .is_some_and(|interface| crate::device::ros::tunnel::fits(&interface));
     let tunnel = topology.tunnels().values().find(|tunnel| {
-        tunnel
-            .ends
-            .iter()
-            .any(|end| end.interface == Some(InterfaceId(row.interface.id)))
+        own_interface
+            && tunnel
+                .ends
+                .iter()
+                .any(|end| end.interface == Some(InterfaceId(row.interface.id)))
     });
     if let Some(tunnel) = tunnel {
         let mut actions = Vec::new();
@@ -1007,6 +1012,7 @@ impl FindingKind {
             FindingKind::RoutedByCpu(f) => vec![f.interface.id],
             FindingKind::TunnelEndUnreachable(f) => vec![f.interface.id],
             FindingKind::TunnelEndpointCarried(f) => vec![f.interface.id],
+            FindingKind::TunnelAtWrongInterface(f) => vec![f.interface.id],
             FindingKind::HubRoleContradicts(f) => vec![f.interface.id],
             FindingKind::VlanWithoutGroup(f) => vec![f.interface.id],
             FindingKind::MtuMismatch(f) => vec![f.interface.id, f.far_end.id],

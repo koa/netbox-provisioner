@@ -83,6 +83,7 @@ pub enum FindingKind {
     TunnelEndUnreachable(TunnelEndUnreachable),
     HubRoleContradicts(HubRoleContradicts),
     TunnelEndpointCarried(TunnelEndpointCarried),
+    TunnelAtWrongInterface(TunnelAtWrongInterface),
     #[cynic(fallback)]
     Unknown,
 }
@@ -134,6 +135,7 @@ impl FindingKind {
             FindingKind::TunnelEndUnreachable(_) => "TunnelEndUnreachable",
             FindingKind::HubRoleContradicts(_) => "HubRoleContradicts",
             FindingKind::TunnelEndpointCarried(_) => "TunnelEndpointCarried",
+            FindingKind::TunnelAtWrongInterface(_) => "TunnelAtWrongInterface",
             FindingKind::Unknown => "Unknown",
         }
     }
@@ -400,6 +402,12 @@ pub struct TunnelEndpointCarried {
     pub tunnel: TunnelRef,
     pub address: String,
     pub prefix: String,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct TunnelAtWrongInterface {
+    pub interface: InterfaceRef,
+    pub tunnel: TunnelRef,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]

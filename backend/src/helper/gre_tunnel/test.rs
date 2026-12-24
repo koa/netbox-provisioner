@@ -336,3 +336,105 @@ async fn an_endpoint_the_tunnel_carries_is_a_finding() {
     assert_eq!(count(carried("2001:db8::/32")).await, 2);
     assert_eq!(count(carried("2001:db8:a:1::/64")).await, 0);
 }
+
+/// A termination hanging at `lo` by mistake (here `a`'s, `lo` with its loopback beside the
+/// endpoint) is a finding at that `lo`; the row of `lo` offers nothing to take the tunnel
+/// away, and taking it away from the other end deletes nothing of `lo` but the endpoint.
+#[tokio::test]
+async fn a_termination_at_lo_is_a_finding_and_lo_stays() {
+    use crate::topology::interfaces::ActionHelper;
+    let (holder, a) = hubs_with(|builder| {
+        let loopback = builder.ip_addresses.next_id();
+        builder.ip_addresses.insert(
+            loopback,
+            IpAddressData {
+                ip: "10.0.0.1/32".parse().unwrap(),
+                interface: None,
+                prefix: None,
+            },
+        );
+        let a = builder
+            .devices
+            .iter()
+            .find(|(_, d)| &*d.name == "a")
+            .map(|(id, _)| *id)
+            .unwrap();
+        let (lo, data) = builder
+            .interfaces
+            .iter_mut()
+            .find(|(_, i)| &*i.name == "lo" && i.device == a)
+            .map(|(id, i)| (*id, i))
+            .unwrap();
+        data.ips = data.ips.iter().copied().chain([loopback]).collect();
+        let tunnel = builder.tunnels.values_mut().next().unwrap();
+        let mut ends = tunnel.ends.to_vec();
+        ends[0].interface = Some(lo);
+        tunnel.ends = ends.into();
+    });
+    let topology = holder.current().await.unwrap();
+    let device = topology.get_device_by_id(&a).unwrap();
+    assert_eq!(device.name(), "a");
+    let wrong = topology
+        .findings()
+        .iter()
+        .filter_map(|f| match &f.kind {
+            FindingKind::TunnelAtWrongInterface(w) => {
+                Some(format!("{} {}", w.interface.device.name, w.interface.name))
+            }
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(wrong, ["a lo"]);
+    let view = device.interface_view();
+    let lo_row = view
+        .rows
+        .iter()
+        .find(|row| &*row.interface.name == "lo")
+        .expect("a row of lo");
+    assert!(
+        lo_row
+            .actions
+            .iter()
+            .all(|action| action.helper != ActionHelper::GreTunnelRemove),
+        "{:?}",
+        lo_row.actions
+    );
+    assert!(
+        lo_row
+            .findings
+            .iter()
+            .any(|f| matches!(f.kind, FindingKind::TunnelAtWrongInterface(_)))
+    );
+    // from b's end: the tunnel, b's interface with its address, the endpoints, the prefix
+    // without addresses left; a's loopback stays
+    let b = topology.list_devices().find(|d| d.name() == "b").unwrap();
+    let gre_a = b
+        .interfaces()
+        .iter()
+        .find(|interface| interface.name() == "gre-a")
+        .map(|interface| interface.id().0)
+        .unwrap();
+    let plan = plan_remove(
+        &topology,
+        &GreTunnelRemoveInput {
+            device: b.id().0,
+            interface: gre_a,
+        },
+    )
+    .expect("a plan");
+    let deleted = plan
+        .steps
+        .iter()
+        .filter_map(|step| match step {
+            PlanStep::DeleteAddress(delete) => Some(delete.address.to_string()),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert!(!deleted.iter().any(|a| a == "10.0.0.1/32"), "{deleted:?}");
+    assert!(
+        !plan.steps.iter().any(|step| matches!(step,
+            PlanStep::DeleteInterface(delete) if &*delete.interface.name == "lo")),
+        "{:?}",
+        plan.steps
+    );
+}

@@ -99,6 +99,7 @@ pub enum FindingKind {
     TunnelEndUnreachable(TunnelEndUnreachable),
     HubRoleContradicts(HubRoleContradicts),
     TunnelEndpointCarried(TunnelEndpointCarried),
+    TunnelAtWrongInterface(TunnelAtWrongInterface),
 }
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Enum)]
@@ -431,6 +432,16 @@ pub struct TunnelEndpointCarried {
     /// the widest prefix of the tunnel's groups holding it, `2001:db8::/48`
     pub prefix: Box<str>,
 }
+/// The termination of a tunnel the provisioner generates hangs at `interface`, which is `lo`, a
+/// port, a bridge or a bridge's port (`device::ros::tunnel::fits`): the provisioner would turn
+/// that interface into the tunnel, so the device generates nothing
+/// (`TUNNEL_AT_WRONG_INTERFACE`). It belongs at a virtual interface of its own; `lo` gives the
+/// address the tunnel runs from by itself.
+#[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+pub struct TunnelAtWrongInterface {
+    pub interface: InterfaceRef,
+    pub tunnel: TunnelRef,
+}
 /// NetBox names the end of a WireGuard tunnel at `interface` `hub` or `spoke` (`role`), but the
 /// devices' `vpn_hub` say otherwise: `hub` at a device without `vpn_hub` or below the other's,
 /// `spoke` above it. The provisioner follows `vpn_hub` (who connects out, who passes routes on).
@@ -627,6 +638,7 @@ fn collect(topo: &Arc<Topology>) -> Box<[Finding]> {
     routed_by_cpu(&devices, &mut findings);
     vpn_hubs(topo, &mut findings);
     tunnel_endpoints(topo, &mut findings);
+    misplaced_tunnels(topo, &mut findings);
     findings.sort_by_key(|finding| finding.severity);
     findings.into_boxed_slice()
 }
@@ -812,6 +824,43 @@ fn vpn_hubs(topo: &Arc<Topology>, findings: &mut Vec<Finding>) {
                     }),
                 });
             }
+        }
+    }
+}
+
+/// The ends of the tunnels the provisioner generates (not `planned`) at an interface that
+/// can't be a tunnel's (`TunnelAtWrongInterface`), as `device::ros::tunnel::misplaced` fails
+/// the device for them.
+fn misplaced_tunnels(topo: &Arc<Topology>, findings: &mut Vec<Finding>) {
+    use crate::device::ros::tunnel;
+    let mut tunnels = topo
+        .tunnels()
+        .iter()
+        .filter(|(_, t)| tunnel::GENERATED.contains(&&*t.encapsulation) && &*t.status != "planned")
+        .collect::<Vec<_>>();
+    tunnels.sort_by_key(|(id, _)| **id);
+    for (id, data) in tunnels {
+        for end in data.ends.iter() {
+            let Some(interface) = end.interface.and_then(|i| topo.get_interface_by_id(i)) else {
+                continue;
+            };
+            let Some(device) = interface.device().filter(DeviceAccess::has_routeros) else {
+                continue;
+            };
+            if tunnel::fits(&interface) {
+                continue;
+            }
+            findings.push(Finding {
+                severity: Severity::Error,
+                devices: Box::new([device.id()]),
+                kind: FindingKind::TunnelAtWrongInterface(TunnelAtWrongInterface {
+                    interface: interface_ref(&interface),
+                    tunnel: TunnelRef {
+                        id: id.0,
+                        name: data.name.clone(),
+                    },
+                }),
+            });
         }
     }
 }

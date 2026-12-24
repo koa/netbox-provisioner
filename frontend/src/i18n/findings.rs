@@ -243,6 +243,9 @@ pub fn tunnel_end_unreachable(interface: Html, tunnel: Html) -> Html {
 pub fn tunnel_endpoint_carried(interface: Html, tunnel: Html, address: &str, prefix: &str) -> Html {
     html!(<>{"Der Tunnel "}{tunnel}{" läuft an "}{interface}{" von "}<code>{address}</code>{" aus, doch die Adresse liegt in "}<code>{prefix}</code>{", das BGP durch denselben Tunnel trägt: Die Gegenstelle lernt den Weg dorthin über den Tunnel selbst, und er flattert. Die Adresse gehört in ein Prefix ohne BGP-Gruppe, getaggt tunnel-endpoint (Helfer „Tunnel-Endpunkt“)."}</>)
 }
+pub fn tunnel_at_wrong_interface(interface: Html, tunnel: Html) -> Html {
+    html!(<>{"Die Termination des Tunnels "}{tunnel}{" hängt an "}{interface}{": Daraus würde der Provisioner den Tunnel machen, darum erzeugt er für das Gerät keine Konfiguration. Sie gehört an ein eigenes Interface vom Typ virtual (etwa gre-<Gegenseite>) mit den Adressen im Tunnel; die Adresse, von der der Tunnel läuft, nimmt der Provisioner von selbst an lo."}</>)
+}
 /// `role` NetBox's at `interface`, `hub` its device's `vpn_hub`, `other` the other end (none
 /// outside NetBox) with its device's
 pub fn hub_role_contradicts(

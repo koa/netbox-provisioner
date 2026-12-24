@@ -306,6 +306,9 @@ impl Links<'_> {
                 &f.address,
                 &f.prefix,
             ),
+            Kind::TunnelAtWrongInterface(f) => {
+                t::tunnel_at_wrong_interface(self.interface(&f.interface), self.tunnel(&f.tunnel))
+            }
             Kind::HubRoleContradicts(f) => t::hub_role_contradicts(
                 self.interface(&f.interface),
                 self.tunnel(&f.tunnel),

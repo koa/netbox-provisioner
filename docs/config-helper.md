@@ -112,6 +112,12 @@ ist eine Prüfung:
   Gegenseite lernt den Weg dorthin über den Tunnel selbst, und er flattert. Die Adresse gehört in
   ein Prefix ohne Gruppe mit dem Tag `tunnel-endpoint` (Helfer „Tunnel-Endpunkt“, in der Zeile
   des Tunnels vorgeschlagen).
+- Die Termination eines Tunnels, den der Provisioner erzeugt, hängt an `lo`, einem Port, einer
+  Bridge oder einem Port einer Bridge (`TunnelAtWrongInterface`, Fehler): Daraus würde er den
+  Tunnel machen, darum erzeugt er für das Gerät keine Konfiguration
+  (`TUNNEL_AT_WRONG_INTERFACE`). Sie gehört an ein eigenes Interface vom Typ virtual. Eine solche
+  Zeile bietet „GRE-Tunnel abräumen“ nicht an, und das Abräumen vom anderen Ende lässt das
+  Interface stehen, mit seinen Adressen (bis auf einen Tunnel-Endpunkt an `lo`).
 - Pool fehlt oder ist fast voll (`PoolMissing`, `PoolNearlyFull`, siehe [Pools](#pools)).
 - Die Befunde der Interface-Ansicht (ein L3-Übergang pro VLAN, tagged VLAN am Port, Strecke
   unvollständig, Label, VLAN ohne Port), siehe [dort](interface-view.md#was-geprüft-wird).

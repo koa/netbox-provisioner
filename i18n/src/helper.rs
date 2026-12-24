@@ -602,6 +602,7 @@ pub fn finding_kind(kind: String) -> String {
         "RoutedByCpu" => "über die CPU geroutet".into(),
         "TunnelEndUnreachable" => "Tunnel-Ende ohne Adresse".into(),
         "TunnelEndpointCarried" => "Tunnel-Endpunkt in BGP-Gruppe".into(),
+        "TunnelAtWrongInterface" => "Tunnel am falschen Interface".into(),
         "HubRoleContradicts" => "Rolle gegen vpn_hub".into(),
         "LoopbackWithoutOspf" => "Loopback ohne OSPF".into(),
         "VlanWithoutGroup" => "VLAN ohne Gruppe".into(),

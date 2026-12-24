@@ -291,7 +291,9 @@ pub fn plan_remove(
         ends: ends.iter().map(plan_interface).collect(),
     }));
     let mut prefixes = Vec::new();
-    for end in &ends {
+    // the addresses of the tunnel's own interfaces only: a termination at `lo` or a port by
+    // mistake leaves that interface as it is
+    for end in ends.iter().filter(|end| is_tunnel_interface(end)) {
         for address in end.ips().iter() {
             let Some(net) = address.net() else { continue };
             if let Some(prefix) = address.prefix()

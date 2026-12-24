@@ -772,7 +772,9 @@ field `vpn_hub` (`WireguardEnd::connects_out`: the weaker hub, none below any; N
 only between equals).
 A termination of a generated tunnel at `lo`, a port, a bridge or a bridge's port fails the
 device (`tunnel::misplaced`, `TUNNEL_AT_WRONG_INTERFACE`, first in `DeviceCfg::generate_from`)
-and is no tunnel end (`tunnel::fits`): it would turn that interface into the tunnel. A
+and is no tunnel end (`tunnel::fits`): it would turn that interface into the tunnel; the
+finding `TunnelAtWrongInterface` names it, and such an interface's row offers no „GRE-Tunnel
+abräumen“, whose plan keeps its addresses (but an endpoint at `lo`). A
 WireGuard end reaches the other at its `lo`'s global IPv6 only where it has nothing else.
 A tunnel end without `outside_ip` runs from its device's endpoint, the address at `lo` in a
 prefix tagged `tunnel-endpoint` (`PrefixPool::TunnelEndpoint`, `tunnel::endpoint`), before the
