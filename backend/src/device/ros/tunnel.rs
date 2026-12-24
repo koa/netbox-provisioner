@@ -17,7 +17,10 @@
 use super::SetupError;
 use crate::topology::{
     InterfaceId, PrefixPool, Topology, TunnelEnd,
-    access::{device::DeviceAccess, interface::InterfaceAccess, ip_addresses::IpAddressAccess},
+    access::{
+        AccessTopology, device::DeviceAccess, interface::InterfaceAccess,
+        ip_addresses::IpAddressAccess,
+    },
 };
 use std::{collections::HashSet, net::IpAddr, sync::Arc};
 
@@ -83,6 +86,22 @@ pub fn endpoint(device: &DeviceAccess) -> Option<IpAddressAccess> {
         1 => found.pop(),
         _ => None,
     }
+}
+
+/// Whether „Tunnel-Endpunkt“ would give `device` an endpoint: it has none, and its site has
+/// a pool to take one from (`Topology::pool_prefixes_for`, as the helper takes it).
+pub fn endpoint_wanted(device: &DeviceAccess) -> bool {
+    let sites = device
+        .site()
+        .map(|site| site.id())
+        .into_iter()
+        .collect::<Vec<_>>();
+    device.has_routeros()
+        && endpoint(device).is_none()
+        && !device
+            .topology()
+            .pool_prefixes_for(PrefixPool::TunnelEndpoint, true, &sites)
+            .is_empty()
 }
 
 /// The interfaces of `device` a tunnel the provisioner generates ends at, by whether that

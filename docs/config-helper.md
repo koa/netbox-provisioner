@@ -110,7 +110,8 @@ ist eine Prüfung:
 - Ein Tunnel mit BGP-Gruppen, der von einer Adresse läuft, die in einem Prefix seiner Gruppen
   liegt (`TunnelEndpointCarried`, Fehler, [VPNs](vpn.md#termination-und-aussenadresse)): Die
   Gegenseite lernt den Weg dorthin über den Tunnel selbst, und er flattert. Die Adresse gehört in
-  ein Prefix ohne Gruppe mit dem Tag `tunnel-endpoint` (Helfer „Tunnel-Endpunkt“).
+  ein Prefix ohne Gruppe mit dem Tag `tunnel-endpoint` (Helfer „Tunnel-Endpunkt“, in der Zeile
+  des Tunnels vorgeschlagen).
 - Pool fehlt oder ist fast voll (`PoolMissing`, `PoolNearlyFull`, siehe [Pools](#pools)).
 - Die Befunde der Interface-Ansicht (ein L3-Übergang pro VLAN, tagged VLAN am Port, Strecke
   unvollständig, Label, VLAN ohne Port), siehe [dort](interface-view.md#was-geprüft-wird).
@@ -677,7 +678,11 @@ Vorschau, dann rückgängig. Ein Haltegrund des Rollouts kam dabei nicht.
 
 ### Tunnel-Endpunkt
 
-An einem Hub (`vpn_hub`) in der Zeile Loopback, solange er keinen hat
+In der Zeile Loopback eines Hubs (`vpn_hub`) und jedes Geräts, an dem ein Tunnel endet, den der
+Provisioner erzeugt (WireGuard, GRE), solange es keinen Endpunkt hat und der Pool seiner Site
+einen hergibt (`tunnel::endpoint_wanted`); als Vorschlag auch in der Zeile des Tunnels mit dem
+Befund `TunnelEndpointCarried`, wenn dessen Termination keine `outside_ip` hat (die gewänne
+sonst, und der Befund bliebe; eine `outside_ip` auf der Loopback leert man in NetBox von Hand)
 (`helper::tunnel_endpoint`): die nächste freie `/128` aus dem Pool `tunnel-endpoint` seiner Site
 an `lo` (ohne `lo` legt er es an). Die erste Adresse eines IPv6-Prefixes, die
 Subnet-Router-Anycast-Adresse, lässt er aus, wie „Loopback“ auch: NetBox gibt sie in einem Pool
@@ -710,8 +715,8 @@ liest sie so zurück.
 ### GRE-Tunnel abräumen
 
 An der Zeile eines Tunnel-Interfaces, dessen Tunnel `gre` ist (eine solche Zeile bietet sonst nur
-„Flags“): löscht den Tunnel mit seinen Terminations (`DeleteTunnel`, erst die Terminations, dann
-den Tunnel, jedes zum Wiederanlegen), die Adressen auf seinen Interfaces, die Interfaces, den
+„Flags“ und, mit `TunnelEndpointCarried`, „Tunnel-Endpunkt“): löscht den Tunnel mit seinen
+Terminations (`DeleteTunnel`, erst die Terminations, dann den Tunnel, jedes zum Wiederanlegen), die Adressen auf seinen Interfaces, die Interfaces, den
 Endpunkt an `lo` eines Geräts, an dem kein anderer Tunnel endet, und die Prefixe dieser Adressen.
 „Rückgängig“ legt Tunnel und Terminations wieder an, die Terminations am neuen Tunnel und an den
 neu angelegten Interfaces.

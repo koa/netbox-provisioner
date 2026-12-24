@@ -838,3 +838,92 @@ fn a_device_type_without_a_profile_offers_the_capture_first() {
             .all(|action| action.helper != ActionHelper::BoardProfile)
     );
 }
+
+/// A WireGuard tunnel between r1 and r2, neither a hub, carrying the BGP group `privat`, whose
+/// prefix holds both loopbacks' IPv6: without `outside_ip` each end runs from its loopback,
+/// `TunnelEndpointCarried`. With a pool tagged `tunnel-endpoint`, the tunnel's row suggests
+/// „Tunnel-Endpunkt“ and so does the loopback (a tunnel ends there); without the pool neither
+/// does, nor once the device has its endpoint.
+#[test]
+fn a_tunnel_from_its_loopback_suggests_the_endpoint() {
+    use crate::topology::{TunnelData, TunnelEnd};
+    let build = |with_pool: bool, with_endpoint: bool| {
+        let mut net = Net::new();
+        let (r1, r2) = (net.r1, net.r2);
+        let builder = &mut net.builder;
+        if with_pool {
+            pool(builder, "2001:db8:e::/64", PrefixPool::TunnelEndpoint);
+        }
+        let carried = builder.ip_prefixes.next_id();
+        builder.ip_prefixes.insert(
+            carried,
+            IpPrefixData {
+                prefix: "2001:db8:1::/64".parse().unwrap(),
+                addresses: Box::new([]),
+                children: Box::new([]),
+                parent: None,
+                ranges: Box::new([]),
+                pool: None,
+                scope: None,
+                dhcp_lease_time: None,
+                bgp_groups: Box::new(["privat".into()]),
+                firewall: Default::default(),
+            },
+        );
+        let mut ends = Vec::new();
+        for (device, host, other) in [(r1, 1, "r2"), (r2, 2, "r1")] {
+            let mut added = vec![address(builder, &format!("2001:db8:1::{host}/128"))];
+            if with_endpoint && device == r1 {
+                added.push(address(builder, "2001:db8:e::1/128"));
+            }
+            let lo = builder
+                .interfaces
+                .values_mut()
+                .find(|i| i.device == device && &*i.name == "lo")
+                .unwrap();
+            lo.ips = lo.ips.iter().copied().chain(added).collect();
+            let wg = virtual_interface(builder, device, &format!("wg-{other}"), PortType::Ethernet);
+            builder.interfaces.get_mut(&wg).unwrap().port_type = None;
+            ends.push(TunnelEnd {
+                interface: Some(wg),
+                role: "peer".into(),
+                ..Default::default()
+            });
+        }
+        let id = builder.tunnels.next_id();
+        builder.tunnels.insert(
+            id,
+            TunnelData {
+                name: "r1 – r2".into(),
+                status: "active".into(),
+                encapsulation: "wireguard".into(),
+                tunnel_id: Some(13300),
+                ends: ends.into(),
+                bgp_groups: Box::new(["privat".into()]),
+                ..Default::default()
+            },
+        );
+        (Arc::new(net.builder.build()), r1)
+    };
+    let suggested = |topology: &Arc<Topology>, r1| {
+        let view = topology.get_device_by_id(&r1).unwrap().interface_view();
+        let tunnel = row(&view, "wg-r2");
+        let carried = tunnel
+            .findings
+            .iter()
+            .any(|f| matches!(f.kind, FindingKind::TunnelEndpointCarried(_)));
+        let at_row =
+            helpers(tunnel).contains(&(ActionKind::Suggestion, ActionHelper::TunnelEndpoint));
+        let at_loopback = view
+            .loopback_actions
+            .iter()
+            .any(|action| action.helper == ActionHelper::TunnelEndpoint);
+        (carried, at_row, at_loopback)
+    };
+    let (topology, r1) = build(true, false);
+    assert_eq!(suggested(&topology, r1), (true, true, true));
+    let (topology, r1) = build(false, false);
+    assert_eq!(suggested(&topology, r1), (true, false, false));
+    let (topology, r1) = build(true, true);
+    assert_eq!(suggested(&topology, r1), (false, false, false));
+}

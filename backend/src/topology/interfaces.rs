@@ -336,15 +336,15 @@ impl DeviceAccess {
             address: None,
             lease: None,
         };
-        // at a hub (`vpn_hub`) with its loopback: a GRE tunnel, and its endpoint where a pool has
-        // one to give and it has none
+        // at a hub (`vpn_hub`) with its loopback: a GRE tunnel; there and wherever a tunnel
+        // ends, its endpoint where its site's pool has one to give and it has none
         let hub = self.has_routeros() && !loopback_missing && self.vpn_hub().is_some();
-        let endpoint_missing = hub
-            && crate::device::ros::tunnel::endpoint(self).is_none()
-            && !self
-                .topology()
-                .pool_prefixes(crate::topology::PrefixPool::TunnelEndpoint, true)
-                .is_empty();
+        let tunnel_ends = {
+            let (active, planned) = crate::device::ros::tunnel::ends_of_generated(self);
+            !active.is_empty() || !planned.is_empty()
+        };
+        let endpoint_missing = (hub || (!loopback_missing && tunnel_ends))
+            && crate::device::ros::tunnel::endpoint_wanted(self);
         let edit = |helper| RowAction {
             kind: ActionKind::Edit,
             ..device_action(helper)
@@ -619,6 +619,30 @@ fn actions(topology: &Arc<Topology>, row: &InterfaceRow, bridge_device: bool) ->
     });
     if let Some(tunnel) = tunnel {
         let mut actions = Vec::new();
+        // running from an address its BGP carries, without `outside_ip`: the device's endpoint
+        // takes over (`tunnel::outside`)
+        let carried = row
+            .findings
+            .iter()
+            .any(|f| matches!(f.kind, FindingKind::TunnelEndpointCarried(_)));
+        let without_outside_ip = tunnel.ends.iter().any(|end| {
+            end.interface == Some(InterfaceId(row.interface.id)) && end.outside_ip.is_none()
+        });
+        if carried
+            && without_outside_ip
+            && topology
+                .get_interface_by_id(InterfaceId(row.interface.id))
+                .and_then(|interface| interface.device())
+                .is_some_and(|device| crate::device::ros::tunnel::endpoint_wanted(&device))
+        {
+            actions.push(action(
+                ActionKind::Suggestion,
+                ActionHelper::TunnelEndpoint,
+                None,
+                None,
+                None,
+            ));
+        }
         if &*tunnel.encapsulation == "gre" {
             actions.push(action(
                 ActionKind::Remove,

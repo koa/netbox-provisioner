@@ -778,16 +778,19 @@ A tunnel end without `outside_ip` runs from its device's endpoint, the address a
 prefix tagged `tunnel-endpoint` (`PrefixPool::TunnelEndpoint`, `tunnel::endpoint`), before the
 one global IPv6 there; the finding `TunnelEndpointCarried` names an end whose address lies in a
 prefix its tunnel's BGP groups carry (the other end would route the tunnel into itself). The
-helpers `tunnel_endpoint` (a `/128` of that pool at `lo`; „Loopback“ skips such an address) and
+helpers `tunnel_endpoint` (a `/128` of that pool at `lo`; „Loopback“ skips such an address;
+offered at the loopback of a hub or a device a generated tunnel ends at, and at the tunnel's row
+with `TunnelEndpointCarried` and no `outside_ip`, where its site's pool has one,
+`tunnel::endpoint_wanted`) and
 `gre_tunnel` (at a hub, `vpn_hub`: endpoints, interfaces `gre-<other>`, a `/31` and, with an IPv6
 transfer pool, a `/127`, `CreateTunnel` `planned` with profile and groups, `CreateTunnelTermination`;
 the profile read over REST for the preview, `read_ipsec_profile`; `plan_remove`: `DeleteTunnel`,
 its terminations first, each recreated by `undo` with `Recreated` mapping tunnels too, then the
 interfaces' addresses, the interfaces, an endpoint no other tunnel of its device uses, their
-prefixes) write them; the row of a tunnel's interface offers only that and „Flags“. A tunnel's
-interface gets its MTU from the tunnel, never `setup_mtu`, and a `planned` one's is left out of
-`L2Setup` with its addresses until the tunnel is active (`tunnel::ends_of_generated`; before,
-an MTU there failed the whole config, lab). Pools skip an IPv6 prefix's first address (the
+prefixes) write them; the row of a tunnel's interface offers only that, „Flags“ and the
+endpoint above. A tunnel's interface gets its MTU from the tunnel, never `setup_mtu`, and a
+`planned` one's is left out of `L2Setup` with its addresses until the tunnel is active
+(`tunnel::ends_of_generated`; before, an MTU there failed the whole config, lab). Pools skip an IPv6 prefix's first address (the
 subnet-router anycast NetBox hands out). Lab test `gre_tunnel_and_remove`. The preview writes a planned interface's id into `termination_id`
 bit for bit as an `i32` (GraphQL's `Int`), `topology::fetch::tunnels` reads it back as `u32`.
 A NetBox tunnel `gre` (not `planned`) is generated as GRE over IPv6 (`device::ros::ipsec`,
