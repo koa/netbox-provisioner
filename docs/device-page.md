@@ -70,7 +70,8 @@ Von oben nach unten (die Punkte 3 bis 8 sind die Tabs: 3 und 4 mit „Änderunge
      (Partitionieren, Device-Mode anpassen, von einer Partition starten) brauchen eine
      Bestätigung.
    - **Änderungen:** die Warnungen zum Anwenden und das Skript („Anwenden“ steht im Kopf),
-     darunter „Gemeinsam anwenden“ mit den anderen Enden der Funkstrecken vorgewählt und den Geräten der Sites zum
+     darunter „Gemeinsam anwenden“ mit den anderen Enden der Funkstrecken und der Tunnel (WireGuard, GRE;
+     markiert „Funkstrecke“ oder „VPN-Tunnel“) vorgewählt und den Geräten der Sites zum
      Dazunehmen (`DeviceAccess.batchCandidates`); dort zeigt jedes Gerät der Auswahl, dieses
      zuerst, die Änderungen, die es mit den anderen bekäme (`generateCfg(together:)`: OSPF-Segmente
      mit allen Enden in der Auswahl wechseln die Credentials, [OSPF-Authentisierung](ospf-auth.md)),

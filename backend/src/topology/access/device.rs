@@ -422,7 +422,7 @@ pub struct BatchCandidate {
 pub enum PartnerLink {
     /// a wireless link
     Radio,
-    /// a WireGuard tunnel
+    /// a WireGuard or GRE tunnel
     Tunnel,
 }
 
@@ -474,7 +474,7 @@ impl DeviceAccess {
             .map(|device| device.with_max_age(max_age))
     }
     /// The devices to apply together with this one (`applyBatch`): the other ends of its
-    /// wireless links and WireGuard tunnels (`link`; a wireless link before a tunnel), then
+    /// wireless links and WireGuard or GRE tunnels (`link`; a wireless link first), then
     /// the RouterOS devices of its site and theirs.
     async fn batch_candidates(&self) -> Vec<BatchCandidate> {
         let mut partners = crate::device::batch::wireless_partners(self)

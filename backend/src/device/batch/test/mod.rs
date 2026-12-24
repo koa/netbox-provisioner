@@ -173,10 +173,16 @@ fn finds_the_devices_behind_the_members() {
     assert!(behind(&[get(leaf)]).is_empty());
 }
 
-/// A tunnel is set up at both ends, so the device at the other end of a WireGuard tunnel is a
-/// partner, though it is at another site; a tunnel to outside NetBox has none.
+/// A tunnel is set up at both ends, so the device at the other end of a WireGuard or GRE
+/// tunnel is a partner, though it is at another site; a tunnel to outside NetBox has none.
 #[test]
-fn the_other_end_of_a_wireguard_tunnel_is_a_partner() {
+fn the_other_end_of_a_tunnel_is_a_partner() {
+    for encapsulation in ["wireguard", "gre"] {
+        tunnel_partner(encapsulation);
+    }
+}
+
+fn tunnel_partner(encapsulation: &str) {
     use super::tunnel_partners;
     use crate::topology::{TunnelData, TunnelEnd};
     let mut b = TopologyBuilder::default();
@@ -222,7 +228,7 @@ fn the_other_end_of_a_wireguard_tunnel_is_a_partner() {
             TunnelData {
                 name: name.into(),
                 status: "active".into(),
-                encapsulation: "wireguard".into(),
+                encapsulation: encapsulation.into(),
                 tunnel_id: Some(13300),
                 ends: ends.into(),
                 ..Default::default()
@@ -237,6 +243,6 @@ fn the_other_end_of_a_wireguard_tunnel_is_a_partner() {
             .map(|d| d.name().to_string())
             .collect::<Vec<_>>()
     };
-    assert_eq!(names(a), ["router-c"]);
-    assert_eq!(names(c), ["router-a"]);
+    assert_eq!(names(a), ["router-c"], "{encapsulation}");
+    assert_eq!(names(c), ["router-a"], "{encapsulation}");
 }

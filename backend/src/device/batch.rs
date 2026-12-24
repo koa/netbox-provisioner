@@ -1535,21 +1535,34 @@ pub fn wireless_partners(device: &DeviceAccess) -> Vec<DeviceAccess> {
     found.into_values().collect()
 }
 
-/// The RouterOS devices at the other end of the WireGuard tunnels NetBox ends at `device`:
-/// a tunnel is set up at both ends (keys, peers, BGP session), so one end alone leaves it down
-/// and the apply goes back.
+/// The RouterOS devices at the other end of the WireGuard and GRE tunnels NetBox ends at
+/// `device`: a tunnel is set up at both ends (keys or IPsec, peers, BGP session), so one end
+/// alone leaves it down and the apply goes back.
 pub fn tunnel_partners(device: &DeviceAccess) -> Vec<DeviceAccess> {
     let topology = device.topology();
+    let wireguard = crate::device::ros::wireguard::ends_at(device)
+        .into_iter()
+        .filter_map(|end| end.other.map(|other| other.interface));
+    // GRE: the tunnel's other termination than this end's
+    let gre = crate::device::ros::ipsec::ends_at(device)
+        .into_iter()
+        .filter_map(|end| {
+            topology
+                .tunnels()
+                .get(&end.tunnel)?
+                .ends
+                .iter()
+                .filter_map(|other| other.interface)
+                .find(|other| *other != end.interface)
+        });
     let mut found: HashMap<DeviceId, DeviceAccess> = HashMap::new();
-    for end in crate::device::ros::wireguard::ends_at(device) {
-        if let Some(other) = end
-            .other
-            .and_then(|other| topology.get_interface_by_id(other.interface))
-            .and_then(|interface| interface.device())
-            .filter(|other| other.id() != device.id() && other.has_routeros())
-        {
-            found.insert(other.id(), other);
-        }
+    for other in wireguard
+        .chain(gre)
+        .filter_map(|interface| topology.get_interface_by_id(interface))
+        .filter_map(|interface| interface.device())
+        .filter(|other| other.id() != device.id() && other.has_routeros())
+    {
+        found.insert(other.id(), other);
     }
     found.into_values().collect()
 }
