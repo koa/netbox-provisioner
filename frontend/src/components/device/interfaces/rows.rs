@@ -253,6 +253,10 @@ pub(crate) fn action(action: RowAction, device: u32) -> Option<Action> {
             HelperKind::GreTunnelRemove,
             HelperPreset::GreTunnelRemove(interface?),
         ),
+        ActionHelper::TunnelInterface => (
+            HelperKind::TunnelInterface,
+            HelperPreset::TunnelInterface(interface?),
+        ),
         ActionHelper::Connection => (
             HelperKind::Connection,
             match (interface, action.peer) {

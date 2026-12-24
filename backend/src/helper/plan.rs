@@ -36,6 +36,7 @@ pub enum PlanStep {
     UpdateBoardProfile(UpdateBoardProfile),
     CreateTunnel(CreateTunnel),
     CreateTunnelTermination(CreateTunnelTermination),
+    UpdateTunnelTermination(UpdateTunnelTermination),
     DeleteTunnel(DeleteTunnel),
 }
 
@@ -481,6 +482,17 @@ pub struct CreateTunnelTermination {
     pub outside_ip: Box<str>,
     #[graphql(skip)]
     pub outside_ip_id: ObjectId,
+}
+
+/// The termination of `tunnel` at `from` moved to `to`: NetBox must still have exactly one
+/// there. Its role and `outside_ip` stay.
+#[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+pub struct UpdateTunnelTermination {
+    #[graphql(skip)]
+    pub tunnel: ObjectId,
+    pub tunnel_name: Box<str>,
+    pub from: PlanInterface,
+    pub to: PlanInterface,
 }
 
 /// The tunnel `id` with its terminations, at `ends`.

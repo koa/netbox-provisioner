@@ -50,6 +50,14 @@ pub const GRE_TUNNEL_HINT: &str = "Legt einen GRE-Tunnel zum anderen Gerät an: 
 pub const GRE_TUNNEL_REMOVE_HINT: &str = "Löscht den GRE-Tunnel mit seinen Terminations, die \
     Adressen auf seinen Interfaces, die Interfaces und ihre Prefixe. Die Tunnel-Endpunkte an lo \
     bleiben, andere Tunnel können von ihnen laufen.";
+pub const TUNNEL_INTERFACE: &str = "Tunnel-Interface";
+pub const TUNNEL_INTERFACE_HINT: &str = "Hängt die Terminations, die am falschen Interface \
+    hängen, an ein eigenes Interface des Tunnels: ein virtuelles gre-<Gegenseite> (wg- bei \
+    WireGuard), wo die Gegenseite nicht in NetBox ist nach dem Tunnel benannt. Wo die Gegenseite \
+    ein eigenes Interface mit einem /31 (/127) hat, bekommt es die andere Adresse davon; wo auch \
+    sie falsch hängt, ein neues /31 aus dem Transfer-Pool. Das alte Interface behält seine \
+    Adressen, lo also Loopback und Tunnel-Endpunkt; Rolle und outside_ip der Termination \
+    bleiben.";
 pub const GRE_PEER: &str = "Gegenseite";
 pub const CHOOSE_GRE_PEER: &str = "Gerät wählen";
 pub const GRE_IPSEC_PROFILE: &str = "IPsec-Profil";
@@ -369,6 +377,10 @@ pub fn create_tunnel_termination(
     outside_ip: &str,
 ) -> String {
     format!("Termination von „{tunnel}“ an {interface} ({role}, outside_ip {outside_ip})")
+}
+/// the termination of `tunnel` at `from` moved to `to`
+pub fn update_tunnel_termination(tunnel: &str, from: Port, to: Port) -> String {
+    format!("Termination von „{tunnel}“ von {from} an {to} umhängen")
 }
 /// the tunnel `name` with its terminations at `ends`
 pub fn delete_tunnel(name: &str, ends: &[Port]) -> String {

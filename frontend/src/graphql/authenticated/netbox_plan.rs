@@ -73,6 +73,7 @@ pub enum PlanStep {
     UpdateBoardProfile(UpdateBoardProfile),
     CreateTunnel(CreateTunnel),
     CreateTunnelTermination(CreateTunnelTermination),
+    UpdateTunnelTermination(UpdateTunnelTermination),
     DeleteTunnel(DeleteTunnel),
     #[cynic(fallback)]
     Unknown,
@@ -93,6 +94,13 @@ pub struct CreateTunnelTermination {
     pub interface: PlanInterface,
     pub role: String,
     pub outside_ip: String,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct UpdateTunnelTermination {
+    pub tunnel_name: String,
+    pub from: PlanInterface,
+    pub to: PlanInterface,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]

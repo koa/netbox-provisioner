@@ -166,6 +166,9 @@ pub fn describe(step: &Step) -> String {
             &create.role,
             &create.outside_ip,
         ),
+        Step::UpdateTunnelTermination(update) => {
+            t::update_tunnel_termination(&update.tunnel_name, port(&update.from), port(&update.to))
+        }
         Step::DeleteTunnel(delete) => t::delete_tunnel(
             &delete.name,
             &delete.ends.iter().map(port).collect::<Vec<_>>(),

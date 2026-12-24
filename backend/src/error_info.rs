@@ -68,6 +68,7 @@ impl From<&Error> for ErrorInfo {
             Error::UnknownSite(id) => ("UNKNOWN_SITE", vec![("id", id.to_string())]),
             Error::UnknownInterface(id) => ("UNKNOWN_INTERFACE", vec![("id", id.to_string())]),
             Error::UnknownTunnel(id) => ("UNKNOWN_TUNNEL", vec![("id", id.to_string())]),
+            Error::NoMisplacedTunnel(id) => ("NO_MISPLACED_TUNNEL", vec![("id", id.to_string())]),
             Error::TunnelExists(name) => ("TUNNEL_EXISTS", vec![("tunnel", name.to_string())]),
             Error::InterfaceTaken(interface) => (
                 "INTERFACE_TAKEN",

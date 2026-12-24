@@ -160,6 +160,7 @@ pub enum ActionHelper {
     TunnelEndpoint,
     GreTunnel,
     GreTunnelRemove,
+    TunnelInterface,
     #[cynic(fallback)]
     Other,
 }

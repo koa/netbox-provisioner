@@ -70,6 +70,10 @@ pub fn server(problem: &impl Problem) -> String {
             "Zwischen den beiden hat NetBox schon den GRE-Tunnel „{}“",
             p("tunnel")
         ),
+        "NO_MISPLACED_TUNNEL" => format!(
+            "An Interface {} dieses Geräts hängt keine Termination, die dort falsch ist",
+            p("id")
+        ),
         "INTERFACE_TAKEN" => format!("NetBox hat {} schon", p("interface")),
         "NO_TOPOLOGY" => "NetBox liess sich nicht lesen".into(),
         "TIMEOUT" => format!("Keine Antwort von {}", p("address")),

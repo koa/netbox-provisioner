@@ -63,6 +63,8 @@ pub enum HelperPreset {
     },
     /// „GRE-Tunnel abräumen“: the GRE tunnel ending at this interface
     GreTunnelRemove(u32),
+    /// „Tunnel-Interface“: the terminations hanging at this interface by mistake
+    TunnelInterface(u32),
 }
 
 /// „Funkbrücke“ from a router port: the helper is the bridge device's, its router side set.
@@ -96,7 +98,8 @@ impl HelperPreset {
             | HelperPreset::BridgeLeave(_)
             | HelperPreset::AddressTakeover { .. }
             | HelperPreset::LeaseTakeover { .. }
-            | HelperPreset::GreTunnelRemove(_) => false,
+            | HelperPreset::GreTunnelRemove(_)
+            | HelperPreset::TunnelInterface(_) => false,
         }
     }
     /// The device whose helper it is, `page` where it isn't another one's.
@@ -213,6 +216,8 @@ pub enum HelperChoice {
     },
     /// the GRE tunnel ending at this interface
     GreTunnelRemove(u32),
+    /// the terminations hanging at this interface by mistake
+    TunnelInterface(u32),
 }
 
 /// Where „Kunden-Netz“ puts the network.
@@ -263,6 +268,10 @@ pub(crate) fn helper(choice: HelperChoice, id: u32) -> input::Helper {
             mtu: mtu.map(i32::from),
         }),
         HelperChoice::GreTunnelRemove(interface) => Helper::GreTunnelRemove(GreTunnelRemoveInput {
+            device,
+            interface: interface as i32,
+        }),
+        HelperChoice::TunnelInterface(interface) => Helper::TunnelInterface(TunnelInterfaceInput {
             device,
             interface: interface as i32,
         }),
@@ -480,6 +489,8 @@ pub enum HelperKind {
     GreTunnel,
     /// only from a tunnel's row: it needs the tunnel's interface
     GreTunnelRemove,
+    /// only from the row of the interface a termination hangs at by mistake
+    TunnelInterface,
 }
 
 impl HelperKind {
@@ -515,6 +526,7 @@ impl Display for HelperKind {
             HelperKind::TunnelEndpoint => t::TUNNEL_ENDPOINT,
             HelperKind::GreTunnel => t::GRE_TUNNEL,
             HelperKind::GreTunnelRemove => t::GRE_TUNNEL_REMOVE,
+            HelperKind::TunnelInterface => t::TUNNEL_INTERFACE,
         })
     }
 }

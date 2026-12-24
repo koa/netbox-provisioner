@@ -79,6 +79,10 @@ pub enum Error {
     /// an interface (its id) at which NetBox has no GRE tunnel of the device
     #[error("No GRE tunnel at interface {0} of the device")]
     UnknownTunnel(u32),
+    /// an interface (its id) of the device with no termination a tunnel may not have there
+    /// (`device::ros::tunnel::fits`)
+    #[error("No tunnel ends by mistake at interface {0} of the device")]
+    NoMisplacedTunnel(u32),
     /// a GRE tunnel NetBox has between the two devices already, by its name
     #[error("NetBox has the GRE tunnel {0} between them already")]
     TunnelExists(Box<str>),

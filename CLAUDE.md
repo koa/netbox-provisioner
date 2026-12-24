@@ -774,7 +774,12 @@ A termination of a generated tunnel at `lo`, a port, a bridge or a bridge's port
 device (`tunnel::misplaced`, `TUNNEL_AT_WRONG_INTERFACE`, first in `DeviceCfg::generate_from`)
 and is no tunnel end (`tunnel::fits`): it would turn that interface into the tunnel; the
 finding `TunnelAtWrongInterface` names it, and such an interface's row offers no „GRE-Tunnel
-abräumen“, whose plan keeps its addresses (but an endpoint at `lo`). A
+abräumen“, whose plan keeps its addresses (but an endpoint at `lo`), but „Tunnel-Interface“
+(`helper::tunnel_interface`, also in `loopback_actions`): per tunnel a virtual `gre-<other>`
+(`wg-`; after the tunnel where its other end is outside NetBox) or a free interface of that name,
+the termination moved there (`UpdateTunnelTermination`, found over REST by tunnel and interface,
+`undo` moves it back), the other address of the other end's `/31`/`/127` or a new one where that
+end hangs wrong too. A
 WireGuard end reaches the other at its `lo`'s global IPv6 only where it has nothing else.
 A tunnel end without `outside_ip` runs from its device's endpoint, the address at `lo` in a
 prefix tagged `tunnel-endpoint` (`PrefixPool::TunnelEndpoint`, `tunnel::endpoint`), before the

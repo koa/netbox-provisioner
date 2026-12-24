@@ -107,6 +107,9 @@ pub enum ActionHelper {
     GreTunnel,
     /// „GRE-Tunnel abräumen“: the GRE tunnel ending at `interface`
     GreTunnelRemove,
+    /// „Tunnel-Interface“: the terminations hanging at `interface` by mistake moved to their
+    /// own interfaces
+    TunnelInterface,
 }
 
 /// Something the device still lacks in NetBox (E12, the device page's „Was fehlt noch“): the
@@ -349,9 +352,22 @@ impl DeviceAccess {
             kind: ActionKind::Edit,
             ..device_action(helper)
         };
+        // a termination at `lo` by mistake: nothing is generated until it is moved
+        let misplaced_at_lo = loopback
+            .filter(|of| {
+                of.row
+                    .findings
+                    .iter()
+                    .any(|f| matches!(f.kind, FindingKind::TunnelAtWrongInterface(_)))
+            })
+            .map(|of| RowAction {
+                interface: Some(of.row.interface.id),
+                ..device_action(ActionHelper::TunnelInterface)
+            });
         let loopback_actions = profile_missing
             .then(|| device_action(ActionHelper::BoardProfile))
             .into_iter()
+            .chain(misplaced_at_lo)
             .chain(loopback_missing.then(|| device_action(ActionHelper::Loopback)))
             .chain(endpoint_missing.then(|| edit(ActionHelper::TunnelEndpoint)))
             .chain(hub.then(|| edit(ActionHelper::GreTunnel)))
@@ -667,6 +683,20 @@ fn actions(topology: &Arc<Topology>, row: &InterfaceRow, bridge_device: bool) ->
         return actions;
     }
     let mut actions = Vec::new();
+    // a termination hanging here by mistake: the device generates nothing until it is moved
+    if row
+        .findings
+        .iter()
+        .any(|f| matches!(f.kind, FindingKind::TunnelAtWrongInterface(_)))
+    {
+        actions.push(action(
+            ActionKind::Suggestion,
+            ActionHelper::TunnelInterface,
+            own,
+            None,
+            None,
+        ));
+    }
     match row.task {
         InterfaceTask::Loopback | InterfaceTask::Uplink => {}
         InterfaceTask::Direct => {

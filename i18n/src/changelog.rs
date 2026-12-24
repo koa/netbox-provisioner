@@ -38,6 +38,11 @@ pub enum Plan {
     GreTunnelCleared {
         tunnel: Box<str>,
     },
+    /// the terminations at `interface` of `device` moved to the tunnels' own interfaces
+    TunnelInterface {
+        device: Box<str>,
+        interface: Box<str>,
+    },
     /// a direct link between two routers
     Connection {
         a: Port,
@@ -138,6 +143,9 @@ pub fn plan(plan: &Plan) -> String {
         Plan::TunnelEndpoint { device } => format!("Tunnel-Endpunkt {device}"),
         Plan::GreTunnel { a, b } => format!("GRE-Tunnel {a} – {b}"),
         Plan::GreTunnelCleared { tunnel } => format!("GRE-Tunnel abräumen {tunnel}"),
+        Plan::TunnelInterface { device, interface } => {
+            format!("Tunnel-Interface {device} (statt {interface})")
+        }
         Plan::Connection { a, b } => format!("Verbindung {a} – {b}"),
         Plan::ConnectionCleared { port } => format!("Verbindung abräumen {port}"),
         Plan::CableTakeover { connection } => {

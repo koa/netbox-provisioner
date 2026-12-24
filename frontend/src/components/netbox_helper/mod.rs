@@ -147,6 +147,8 @@ pub struct NetboxHelper {
     >,
     /// „GRE-Tunnel abräumen“: the tunnel's interface
     gre_remove: Option<u32>,
+    /// „Tunnel-Interface“: the interface the terminations hang at by mistake
+    tunnel_interface: Option<u32>,
     /// „Umbenennen“: the devices and their new names
     rename: RenameChoice,
     /// every device, to rename with the page's one
@@ -250,6 +252,7 @@ impl Component for NetboxHelper {
         let mut new_device = NewDeviceChoice::default();
         let mut lease = LeaseChoice::default();
         let mut gre_remove = None;
+        let mut tunnel_interface = None;
         let kind = match &ctx.props().preset {
             None => HelperKind::Loopback,
             Some(HelperPreset::Kind(kind)) => *kind,
@@ -335,6 +338,10 @@ impl Component for NetboxHelper {
                 gre_remove = Some(*interface);
                 HelperKind::GreTunnelRemove
             }
+            Some(HelperPreset::TunnelInterface(interface)) => {
+                tunnel_interface = Some(*interface);
+                HelperKind::TunnelInterface
+            }
             // the flow chooses the bridge device first: not here
             Some(HelperPreset::RadioChoose { .. }) => HelperKind::RadioBridge,
         };
@@ -378,6 +385,7 @@ impl Component for NetboxHelper {
             gre: GreChoice::default(),
             gre_options: None,
             gre_remove,
+            tunnel_interface,
             rename: RenameChoice::new(ctx.props().id),
             rename_devices: None,
             planned: None,
@@ -523,6 +531,7 @@ impl Component for NetboxHelper {
                             | HelperKind::TunnelEndpoint
                             | HelperKind::GreTunnel
                             | HelperKind::GreTunnelRemove
+                            | HelperKind::TunnelInterface
                     );
                 self.removed = removed;
                 if removed {
@@ -630,6 +639,7 @@ impl Component for NetboxHelper {
             HelperKind::TunnelEndpoint => t::TUNNEL_ENDPOINT_HINT,
             HelperKind::GreTunnel => t::GRE_TUNNEL_HINT,
             HelperKind::GreTunnelRemove => t::GRE_TUNNEL_REMOVE_HINT,
+            HelperKind::TunnelInterface => t::TUNNEL_INTERFACE_HINT,
         };
         let content = html! {<>
                     {error}
@@ -768,6 +778,9 @@ impl NetboxHelper {
                 mtu: self.gre.mtu.trim().parse().ok(),
             }),
             HelperKind::GreTunnelRemove => Some(HelperChoice::GreTunnelRemove(self.gre_remove?)),
+            HelperKind::TunnelInterface => {
+                Some(HelperChoice::TunnelInterface(self.tunnel_interface?))
+            }
             HelperKind::BoardProfile => Some(HelperChoice::BoardProfile(
                 self.board_profile.planned.clone(),
             )),

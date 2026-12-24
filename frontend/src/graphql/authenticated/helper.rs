@@ -28,6 +28,7 @@ pub enum Helper {
     TunnelEndpoint(i32),
     GreTunnel(GreTunnelInput),
     GreTunnelRemove(GreTunnelRemoveInput),
+    TunnelInterface(TunnelInterfaceInput),
 }
 
 #[derive(cynic::InputObject, Debug, Clone)]
@@ -41,6 +42,12 @@ pub struct GreTunnelInput {
 
 #[derive(cynic::InputObject, Debug, Clone)]
 pub struct GreTunnelRemoveInput {
+    pub device: i32,
+    pub interface: i32,
+}
+
+#[derive(cynic::InputObject, Debug, Clone)]
+pub struct TunnelInterfaceInput {
     pub device: i32,
     pub interface: i32,
 }

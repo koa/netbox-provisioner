@@ -35,6 +35,7 @@ pub mod rename;
 pub mod routes;
 pub mod sequence;
 pub mod tunnel_endpoint;
+pub mod tunnel_interface;
 pub mod wlan;
 mod write;
 
@@ -44,7 +45,7 @@ pub use plan::{
     DeleteCable, DeleteInterface, DeletePrefix, DeleteTunnel, DeleteWirelessLink, LocationRef,
     ObjectId, PlanDevice, PlanInterface, PlanStep, SetPrimaryIp, UpdateBoardProfile,
     UpdateDeviceLocation, UpdateDeviceName, UpdateInterface, UpdatePort, UpdatePortVlan,
-    UpdateWirelessLan, UpdateWirelessLink,
+    UpdateTunnelTermination, UpdateWirelessLan, UpdateWirelessLink,
 };
 pub(crate) use plan::{PlanId, plan_device, plan_interface};
 pub use write::{FieldChange, NetboxUndone, NetboxWritten, undo, write};
@@ -121,6 +122,9 @@ pub enum Helper {
     GreTunnel(gre_tunnel::GreTunnelInput),
     /// a GRE tunnel out of NetBox, for a device at it
     GreTunnelRemove(gre_tunnel::GreTunnelRemoveInput),
+    /// the terminations at an interface a tunnel may not end at moved to its own, for the
+    /// device
+    TunnelInterface(tunnel_interface::TunnelInterfaceInput),
 }
 
 impl Helper {
@@ -152,6 +156,7 @@ impl Helper {
             Helper::TunnelEndpoint(_) => tunnel_endpoint::plan(&self.device(topology)?).await,
             Helper::GreTunnel(input) => gre_tunnel::plan(topology, input).await,
             Helper::GreTunnelRemove(input) => gre_tunnel::plan_remove(topology, input),
+            Helper::TunnelInterface(input) => tunnel_interface::plan(topology, input).await,
         }
     }
     /// The device the plan is for, whose job writes it.
@@ -161,9 +166,12 @@ impl Helper {
                 .get_device_by_id(&DeviceId(*id))
                 .ok_or(Error::UnknownDevice(*id)),
             Helper::GreTunnel(gre_tunnel::GreTunnelInput { device, .. })
-            | Helper::GreTunnelRemove(gre_tunnel::GreTunnelRemoveInput { device, .. }) => topology
-                .get_device_by_id(&DeviceId(*device))
-                .ok_or(Error::UnknownDevice(*device)),
+            | Helper::GreTunnelRemove(gre_tunnel::GreTunnelRemoveInput { device, .. })
+            | Helper::TunnelInterface(tunnel_interface::TunnelInterfaceInput { device, .. }) => {
+                topology
+                    .get_device_by_id(&DeviceId(*device))
+                    .ok_or(Error::UnknownDevice(*device))
+            }
             Helper::BoardProfile(input) => topology
                 .get_device_by_id(&DeviceId(input.device))
                 .ok_or(Error::UnknownDevice(input.device)),
@@ -395,6 +403,9 @@ impl NetboxPlan {
                 PlanStep::DeleteInterface(delete) => touched.push(delete.interface.device.id),
                 PlanStep::CreateTunnelTermination(create) => {
                     touched.push(create.interface.device.id)
+                }
+                PlanStep::UpdateTunnelTermination(update) => {
+                    touched.extend([update.from.device.id, update.to.device.id])
                 }
                 PlanStep::DeleteTunnel(delete) => {
                     touched.extend(delete.ends.iter().map(|end| end.device.id))
@@ -867,6 +878,23 @@ impl NetboxPlan {
                             "outside_ip": { "id": target_id(create.outside_ip_id) },
                             "custom_field_data": {},
                         }));
+                    }
+                }
+                PlanStep::UpdateTunnelTermination(update) => {
+                    let tunnel = target_id(update.tunnel);
+                    // bit for bit, as `CreateTunnelTermination`
+                    let from = update.from.id.preview_id() as i32;
+                    let to = update.to.id.preview_id() as i32;
+                    for termination in json["tunnel_list"]
+                        .as_array_mut()
+                        .into_iter()
+                        .flatten()
+                        .filter(|candidate| candidate["id"] == tunnel.as_str())
+                        .flat_map(|tunnel| tunnel["terminations"].as_array_mut())
+                        .flatten()
+                        .filter(|termination| termination["termination_id"] == from)
+                    {
+                        termination["termination_id"] = json!(to);
                     }
                 }
                 PlanStep::DeleteTunnel(delete) => {

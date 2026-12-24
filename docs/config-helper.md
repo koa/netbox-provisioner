@@ -115,8 +115,9 @@ ist eine Prüfung:
 - Die Termination eines Tunnels, den der Provisioner erzeugt, hängt an `lo`, einem Port, einer
   Bridge oder einem Port einer Bridge (`TunnelAtWrongInterface`, Fehler): Daraus würde er den
   Tunnel machen, darum erzeugt er für das Gerät keine Konfiguration
-  (`TUNNEL_AT_WRONG_INTERFACE`). Sie gehört an ein eigenes Interface vom Typ virtual. Eine solche
-  Zeile bietet „GRE-Tunnel abräumen“ nicht an, und das Abräumen vom anderen Ende lässt das
+  (`TUNNEL_AT_WRONG_INTERFACE`). Sie gehört an ein eigenes Interface vom Typ virtual: Die Zeile
+  (bei `lo` die Zeile Loopback) schlägt „Tunnel-Interface“ vor. Sie bietet „GRE-Tunnel abräumen“
+  nicht an, und das Abräumen vom anderen Ende lässt das
   Interface stehen, mit seinen Adressen (bis auf einen Tunnel-Endpunkt an `lo`).
 - Pool fehlt oder ist fast voll (`PoolMissing`, `PoolNearlyFull`, siehe [Pools](#pools)).
 - Die Befunde der Interface-Ansicht (ein L3-Übergang pro VLAN, tagged VLAN am Port, Strecke
@@ -732,6 +733,35 @@ zwischen lab-hex und lab-crs226 mit dem Profil `lab-gre` und der Gruppe `intern`
 (`local/netbox/seed-lab.py`), abgeräumt, das Abräumen rückgängig gemacht, wieder abgeräumt; nach
 jedem Schritt das Rollout gegen die Vorschau und jedes Gerät wie NetBox. Solange der Tunnel
 `planned` ist, bekommen die Geräte nur ihren Endpunkt.
+
+### Tunnel-Interface
+
+Vorschlag in der Zeile eines Interfaces mit dem Befund `TunnelAtWrongInterface`, bei `lo` in der
+Zeile Loopback (`helper::tunnel_interface`): hängt jede Termination eines erzeugten Tunnels
+(WireGuard, GRE), die dort hängt, an ein eigenes Interface:
+
+1. ein Interface vom Typ `virtual`, `gre-<Gegenseite>` (`wg-` bei WireGuard), wo die Gegenseite
+   nicht in NetBox ist nach dem Tunnel (klein, `gre-` davor, wenn der Name es nicht schon hat:
+   „gre-faesigrund-colab“ bleibt so); bei GRE mit der MTU von „GRE-Tunnel“ (1380). Hat das Gerät
+   schon ein Interface des Namens, an dem ein Tunnel enden darf und keiner endet, nimmt er das,
+   mit seinen Adressen;
+2. die Termination dorthin (`UpdateTunnelTermination`): Rolle und `outside_ip` bleiben; ohne
+   `outside_ip` läuft der Tunnel wie bisher vom Endpunkt oder der Loopback an `lo`;
+3. die Adressen im Tunnel: hat die Gegenseite ein eigenes Interface mit einer Adresse aus einem
+   `/31` (`/127`), die andere davon; hängt auch sie falsch, das nächste freie `/31` (und `/127`)
+   aus dem Transfer-Pool, die erste Adresse hier, die zweite bekommt sie, wenn man sie umhängt;
+   ist sie nicht in NetBox, keine (ihre Adressen kennt er nicht, die trägt man von Hand nach).
+
+Das alte Interface behält seine Adressen, `lo` also Loopback und Tunnel-Endpunkt. Beim Schreiben
+sucht er die Termination über REST nach Tunnel und altem Interface; findet er nicht genau eine,
+bricht er ab (`NetboxChanged`). „Rückgängig“ hängt sie zurück, bevor es das neue Interface
+löscht. Ohne Termination am falschen Interface plant er nichts (`NO_MISPLACED_TUNNEL`), ein
+belegter Name ergibt `INTERFACE_TAKEN`.
+
+Im Lab von Hand versucht (2026-12-24): ein Tunnel `gre-lab-colab` mit einer Termination an `lo`
+von lab-hex; der Plan legte `gre-lab-colab` (MTU 1380) an und hängte die Termination um, `lo`
+behielt beide Adressen, der Befund verschwand; „Rückgängig“ hängte sie zurück an `lo` und
+löschte das Interface.
 
 ### Board erfassen
 

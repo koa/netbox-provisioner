@@ -91,7 +91,8 @@ Was WireGuard und GRE gemeinsam haben (`device::ros::tunnel`):
   gingen hinein, und er flatterte. Der Befund `TunnelEndpointCarried` meldet das; der Pool
   `tunnel-endpoint` liegt in keiner BGP-Gruppe ([NetBox-Modellierung](netbox-modeling.md#tags)).
 - **Anlegen:** Die Helfer „Tunnel-Endpunkt“, „GRE-Tunnel“ und „GRE-Tunnel abräumen“
-  ([Config-Helper](config-helper.md#gre-tunnel)).
+  ([Config-Helper](config-helper.md#gre-tunnel)); „Tunnel-Interface“ hängt eine Termination von
+  `lo` oder einem Port an ein eigenes Interface ([dort](config-helper.md#tunnel-interface)).
 
 ## WireGuard aus NetBox
 

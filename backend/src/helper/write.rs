@@ -9,7 +9,7 @@ use super::{
     DeleteCable, DeleteInterface, DeletePrefix, DeleteTunnel, DeleteWirelessLink, Helper,
     NetboxPlan, ObjectId, PlanInterface, PlanStep, SetPrimaryIp, UpdateBoardProfile,
     UpdateDeviceLocation, UpdateDeviceName, UpdateInterface, UpdatePort, UpdatePortVlan,
-    UpdateWirelessLan, UpdateWirelessLink, flags,
+    UpdateTunnelTermination, UpdateWirelessLan, UpdateWirelessLink, flags,
 };
 use crate::{
     Error,
@@ -194,6 +194,10 @@ async fn write_step(
         PlanStep::CreateTunnelTermination(create) => {
             Some(create_tunnel_termination(rest, create, ids, log).await?)
         }
+        PlanStep::UpdateTunnelTermination(update) => {
+            update_tunnel_termination(rest, update, ids, log).await?;
+            None
+        }
         PlanStep::DeleteTunnel(delete) => {
             delete_tunnel(rest, delete, ids, log).await?;
             None
@@ -257,6 +261,59 @@ async fn create_tunnel_termination(
     });
     let object = rest.create("vpn/tunnel-terminations/", body).await?;
     logged_create(log, "vpn/tunnel-terminations", &object)
+}
+
+/// Moves the termination of the tunnel at `from` to `to` once NetBox has exactly that one
+/// there; `undo` moves it back.
+async fn update_tunnel_termination(
+    rest: &NetboxRest,
+    update: &UpdateTunnelTermination,
+    ids: &Ids,
+    log: &Log,
+) -> Result<(), Error> {
+    let from = ids.netbox(update.from.id)?;
+    let to = ids.netbox(update.to.id)?;
+    let found = rest
+        .find(
+            "vpn/tunnel-terminations/",
+            &[
+                ("tunnel_id", &ids.netbox(update.tunnel)?.to_string()),
+                ("termination_type", "dcim.interface"),
+                ("termination_id", &from.to_string()),
+            ],
+        )
+        .await?;
+    let id = match found["results"].as_array().map(Vec::as_slice) {
+        Some([termination]) => termination["id"].as_u64(),
+        _ => None,
+    }
+    .ok_or_else(|| {
+        Error::NetboxChanged(
+            format!(
+                "{}: no termination at {} {}",
+                update.tunnel_name, update.from.device.name, update.from.name
+            )
+            .into(),
+        )
+    })?;
+    let port = |interface: &PlanInterface| -> Box<str> {
+        format!("{} {}", interface.device.name, interface.name).into()
+    };
+    write_update(
+        rest,
+        log,
+        format!("vpn/tunnel-terminations/{id}/"),
+        json!({ "termination_type": "dcim.interface", "termination_id": to }),
+        json!({ "termination_type": "dcim.interface", "termination_id": from }),
+        vec![FieldChange {
+            field: "termination".into(),
+            value: Some(port(&update.to)),
+            previous: Some(port(&update.from)),
+        }],
+        // NetBox's termination: `undo` moves it back, before deleting a new interface
+        ObjectId::Netbox(id as u32),
+    )
+    .await
 }
 
 /// Deletes the tunnel's terminations, then the tunnel, once it still has its name: each to be
