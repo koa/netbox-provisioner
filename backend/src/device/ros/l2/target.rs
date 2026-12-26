@@ -10,8 +10,9 @@ use crate::{
 use mikrotik_model::{
     ascii::AsciiString,
     model::{
-        InterfaceBridgeMulticastRouter, InterfaceBridgeProtocolMode, InterfaceVlanByName,
-        InterfaceVlanCfg, InterfaceVxlanByName, InterfaceVxlanCfg, VlanFrameTypes,
+        InterfaceBridgeMulticastRouter, InterfaceBridgePortEdge, InterfaceBridgeProtocolMode,
+        InterfaceVlanByName, InterfaceVlanCfg, InterfaceVxlanByName, InterfaceVxlanCfg,
+        VlanFrameTypes,
     },
     value,
 };
@@ -165,6 +166,22 @@ impl BaseDeviceDataTarget {
                 bridge_cfg.protocol_mode = InterfaceBridgeProtocolMode::None;
                 bridge_cfg.region_name = None;
                 bridge_cfg.forward_reserved_addresses = Some(false);
+            }
+            // A bridge with STP keeps it to its own ports, never over a VXLAN: with the root
+            // bridge behind it (the VXLAN its root port), klr-sw-1 (CRS354, 7.24.8) sent nothing
+            // flooded from its CPU into the tunnel, router advertisements included (phones got
+            // no IPv6), while unicast went. An edge port (`edge=yes`, no discovery) sends no
+            // BPDU and ignores those coming in (lab-np2 stayed root with a better one behind the
+            // VXLAN, 7.24.8), so the switch is its own root and floods again; the bridge filter
+            // never sees a BPDU (a drop there counted none and changed nothing). A VXLAN closes
+            // no loop: its VLANs aren't on cables too.
+            if bridge_cfg.0.protocol_mode != InterfaceBridgeProtocolMode::None {
+                for (name, _) in uplinks.iter().filter(|(_, vxlan)| *vxlan) {
+                    self.bridge_port
+                        .entry((bridge.name.clone(), (*name).clone()))
+                        .or_default()
+                        .edge = InterfaceBridgePortEdge::Yes;
+                }
             }
             let mut tags_of_port = HashMap::<AsciiString, (Option<u16>, Vec<u16>)>::new();
             let mut ports_of_vlan = HashMap::<u16, (Vec<AsciiString>, Vec<AsciiString>)>::new();

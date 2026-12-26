@@ -245,6 +245,23 @@ Erst **nachdem** `L2Setup::new` die komplette Klassifizierung oben berechnet hat
   Ein `L2Port::VxLan` wird dabei wie ein nur-getaggter Port behandelt: das VXLAN-Interface wird
   angelegt (inkl. VTEPs) und getaggtes Mitglied der VLAN. Die übrigen virtuellen Varianten
   (`CapsMan`/`Cap`/`*Mgmt`/`Ip`) erzeugen keinen Bridge-Port.
+  Über ein VXLAN läuft nie STP. Das VXLAN ist ein Segment, das sich alle Bridges der
+  VLAN-Gruppe teilen, und es schliesst keine Schleife, weil seine VLANs nicht zusätzlich auf
+  Kabeln liegen. Eine Bridge, deren einziger Uplink das VXLAN ist (`bridge-caps` eines CAP),
+  läuft deshalb ganz ohne STP (`protocol_mode = None`): Bei ap-buero-1og hat MSTP über das VXLAN
+  sonst den Port blockiert. Eine Bridge mit VXLAN und Ethernet-Ports behält STP für ihre eigenen
+  Ports, der VXLAN-Port ist aber `edge=yes`. Ein solcher Port sendet keine BPDUs und beachtet
+  eingehende nicht, der Switch ist also Root für seine eigenen Ports. Im Lab blieb lab-np2
+  (CRS318, 7.24.8) Root, obwohl hinter dem VXLAN eine Bridge mit besserer Priorität sendete. Mit
+  `edge=auto` wurde jene Root und der VXLAN-Port `root-port`.
+  Auslöser war klr-sw-1 (CRS354, 7.24.8, 2026-12-26), Gateway eines WLAN-VLANs. Die Root-Bridge
+  lag hinter dem VXLAN, der VXLAN-Port war `root-port`. In diesem Zustand ging nichts
+  Geflutetes aus der CPU des Switches ins VXLAN, auch keine Router Advertisements, während
+  Unicast durchging: Telefone im WLAN bekamen keine IPv6-Adresse. Mit `edge=yes` ist der Switch
+  selbst Root, der VXLAN-Port `designated-port`, und die Advertisements kommen an. Auf lab-np2
+  liess sich der Fehler auch als `root-port` nicht nachstellen, er hängt also auch am Chip.
+  BPDUs mit `/interface/bridge/filter` zu verwerfen, bringt nichts: Die Regeln zählten auf
+  beiden Geräten keine einzige BPDU und änderten nichts.
   Pro VLAN gibt es genau einen `/interface/bridge/vlan`-Eintrag; RouterOS lehnt überlappende
   Einträge derselben VLAN-ID (z.B. ein `1-4094`-Bereich neben einem Eintrag für VLAN 4) mit
   `vlan already added` ab (geprüft gegen CHR 7.24.5).

@@ -21,7 +21,8 @@ use mikrotik_model::{
     ascii::AsciiString,
     model::{
         CapsAuthenticationTypes, CapsManProvisioningNameFormat, InterfaceBridgeCfg,
-        InterfaceBridgeProtocolMode, InterfaceWirelessByDefaultName, WirelessVlanMode,
+        InterfaceBridgePortEdge, InterfaceBridgeProtocolMode, InterfaceWirelessByDefaultName,
+        WirelessVlanMode,
     },
     value::HasNone,
 };
@@ -37,6 +38,15 @@ async fn wlan_group() -> (DeviceAccess, DeviceAccess, DeviceAccess) {
 
 /// The same with `radios` radios at the legacy CAP (`wlan1` …).
 async fn wlan_group_with(radios: u16) -> (DeviceAccess, DeviceAccess, DeviceAccess) {
+    wlan_group_built(radios, false).await
+}
+
+/// The group of [`wlan_group_with`]; with `controller_port` the controller also has `ether2`
+/// in the WLAN's VLAN, as klr-sw-1 its LAN ports.
+async fn wlan_group_built(
+    radios: u16,
+    controller_port: bool,
+) -> (DeviceAccess, DeviceAccess, DeviceAccess) {
     let mut builder = TopologyBuilder::default();
     let controller = builder.devices.next_id();
     let legacy_cap = builder.devices.next_id();
@@ -129,6 +139,15 @@ async fn wlan_group_with(radios: u16) -> (DeviceAccess, DeviceAccess, DeviceAcce
         );
     };
     interface(controller, "wlan", None, Some(vlan), Box::new([gateway]));
+    if controller_port {
+        interface(
+            controller,
+            "ether2",
+            Some(PhysicalPortId::Ethernet(2)),
+            Some(vlan),
+            Box::new([]),
+        );
+    }
     interface(
         switch,
         "ether2",
@@ -378,6 +397,44 @@ async fn caps_bridge_runs_no_stp() {
         assert_eq!(bridge.forward_delay, defaults.forward_delay);
         assert_eq!(bridge.max_message_age, defaults.max_message_age);
         assert_eq!(bridge.forward_reserved_addresses, Some(false));
+    }
+}
+
+/// klr-sw-1 (CRS354, 7.24.8): with the root bridge behind the WLAN's VXLAN, the controller
+/// flooded nothing from its CPU into it, so phones in the WLAN got no router advertisement. A
+/// bridge with STP (the VXLAN and a port) keeps it off the VXLAN, an edge port, which sends no
+/// BPDU and ignores those coming in. A bridge whose only uplink is the VXLAN runs no STP.
+#[tokio::test]
+async fn stp_stays_off_the_vxlan() {
+    for controller_port in [true, false] {
+        let (controller, _, _) = wlan_group_built(1, controller_port).await;
+        let mut target = BaseDeviceDataTarget::new(b"CRS326-24G-2S+").unwrap();
+        target
+            .generate_from(&controller, KeepNameGenerator)
+            .unwrap();
+        let vxlan = target
+            .vxlan
+            .keys()
+            .next()
+            .expect("the WLAN's VXLAN")
+            .clone();
+        let ((bridge, _), port) = target
+            .bridge_port
+            .iter()
+            .find(|((_, interface), _)| *interface == vxlan)
+            .expect("the VXLAN in a bridge");
+        let (protocol_mode, edge) = match controller_port {
+            true => (
+                InterfaceBridgeProtocolMode::Mstp,
+                InterfaceBridgePortEdge::Yes,
+            ),
+            false => (
+                InterfaceBridgeProtocolMode::None,
+                InterfaceBridgePortEdge::Auto,
+            ),
+        };
+        assert_eq!(target.bridge[bridge].0.protocol_mode, protocol_mode);
+        assert_eq!(port.edge, edge, "with a port: {controller_port}");
     }
 }
 

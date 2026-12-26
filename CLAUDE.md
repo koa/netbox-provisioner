@@ -1609,7 +1609,13 @@ a segment shared with every bridge of the group, blocked its port (ap-buero-1og,
 clients associated but got no DHCP). Without STP RouterOS reports none of the bridge's STP
 settings but `forward-reserved-addresses=no` (7.24.5) and keeps them hidden; it rejects
 clearing them (`forward-delay=""`, ap-klr-solar), so the target leaves them at RouterOS's
-defaults, which mikrotik-model reads for a hidden one. With one VLAN in the group the CAP sets it: with `wifi-qcom` its radios get a
+defaults, which mikrotik-model reads for a hidden one. A bridge with STP and a VXLAN port (the VXLAN beside Ethernet
+ports) keeps STP off the VXLAN: the port is `edge=yes`, which sends no BPDU and ignores those
+coming in (lab-np2, 7.24.8, stayed root with a better bridge behind the VXLAN). With the root
+bridge behind the VXLAN (its port `root-port`), klr-sw-1 (CRS354, 7.24.8), the gateway of a
+WLAN's VLAN, flooded nothing from its CPU into the VXLAN, router advertisements included, while
+unicast went: phones got no IPv6 (lab-np2 as `root-port` never showed it). A drop of BPDUs in
+`/interface/bridge/filter` counted none and changed nothing. With one VLAN in the group the CAP sets it: with `wifi-qcom` its radios get a
 datapath with `vlan-id` into the bridge carrying that VLAN; `wifi-qcom-ac` radios can't tag
 (MikroTik: "802.11ac chipsets do not support this type of VLAN tagging"; clients associate but
 get no DHCP), so they are static access ports of that bridge instead
