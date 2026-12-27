@@ -869,6 +869,11 @@ Routen dazu lernen beide über BGP.
   Schlüssel und beiden ASNs. Ihren öffentlichen Schlüssel (und, wenn wir aufbauen, ihre Adresse)
   trägt man auf unserem Gerät von Hand als Peer am Tunnel-Interface ein. Diese Peers lässt der
   Provisioner stehen.
+- **GRE**: Adresse und Schlüssel der Gegenstelle stehen nirgends in NetBox. GRE6 und IPsec
+  richtet man darum auf beiden Seiten von Hand ein; das GRE6-Interface auf unserem Gerät heisst
+  wie das NetBox-Interface (sonst `GRE_OUTSIDE_WITHOUT_INTERFACE`). Der Provisioner lässt es mit
+  seinem IPsec stehen und setzt nur `mtu` und `disabled` aus NetBox; Adressen im Tunnel und BGP
+  kommen wie sonst aus NetBox, die Firewall-Regeln für GRE und IKE von dort bleiben von Hand.
 
 ### Rezept: GRE-Tunnel mit IPsec zwischen Hubs
 

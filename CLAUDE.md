@@ -805,7 +805,9 @@ A NetBox tunnel `gre` (not `planned`) is generated as GRE over IPv6 (`device::ro
 `IpsecData`, read where the tables are, unread only an error where NetBox has such a tunnel,
 `IPSEC_UNREADABLE`): `/interface/gre6` named as in NetBox from its own IPv6 to the other's
 (`tunnel::outside`: the `outside_ip`, else the one global IPv6 at the device's `lo`,
-`DeviceAccess::loopback_ipv6`; `GRE_WITHOUT_OUTSIDE_IP` without both), MTU from NetBox or `auto`, one of its own in
+`DeviceAccess::loopback_ipv6`; `GRE_WITHOUT_OUTSIDE_IP` without both), MTU from NetBox or `auto`; with one termination
+(other end outside NetBox, Z60, `GreEnd::outside_netbox`) the device's hand-made GRE6 of that name stays with its IPsec,
+only `mtu`/`disabled` from NetBox (`GRE_OUTSIDE_WITHOUT_INTERFACE` without it); one of its own in
 `L2Setup::tunnels`; with the tunnel's IPsec profile (`TunnelData.ipsec`, `IpsecProfileData`, NetBox's
 values) an IKE profile, an ESP proposal and a peer `netbox-tunnel-<id>`, an identity with the
 pre-shared key `HMAC-SHA256(wireguard_secret, "ipsec <tunnel>")` (`NO_IPSEC_SECRET` without) and a

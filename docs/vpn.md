@@ -151,7 +151,11 @@ zwei Enden mit festen Adressen gedacht, die Hubs über ihr statisches IPv6
   Endes ist die IPv6 seiner `outside_ip`, ohne sie die eine globale IPv6 (2000::/3) an `lo` des
   Geräts: die feste Loopback eines Hubs. Beide Enden brauchen eine und beide Terminations ein
   Gerät in NetBox (`GRE_WITHOUT_OUTSIDE_IP`); bei mehreren globalen IPv6 an `lo` sagt nur
-  `outside_ip`, welche gemeint ist. Im L2-Aufbau ist es ein Interface für sich wie ein WireGuard-Tunnel,
+  `outside_ip`, welche gemeint ist. Hat der Tunnel nur eine Termination (Gegenstelle ausserhalb
+  NetBox, Z60), bleibt das GRE6-Interface des Geräts mit diesem Namen, wie es von Hand
+  eingerichtet ist, samt seinem IPsec: Adresse und Schlüssel der Gegenstelle kennt NetBox nicht.
+  Aus NetBox kommen dann nur `mtu` und `disabled`; fehlt das Interface oder heisst es anders,
+  erzeugt das Gerät nicht (`GRE_OUTSIDE_WITHOUT_INTERFACE`). Im L2-Aufbau ist es ein Interface für sich wie ein WireGuard-Tunnel,
   Adressen, `ospf` und BGP wie dort.
 - **IPsec aus dem IPsec-Profil des Tunnels:** pro Tunnel ein IKE-Profil, ein ESP-Proposal und ein
   Peer namens `netbox-tunnel-<ID>`, eine Identity mit Pre-Shared Key und eine Policy im

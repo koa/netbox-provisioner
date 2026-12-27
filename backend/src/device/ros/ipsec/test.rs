@@ -140,13 +140,15 @@ fn two_hubs(
     crate::topology::DeviceId,
     crate::topology::DeviceId,
 ) {
-    two_hubs_with(outside, "active")
+    two_hubs_with(outside, "active", 2)
 }
 
-/// [`two_hubs`] with the tunnel's `status`.
+/// [`two_hubs`] with the tunnel's `status`, and with one termination (`terminations` 1) the
+/// second hub outside NetBox as far as the tunnel goes.
 fn two_hubs_with(
     outside: bool,
     status: &str,
+    terminations: usize,
 ) -> (
     crate::topology::TopologyHolder,
     crate::topology::DeviceId,
@@ -205,7 +207,7 @@ fn two_hubs_with(
             name: "hub-a – hub-b".into(),
             status: status.into(),
             encapsulation: "gre".into(),
-            ends: Box::new([
+            ends: [
                 TunnelEnd {
                     interface: Some(at_a),
                     role: "peer".into(),
@@ -218,7 +220,10 @@ fn two_hubs_with(
                     outside_ip: outside.then_some(outside_b),
                     ..Default::default()
                 },
-            ]),
+            ]
+            .into_iter()
+            .take(terminations)
+            .collect(),
             ipsec: Some(hub_profile()),
             ..Default::default()
         },
@@ -400,6 +405,37 @@ async fn gre_needs_both_outside_ips_and_ipsec_the_secret() {
     ));
 }
 
+/// With the other end outside NetBox (one termination), the device's GRE6 interface of the
+/// name stays as set up by hand, with its addresses and its IPsec; NetBox gives the MTU and
+/// `disabled`. Without such an interface, the generation fails naming it.
+#[tokio::test]
+async fn an_end_outside_netbox_keeps_the_gre_set_up_by_hand() {
+    let (topology, a, _) = two_hubs_with(true, "disabled", 1);
+    let a = topology.devices_by_id(a).await.unwrap();
+    let ends = ends_at(&a);
+    assert_eq!(ends.len(), 1);
+    assert!(ends[0].outside_netbox && ends[0].remote.is_none());
+    let by_hand = current(&[("gre-b", None)], &["by-hand"], &["by-hand"]);
+    let mut target = IpsecDataTarget::new(b"");
+    target.generate_from(&by_hand, &ends, None).unwrap();
+    let gre = &target.gre[&AsciiString::from("gre-b")].0;
+    assert_eq!(
+        gre.remote_address,
+        "2001:db8:c::1".parse::<std::net::IpAddr>().unwrap()
+    );
+    assert_eq!(gre.comment, None);
+    assert_eq!(gre.mtu, Auto::Value(1380));
+    assert!(gre.disabled);
+    assert_eq!(target.profile.len(), 1);
+    assert_eq!(target.peer.len(), 1);
+    assert!(target.identity.is_empty() && target.policy.is_empty());
+    let mut target = IpsecDataTarget::new(b"");
+    assert!(matches!(
+        target.generate_from(&current(&[("gre-x", None)], &[], &[]), &ends, None),
+        Err(SetupError::GreOutsideWithoutInterface { .. })
+    ));
+}
+
 /// The whole base config generates with the tunnel's interface having an MTU in NetBox: the
 /// tunnel sets it, no port does. A planned tunnel's interface waits: neither its address nor
 /// an interface of it yet.
@@ -420,7 +456,7 @@ async fn the_base_config_leaves_the_tunnel_to_the_tunnel() {
         .generate_from(&device, KeepNameGenerator)
         .expect("generates with the tunnel's MTU");
     assert!(addresses(&target).contains(&"10.255.97.0/31".to_string()));
-    let (topology, a, _) = two_hubs_with(true, "planned");
+    let (topology, a, _) = two_hubs_with(true, "planned", 2);
     let device = topology.devices_by_id(a).await.unwrap();
     let mut target = BaseDeviceDataTarget::new(b"CRS326-24G-2S+").unwrap();
     target

@@ -572,6 +572,9 @@ impl From<&SetupError> for ErrorInfo {
             SetupError::GreWithoutOutsideIp { interface } => {
                 ("GRE_WITHOUT_OUTSIDE_IP", one("interface", interface))
             }
+            SetupError::GreOutsideWithoutInterface { interface } => {
+                ("GRE_OUTSIDE_WITHOUT_INTERFACE", one("interface", interface))
+            }
             SetupError::TunnelAtWrongInterface { tunnel, interface } => (
                 "TUNNEL_AT_WRONG_INTERFACE",
                 vec![

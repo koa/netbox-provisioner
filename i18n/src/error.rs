@@ -567,6 +567,12 @@ pub fn server(problem: &impl Problem) -> String {
              Termination, sonst genau eine globale IPv6 an lo des Geräts",
             p("interface")
         ),
+        "GRE_OUTSIDE_WITHOUT_INTERFACE" => format!(
+            "Der GRE-Tunnel an {0} hat nur eine Termination, die Gegenstelle liegt ausserhalb \
+             NetBox: GRE6 und IPsec richtet man darum auf dem Gerät von Hand ein. Das \
+             GRE6-Interface dafür fehlt auf dem Gerät oder heisst anders; es muss {0} heissen",
+            p("interface")
+        ),
         "TUNNEL_AT_WRONG_INTERFACE" => format!(
             "Die Termination des Tunnels „{}“ hängt in NetBox an {}. Sie gehört an ein eigenes \
              Interface vom Typ virtual (etwa gre-<Gegenseite>) mit den Adressen im Tunnel. Von \

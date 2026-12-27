@@ -431,6 +431,10 @@ pub enum SetupError {
     )]
     GreWithoutOutsideIp { interface: Box<str> },
     #[error(
+        "the GRE tunnel at {interface} ends outside NetBox: its GRE6 interface on the device, set up by hand, needs the name {interface}"
+    )]
+    GreOutsideWithoutInterface { interface: Box<str> },
+    #[error(
         "the tunnel {tunnel} ends at {interface} in NetBox: its termination belongs at an interface of its own (type virtual), not lo, a port or a bridge"
     )]
     TunnelAtWrongInterface {

@@ -7,7 +7,11 @@
 //! (`disabled` makes the interface disabled), with both ends at an interface of a device in
 //! NetBox and an IPv6 at each, its `outside_ip` or else the one global IPv6 at its device's `lo`
 //! (`tunnel::outside`): GRE needs both addresses, and only the hubs' fixed IPv6 has them
-//! (`docs/concepts/vpn.md#wireguard-oder-ipsec`). The end's interface is an
+//! (`docs/concepts/vpn.md#wireguard-oder-ipsec`). A tunnel with one termination (the other end
+//! outside NetBox, Z60) keeps the GRE6 interface the device has by its name, set up by hand
+//! with its IPsec (the other end's address and key are nowhere in NetBox): NetBox gives only
+//! its MTU and `disabled`, without such an interface the generation fails
+//! ([`SetupError::GreOutsideWithoutInterface`]). The end's interface is an
 //! `/interface/gre6` from its own `outside_ip` to the other's, with the name and MTU of NetBox's
 //! interface (RouterOS' `auto` without one).
 //!
@@ -72,6 +76,9 @@ pub struct GreEnd {
     pub local: Option<Ipv6Addr>,
     pub remote: Option<Ipv6Addr>,
     pub ipsec: Option<IpsecProfileData>,
+    /// the other end is outside NetBox (the tunnel's one termination, Z60): its address and
+    /// pre-shared key are nowhere in NetBox, GRE6 and IPsec stay as set up by hand
+    pub outside_netbox: bool,
 }
 
 impl GreEnd {
@@ -125,6 +132,7 @@ pub fn ends_at(device: &DeviceAccess) -> Vec<GreEnd> {
                 local: outside(end),
                 remote: other.and_then(outside),
                 ipsec: tunnel.ipsec.clone(),
+                outside_netbox: other.is_none(),
             });
         }
     }
@@ -413,6 +421,23 @@ impl IpsecDataTarget {
             self.peer.insert(peer.0.name.clone(), peer.clone());
         }
         for end in ends {
+            if end.outside_netbox {
+                // set up by hand at both ends: NetBox gives the name, the MTU and whether it runs
+                let mut interface = current
+                    .gre
+                    .iter()
+                    .find(|interface| interface.0.name == end.name)
+                    .ok_or_else(|| SetupError::GreOutsideWithoutInterface {
+                        interface: end.name.to_string().into(),
+                    })?
+                    .clone();
+                interface.0.disabled = end.disabled;
+                if let Some(mtu) = end.mtu {
+                    interface.0.mtu = Auto::Value(mtu);
+                }
+                self.gre.insert(end.name.clone(), interface);
+                continue;
+            }
             let (local, remote) = end.addresses()?;
             self.gre.insert(
                 end.name.clone(),
