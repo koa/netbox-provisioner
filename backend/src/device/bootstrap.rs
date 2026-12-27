@@ -282,7 +282,8 @@ pub fn plans(device: &DeviceAccess) -> Result<Vec<BootstrapPlan>, Error> {
             });
         }
     }
-    if plans.is_empty() {
+    let bench = bench_plan(device);
+    if plans.is_empty() && bench.is_none() {
         return Err(no_path(reason));
     }
     let proxy = CONFIG
@@ -290,7 +291,42 @@ pub fn plans(device: &DeviceAccess) -> Result<Vec<BootstrapPlan>, Error> {
         .as_ref()
         .map(|proxy| proxy.device.as_ref());
     plans.sort_by_key(|plan| proxy != Some(plan.neighbor.as_str()));
+    // on the bench, it hangs there and nowhere else
+    if let Some(bench) = bench {
+        plans.insert(0, bench);
+    }
     Ok(plans)
+}
+
+/// The way to `device` while it is on the bench (`bench`): from the bench's port in the slot's
+/// network, onto the device's Ethernet port NetBox has in a bridge (a bridge device's port to
+/// its router), else its first one.
+fn bench_plan(device: &DeviceAccess) -> Option<BootstrapPlan> {
+    let slot = super::bench::slot_of(device.id())?;
+    let bench = device.topology().get_device_by_id(&slot.bench)?;
+    let neighbor_address = reachable_address(&bench)?;
+    let interfaces = device.interfaces();
+    let ports = interfaces
+        .iter()
+        .filter(|port| port.is_ethernet() && port.external_port().is_some());
+    let port = ports
+        .clone()
+        .find(|port| port.bridge().is_some())
+        .or_else(|| ports.clone().next())?;
+    Some(BootstrapPlan {
+        neighbor: bench.name().into(),
+        neighbor_port: slot.port.clone(),
+        setup: MacTelnetSetup {
+            macs: Box::new([]),
+            port: port.external_port()?.to_string().into(),
+            address: IpNet::V4(slot.device_address()),
+            on_bridge: false,
+            neighbor_address: IpAddr::V4(slot.bench_address().addr()),
+            neighbor_port: None,
+        },
+        neighbor_device: bench,
+        neighbor_address,
+    })
 }
 
 /// The first IPv4 address NetBox has on `port`.

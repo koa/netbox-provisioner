@@ -375,7 +375,38 @@ impl DeviceCfg {
         if let Some(syslog) = &CONFIG.device_syslog {
             self.base_target.setup_syslog(syslog);
         }
-        self.setup_services(CONFIG.api_networks.as_deref());
+        // on the bench (`device::bench`), its way there stays and the API answers it
+        let mut api_networks = CONFIG.api_networks.clone();
+        if crate::device::bench::keeps_bench_addresses(device.id()) {
+            self.base_target.keep_bench_addresses(&self.base_current);
+        }
+        for (_, slot) in crate::device::bench::slots()
+            .into_iter()
+            .filter(|(_, slot)| slot.bench == device.id())
+        {
+            let port = device
+                .interfaces()
+                .iter()
+                .find(|port| port.name() == &*slot.port)
+                .and_then(|port| port.external_port());
+            if let Some(port) = port {
+                self.base_target
+                    .set_bench_address(slot.bench_address(), port)?;
+            }
+        }
+        if let (Some(slot), Some(networks)) = (
+            crate::device::bench::slot_of(device.id()),
+            api_networks
+                .as_mut()
+                .filter(|networks| !networks.is_empty()),
+        ) {
+            *networks = networks
+                .iter()
+                .copied()
+                .chain([ipnet::IpNet::V4(slot.net())])
+                .collect();
+        }
+        self.setup_services(api_networks.as_deref());
         self.allow_provisioner(CONFIG.api_networks.as_deref().unwrap_or_default());
         Ok(())
     }

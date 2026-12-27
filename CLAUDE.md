@@ -1111,6 +1111,14 @@ the tab turns it into drafts and opens the preview). State in `state_dir/auto_ro
 `facts::Change::AutoRollout`; metrics `auto_rollout_*`. The lab NetBox runs a `rqworker` for
 the webhooks.
 
+A device NetBox has at its place can be set up first at a free port of another reachable
+RouterOS device, the bench (`device::bench`, `docs/radio-bridge-generation.md`, the device
+page's card „Werkbank“, `benchAssign`/`benchRelease`, `state_dir/bench.json`): each slot has a
+`169.254.<n>.0/30`, the bench's port `.1` (set by the bench's generator), the device `.2`;
+`bootstrap::plans` puts the bench first, a Netinstall at that port takes the slot's device for
+its start script, and while the slot is there the generator keeps `169.254.0.0/16` addresses on
+both (on the device on the bridge its port goes into, `keep_bench_addresses`) and adds the
+slot's network to the API's and www's `api_networks`.
 A device that doesn't answer gets its initial setup over `/tool mac-telnet` from a neighbor that
 does (`device::bootstrap`, on the device page): `plans` lists the cabled ports with an IPv4 (on
 the port or its bridge) whose other end has a primary IP in NetBox, and `working_plan` takes the

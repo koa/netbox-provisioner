@@ -68,6 +68,58 @@ impl BaseDeviceDataTarget {
         }
     }
 
+    /// Keeps the bench's addresses (`device::bench`, `169.254.0.0/16`) of a device on the bench
+    /// or one that is the bench: the provisioner reaches the device over them while it hangs
+    /// there. One on a port the target puts into a bridge goes onto that bridge, where the port
+    /// takes its traffic (the setup put it onto the port of a device without configuration).
+    pub(super) fn keep_bench_addresses(&mut self, current: &BaseDeviceDataCurrent) {
+        for address in current
+            .ipv_4_address
+            .iter()
+            .filter(|a| crate::device::bench::is_bench_address(&a.0.address))
+        {
+            let mut kept = address.clone();
+            let target_name = current
+                .ethernet
+                .iter()
+                .find(|port| port.data.name == address.0.interface)
+                .and_then(|port| self.ethernet.get(&port.default_name))
+                .map(|port| port.name.clone());
+            if let Some(port) = target_name {
+                kept.0.interface = self
+                    .bridge_port
+                    .keys()
+                    .find(|(_, member)| *member == port)
+                    .map(|(bridge, _)| bridge.clone())
+                    .unwrap_or(port);
+            }
+            self.ipv_4_address.insert(address.0.address, kept);
+        }
+    }
+
+    /// The bench's address at its `port` (`device::bench`): the port as the target names it.
+    /// A port the target puts into a bridge gets none, the bridge would take its traffic.
+    pub(super) fn set_bench_address(
+        &mut self,
+        address: ipnet::Ipv4Net,
+        port: crate::topology::PhysicalPortId,
+    ) -> Result<(), SetupError> {
+        let Some(name) = self.get_ethernet_port(port)?.map(|port| port.name.clone()) else {
+            return Ok(());
+        };
+        if self.bridge_port.keys().any(|(_, member)| *member == name) {
+            return Ok(());
+        }
+        self.ipv_4_address.insert(
+            address,
+            IpAddressByAddress(IpAddressCfg {
+                interface: name,
+                ..IpAddressCfg::default()
+            }),
+        );
+        Ok(())
+    }
+
     pub(super) fn set_ip_address(&mut self, ip: IpNet, if_name: impl Into<AsciiString>) {
         match ip {
             IpNet::V4(v4_net) => {

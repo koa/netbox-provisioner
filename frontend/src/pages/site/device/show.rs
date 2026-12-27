@@ -4,6 +4,7 @@ use crate::{
         device::{
             adjust_target::AdjustTarget,
             batch_apply::{BatchJob, BatchJobs},
+            bench::Bench,
             changes::{Changes, GeneratedCfg},
             device_mode::DeviceMode,
             history::History,
@@ -556,6 +557,12 @@ impl ShowDevice {
                             />
                         }
                         {changes}
+                        <Bench
+                            id={self.id}
+                            {reachable}
+                            disabled={running}
+                            on_changed={ctx.link().callback(|()| ShowDeviceMessage::JobFinished)}
+                        />
                         <OpenSteps
                             id={self.id}
                             refresh={self.jobs_finished}

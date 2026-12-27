@@ -32,6 +32,7 @@ pub mod access;
 #[cfg(test)]
 pub(crate) mod answer;
 pub mod batch;
+pub mod bench;
 pub mod bgp_back;
 pub mod bootstrap;
 pub mod dependency;

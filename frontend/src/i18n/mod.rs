@@ -7,8 +7,8 @@
 //! text inline.
 
 pub use ::i18n::{
-    auto_rollout, batch, common, condition, device, diff_view, error, helper, helper_flow, job,
-    journal, link_check, login, menu, netinstall, network_map, open_steps, pages, resident,
+    auto_rollout, batch, bench, common, condition, device, diff_view, error, helper, helper_flow,
+    job, journal, link_check, login, menu, netinstall, network_map, open_steps, pages, resident,
     rollout, saved_jobs, site_devices, site_diff, vpn,
 };
 

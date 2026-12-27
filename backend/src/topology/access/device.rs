@@ -538,6 +538,14 @@ impl DeviceAccess {
     async fn power_supply(&self) -> Option<crate::device::power_cycle::PowerSupply> {
         crate::device::power_cycle::supply(self).map(|supplier| supplier.supply)
     }
+    /// Where the device hangs on the bench (`device::bench`), while it does.
+    async fn bench(&self) -> Option<crate::device::bench::BenchSlot> {
+        crate::device::bench::BenchSlot::of(self)
+    }
+    /// The devices with ports the device could go onto the bench at (`Mutation.benchAssign`).
+    async fn bench_candidates(&self) -> Vec<crate::device::bench::BenchCandidate> {
+        crate::device::bench::candidates(self)
+    }
     /// The Ethernet ports a Netinstall of the device at their cable can go through
     /// (`Mutation.netinstall`): every one with a factory name, on a RouterOS device.
     async fn netinstall_ports(&self) -> Vec<crate::device::netinstall::NetinstallPort> {

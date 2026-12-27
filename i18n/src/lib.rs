@@ -65,6 +65,9 @@ pub mod site_devices;
 /// (`components::device::link_check`).
 pub mod link_check;
 
+/// The bench a device is set up at before it goes to its place (`components::device::bench`).
+pub mod bench;
+
 /// Netinstall of the device at a port, from the interfaces' card
 /// (`components::device::netinstall`).
 pub mod netinstall;

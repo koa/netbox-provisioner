@@ -918,6 +918,29 @@ impl MutationAdmin {
         crate::facts::invalidate(device.id(), crate::facts::FactKind::ABOUT_DEVICES);
         Ok(true)
     }
+    /// Puts device `id` on the bench at `port` of device `bench` (`device::bench`): its setup,
+    /// a Netinstall there and its apply go over the bench, the next apply of `bench` puts the
+    /// bench's address at the port. A device there already moves.
+    async fn bench_assign(
+        &self,
+        id: u32,
+        bench: u32,
+        port: String,
+    ) -> Result<crate::device::bench::BenchSlot, ApiError> {
+        let device = self.device(id).await?;
+        let bench = self.device(bench).await?;
+        Ok(crate::device::bench::assign_at(&device, &bench, &port)?)
+    }
+    /// Takes device `id` off the bench: the next applies of the two take the bench's addresses
+    /// away.
+    async fn bench_release(&self, id: u32) -> Result<bool, ApiError> {
+        let device = self.device(id).await?;
+        if let Some(slot) = crate::device::bench::release(device.id()) {
+            crate::facts::invalidate(slot.bench, crate::facts::FactKind::ABOUT_DEVICES);
+        }
+        crate::facts::invalidate(device.id(), crate::facts::FactKind::ABOUT_DEVICES);
+        Ok(true)
+    }
     /// Starts applying the generated config to a device (`allow_apply` must be set). Target
     /// and credentials as for `DeviceAccess.access`.
     #[graphql(guard = "Admin.and(WritesAllowed)")]

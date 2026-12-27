@@ -156,8 +156,19 @@ fn setup_plan(
     neighbor: &DeviceAccess,
     port: &InterfaceAccess,
 ) -> Option<(DeviceAccess, autorun::Setup)> {
-    let far_port = port.connected_interfaces().first().cloned()?;
-    let far = far_port.device().filter(DeviceAccess::has_routeros)?;
+    // a device on the bench at this port (`bench`) before what NetBox has at its cable
+    let on_bench = crate::device::bench::slots()
+        .into_iter()
+        .find(|(_, slot)| slot.bench == neighbor.id() && &*slot.port == port.name())
+        .and_then(|(device, _)| neighbor.topology().get_device_by_id(&device));
+    let far = match on_bench {
+        Some(device) => device,
+        None => {
+            let far_port = port.connected_interfaces().first().cloned()?;
+            far_port.device()?
+        }
+    };
+    let far = Some(far).filter(DeviceAccess::has_routeros)?;
     let plan = bootstrap::plans(&far).ok()?.into_iter().find(|plan| {
         plan.neighbor_device().id() == neighbor.id() && &*plan.neighbor_port == port.name()
     })?;
