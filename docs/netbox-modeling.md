@@ -29,7 +29,8 @@ Die Slugs müssen exakt so heißen:
 | `internet`    | Interface zum Internet (Uplink, auch ohne `nat`)              |
 | `bench`       | Anschluss der Werkbank: freier Ethernet-Port eines RouterOS-  |
 |               | Geräts, an dem Geräte für das Feld vorbereitet werden; er     |
-|               | bekommt `169.254.<n>.1/30` ([Werkbank](bench.md))             |
+|               | bekommt `169.254.<n>.1/30` ([Werkbank](bench.md)). Auch an    |
+|               | einem Front-Port (Dose): dann der Switch-Port dahinter        |
 
 An einem Gerät sagt der Tag `provisioner`, dass der Provisioner darauf läuft (die Server, auf
 denen sein Kubernetes läuft, z.B. sr02 bis sr04). Die Config ändert er nicht. Der Rollout von

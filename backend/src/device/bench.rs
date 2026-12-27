@@ -19,7 +19,7 @@ use crate::{
     saved_job::state_file,
     topology::{
         DeviceId, InterfaceId, Topology,
-        access::{device::DeviceAccess, interface::InterfaceAccess},
+        access::{device::DeviceAccess, front_port::FrontPortAccess, interface::InterfaceAccess},
         findings::{DeviceRef, InterfaceRef, device_ref, interface_ref},
         natural::naturalize_interface,
     },
@@ -33,14 +33,30 @@ use std::{
     sync::{Arc, LazyLock, Mutex},
 };
 
-/// The ports of the bench, in the order their networks are counted: by device, then port.
+/// The ports of the bench, in the order their networks are counted: by device, then port. A
+/// port is an Ethernet port of a RouterOS device tagged `bench`, or the one behind a socket
+/// tagged `bench` (a front port of a patch panel, `FrontPortAccess::interface_behind`): the
+/// switch needn't stand on the bench.
 pub fn ports(topology: &Arc<Topology>) -> Vec<InterfaceAccess> {
-    let mut ports = topology
+    let tagged = topology
         .list_devices()
         .filter(DeviceAccess::has_routeros)
         .flat_map(|device| device.interfaces().into_vec())
-        .filter(|port| port.is_bench() && port.external_port().is_some())
-        .collect::<Vec<_>>();
+        .filter(InterfaceAccess::is_bench);
+    let behind_sockets = topology
+        .list_front_ports()
+        .filter(FrontPortAccess::is_bench)
+        .filter_map(|socket| socket.interface_behind());
+    let mut ports = Vec::<InterfaceAccess>::new();
+    for port in tagged.chain(behind_sockets) {
+        let routeros = port.device().is_some_and(|device| device.has_routeros());
+        if routeros
+            && port.external_port().is_some()
+            && !ports.iter().any(|other| other.id() == port.id())
+        {
+            ports.push(port);
+        }
+    }
     ports.sort_by_cached_key(|port| {
         (
             port.device().map(|device| device.name().to_string()),
@@ -49,6 +65,24 @@ pub fn ports(topology: &Arc<Topology>) -> Vec<InterfaceAccess> {
     });
     ports.truncate(254);
     ports
+}
+
+/// Whether `port` is one of the bench's (tagged, or behind a socket tagged `bench`).
+pub fn is_bench_port(port: &InterfaceAccess) -> bool {
+    port.is_bench() || socket_of(port).is_some()
+}
+
+/// The socket tagged `bench` that leads to `port`, if any.
+pub fn socket_of(port: &InterfaceAccess) -> Option<FrontPortAccess> {
+    port.device()?
+        .topology()
+        .list_front_ports()
+        .filter(FrontPortAccess::is_bench)
+        .find(|socket| {
+            socket
+                .interface_behind()
+                .is_some_and(|behind| behind.id() == port.id())
+        })
 }
 
 /// The network of a port of the bench (`169.254.<net>.0/30`), by its place in [`ports`].
@@ -130,7 +164,7 @@ fn save(slots: &BTreeMap<DeviceId, InterfaceId>) {
 pub fn slot_of(device: &DeviceAccess) -> Option<Slot> {
     let port = *SLOTS.lock_anyway().get(&device.id())?;
     let port = device.topology().get_interface_by_id(port)?;
-    if !port.is_bench() {
+    if !is_bench_port(&port) {
         return None;
     }
     Some(Slot {
@@ -153,7 +187,7 @@ pub fn device_at(port: &InterfaceAccess) -> Option<DeviceAccess> {
 /// Puts `device` on the bench at `port`, taking off whatever hung there and wherever the device
 /// hung before.
 pub fn assign(device: &DeviceAccess, port: &InterfaceAccess) -> Result<Slot, Error> {
-    if !port.is_bench() || network_of(port).is_none() {
+    if !is_bench_port(port) || network_of(port).is_none() {
         return Err(Error::BenchPortUnknown(port.name().into()));
     }
     if port.device().map(|bench| bench.id()) == Some(device.id()) {
@@ -186,6 +220,9 @@ pub fn release(device: DeviceId) -> bool {
 pub struct BenchPort {
     pub interface: InterfaceRef,
     pub bench: DeviceRef,
+    /// the socket tagged `bench` it is reached by, where the switch doesn't stand on the
+    /// bench: its label (else its name) and its patch panel
+    pub socket: Option<BenchSocket>,
     /// NetBox has it feeding PoE (`pse`): a Netinstall switches the device off and on
     pub poe: bool,
     pub bench_address: Box<str>,
@@ -202,6 +239,16 @@ impl BenchPort {
         Some(Self {
             interface: interface_ref(port),
             bench: device_ref(&port.device()?),
+            socket: socket_of(port).and_then(|socket| {
+                let name = socket
+                    .label()
+                    .filter(|label| !label.is_empty())
+                    .or(socket.name())?;
+                Some(BenchSocket {
+                    name: name.into(),
+                    panel: socket.device()?.name().into(),
+                })
+            }),
             poe: port.enable_poe(),
             bench_address: net.bench_address().to_string().into(),
             device_address: net.device_address().to_string().into(),
@@ -209,6 +256,13 @@ impl BenchPort {
             access: port.clone(),
         })
     }
+}
+
+/// A socket of the bench (`BenchPort.socket`).
+#[derive(Debug, Clone, async_graphql::SimpleObject)]
+pub struct BenchSocket {
+    pub name: Box<str>,
+    pub panel: Box<str>,
 }
 
 #[async_graphql::ComplexObject]

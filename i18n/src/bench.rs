@@ -4,9 +4,14 @@ pub const INTRO: &str = "Geräte für den Einsatz im Feld vorbereiten: an einen 
      wird auf Werkseinstellungen zurückgesetzt, sonst per Netinstall neu installiert; dann \
      bekommt es seine Konfiguration aus NetBox.";
 pub const NO_PORTS: &str = "Kein Anschluss: in NetBox an einem freien Ethernet-Port eines \
-     RouterOS-Geräts das Tag „bench“ setzen und das Gerät einmal anwenden.";
-pub fn port_title(port: &str, bench: &str) -> String {
-    format!("{port} an {bench}")
+     RouterOS-Geräts oder an der Dose (Front-Port) davor das Tag „bench“ setzen und das Gerät \
+     einmal anwenden.";
+/// a port of the bench, reached by a socket where the switch doesn't stand on the bench
+pub fn port_title(port: &str, bench: &str, socket: Option<(&str, &str)>) -> String {
+    match socket {
+        Some((socket, panel)) => format!("Dose {socket} ({panel}), über {port} an {bench}"),
+        None => format!("{port} an {bench}"),
+    }
 }
 pub const PLUGGED: &str = "Angeschlossen";
 pub const NOTHING_SEEN: &str = "kein Gerät zu sehen";

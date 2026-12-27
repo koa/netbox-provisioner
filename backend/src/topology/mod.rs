@@ -1116,6 +1116,9 @@ pub struct FrontPort {
     pub device: DeviceId,
     pub rear_port: Option<RearPortId>,
     pub cable: Option<CableId>,
+    /// NetBox tag `bench`: a socket of the bench, the switch port behind it is the bench's port
+    /// (`device::bench`)
+    pub bench: bool,
 }
 #[derive(Debug, Clone, PartialEq, Ord, PartialOrd, Eq, Hash, Default)]
 pub struct RearPort {

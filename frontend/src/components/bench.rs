@@ -276,7 +276,11 @@ impl Component for BenchPortCard {
         html! {
             <Card>
                 <CardHeader>
-                    <CardTitle>{t::port_title(&port.interface.name, &port.bench.name)}</CardTitle>
+                    <CardTitle>{t::port_title(
+                        &port.interface.name,
+                        &port.bench.name,
+                        port.socket.as_ref().map(|socket| (socket.name.as_str(), socket.panel.as_str())),
+                    )}</CardTitle>
                 </CardHeader>
                 <CardBody>
                     <div class="stack-sm">

@@ -397,6 +397,7 @@ impl Builder {
                         device: device_id,
                         rear_port,
                         cable: None,
+                        bench: front_port.tags.iter().any(|t| t.slug == "bench"),
                     },
                 );
                 if let Some(rear_port_entry) = rear_port

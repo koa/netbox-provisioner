@@ -1114,7 +1114,8 @@ the webhooks.
 A device NetBox has at its place is prepared for the field on the page „Werkbank“ (`/bench`,
 `pages::bench`, a card per port `components::bench`; `device::bench`, `docs/bench.md`): the
 bench's ports are Ethernet ports of reachable RouterOS devices tagged `bench`
-(`Interface.bench`), each with a `169.254.<n>.0/30`, `<n>` its place among all of them
+(`Interface.bench`), or the switch port behind a front port (a socket) tagged `bench`
+(`FrontPort.bench`, `interface_behind`, `bench::is_bench_port`, `BenchPort.socket`), each with a `169.254.<n>.0/30`, `<n>` its place among all of them
 (`bench::ports`, `network_of`), `.1` set by the bench's generator. The frontend runs the steps
 as the jobs there are: `benchAssign` (`state_dir/bench.json`, device to port), a factory reset
 of a device the bench sees (`bootstrap(reset: true)`: the mac-telnet session writes

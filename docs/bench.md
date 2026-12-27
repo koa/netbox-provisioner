@@ -12,8 +12,12 @@ bekommt es genau diese Konfiguration.
 ## Anschlüsse
 
 Ein Anschluss der Werkbank ist ein freier Ethernet-Port eines RouterOS-Geräts, das der
-Provisioner erreicht, in NetBox mit dem Tag `bench`. Hat der Port in NetBox `poe_mode` `pse`,
-schaltet ein Netinstall das Gerät dort selbst aus und ein.
+Provisioner erreicht, in NetBox mit dem Tag `bench`. Steht der Switch nicht auf der Werkbank,
+trägt die Dose davor das Tag (ein Front-Port eines Patchpanels): Anschluss ist dann der
+Switch-Port, zu dem ihr Rear-Port führt (`FrontPortAccess::interface_behind`, wie bei den Dosen
+der Bewohner), und die Karte nennt die Dose mit ihrem Label (sonst ihrem Namen) und ihrem
+Patchpanel. Hat der Port in NetBox `poe_mode` `pse`, schaltet ein Netinstall das Gerät dort
+selbst aus und ein.
 
 Jeder Anschluss hat ein eigenes Netz `169.254.<n>.0/30`, `<n>` seine Stelle unter allen
 Anschlüssen (nach Gerät und Port). Der Generator des Werkbank-Geräts setzt `.1` auf den Port;
@@ -88,7 +92,10 @@ auch das Zurücksetzen nicht auf der Werkbank.
   über mac-telnet zurückgesetzt, danach über den Tunnel des Nachbarn an `169.254.1.2` mit dem
   neuen Passwort und der Identity des Skripts erreicht, die alte Adresse weg.
 - Lab (2026-12-27): die Seite mit lab-np2 `ether3` und `ether9` als Anschlüsse; deren
-  Adressen aus dem Tag (Diff leer). Eine erste Fassung (Zuordnung von Hand, Ersteinrichtung über
+  Adressen aus dem Tag (Diff leer). Eine Dose vor `ether10` (ein Patchpanel, vorübergehend
+  angelegt, mit Tag an der Dose): als dritter Anschluss „Dose W1 (lab-werkbank-panel), über
+  ether10 an lab-np2“ mit `169.254.3.1/30`, die lab-np2 im Diff setzte. Eine Dose vor einem
+  Gerät ohne RouterOS (lab-keller-switch) ist keiner. Eine erste Fassung (Zuordnung von Hand, Ersteinrichtung über
   mac-telnet, Anwenden) richtete zwei wAP 60G über lab-np2 ein: Strecke verbunden.
 - Nicht geprüft: Netinstall über die Werkbank (die Sandbox bekommt kein UDP aus dem Lab,
   [netinstall.md](netinstall.md)) und der ganze Ablauf der Seite an einem Gerät.

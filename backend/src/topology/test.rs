@@ -335,6 +335,7 @@ pub(crate) fn example_response() -> serde_json::Value {
             if let Some(front_port) = front_port.as_object_mut() {
                 front_port.entry("owner").or_insert(serde_json::Value::Null);
                 front_port.entry("label").or_insert(serde_json::json!(""));
+                front_port.entry("tags").or_insert(serde_json::json!([]));
             }
         }
         if let Some(device) = device.as_object_mut() {

@@ -170,6 +170,7 @@ fn a_socket_shows_what_is_plugged_in_and_the_network_behind_the_wall() {
             device: wall,
             rear_port: Some(rear),
             cable: None,
+            bench: false,
         },
     );
     builder.rear_ports.insert(

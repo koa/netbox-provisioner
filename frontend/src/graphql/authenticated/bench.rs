@@ -23,10 +23,17 @@ pub struct BenchTopology {
 pub struct BenchPort {
     pub interface: InterfaceRef,
     pub bench: DeviceRef,
+    pub socket: Option<BenchSocket>,
     pub poe: bool,
     pub bench_address: String,
     pub device_address: String,
     pub device: Option<DeviceRef>,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct BenchSocket {
+    pub name: String,
+    pub panel: String,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]

@@ -59,6 +59,13 @@ impl Topology {
             .copied()
             .map(move |id| DeviceAccess::create(topo.clone(), id))
     }
+    pub fn list_front_ports(self: &Arc<Self>) -> impl Iterator<Item = front_port::FrontPortAccess> {
+        let topo = self;
+        self.front_ports
+            .keys()
+            .copied()
+            .map(move |id| front_port::FrontPortAccess::create(topo.clone(), id))
+    }
     pub fn get_device_by_id(self: &Arc<Self>, id: &DeviceId) -> Option<DeviceAccess> {
         if self.devices.contains_key(id) {
             Some(DeviceAccess::create(self.clone(), *id))

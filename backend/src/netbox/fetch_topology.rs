@@ -232,6 +232,8 @@ pub struct FrontPort {
     pub mappings: Vec<PortMapping>,
     /// a socket in a resident's flat (`topology::ownership`)
     pub owner: Option<OwnerRef>,
+    /// `bench`: a socket of the bench (`device::bench`)
+    pub tags: Vec<Tag>,
 }
 
 #[derive(cynic::QueryFragment, Serialize, Debug, Clone)]

@@ -40,9 +40,9 @@ object_types: dcim.interface
 name: bench
 slug: bench
 color: 795548
-description: Port of the bench - devices are prepared there for the field (netbox-provisioner page "Werkbank")
+description: Port of the bench, or the socket (front port) in front of it - devices are prepared there for the field (netbox-provisioner page "Werkbank")
 weight: 1000
-object_types: dcim.interface
+object_types: dcim.interface,dcim.frontport
 ---
 name: forward
 slug: forward

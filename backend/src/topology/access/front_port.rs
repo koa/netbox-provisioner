@@ -39,6 +39,14 @@ impl FrontPortAccess {
     pub fn name(&self) -> Option<&str> {
         self.data().map(|d| d.name.as_ref())
     }
+    /// NetBox's label, what the socket says on the wall.
+    pub fn label(&self) -> Option<&str> {
+        self.data().map(|d| d.label.as_ref())
+    }
+    /// A socket of the bench (NetBox tag `bench`, `device::bench`).
+    pub fn is_bench(&self) -> bool {
+        self.data().is_some_and(|d| d.bench)
+    }
     pub fn device(&self) -> Option<DeviceAccess> {
         self.data().map(|d| d.device).map(self.create_access())
     }

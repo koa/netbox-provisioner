@@ -186,6 +186,7 @@ fn panel_to_circuit(builder: &mut TopologyBuilder, port: InterfaceId, end: Cable
             device: panel,
             rear_port: Some(rear),
             cable: None,
+            bench: false,
         },
     );
     builder.rear_ports.insert(

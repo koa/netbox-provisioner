@@ -382,7 +382,11 @@ impl DeviceCfg {
         if slot.is_some() {
             self.base_target.keep_bench_addresses(&self.base_current);
         }
-        for port in device.interfaces().iter().filter(|port| port.is_bench()) {
+        for port in device
+            .interfaces()
+            .iter()
+            .filter(|port| crate::device::bench::is_bench_port(port))
+        {
             if let (Some(net), Some(id)) =
                 (crate::device::bench::network_of(port), port.external_port())
             {
