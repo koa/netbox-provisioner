@@ -76,11 +76,11 @@ pub struct Settings {
     /// Whether a scrape of `/metrics` reads every device (`crate::metrics`, default `true`);
     /// `false` serves the provisioner's own metrics only.
     device_metrics: Option<bool>,
-    /// How seldom a scrape of `/metrics` reads a device, by NetBox's name, in seconds: a device
-    /// named here is read at most that often and the scrapes between give what it answered
-    /// (`crate::metrics`), for a device whose CPU the 30 s reading eats (klr-sw-1, a CRS354 with
-    /// 650 MHz and 64 MiB). Devices not named are read at every scrape.
-    device_metrics_every: Option<HashMap<Box<str>, u64>>,
+    /// How a scrape of `/metrics` holds back the costly tables of a device whose CPU is high
+    /// (`crate::metrics`): `cpu_above` percent (default 20, 0 off) and the longest interval
+    /// `max_every_seconds` (default 300).
+    #[serde(default)]
+    device_metrics_throttle: ThrottleSettings,
     /// Where the jobs that go on after a restart are saved (`saved_job`), and the lock that
     /// keeps a second provisioner off them (default `state`, next to `config.yaml`).
     state_dir: Option<std::path::PathBuf>,
@@ -115,6 +115,21 @@ impl NetinstallSettings {
     pub fn port(&self) -> u16 {
         self.port.unwrap_or(4789)
     }
+}
+
+#[derive(Deserialize, Default)]
+struct ThrottleSettings {
+    cpu_above: Option<u8>,
+    max_every_seconds: Option<u64>,
+}
+
+/// When a scrape holds back a device's costly tables and for how long at most.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Throttling {
+    /// the CPU (percent) above which the interval grows
+    pub cpu_above: u32,
+    /// the longest interval
+    pub max_every: std::time::Duration,
 }
 
 #[derive(Deserialize, Default)]
@@ -304,11 +319,18 @@ impl Settings {
     pub fn device_metrics(&self) -> bool {
         self.device_metrics.unwrap_or(true)
     }
-    /// How seldom `/metrics` reads `device` (`device_metrics_every`); `None`: at every scrape
-    /// (also for 0).
-    pub fn device_metrics_every(&self, device: &str) -> Option<std::time::Duration> {
-        let seconds = *self.device_metrics_every.as_ref()?.get(device)?;
-        (seconds > 0).then(|| std::time::Duration::from_secs(seconds))
+    /// Whether and how `/metrics` holds back the costly readings of a device with a high CPU;
+    /// `None`: it reads them at every scrape.
+    pub fn metrics_throttle(&self) -> Option<Throttling> {
+        let above = self.device_metrics_throttle.cpu_above.unwrap_or(20);
+        (above > 0).then(|| Throttling {
+            cpu_above: u32::from(above),
+            max_every: std::time::Duration::from_secs(
+                self.device_metrics_throttle
+                    .max_every_seconds
+                    .unwrap_or(300),
+            ),
+        })
     }
     pub fn update_fallback(&self) -> std::time::Duration {
         std::time::Duration::from_secs(self.update_fallback_seconds.unwrap_or(900))

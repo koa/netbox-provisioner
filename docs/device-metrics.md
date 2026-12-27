@@ -20,13 +20,17 @@ zwischen den OSPF-Routern aus der LSDB und der Ping zum Gateway des Uplinks (C8,
   fertig ist, zählt in diesem Scrape als nicht erreicht (`mikrotik_up` 0, sonst keine Serie);
   ein gescheiterter Scrape nähme dagegen allen Geräten ihre Serien.
   `device_metrics: false` liest keine Geräte, `/metrics` hat dann nur die eigenen Metriken.
-- **Schwache Geräte** liest ein Scrape seltener: `device_metrics_every` (Chart:
-  `settings.device_metrics_every`, Name in NetBox → Sekunden, zum Beispiel `{klr-sw-1: 120}`).
-  Die Scrapes dazwischen geben die letzte Antwort des Geräts, höchstens so alt wie das Intervall,
-  ohne das Gerät anzufassen. Ein Gerät, das nicht geantwortet hat (`mikrotik_up` 0), wird beim
-  nächsten Scrape wieder gelesen. Anlass: klr-sw-1 (CRS354, 650 MHz MIPS, 64 MiB RAM) lag mit dem
-  Lesen alle 30 s bei 100 % CPU (`console` 63 %, `interface-mgmt` 26 %), mit abgeschaltetem API
-  bei 7,5 %. Die Karte und die Zustandsseite lesen das Gerät weiter selbst, wenn jemand sie offen hat.
+- **Last-Regelung:** Health und Ressourcen liest jeder Scrape, daraus kommt die CPU
+  (`cpu-load`). Die teuren Tabellen (Interfaces, Ethernet-Monitor, Leases, Radios, Clients) liest
+  er nur, wenn das Intervall des Geräts um ist (`metrics::Throttle`). Liegt die CPU über
+  `device_metrics_throttle.cpu_above` Prozent (Vorgabe 20, 0 schaltet ab), verdoppelt sich das
+  Intervall bei jedem Scrape, von 60 s bis `max_every_seconds` (Vorgabe 300). Liegt sie unter
+  drei Vierteln davon (15 %), schrumpft es bei jeder Lesung um ein Fünftel, unter 30 s ist es
+  wieder aus (Lesung bei jedem Scrape). Dazwischen halten die Scrapes die letzte Lesung der
+  Tabellen, höchstens so alt wie das Intervall. Das Intervall zeigt `mikrotik_poll_interval_seconds`
+  (0: bei jedem Scrape). Anlass: klr-sw-1 (CRS354, 650 MHz MIPS, 64 MiB RAM) lag mit dem Lesen
+  alle 30 s bei 100 % CPU (`console` 63 %, `interface-mgmt` 26 %), mit abgeschaltetem API bei
+  7,5 %. Karte und Zustandsseite lesen das Gerät weiter selbst, solange jemand sie offen hat.
 - Gelesen wird über denselben Weg wie überall (`DeviceAccess::connect`), jede Tabelle als Fakt des
   [Gerätezustands](device-state.md): Health, Ressourcen und PoE liest der Scrape wie die
   Netz-Karte (`network_state::device_data`) und teilt die Tabellen mit ihr, WLAN-Clients, Radios,
@@ -51,6 +55,7 @@ Prometheus-Konventionen: Einheit im Namen, `_total` für einen Zähler des Gerä
 | Metrik | Typ | weitere Labels | woher |
 |---|---|---|---|
 | `mikrotik_up` | Gauge | | 1, wenn das Gerät den Scrape beantwortet hat |
+| `mikrotik_poll_interval_seconds` | Gauge | | wie selten die teuren Tabellen gelesen werden, 0: bei jedem Scrape (Last-Regelung) |
 | `mikrotik_system_info` | Gauge (1) | `version`, `board` | `/system/resource`, `board-name` |
 | `mikrotik_system_uptime_seconds` | Gauge | | |
 | `mikrotik_system_cpu_load_ratio` | Gauge | | `cpu-load` / 100 |

@@ -18,7 +18,7 @@ use crate::{
 };
 use mikrotik_model::{MacAddress, model::InterfaceEthernetPoeMonitor, value::RosValue};
 use prometheus::{CounterVec, GaugeVec, Opts, core::Collector, proto::MetricFamily};
-use std::collections::HashMap;
+use std::{collections::HashMap, time::Duration};
 
 /// One round of the collector.
 #[derive(Debug, Clone, Default)]
@@ -60,6 +60,9 @@ pub(crate) struct DeviceSample {
     pub metrics: Option<DeviceMetrics>,
     /// the pings to its uplink's gateway, at a router with an uplink (`uplink::has_uplink`)
     pub uplink: Option<UplinkPing>,
+    /// how seldom its tables beyond health and resources are read now (`metrics::Throttle`),
+    /// zero at every scrape; `None` without the regulation
+    pub poll_every: Option<Duration>,
     /// the Wireless LAN Groups the device is the controller or an AP of
     pub wlan_groups: Box<[WlanGroupSample]>,
 }
@@ -99,6 +102,7 @@ impl DeviceSample {
             map: None,
             metrics: None,
             uplink: None,
+            poll_every: None,
             wlan_groups: device
                 .topology()
                 .list_wlan_groups()
@@ -241,6 +245,7 @@ pub(crate) fn families(snapshot: &Snapshot) -> Vec<MetricFamily> {
 /// The families of a scrape, by topic.
 struct Families {
     up: Family,
+    poll: Family,
     system: SystemFamilies,
     health: HealthFamilies,
     poe: PoeFamilies,
@@ -340,6 +345,12 @@ impl Default for Families {
                 Gauge,
                 "mikrotik_up",
                 "1 if the device answered the last reading, 0 if not",
+                DEVICE,
+            ),
+            poll: Family::new(
+                Gauge,
+                "mikrotik_poll_interval_seconds",
+                "how seldom a scrape reads the device's tables beyond health and resources, 0 at every scrape (held back while its CPU is high)",
                 DEVICE,
             ),
             system: SystemFamilies {
@@ -569,6 +580,9 @@ impl Families {
         let (device, site) = (&*sample.device, &*sample.site);
         self.up
             .push(labels([device, site]), if sample.up { 1.0 } else { 0.0 });
+        if let Some(every) = sample.poll_every {
+            self.poll.push(labels([device, site]), every.as_secs_f64());
+        }
         if let Some(map) = &sample.map {
             if let Some(resources) = &map.resources {
                 self.system.push(device, site, resources);
@@ -626,6 +640,7 @@ impl Families {
     fn render(self) -> Vec<MetricFamily> {
         let Families {
             up,
+            poll,
             system,
             health,
             poe,
@@ -639,6 +654,7 @@ impl Families {
         } = self;
         [
             up,
+            poll,
             system.info,
             system.uptime,
             system.cpu_load,

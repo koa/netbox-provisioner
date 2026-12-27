@@ -54,8 +54,16 @@ data:
       update_fallback_seconds: {{ . | int }}
       {{- end }}
       device_metrics: {{ $s.device_metrics }}
-      {{- with $s.device_metrics_every }}
-      device_metrics_every: {{ . | toJson }}
+      {{- with $s.device_metrics_throttle }}
+      {{- if or .cpu_above (kindIs "float64" .cpu_above) .max_every_seconds }}
+      device_metrics_throttle:
+        {{- if or .cpu_above (kindIs "float64" .cpu_above) }}
+        cpu_above: {{ .cpu_above | int }}
+        {{- end }}
+        {{- with .max_every_seconds }}
+        max_every_seconds: {{ . | int }}
+        {{- end }}
+      {{- end }}
       {{- end }}
       {{- with $s.api_networks }}
       api_networks: {{ . | toJson }}

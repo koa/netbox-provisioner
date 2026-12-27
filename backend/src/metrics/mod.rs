@@ -8,9 +8,11 @@
 //! facts begun after the scrape began (`Freshness::Since`): nothing older is served, and a
 //! reading of the same device and tables begun since (a second scrape, the network map) is
 //! joined, so each scrape asks each device once. It only reads, as the network map does, and
-//! shares that reading (health, resources, PoE). A device named in `device_metrics_every` is
-//! read at most that often (a weak switch spent its CPU on the readings, klr-sw-1): the
-//! scrapes between give its last answer, which is up to that old.
+//! shares that reading (health, resources, PoE). Its costly tables (interfaces, Ethernet
+//! monitor, leases, radios, clients) are read less often by a device whose CPU is high
+//! ([`Throttle`], a weak switch spent its CPU on them, klr-sw-1): health and resources every
+//! scrape, the rest at an interval that grows while the CPU is above the limit and shrinks
+//! when it is below.
 
 mod render;
 #[cfg(test)]
@@ -19,8 +21,11 @@ mod test;
 pub(crate) use render::{DeviceSample, LinkSample, Snapshot};
 
 use crate::{
-    config::CONFIG,
-    device::uplink::{self, UplinkReading},
+    config::{CONFIG, Throttling},
+    device::{
+        metrics::DeviceMetrics,
+        uplink::{self, UplinkReading},
+    },
     facts::Freshness,
     network_state::{
         device_data,
@@ -84,65 +89,82 @@ pub(crate) fn device_budget(scrape_timeout: Option<Duration>) -> Duration {
         .map_or(DEVICE_TIMEOUT, |budget| budget.min(DEVICE_TIMEOUT))
 }
 
-/// What the devices of `device_metrics_every` answered last, by NetBox's name, and the scrape
-/// that read it.
-static KEPT: LazyLock<Mutex<Kept>> = LazyLock::new(Default::default);
+/// The regulation of each device's reading (`Throttle`), by NetBox's name.
+static THROTTLES: LazyLock<Mutex<HashMap<Box<str>, Throttle>>> = LazyLock::new(Default::default);
 
-/// The answers a slow device's scrapes in between give (`device_metrics_every`): the last one
-/// that came, up, for as long as the device's interval; a device that didn't answer is read
-/// again at the next scrape.
+/// How long a throttled device waits for its first step, and the shortest it is held back to.
+const FIRST_EVERY: Duration = Duration::from_secs(60);
+/// A reading this often is no holding back: the interval goes to none (every scrape).
+const UNTHROTTLED_UNDER: Duration = Duration::from_secs(30);
+
+/// How often one device's costly tables are read (`config::Throttling`): each scrape reads its
+/// health and resources, which give the CPU, and with the CPU above the limit the interval
+/// doubles (from [`FIRST_EVERY`] to the longest the settings allow); once the CPU is well below
+/// the limit (three quarters of it) it shrinks by a fifth at each reading, back to none. In
+/// between the scrapes give the last reading of those tables.
 #[derive(Default)]
-pub(crate) struct Kept(HashMap<Box<str>, (Instant, DeviceSample)>);
+pub(crate) struct Throttle {
+    every: Duration,
+    read: Option<(Instant, DeviceMetrics)>,
+}
 
-impl Kept {
-    /// What `device` answered in a scrape begun less than `every` before `now`.
-    pub(crate) fn fresh(
-        &self,
-        device: &str,
-        every: Duration,
-        now: Instant,
-    ) -> Option<DeviceSample> {
-        let (read, sample) = self.0.get(device)?;
-        (now.saturating_duration_since(*read) < every).then(|| sample.clone())
+/// What a scrape does with a device's costly tables.
+pub(crate) enum Step {
+    /// read them now
+    Read,
+    /// take the last reading
+    Reuse(Box<DeviceMetrics>),
+}
+
+impl Throttle {
+    /// What the scrape begun at `now` does, the device's CPU being `cpu` (percent, if it
+    /// answered).
+    pub(crate) fn step(&mut self, cpu: Option<u32>, now: Instant, rule: &Throttling) -> Step {
+        let limit = rule.cpu_above;
+        if cpu.is_some_and(|cpu| cpu > limit) {
+            self.every = (self.every * 2).max(FIRST_EVERY).min(rule.max_every);
+        }
+        let due = self
+            .read
+            .as_ref()
+            .is_none_or(|(read, _)| now.saturating_duration_since(*read) >= self.every);
+        match (&self.read, due) {
+            (Some((_, metrics)), false) => Step::Reuse(Box::new(metrics.clone())),
+            _ => {
+                if cpu.is_some_and(|cpu| cpu * 4 < limit * 3) {
+                    let lowered = self.every * 4 / 5;
+                    self.every = if lowered < UNTHROTTLED_UNDER {
+                        Duration::ZERO
+                    } else {
+                        lowered
+                    };
+                }
+                Step::Read
+            }
+        }
     }
 
-    /// Keeps `sample`, read in the scrape begun at `read`; none for one that is down.
-    pub(crate) fn keep(&mut self, sample: &DeviceSample, read: Instant) {
-        if sample.up {
-            self.0.insert(sample.device.clone(), (read, sample.clone()));
-        } else {
-            self.0.remove(&sample.device);
-        }
+    /// Keeps what the scrape begun at `now` read.
+    pub(crate) fn keep(&mut self, now: Instant, metrics: &DeviceMetrics) {
+        self.read = Some((now, metrics.clone()));
+    }
+
+    /// How seldom the tables are read now; zero: at every scrape.
+    pub(crate) fn every(&self) -> Duration {
+        self.every
     }
 }
 
 /// One reading of every device that has RouterOS and credentials, begun after `since`; a
-/// device not done by `deadline` is down. A device with `device_metrics_every` is read only
-/// when its last answer is that old, else that answer is taken.
+/// device not done by `deadline` is down.
 async fn round(devices: &[DeviceAccess], since: Instant, deadline: Instant) -> Snapshot {
     let reads = devices
         .iter()
         .filter(|device| device.has_routeros() && device.credentials().is_some())
         .map(|device| async move {
-            let every = CONFIG.device_metrics_every(device.name());
-            if let Some(kept) = every.and_then(|every| {
-                KEPT.lock().unwrap_or_else(PoisonError::into_inner).fresh(
-                    device.name(),
-                    every,
-                    since,
-                )
-            }) {
-                return kept;
-            }
-            let read = tokio::time::timeout_at(deadline, sample(device, since))
+            tokio::time::timeout_at(deadline, sample(device, since))
                 .await
-                .unwrap_or_else(|_| DeviceSample::down(device));
-            if every.is_some() {
-                KEPT.lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .keep(&read, since);
-            }
-            read
+                .unwrap_or_else(|_| DeviceSample::down(device))
         });
     Snapshot {
         devices: join_all(reads).await.into(),
@@ -187,6 +209,12 @@ async fn links(devices: &[DeviceAccess]) -> Box<[LinkSample]> {
         .collect()
 }
 
+/// `change` on `device`'s regulation.
+fn throttle<T>(device: &DeviceAccess, change: impl FnOnce(&mut Throttle) -> T) -> T {
+    let mut all = THROTTLES.lock().unwrap_or_else(PoisonError::into_inner);
+    change(all.entry(device.name().into()).or_default())
+}
+
 /// What `device` answers, over one login; down where it can't be reached or doesn't answer
 /// the reading.
 async fn sample(device: &DeviceAccess, since: Instant) -> DeviceSample {
@@ -195,8 +223,29 @@ async fn sample(device: &DeviceAccess, since: Instant) -> DeviceSample {
         _ => return DeviceSample::down(device),
     };
     let freshness = Freshness::Since(since);
-    let metrics = accessible.metrics(freshness).await.ok();
+    // health and resources first: they give the CPU, which holds the costly tables back
     let map = device_data::read_accessible(&accessible, freshness).await;
+    let cpu = map
+        .as_ref()
+        .and_then(|map| map.resources.as_ref())
+        .map(|resources| resources.cpu_load);
+    let (metrics, poll_every) = match CONFIG.metrics_throttle() {
+        None => (accessible.metrics(freshness).await.ok(), None),
+        Some(rule) => {
+            let step = throttle(device, |throttle| throttle.step(cpu, since, &rule));
+            let metrics = match step {
+                Step::Reuse(metrics) => Some(*metrics),
+                Step::Read => {
+                    let metrics = accessible.metrics(freshness).await.ok();
+                    if let Some(metrics) = &metrics {
+                        throttle(device, |throttle| throttle.keep(since, metrics));
+                    }
+                    metrics
+                }
+            };
+            (metrics, Some(throttle(device, |throttle| throttle.every())))
+        }
+    };
     // a router with an uplink; after the readings, one device's reads stay sequential
     let uplink = match uplink::has_uplink(device) && metrics.is_some() {
         true => match uplink::ping(&accessible.reader().at(freshness)).await {
@@ -210,6 +259,7 @@ async fn sample(device: &DeviceAccess, since: Instant) -> DeviceSample {
         map,
         metrics,
         uplink,
+        poll_every,
         ..DeviceSample::down(device)
     }
 }

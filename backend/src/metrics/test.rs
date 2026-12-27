@@ -1,7 +1,8 @@
 //! Scope: Tests of the rendering of `/metrics`; nothing else.
 
 use super::render::{DeviceSample, LinkSample, Snapshot, WlanGroupSample, families, wlan_group_of};
-use super::{DEVICE_TIMEOUT, Kept, device_budget};
+use super::{DEVICE_TIMEOUT, Step, Throttle, device_budget};
+use crate::config::Throttling;
 use crate::{
     device::metrics::{
         Capsman, DeviceMetrics, EthernetCounters, EthernetLink, InterfaceCounters, Lease,
@@ -121,6 +122,7 @@ fn snapshot() -> Snapshot {
             received: 4,
             rtt: Some(Duration::from_micros(1500)),
         }),
+        poll_every: None,
         wlan_groups: Box::new([]),
     };
     let ap = DeviceSample {
@@ -179,6 +181,7 @@ fn snapshot() -> Snapshot {
             leases: Box::new([]),
         }),
         uplink: None,
+        poll_every: None,
         wlan_groups: Box::new([group("wlan-berg", &["berg"], &["cap-stall"])]),
     };
     let down = DeviceSample {
@@ -188,6 +191,7 @@ fn snapshot() -> Snapshot {
         map: None,
         metrics: None,
         uplink: None,
+        poll_every: None,
         wlan_groups: Box::new([]),
     };
     Snapshot {
@@ -559,60 +563,93 @@ fn the_uplink_s_loss_and_round_trip() {
     );
 }
 
-fn answered(device: &str, up: bool) -> DeviceSample {
-    DeviceSample {
-        device: device.into(),
-        site: "berg".into(),
-        up,
-        map: None,
-        metrics: None,
-        uplink: None,
-        wlan_groups: Box::new([]),
+fn rule() -> Throttling {
+    Throttling {
+        cpu_above: 20,
+        max_every: Duration::from_secs(300),
     }
 }
 
+fn read_at(throttle: &mut Throttle, cpu: u32, now: tokio::time::Instant) -> Step {
+    let step = throttle.step(Some(cpu), now, &rule());
+    if matches!(step, Step::Read) {
+        throttle.keep(now, &DeviceMetrics::default());
+    }
+    step
+}
+
 #[test]
-fn a_slow_device_gives_its_last_answer_until_its_interval_is_over() {
-    let every = Duration::from_secs(120);
+fn a_busy_device_is_read_less_and_less_often() {
     let start = tokio::time::Instant::now();
-    let mut kept = Kept::default();
+    let at = |seconds| start + Duration::from_secs(seconds);
+    let mut throttle = Throttle::default();
     assert!(
-        kept.fresh("klr-sw-1", every, start).is_none(),
-        "nothing read yet"
+        matches!(read_at(&mut throttle, 10, at(0)), Step::Read),
+        "the first"
     );
-    kept.keep(&answered("klr-sw-1", true), start);
-    for seconds in [0, 30, 90, 119] {
-        let now = start + Duration::from_secs(seconds);
-        assert_eq!(
-            kept.fresh("klr-sw-1", every, now)
-                .map(|sample| sample.device),
-            Some("klr-sw-1".into()),
-            "{seconds} s after the reading"
+    assert!(
+        matches!(read_at(&mut throttle, 10, at(30)), Step::Read),
+        "calm: every scrape"
+    );
+    assert_eq!(throttle.every(), Duration::ZERO);
+    // busy: at each scrape the interval doubles, from a minute, and the last reading is taken
+    for (seconds, every) in [(60, 60), (90, 120), (120, 240), (150, 300), (180, 300)] {
+        assert!(
+            matches!(read_at(&mut throttle, 90, at(seconds)), Step::Reuse(_)),
+            "{seconds} s"
         );
+        assert_eq!(throttle.every(), Duration::from_secs(every), "{seconds} s");
     }
     assert!(
-        kept.fresh("klr-sw-1", every, start + every).is_none(),
-        "read again once the interval is over"
+        matches!(read_at(&mut throttle, 90, at(329)), Step::Reuse(_)),
+        "not yet 300 s after the reading at 30 s"
     );
-    assert!(
-        kept.fresh("other", every, start).is_none(),
-        "another device has its own"
+    assert!(matches!(read_at(&mut throttle, 90, at(330)), Step::Read));
+    assert_eq!(
+        throttle.every(),
+        Duration::from_secs(300),
+        "never over the longest"
     );
 }
 
 #[test]
-fn a_slow_device_that_did_not_answer_is_read_again_at_once() {
-    let every = Duration::from_secs(120);
+fn a_calmer_device_is_read_more_often_again_slowly() {
     let start = tokio::time::Instant::now();
-    let mut kept = Kept::default();
-    kept.keep(&answered("klr-sw-1", true), start);
-    kept.keep(
-        &answered("klr-sw-1", false),
-        start + Duration::from_secs(120),
-    );
-    assert!(
-        kept.fresh("klr-sw-1", every, start + Duration::from_secs(121))
-            .is_none(),
-        "a device that is down is not kept"
-    );
+    let mut throttle = Throttle::default();
+    let mut now = start;
+    for _ in 0..8 {
+        read_at(&mut throttle, 90, now);
+        now += Duration::from_secs(30);
+    }
+    assert_eq!(throttle.every(), Duration::from_secs(300));
+    // between three quarters of the limit and the limit nothing changes
+    now += Duration::from_secs(300);
+    assert!(matches!(read_at(&mut throttle, 18, now), Step::Read));
+    assert_eq!(throttle.every(), Duration::from_secs(300));
+    // below: a fifth less at each reading, not at each scrape
+    now += Duration::from_secs(300);
+    assert!(matches!(read_at(&mut throttle, 5, now), Step::Read));
+    assert_eq!(throttle.every(), Duration::from_secs(240));
+    now += Duration::from_secs(30);
+    assert!(matches!(read_at(&mut throttle, 5, now), Step::Reuse(_)));
+    assert_eq!(throttle.every(), Duration::from_secs(240));
+    let mut readings = 1;
+    while throttle.every() > Duration::ZERO {
+        now += throttle.every();
+        assert!(matches!(read_at(&mut throttle, 5, now), Step::Read));
+        readings += 1;
+        assert!(readings < 30, "it ends in no holding back");
+    }
+}
+
+#[test]
+fn a_device_without_a_cpu_keeps_its_interval() {
+    let start = tokio::time::Instant::now();
+    let mut throttle = Throttle::default();
+    read_at(&mut throttle, 90, start);
+    assert!(matches!(
+        throttle.step(None, start + Duration::from_secs(61), &rule()),
+        Step::Read
+    ));
+    assert_eq!(throttle.every(), Duration::from_secs(60));
 }
