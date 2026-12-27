@@ -59,13 +59,10 @@ pub fn server(problem: &impl Problem) -> String {
         "APPLY_NOT_ALLOWED" => "Schreiben auf Geräte ist gesperrt (allow_apply)".into(),
         "NOT_ALLOWED" => "Das darf dieser Benutzer nicht".into(),
         "UNKNOWN_DEVICE" => format!("Gerät {} gibt es in NetBox nicht", p("id")),
-        "BENCH_PORT_TAKEN" => format!(
-            "An Port {} der Werkbank hängt schon {}",
-            p("port"),
-            p("device")
+        "BENCH_PORT_UNKNOWN" => format!(
+            "{} ist kein Anschluss der Werkbank (Tag „bench“ in NetBox)",
+            p("port")
         ),
-        "BENCH_PORT_UNKNOWN" => format!("Port {} gibt es an der Werkbank nicht", p("port")),
-        "BENCH_FULL" => "Alle Netze der Werkbank sind belegt".into(),
         "UNKNOWN_DEVICE_NAME" => format!("Gerät {} gibt es in NetBox nicht (mehr)", p("device")),
         "UNKNOWN_SITE" => format!("Site {} gibt es in NetBox nicht", p("id")),
         "UNKNOWN_INTERFACE" => format!("Interface {} gibt es in NetBox nicht", p("id")),

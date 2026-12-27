@@ -21,7 +21,7 @@ use crate::{
         authenticated::list_devices::ListSites,
         live::{Subscription, watch_data},
     },
-    i18n::{menu as t, network_map as map, rollout},
+    i18n::{bench, menu as t, network_map as map, rollout},
     routes::{AppRoute, SiteView},
 };
 use cynic::SubscriptionBuilder;
@@ -82,6 +82,9 @@ impl Component for PageHead {
                     facts={html!(<span>{map::INTRO_ALL}</span>)}/>
             },
             AppRoute::Condition => html!(<ConditionHead/>),
+            AppRoute::Bench => html! {
+                <HeadCard title={t::BENCH} facts={html!(<span>{bench::INTRO}</span>)}/>
+            },
             AppRoute::Vpn => html!(<VpnHead/>),
             AppRoute::Rollout => html! {
                 <HeadCard title={t::ROLLOUT} facts={html!(<span>{rollout::INTRO}</span>)}/>

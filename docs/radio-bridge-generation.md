@@ -152,39 +152,9 @@ schreiben, das zeigt sich dann als wiederkehrende Änderung.
 
 ## Auf der Werkbank vorbereiten
 
-Code: `backend/src/device/bench.rs`, Karte „Werkbank“ auf der Geräteseite
-(`components::device::bench`).
-
-Ein Brückengerät (wAP 60G, SXT) lässt sich einrichten, bevor es an seinen Ort geht: an einem
-freien Port eines anderen RouterOS-Geräts, das der Provisioner erreicht (die Werkbank). NetBox
-hat das Gerät schon an seinem Ort, mit Kabel zum Router dort, Bridge, `lo`, Adressen, RF-Rolle
-und Wireless Link (Helfer „Funkbrücke“); die Werkbank kennt NetBox nicht.
-
-Die Karte erscheint, solange das Gerät nicht antwortet oder auf der Werkbank ist. „Auf die
-Werkbank“ ordnet ihm einen Ethernet-Port eines Geräts mit Primary IP zu, der in NetBox in keiner
-Bridge ist (`Mutation.benchAssign`, gespeichert in `state_dir/bench.json`). Jede Zuordnung hat
-ein eigenes Netz `169.254.<n>.0/30`: `.1` am Port der Werkbank, `.2` auf dem Gerät. Dann:
-
-1. Die Werkbank anwenden: der Generator setzt `.1` auf ihren Port (ausser der Port ist dort in
-   einer Bridge).
-2. Das Gerät einrichten: Netinstall an diesem Port von der Seite der Werkbank, mit
-   „Ersteinrichtung aus NetBox“ (das Start-Skript nimmt das zugeordnete Gerät statt dessen, was
-   NetBox am Kabel hat; ohne PoE am Port: Neustart von Hand mit gedrücktem Reset-Knopf), oder für
-   ein Gerät im Werkszustand die Ersteinrichtung über mac-telnet auf seiner Seite.
-   `bootstrap::plans` nimmt die Werkbank zuerst, die Ersteinrichtung setzt `.2` auf den Port.
-3. Das Gerät anwenden, eine Funkbrücke beide Enden: der Provisioner erreicht es über einen
-   SSH-Tunnel zur Werkbank wie jeden Nachbarn. Solange die Zuordnung besteht, behält der
-   Generator die Adressen in `169.254.0.0/16` auf beiden Geräten, auf dem Gerät auf der Bridge,
-   in die sein Port kommt, und lässt API und WebFig auch aus dem Netz der Zuordnung zu (mit
-   `api_networks`), sonst sperrte das Anwenden seinen eigenen Weg.
-4. Am Ort: „Von der Werkbank nehmen“ (`benchRelease`). Die nächste Anwendung der Werkbank und
-   des Geräts nimmt die Adressen weg.
-
-Im Lab geprüft (2026-12-27): lab-w60-a (alte Konfiguration) und lab-w60-b (Werkszustand), zwei
-wAP 60G an lab-np2 `ether3` und `ether9`, in NetBox zwischen lab-hex und lab-crs226: Werkbank
-angewendet, beide über mac-telnet eingerichtet und angewendet (Fallback abgeräumt, Diff danach
-leer), die Strecke verbunden (58320 MHz, 1,9 Gbit/s). Netinstall über die Werkbank ist nicht
-geprüft: die Sandbox bekommt kein UDP aus dem Lab ([netinstall.md](netinstall.md)).
+Beide Enden einer Brücke lassen sich vorbereiten, bevor sie an ihren Ort gehen, auch wenn der
+Provisioner die ferne Seite erst über die Brücke selbst erreicht: auf der Seite „Werkbank“
+([bench.md](bench.md)), mit der Konfiguration, die NetBox für ihren Ort hat.
 
 ## Ausrollen
 

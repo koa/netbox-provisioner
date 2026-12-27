@@ -679,6 +679,13 @@ impl Watchers {
         watchers.watchers.retain(|watcher| watcher.supplier);
         watchers
     }
+    /// None: a device on the bench (`bench`), whose suppliers in NetBox feed its place.
+    pub(crate) fn none() -> Self {
+        Self {
+            watchers: Vec::new(),
+            powered: Box::new([]),
+        }
+    }
     /// Connects to each and suspends its watchdogs, the job entering `suspending` first.
     pub(crate) async fn suspend(
         self,

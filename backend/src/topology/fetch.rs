@@ -491,6 +491,7 @@ impl Builder {
         let enable_dhcp_server = interface.tags.iter().any(|t| t.slug == "dhcp");
         let nat = interface.tags.iter().any(|t| t.slug == "nat");
         let internet = interface.tags.iter().any(|t| t.slug == "internet");
+        let bench = interface.tags.iter().any(|t| t.slug == "bench");
         let external = PhysicalPortId::from_str(&interface.name).ok();
         let sixty_ghz = matches!(interface.type_.as_str(), "ieee802.11ad" | "ieee802.11ay");
         let port_type = port_type(&interface.type_);
@@ -578,6 +579,7 @@ impl Builder {
                 enable_dhcp_server,
                 nat,
                 internet,
+                bench,
                 bridge,
                 cable: None,
                 poe,

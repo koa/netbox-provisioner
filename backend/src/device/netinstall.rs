@@ -157,10 +157,7 @@ fn setup_plan(
     port: &InterfaceAccess,
 ) -> Option<(DeviceAccess, autorun::Setup)> {
     // a device on the bench at this port (`bench`) before what NetBox has at its cable
-    let on_bench = crate::device::bench::slots()
-        .into_iter()
-        .find(|(_, slot)| slot.bench == neighbor.id() && &*slot.port == port.name())
-        .and_then(|(device, _)| neighbor.topology().get_device_by_id(&device));
+    let on_bench = crate::device::bench::device_at(port);
     let far = match on_bench {
         Some(device) => device,
         None => {

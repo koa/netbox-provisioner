@@ -69,15 +69,9 @@ pub enum Error {
     NotAllowed,
     #[error("No device {0}")]
     UnknownDevice(u32),
-    /// the bench's port (`device::bench`) has another device
-    #[error("Port {0} of the bench has {1} already")]
-    BenchPortTaken(Box<str>, Box<str>),
-    /// the bench has no port of that name, or not one for a device
-    #[error("No port {0} for the bench")]
+    /// the port isn't one of the bench (NetBox tag `bench`), or is the device's own
+    #[error("{0} is no port of the bench")]
     BenchPortUnknown(Box<str>),
-    /// every network of the bench is in use
-    #[error("No network left for the bench")]
-    BenchFull,
     /// no device in NetBox has this name (anymore)
     #[error("No device {0}")]
     UnknownDeviceName(Box<str>),

@@ -1111,14 +1111,22 @@ the tab turns it into drafts and opens the preview). State in `state_dir/auto_ro
 `facts::Change::AutoRollout`; metrics `auto_rollout_*`. The lab NetBox runs a `rqworker` for
 the webhooks.
 
-A device NetBox has at its place can be set up first at a free port of another reachable
-RouterOS device, the bench (`device::bench`, `docs/radio-bridge-generation.md`, the device
-page's card „Werkbank“, `benchAssign`/`benchRelease`, `state_dir/bench.json`): each slot has a
-`169.254.<n>.0/30`, the bench's port `.1` (set by the bench's generator), the device `.2`;
-`bootstrap::plans` puts the bench first, a Netinstall at that port takes the slot's device for
-its start script, and while the slot is there the generator keeps `169.254.0.0/16` addresses on
-both (on the device on the bridge its port goes into, `keep_bench_addresses`) and adds the
-slot's network to the API's and www's `api_networks`.
+A device NetBox has at its place is prepared for the field on the page „Werkbank“ (`/bench`,
+`pages::bench`, a card per port `components::bench`; `device::bench`, `docs/bench.md`): the
+bench's ports are Ethernet ports of reachable RouterOS devices tagged `bench`
+(`Interface.bench`), each with a `169.254.<n>.0/30`, `<n>` its place among all of them
+(`bench::ports`, `network_of`), `.1` set by the bench's generator. The frontend runs the steps
+as the jobs there are: `benchAssign` (`state_dir/bench.json`, device to port), a factory reset
+of a device the bench sees (`bootstrap(reset: true)`: the mac-telnet session writes
+`netinstall::autorun`'s start script to a file line by line and runs `/system
+reset-configuration no-defaults=yes run-after-reset=…`, guarded by `netboxProvisionerNeighbor`
+like every setup command; CHR test `mac_telnet_reset_sets_the_device_up_again`) or else a
+Netinstall at the port (which takes the slot's device for its start script), `applyCfg`, then
+`benchRelease`. While on the bench a device is reached only there (`find_way`, `bootstrap::plans`
+puts the bench first, `over_bench`): a spare's original keeps running at its primary IP
+(`benchCheck.inOperation` warns). Its generator keeps its `169.254.0.0/16` addresses (on the
+bridge its port goes into, `keep_bench_addresses`) and adds the slot's network to the API's and
+www's `api_networks`.
 A device that doesn't answer gets its initial setup over `/tool mac-telnet` from a neighbor that
 does (`device::bootstrap`, on the device page): `plans` lists the cabled ports with an IPv4 (on
 the port or its bridge) whose other end has a primary IP in NetBox, and `working_plan` takes the

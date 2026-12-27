@@ -100,6 +100,23 @@ impl TopologyHolder {
     async fn device_by_id(&self, id: u32) -> Option<DeviceAccess> {
         self.current().await?.get_device_by_id(&DeviceId(id))
     }
+    /// The ports of the bench (NetBox tag `bench`, `device::bench`), with the device on each.
+    async fn bench(&self) -> Vec<crate::device::bench::BenchPort> {
+        let Some(topology) = self.current().await else {
+            return Vec::new();
+        };
+        crate::device::bench::ports(&topology)
+            .iter()
+            .filter_map(crate::device::bench::BenchPort::of)
+            .collect()
+    }
+    /// The devices that can go onto the bench: RouterOS in NetBox, by site and name.
+    async fn bench_targets(&self) -> Vec<crate::device::bench::BenchTarget> {
+        match self.current().await {
+            Some(topology) => crate::device::bench::targets(&topology),
+            None => Vec::new(),
+        }
+    }
     /// The devices and edges of the site `site_id`, or without it of every site, as OSPF sees
     /// them, for the network map; read anew after `network_state::read::LSDB_AGE`. Fast: only
     /// the LSDB, no device polled. Health, resources and PoE are `networkStateDetails`, asked

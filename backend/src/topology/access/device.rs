@@ -183,6 +183,22 @@ impl DeviceAccess {
         target: Option<IpAddr>,
         credentials: Credentials,
     ) -> Result<Option<Way>, Error> {
+        // on the bench (`device::bench`) it is reached there and only there: a spare's
+        // original keeps running at its place, at the primary IP
+        if target.is_none()
+            && let Some(plan) = bootstrap::plans(&self)
+                .unwrap_or_default()
+                .into_iter()
+                .find(bootstrap::over_bench)
+        {
+            let address = plan.port_address();
+            let path = Path::Neighbor(plan.into());
+            let fact = login(&self, address, &path, &credentials).await;
+            return match fact.value {
+                Ok(_) => Ok(Some(Way { address, path })),
+                Err(error) => Err(Error::Shared(error)),
+            };
+        }
         let primary = bootstrap::reachable_address(&self);
         let kept = target
             .is_none()
@@ -538,13 +554,16 @@ impl DeviceAccess {
     async fn power_supply(&self) -> Option<crate::device::power_cycle::PowerSupply> {
         crate::device::power_cycle::supply(self).map(|supplier| supplier.supply)
     }
-    /// Where the device hangs on the bench (`device::bench`), while it does.
-    async fn bench(&self) -> Option<crate::device::bench::BenchSlot> {
-        crate::device::bench::BenchSlot::of(self)
+    /// The port of the bench the device hangs at (`device::bench`), while it does.
+    async fn bench(&self) -> Option<crate::device::bench::BenchPort> {
+        crate::device::bench::slot_of(self)
+            .and_then(|slot| crate::device::bench::BenchPort::of(&slot.port))
     }
-    /// The devices with ports the device could go onto the bench at (`Mutation.benchAssign`).
-    async fn bench_candidates(&self) -> Vec<crate::device::bench::BenchCandidate> {
-        crate::device::bench::candidates(self)
+    /// What the page „Werkbank“ says before the device goes onto the bench: whether it answers
+    /// at its place (a spare is prepared then) and whether `board`, the one seen at the port,
+    /// is its device type.
+    async fn bench_check(&self, board: Option<String>) -> crate::device::bench::BenchCheck {
+        crate::device::bench::check(self, board.as_deref()).await
     }
     /// The Ethernet ports a Netinstall of the device at their cable can go through
     /// (`Mutation.netinstall`): every one with a factory name, on a RouterOS device.

@@ -965,6 +965,9 @@ pub struct Interface {
     /// NetBox tag `internet`: an interface to the internet, which the perimeter firewall
     /// guards (`docs/firewall.md`); `nat` needs it
     pub internet: bool,
+    /// NetBox tag `bench`: a port of the bench, where devices are set up before they go to
+    /// their place (`device::bench`)
+    pub bench: bool,
     pub bridge: Option<InterfaceId>,
     pub cable: Option<CableId>,
     /// NetBox `poe_mode`: `Pse` feeds the device at the other end of its cable
@@ -1300,7 +1303,9 @@ impl Display for PhysicalPortId {
     }
 }
 
-#[derive(Debug, Copy, Clone, PartialEq, Ord, PartialOrd, Eq, Hash)]
+#[derive(
+    Debug, Copy, Clone, PartialEq, Ord, PartialOrd, Eq, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub struct InterfaceId(pub u32);
 #[derive(
     Debug,

@@ -85,6 +85,10 @@ impl InterfaceAccess {
     pub fn is_internet(&self) -> bool {
         self.data().map(|d| d.internet).unwrap_or(false)
     }
+    /// A port of the bench (NetBox tag `bench`, `device::bench`).
+    pub fn is_bench(&self) -> bool {
+        self.data().is_some_and(|d| d.bench)
+    }
     pub fn external_port(&self) -> Option<PhysicalPortId> {
         self.data().and_then(|d| d.external)
     }

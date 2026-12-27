@@ -465,19 +465,27 @@ impl MutationAdmin {
     /// (`allow_apply` must be set). `mac` is the physical device that gets this NetBox
     /// device's config, usually one of `bootstrapPlan.discovered`. The neighbor runs no job of
     /// its own meanwhile (`BUSY` either way): an apply or a reboot of it would cut the session,
-    /// and its commands would land on the neighbor's console.
+    /// and its commands would land on the neighbor's console. With `reset` the device is set
+    /// back to factory settings instead and sets itself up by a start script (the page
+    /// „Werkbank“, `device::bench`).
     #[graphql(guard = "Admin.and(WritesAllowed)")]
     async fn bootstrap(
         &self,
         ctx: &Context<'_>,
         id: u32,
         mac: ScalarMac,
+        #[graphql(default)] reset: bool,
     ) -> Result<Arc<Job>, ApiError> {
         let device = self.device(id).await?;
         let mut plan = bootstrap::working_plan(&device).await?;
         plan.setup.macs = [mac.0].into();
         let neighbor = plan.neighbor_device().clone();
-        let watchers = Watchers::suppliers(&device);
+        // a device on the bench: its suppliers in NetBox feed its original, if any
+        let watchers = if bootstrap::over_bench(&plan) {
+            Watchers::none()
+        } else {
+            Watchers::suppliers(&device)
+        };
         Ok(job::start_through(
             &device.clone(),
             &neighbor,
@@ -487,7 +495,7 @@ impl MutationAdmin {
                 let suspended = watchers
                     .suspend(&log, BootstrapState::SuspendingWatchdogs)
                     .await?;
-                let set_up = bootstrap::bootstrap(&device, &plan, &log).await;
+                let set_up = bootstrap::bootstrap(&device, &plan, reset, &log).await;
                 restore_watchdogs(suspended, &log, BootstrapState::RestoringWatchdogs).await;
                 set_up
             },
@@ -918,28 +926,32 @@ impl MutationAdmin {
         crate::facts::invalidate(device.id(), crate::facts::FactKind::ABOUT_DEVICES);
         Ok(true)
     }
-    /// Puts device `id` on the bench at `port` of device `bench` (`device::bench`): its setup,
-    /// a Netinstall there and its apply go over the bench, the next apply of `bench` puts the
-    /// bench's address at the port. A device there already moves.
+    /// Puts device `id` on the bench at port `interface` (tagged `bench` in NetBox,
+    /// `device::bench`): its setup, a Netinstall there and its apply go over the bench, and
+    /// only there. What hung there before is taken off, as is the device from where it hung.
     async fn bench_assign(
         &self,
         id: u32,
-        bench: u32,
-        port: String,
-    ) -> Result<crate::device::bench::BenchSlot, ApiError> {
+        interface: u32,
+    ) -> Result<crate::device::bench::BenchPort, ApiError> {
         let device = self.device(id).await?;
-        let bench = self.device(bench).await?;
-        Ok(crate::device::bench::assign_at(&device, &bench, &port)?)
+        let port = self
+            .topology
+            .current()
+            .await
+            .and_then(|topology| {
+                topology.get_interface_by_id(crate::topology::InterfaceId(interface))
+            })
+            .ok_or(Error::UnknownInterface(interface))?;
+        let slot = crate::device::bench::assign(&device, &port)?;
+        Ok(crate::device::bench::BenchPort::of(&slot.port)
+            .ok_or_else(|| Error::BenchPortUnknown(port.name().into()))?)
     }
-    /// Takes device `id` off the bench: the next applies of the two take the bench's addresses
-    /// away.
+    /// Takes device `id` off the bench: it is reached at its place again, and the next apply
+    /// there takes the bench's address away.
     async fn bench_release(&self, id: u32) -> Result<bool, ApiError> {
         let device = self.device(id).await?;
-        if let Some(slot) = crate::device::bench::release(device.id()) {
-            crate::facts::invalidate(slot.bench, crate::facts::FactKind::ABOUT_DEVICES);
-        }
-        crate::facts::invalidate(device.id(), crate::facts::FactKind::ABOUT_DEVICES);
-        Ok(true)
+        Ok(crate::device::bench::release(device.id()))
     }
     /// Starts applying the generated config to a device (`allow_apply` must be set). Target
     /// and credentials as for `DeviceAccess.access`.

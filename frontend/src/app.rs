@@ -16,6 +16,7 @@ use crate::{
     },
     i18n,
     pages::{
+        bench::BenchPage,
         condition::ConditionPage,
         network_map::AllSitesMap,
         residents::ResidentsPage,
@@ -201,6 +202,7 @@ fn content(route: AppRoute) -> Html {
         AppRoute::Sites => html! {<Sites/>},
         AppRoute::NetworkMap => html! {<AllSitesMap/>},
         AppRoute::Condition => html! {<ConditionPage/>},
+        AppRoute::Bench => html! {<BenchPage/>},
         AppRoute::Vpn => html! {<VpnPage/>},
         AppRoute::Rollout => html! {<Rollout/>},
         AppRoute::Residents => html! {<ResidentsPage support=true/>},

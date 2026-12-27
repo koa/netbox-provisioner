@@ -298,35 +298,67 @@ pub fn plans(device: &DeviceAccess) -> Result<Vec<BootstrapPlan>, Error> {
     Ok(plans)
 }
 
-/// The way to `device` while it is on the bench (`bench`): from the bench's port in the slot's
-/// network, onto the device's Ethernet port NetBox has in a bridge (a bridge device's port to
-/// its router), else its first one.
+/// The way to `device` while it is on the bench (`bench`): from the bench's port in its
+/// network, onto the device's `ether1` (the port it is plugged in at, its PoE input on most
+/// boards), else its Ethernet port NetBox has in a bridge, else its first one.
 fn bench_plan(device: &DeviceAccess) -> Option<BootstrapPlan> {
-    let slot = super::bench::slot_of(device.id())?;
-    let bench = device.topology().get_device_by_id(&slot.bench)?;
-    let neighbor_address = reachable_address(&bench)?;
+    let slot = super::bench::slot_of(device)?;
+    let neighbor_address = reachable_address(&slot.bench)?;
     let interfaces = device.interfaces();
     let ports = interfaces
         .iter()
         .filter(|port| port.is_ethernet() && port.external_port().is_some());
     let port = ports
         .clone()
-        .find(|port| port.bridge().is_some())
+        .find(|port| {
+            port.external_port()
+                .is_some_and(|id| id.to_string() == "ether1")
+        })
+        .or_else(|| ports.clone().find(|port| port.bridge().is_some()))
         .or_else(|| ports.clone().next())?;
     Some(BootstrapPlan {
-        neighbor: bench.name().into(),
-        neighbor_port: slot.port.clone(),
+        neighbor: slot.bench.name().into(),
+        neighbor_port: slot.port.name().into(),
         setup: MacTelnetSetup {
             macs: Box::new([]),
             port: port.external_port()?.to_string().into(),
-            address: IpNet::V4(slot.device_address()),
+            address: IpNet::V4(slot.net.device_address()),
             on_bridge: false,
-            neighbor_address: IpAddr::V4(slot.bench_address().addr()),
+            neighbor_address: IpAddr::V4(slot.net.bench_address().addr()),
+            neighbor_port: None,
+        },
+        neighbor_device: slot.bench,
+        neighbor_address,
+    })
+}
+
+/// Whether `plan` goes over the bench (`bench`): the device on it is reached only so.
+pub fn over_bench(plan: &BootstrapPlan) -> bool {
+    matches!(plan.setup.address, IpNet::V4(net) if super::bench::is_bench_address(&net))
+}
+
+/// What the bench sees at its `port` (`/ip/neighbor`), as the setup's plan shows it.
+pub async fn seen_at(port: &InterfaceAccess) -> Result<Vec<Discovered>, Error> {
+    let bench = port
+        .device()
+        .ok_or_else(|| Error::BenchPortUnknown(port.name().into()))?;
+    let neighbor_address =
+        reachable_address(&bench).ok_or_else(|| Error::BenchPortUnknown(port.name().into()))?;
+    let plan = BootstrapPlan {
+        neighbor: bench.name().into(),
+        neighbor_port: port.name().into(),
+        setup: MacTelnetSetup {
+            macs: Box::new([]),
+            port: "ether1".into(),
+            address: IpNet::V4(ipnet::Ipv4Net::default()),
+            on_bridge: false,
+            neighbor_address,
             neighbor_port: None,
         },
         neighbor_device: bench,
         neighbor_address,
-    })
+    };
+    discover(&plan).await
 }
 
 /// The first IPv4 address NetBox has on `port`.
@@ -486,6 +518,7 @@ pub(crate) fn credentials_of(device: &DeviceAccess) -> Result<&'static MikrotikC
 pub async fn bootstrap(
     device: &DeviceAccess,
     plan: &BootstrapPlan,
+    reset: bool,
     log: &Log,
 ) -> Result<(), Error> {
     let target = credentials_of(device)?;
@@ -528,12 +561,13 @@ pub async fn bootstrap(
     .await?;
     terminal.hide(password);
     terminal.stream_to(log);
-    let result = set_up(
+    let result = set_up_with(
         &mut terminal,
         &setup,
         user,
         password,
         target.previous_password(),
+        reset.then_some(device.name()),
     )
     .await;
     terminal.close().await;
@@ -543,11 +577,17 @@ pub async fn bootstrap(
     result?;
     let address = plan.port_address();
     log.enter(BootstrapState::WaitingForApi);
+    // after a factory reset the device boots first, then its start script waits for its port
+    let within = if reset {
+        crate::device::reboot::REBOOT_TIMEOUT
+    } else {
+        API_TIMEOUT
+    };
     log.emit(WaitingForApi {
         address: address.to_string().into(),
-        timeout: API_TIMEOUT.into(),
+        timeout: within.into(),
     });
-    log.unless_cancelled(wait_for_api(device, address, plan))
+    log.unless_cancelled(wait_for_api(device, address, plan, within))
         .await??;
     log.emit(SetupDone {
         address: address.to_string().into(),
@@ -687,13 +727,27 @@ pub async fn set_up(
     password: &str,
     previous: Option<&str>,
 ) -> Result<(), Error> {
+    set_up_with(terminal, setup, user, password, previous, None).await
+}
+
+/// [`set_up`], or with `reset` (the identity the device gets) its factory reset instead: the
+/// device is set back with no default configuration and runs the start script a Netinstall
+/// gives (`netinstall::autorun`) once it is up again, which sets up what [`set_up`] would.
+pub async fn set_up_with(
+    terminal: &mut Terminal,
+    setup: &MacTelnetSetup,
+    user: &str,
+    password: &str,
+    previous: Option<&str>,
+    reset: Option<&str>,
+) -> Result<(), Error> {
     // When the mac-telnet session ends early (the device reboots, a bridge change cuts it), the
     // next lines land on the neighbor's own console. Each command is guarded by a global set
     // only on the neighbor (globals are per device), so there it does nothing.
     terminal
         .run(&format!(":global {NEIGHBOR_MARK} true"), COMMAND_TIMEOUT)
         .await?;
-    let result = set_up_marked(terminal, setup, user, password, previous).await;
+    let result = set_up_marked(terminal, setup, user, password, previous, reset).await;
     if let Err(error) = terminal
         .run(
             &format!("/system script environment remove [find name=\"{NEIGHBOR_MARK}\"]"),
@@ -722,6 +776,7 @@ async fn set_up_marked(
     user: &str,
     password: &str,
     previous: Option<&str>,
+    reset: Option<&str>,
 ) -> Result<(), Error> {
     // A session can end at any point, when the device answers late (busy, just booted:
     // `/tool mac-telnet` gives up then). The commands are safe to run again, so after a login
@@ -729,7 +784,10 @@ async fn set_up_marked(
     let deadline = Instant::now() + LOGIN_TIMEOUT;
     loop {
         let login = log_in(terminal, setup, user, password, previous, deadline).await?;
-        let commands = setup_commands(setup, user, password, &login);
+        let commands = match reset {
+            Some(identity) => reset_commands(setup, identity, user, password),
+            None => setup_commands(setup, user, password, &login),
+        };
         match run_in_session(terminal, &commands, password).await? {
             None => return Ok(()),
             Some(ended_before) if Instant::now() > deadline => {
@@ -923,6 +981,44 @@ fn setup_commands(
     commands
 }
 
+/// The commands of a factory reset over the mac-telnet session: the start script of a
+/// Netinstall (`netinstall::autorun`) written to a file a line at a time (a console line is short), on
+/// `flash/` where the device has it (its root is in RAM then and lost at the reboot), then
+/// `/system reset-configuration` running it after the reset, in the background (`:execute`:
+/// the console would ask to confirm), and `/quit`. Every command does nothing on the neighbor
+/// (`off_the_neighbor`), above all the reset.
+fn reset_commands(
+    setup: &MacTelnetSetup,
+    identity: &str,
+    user: &str,
+    password: &str,
+) -> Vec<String> {
+    let script =
+        crate::device::netinstall::autorun::script(&crate::device::netinstall::autorun::Setup {
+            identity: identity.into(),
+            user: user.into(),
+            password: password.into(),
+            port: setup.port.clone(),
+            address: setup.address,
+        });
+    let file = ":local f \"netbox-bench.rsc\"; :if ([:len [/file find name=\"flash\"]] > 0) do={:set f \"flash/netbox-bench.rsc\"}";
+    let mut commands = vec![format!(
+        "{{{file}; /file remove [find name=$f]; /file add name=$f contents=\"\"}}"
+    )];
+    // a line each: a part cut through the password would keep the console's log from hiding it
+    for line in script.lines() {
+        let part = format!("{}\\n", quote(line));
+        commands.push(format!(
+            "{{{file}; /file set [find name=$f] contents=([/file get [find name=$f] contents] . \"{part}\")}}"
+        ));
+    }
+    commands.push(format!(
+        "{{{file}; :execute (\"/system reset-configuration no-defaults=yes skip-backup=yes run-after-reset=\" . $f)}}"
+    ));
+    commands.push("/quit".into());
+    commands
+}
+
 /// What `/tool mac-telnet` prints when its session is over, back on the neighbor.
 const SESSION_ENDED: &str = "Welcome back!";
 
@@ -1108,6 +1204,7 @@ async fn wait_for_api(
     device: &DeviceAccess,
     address: IpAddr,
     plan: &BootstrapPlan,
+    within: Duration,
 ) -> Result<(), Error> {
     let credentials = Credentials::Named(
         device
@@ -1115,7 +1212,7 @@ async fn wait_for_api(
             .ok_or(Error::MissingCredentials)?
             .into(),
     );
-    let deadline = Instant::now() + API_TIMEOUT;
+    let deadline = Instant::now() + within;
     let path = Path::Neighbor(plan.clone().into());
     loop {
         let attempt = async {

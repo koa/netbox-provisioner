@@ -5,7 +5,7 @@
 //! puts no nav of this kind in its masthead and its `Nav` has no horizontal variant. Below
 //! 48 rem PatternFly stacks the brand above the nav, whose list scrolls sideways, so a phone
 //! needs no sidebar. The areas: the sites (a site and its devices count as that area), the map
-//! of every site, the condition, the updates and the residents' support view.
+//! of every site, the condition, the bench, the updates and the residents' support view.
 use crate::{
     auth,
     components::{
@@ -51,6 +51,9 @@ pub fn AppMasthead() -> Html {
                                         </NavRouterItem<AppRoute>>
                                         <NavRouterItem<AppRoute> to={AppRoute::Condition}>
                                             {t::CONDITION}
+                                        </NavRouterItem<AppRoute>>
+                                        <NavRouterItem<AppRoute> to={AppRoute::Bench}>
+                                            {t::BENCH}
                                         </NavRouterItem<AppRoute>>
                                         <NavRouterItem<AppRoute> to={AppRoute::Vpn}>
                                             {t::VPN}

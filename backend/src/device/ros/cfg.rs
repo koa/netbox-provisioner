@@ -375,27 +375,23 @@ impl DeviceCfg {
         if let Some(syslog) = &CONFIG.device_syslog {
             self.base_target.setup_syslog(syslog);
         }
-        // on the bench (`device::bench`), its way there stays and the API answers it
+        // on the bench (`device::bench`), its way there stays and the API answers it; a port of
+        // the bench has its address
         let mut api_networks = CONFIG.api_networks.clone();
-        if crate::device::bench::keeps_bench_addresses(device.id()) {
+        let slot = crate::device::bench::slot_of(device);
+        if slot.is_some() {
             self.base_target.keep_bench_addresses(&self.base_current);
         }
-        for (_, slot) in crate::device::bench::slots()
-            .into_iter()
-            .filter(|(_, slot)| slot.bench == device.id())
-        {
-            let port = device
-                .interfaces()
-                .iter()
-                .find(|port| port.name() == &*slot.port)
-                .and_then(|port| port.external_port());
-            if let Some(port) = port {
+        for port in device.interfaces().iter().filter(|port| port.is_bench()) {
+            if let (Some(net), Some(id)) =
+                (crate::device::bench::network_of(port), port.external_port())
+            {
                 self.base_target
-                    .set_bench_address(slot.bench_address(), port)?;
+                    .set_bench_address(net.bench_address(), id)?;
             }
         }
         if let (Some(slot), Some(networks)) = (
-            crate::device::bench::slot_of(device.id()),
+            &slot,
             api_networks
                 .as_mut()
                 .filter(|networks| !networks.is_empty()),
@@ -403,7 +399,7 @@ impl DeviceCfg {
             *networks = networks
                 .iter()
                 .copied()
-                .chain([ipnet::IpNet::V4(slot.net())])
+                .chain([ipnet::IpNet::V4(slot.net.net())])
                 .collect();
         }
         self.setup_services(api_networks.as_deref());

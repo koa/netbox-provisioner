@@ -37,6 +37,13 @@ description: Interface to the internet, guarded by the perimeter firewall; nat n
 weight: 1000
 object_types: dcim.interface
 ---
+name: bench
+slug: bench
+color: 795548
+description: Port of the bench - devices are prepared there for the field (netbox-provisioner page "Werkbank")
+weight: 1000
+object_types: dcim.interface
+---
 name: forward
 slug: forward
 color: ff5722

@@ -14,7 +14,7 @@ use crate::chr_network::qemu::{free_tcp_port, nix_unavailable};
 use crate::chr_network::vm::{PortWiring, RunningNode, boot_node, mac_of, start_node};
 use crate::chr_network::wait::wait_until;
 use backend::device::access::Session;
-use backend::device::bootstrap::{MacTelnetSetup, set_up};
+use backend::device::bootstrap::{MacTelnetSetup, set_up, set_up_with};
 use backend::device::terminal::{Terminal, Tunnel};
 use backend::job::{Event, Log};
 use mikrotik_api::prelude::{Connection, Generation};
@@ -457,4 +457,139 @@ async fn mac_telnet_setup_takes_the_address_from_a_dhcp_client() {
     login_over(stream, crate::TEST_PASSWORD)
         .await
         .expect("API through the entry at the static address");
+}
+
+/// The factory reset of the page „Werkbank“ (`set_up_with` with an identity): a node with a
+/// password and a configuration of its own is set back over mac-telnet from the entry, runs the
+/// start script after the reset and answers through the entry's tunnel at the bench's address
+/// (`169.254.1.2/30`) with the password and the identity the script gave it, its address on
+/// `ether2` gone with the rest of its old configuration.
+#[tokio::test]
+#[ignore]
+async fn mac_telnet_reset_sets_the_device_up_again() {
+    if nix_unavailable() {
+        eprintln!("skipping: `nix` is not available in this environment");
+        return;
+    }
+    let golden = ensure_golden_image(&crate::cache_dir(), crate::TEST_PASSWORD)
+        .await
+        .expect("golden image build failed");
+    let work_dir = std::env::temp_dir().join("chr-network-mac-telnet-reset-test");
+    let cable = free_tcp_port().unwrap();
+    let entry = boot_node(
+        &golden,
+        &work_dir,
+        "entry",
+        &[PortWiring::Listen(cable)],
+        crate::TEST_PASSWORD,
+    )
+    .await
+    .expect("entry boot failed");
+    let old = boot_node(
+        &golden,
+        &work_dir,
+        "old",
+        &[PortWiring::Idle, PortWiring::Connect(cable)],
+        crate::TEST_PASSWORD,
+    )
+    .await
+    .expect("old node boot failed");
+    let entry_api = entry
+        .connect_api(crate::TEST_PASSWORD)
+        .await
+        .expect("entry api");
+    add_address(&entry_api, "169.254.1.1/30", "ether2").await;
+    forward_ssh(&entry_api).await;
+    // something of its own the reset takes away
+    let old_api = old
+        .connect_api(crate::TEST_PASSWORD)
+        .await
+        .expect("old api");
+    add_address(&old_api, "10.99.0.1/24", "ether2").await;
+    drop(old_api);
+
+    let mut terminal = Terminal::connect(
+        ([127, 0, 0, 1], entry.ssh_port).into(),
+        "admin",
+        Some(crate::TEST_PASSWORD),
+    )
+    .await
+    .expect("ssh to entry");
+    terminal.hide(NEW_PASSWORD);
+    let setup = MacTelnetSetup {
+        macs: [mac_of(old.index, 2)].into(),
+        port: "ether3".into(),
+        address: "169.254.1.2/30".parse().unwrap(),
+        on_bridge: false,
+        neighbor_port: None,
+        neighbor_address: "169.254.1.1".parse().unwrap(),
+    };
+    // logs in with the password it has and sets the new one with the script
+    let result = set_up_with(
+        &mut terminal,
+        &setup,
+        "admin",
+        NEW_PASSWORD,
+        Some(crate::TEST_PASSWORD),
+        Some("reset-test"),
+    )
+    .await;
+    let transcript = terminal.transcript();
+    eprintln!("--- transcript ---\n{transcript}");
+    result.unwrap_or_else(|e| panic!("reset failed: {e}"));
+    terminal.close().await;
+    assert!(
+        !transcript.contains(NEW_PASSWORD),
+        "the password must not be in the transcript"
+    );
+    // the entry's own configuration is untouched by the session
+    assert!(
+        answers_ping(&entry_api, "169.254.1.1".parse().unwrap(), 1).await,
+        "the entry lost its address"
+    );
+
+    // reboot, start script, waiting for its port: well over a minute without KVM
+    let target: IpAddr = "169.254.1.2".parse().unwrap();
+    wait_until(
+        || async { Ok(answers_ping(&entry_api, target, 2).await) },
+        Duration::from_secs(600),
+    )
+    .await
+    .expect("the reset node never answered at the bench's address");
+    let ssh = tokio::net::TcpStream::connect(("127.0.0.1", entry.ssh_port))
+        .await
+        .expect("ssh to entry");
+    let tunnel = Tunnel::connect_with_stream(ssh, "admin", Some(crate::TEST_PASSWORD))
+        .await
+        .expect("tunnel to entry");
+    // the API comes up a little after the address
+    let deadline = std::time::Instant::now() + Duration::from_secs(180);
+    let api = loop {
+        if let Ok(stream) = tunnel.open(target, 8728).await
+            && let Ok(api) = login_over(stream, NEW_PASSWORD).await
+        {
+            break api;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "no API login with the new password"
+        );
+        tokio::time::sleep(Duration::from_secs(5)).await;
+    };
+    assert_eq!(crate::chr_network::node::identity(&api).await, "reset-test");
+    let addresses = collect_resource::<IpAddress>(&api)
+        .await
+        .expect("addresses");
+    let addresses = addresses
+        .iter()
+        .map(|address| address.cfg.address.to_string())
+        .collect::<Vec<_>>();
+    assert!(
+        addresses.contains(&"169.254.1.2/30".to_string()),
+        "{addresses:?}"
+    );
+    assert!(
+        !addresses.contains(&"10.99.0.1/24".to_string()),
+        "{addresses:?}"
+    );
 }

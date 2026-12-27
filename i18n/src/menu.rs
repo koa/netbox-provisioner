@@ -11,6 +11,8 @@ pub const ROLLOUT: &str = "Updates";
 /// the admins' page of what to check or maintain
 pub const CONDITION: &str = "Zustand";
 pub const VPN: &str = "VPNs";
+/// the page where devices are prepared for the field
+pub const BENCH: &str = "Werkbank";
 /// the residents' view for support
 pub const RESIDENTS: &str = "Anwohner";
 pub const BRAND: &str = "Provisioner";

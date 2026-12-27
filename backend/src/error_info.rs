@@ -62,14 +62,9 @@ impl From<&Error> for ErrorInfo {
             Error::ApplyNotAllowed => ("APPLY_NOT_ALLOWED", vec![]),
             Error::NotAllowed => ("NOT_ALLOWED", vec![]),
             Error::UnknownDevice(id) => ("UNKNOWN_DEVICE", vec![("id", id.to_string())]),
-            Error::BenchPortTaken(port, device) => (
-                "BENCH_PORT_TAKEN",
-                vec![("port", port.to_string()), ("device", device.to_string())],
-            ),
             Error::BenchPortUnknown(port) => {
                 ("BENCH_PORT_UNKNOWN", vec![("port", port.to_string())])
             }
-            Error::BenchFull => ("BENCH_FULL", vec![]),
             Error::UnknownDeviceName(name) => {
                 ("UNKNOWN_DEVICE_NAME", vec![("device", name.to_string())])
             }
