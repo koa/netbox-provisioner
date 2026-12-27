@@ -93,8 +93,10 @@ Dateien, rund 160 MB).
   ihre Dateien da sind; dann gehen die älteren. Während eine neue lädt, bleibt die alte.
 - Jede Datei wird geprüft, bevor sie bleibt: das Archiv muss alle Kernel enthalten, ein Paket
   mit `1e f1 d0 ba` beginnen und so lang sein, wie sein Kopf sagt. Geschrieben unter einem
-  temporären Namen, dann umbenannt. Wo MikroTik eine Datei nicht hat (404), steht
-  `<name>.absent`.
+  temporären Namen, dann umbenannt. Wo MikroTik eine Datei nicht hat (404, oder eine leere
+  Antwort mit 200 wie für `wifi-qcom-ac-7.24.8-arm64.npk`), steht `<name>.absent`. Vorher
+  brach die leere Antwort jede Füllung als „not a package“ ab, und der Vorrat wurde nie
+  vollständig.
 - Ein Job liest zuerst aus dem Speicher (`cache`), dann aus dem Vorrat, erst dann von MikroTik.
   Ohne Internet läuft ein Netinstall so mit long-term ganz aus dem Vorrat; ein anderer Kanal
   geht dann nicht.

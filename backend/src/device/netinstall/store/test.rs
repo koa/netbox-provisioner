@@ -103,6 +103,35 @@ async fn a_broken_download_keeps_the_release_before() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+#[tokio::test]
+async fn an_empty_answer_is_a_package_mikrotik_has_not() {
+    let dir = dir("empty");
+    let new = version("7.24.8");
+    let release = dir.join("7.24.8");
+    std::fs::create_dir_all(&release).unwrap();
+    std::fs::write(release.join(archive_name(&new)), b"archive").unwrap();
+    // download.mikrotik.com: 200 without a body for wifi-qcom-ac-7.24.8-arm64.npk
+    fill(&dir, &new, |name| async move {
+        Ok(Some(
+            if name.contains("wifi-qcom-ac") && name.contains("arm64") {
+                Arc::from(Vec::new())
+            } else {
+                npk(100)
+            },
+        ))
+    })
+    .await
+    .unwrap();
+    assert_eq!(stored_version(&dir), Some(new));
+    assert!(
+        release
+            .join("wifi-qcom-ac-7.24.8-arm64.npk.absent")
+            .exists()
+    );
+    assert!(release.join("wifi-qcom-ac-7.24.8-arm.npk").exists());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 #[test]
 fn a_package_is_checked_by_its_head() {
     assert!(check("routeros-7.20.8-smips.npk", &npk(10)).is_ok());

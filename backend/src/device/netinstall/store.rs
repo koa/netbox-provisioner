@@ -13,7 +13,7 @@
 //! kernels, a package must start like one (`1e f1 d0 ba`, the length of the rest).
 //!
 //! Layout: `<dir>/<version>/<file>` as MikroTik names it, `<file>.absent` where MikroTik has
-//! none (404), `<dir>/long-term` the version stored in full.
+//! none (404, or an empty answer), `<dir>/long-term` the version stored in full.
 use super::image::{BootArch, BootImages};
 use crate::{
     Error,
@@ -162,7 +162,10 @@ where
         if path.exists() || absent.exists() {
             continue;
         }
-        match fetch(name.clone()).await? {
+        // MikroTik answers a package it doesn't build for the architecture with an empty 200
+        // (wifi-qcom-ac for arm64, 7.24.8), not a 404
+        let data = fetch(name.clone()).await?.filter(|data| !data.is_empty());
+        match data {
             Some(data) => {
                 check(&name, &data)?;
                 write(&path, &data)?;
