@@ -54,6 +54,9 @@ data:
       update_fallback_seconds: {{ . | int }}
       {{- end }}
       device_metrics: {{ $s.device_metrics }}
+      {{- with $s.device_metrics_every }}
+      device_metrics_every: {{ . | toJson }}
+      {{- end }}
       {{- with $s.api_networks }}
       api_networks: {{ . | toJson }}
       {{- end }}

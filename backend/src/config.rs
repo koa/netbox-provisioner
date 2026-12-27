@@ -76,6 +76,11 @@ pub struct Settings {
     /// Whether a scrape of `/metrics` reads every device (`crate::metrics`, default `true`);
     /// `false` serves the provisioner's own metrics only.
     device_metrics: Option<bool>,
+    /// How seldom a scrape of `/metrics` reads a device, by NetBox's name, in seconds: a device
+    /// named here is read at most that often and the scrapes between give what it answered
+    /// (`crate::metrics`), for a device whose CPU the 30 s reading eats (klr-sw-1, a CRS354 with
+    /// 650 MHz and 64 MiB). Devices not named are read at every scrape.
+    device_metrics_every: Option<HashMap<Box<str>, u64>>,
     /// Where the jobs that go on after a restart are saved (`saved_job`), and the lock that
     /// keeps a second provisioner off them (default `state`, next to `config.yaml`).
     state_dir: Option<std::path::PathBuf>,
@@ -298,6 +303,12 @@ impl Settings {
     /// Whether `/metrics` reads the devices.
     pub fn device_metrics(&self) -> bool {
         self.device_metrics.unwrap_or(true)
+    }
+    /// How seldom `/metrics` reads `device` (`device_metrics_every`); `None`: at every scrape
+    /// (also for 0).
+    pub fn device_metrics_every(&self, device: &str) -> Option<std::time::Duration> {
+        let seconds = *self.device_metrics_every.as_ref()?.get(device)?;
+        (seconds > 0).then(|| std::time::Duration::from_secs(seconds))
     }
     pub fn update_fallback(&self) -> std::time::Duration {
         std::time::Duration::from_secs(self.update_fallback_seconds.unwrap_or(900))

@@ -8,7 +8,9 @@
 //! facts begun after the scrape began (`Freshness::Since`): nothing older is served, and a
 //! reading of the same device and tables begun since (a second scrape, the network map) is
 //! joined, so each scrape asks each device once. It only reads, as the network map does, and
-//! shares that reading (health, resources, PoE).
+//! shares that reading (health, resources, PoE). A device named in `device_metrics_every` is
+//! read at most that often (a weak switch spent its CPU on the readings, klr-sw-1): the
+//! scrapes between give its last answer, which is up to that old.
 
 mod render;
 #[cfg(test)]
@@ -32,7 +34,11 @@ use crate::{
 };
 use async_graphql::futures_util::future::join_all;
 use prometheus::{Encoder, Registry, TextEncoder};
-use std::time::Duration;
+use std::{
+    collections::HashMap,
+    sync::{LazyLock, Mutex, PoisonError},
+    time::Duration,
+};
 use tokio::time::Instant;
 
 /// How long the devices may take in a scrape at most; one that takes longer counts as down.
@@ -78,16 +84,65 @@ pub(crate) fn device_budget(scrape_timeout: Option<Duration>) -> Duration {
         .map_or(DEVICE_TIMEOUT, |budget| budget.min(DEVICE_TIMEOUT))
 }
 
+/// What the devices of `device_metrics_every` answered last, by NetBox's name, and the scrape
+/// that read it.
+static KEPT: LazyLock<Mutex<Kept>> = LazyLock::new(Default::default);
+
+/// The answers a slow device's scrapes in between give (`device_metrics_every`): the last one
+/// that came, up, for as long as the device's interval; a device that didn't answer is read
+/// again at the next scrape.
+#[derive(Default)]
+pub(crate) struct Kept(HashMap<Box<str>, (Instant, DeviceSample)>);
+
+impl Kept {
+    /// What `device` answered in a scrape begun less than `every` before `now`.
+    pub(crate) fn fresh(
+        &self,
+        device: &str,
+        every: Duration,
+        now: Instant,
+    ) -> Option<DeviceSample> {
+        let (read, sample) = self.0.get(device)?;
+        (now.saturating_duration_since(*read) < every).then(|| sample.clone())
+    }
+
+    /// Keeps `sample`, read in the scrape begun at `read`; none for one that is down.
+    pub(crate) fn keep(&mut self, sample: &DeviceSample, read: Instant) {
+        if sample.up {
+            self.0.insert(sample.device.clone(), (read, sample.clone()));
+        } else {
+            self.0.remove(&sample.device);
+        }
+    }
+}
+
 /// One reading of every device that has RouterOS and credentials, begun after `since`; a
-/// device not done by `deadline` is down.
+/// device not done by `deadline` is down. A device with `device_metrics_every` is read only
+/// when its last answer is that old, else that answer is taken.
 async fn round(devices: &[DeviceAccess], since: Instant, deadline: Instant) -> Snapshot {
     let reads = devices
         .iter()
         .filter(|device| device.has_routeros() && device.credentials().is_some())
         .map(|device| async move {
-            tokio::time::timeout_at(deadline, sample(device, since))
+            let every = CONFIG.device_metrics_every(device.name());
+            if let Some(kept) = every.and_then(|every| {
+                KEPT.lock().unwrap_or_else(PoisonError::into_inner).fresh(
+                    device.name(),
+                    every,
+                    since,
+                )
+            }) {
+                return kept;
+            }
+            let read = tokio::time::timeout_at(deadline, sample(device, since))
                 .await
-                .unwrap_or_else(|_| DeviceSample::down(device))
+                .unwrap_or_else(|_| DeviceSample::down(device));
+            if every.is_some() {
+                KEPT.lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .keep(&read, since);
+            }
+            read
         });
     Snapshot {
         devices: join_all(reads).await.into(),

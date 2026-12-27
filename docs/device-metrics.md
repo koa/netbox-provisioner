@@ -20,6 +20,13 @@ zwischen den OSPF-Routern aus der LSDB und der Ping zum Gateway des Uplinks (C8,
   fertig ist, zählt in diesem Scrape als nicht erreicht (`mikrotik_up` 0, sonst keine Serie);
   ein gescheiterter Scrape nähme dagegen allen Geräten ihre Serien.
   `device_metrics: false` liest keine Geräte, `/metrics` hat dann nur die eigenen Metriken.
+- **Schwache Geräte** liest ein Scrape seltener: `device_metrics_every` (Chart:
+  `settings.device_metrics_every`, Name in NetBox → Sekunden, zum Beispiel `{klr-sw-1: 120}`).
+  Die Scrapes dazwischen geben die letzte Antwort des Geräts, höchstens so alt wie das Intervall,
+  ohne das Gerät anzufassen. Ein Gerät, das nicht geantwortet hat (`mikrotik_up` 0), wird beim
+  nächsten Scrape wieder gelesen. Anlass: klr-sw-1 (CRS354, 650 MHz MIPS, 64 MiB RAM) lag mit dem
+  Lesen alle 30 s bei 100 % CPU (`console` 63 %, `interface-mgmt` 26 %), mit abgeschaltetem API
+  bei 7,5 %. Die Karte und die Zustandsseite lesen das Gerät weiter selbst, wenn jemand sie offen hat.
 - Gelesen wird über denselben Weg wie überall (`DeviceAccess::connect`), jede Tabelle als Fakt des
   [Gerätezustands](device-state.md): Health, Ressourcen und PoE liest der Scrape wie die
   Netz-Karte (`network_state::device_data`) und teilt die Tabellen mit ihr, WLAN-Clients, Radios,

@@ -71,6 +71,9 @@ settings:
   update_fallback_seconds: ""
   # whether a scrape of /metrics reads every device (false: the provisioner's own metrics only)
   device_metrics: true
+  # how seldom a scrape reads a device, by NetBox's name, in seconds ({klr-sw-1: 120}): the scrapes
+  # between give its last answer. For a weak switch whose CPU the reading at every scrape eats
+  device_metrics_every: {}
   # the networks the plain API and WebFig (www) of every device answer (prefixes); empty: as
   # the devices have it.
   # Must hold the provisioner's address as each device sees it (its own, or the management

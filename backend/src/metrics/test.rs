@@ -1,7 +1,7 @@
 //! Scope: Tests of the rendering of `/metrics`; nothing else.
 
 use super::render::{DeviceSample, LinkSample, Snapshot, WlanGroupSample, families, wlan_group_of};
-use super::{DEVICE_TIMEOUT, device_budget};
+use super::{DEVICE_TIMEOUT, Kept, device_budget};
 use crate::{
     device::metrics::{
         Capsman, DeviceMetrics, EthernetCounters, EthernetLink, InterfaceCounters, Lease,
@@ -556,5 +556,63 @@ fn the_uplink_s_loss_and_round_trip() {
     assert_eq!(
         samples(&families, "mikrotik_uplink_ping_rtt_seconds"),
         vec![(router, 0.0015)]
+    );
+}
+
+fn answered(device: &str, up: bool) -> DeviceSample {
+    DeviceSample {
+        device: device.into(),
+        site: "berg".into(),
+        up,
+        map: None,
+        metrics: None,
+        uplink: None,
+        wlan_groups: Box::new([]),
+    }
+}
+
+#[test]
+fn a_slow_device_gives_its_last_answer_until_its_interval_is_over() {
+    let every = Duration::from_secs(120);
+    let start = tokio::time::Instant::now();
+    let mut kept = Kept::default();
+    assert!(
+        kept.fresh("klr-sw-1", every, start).is_none(),
+        "nothing read yet"
+    );
+    kept.keep(&answered("klr-sw-1", true), start);
+    for seconds in [0, 30, 90, 119] {
+        let now = start + Duration::from_secs(seconds);
+        assert_eq!(
+            kept.fresh("klr-sw-1", every, now)
+                .map(|sample| sample.device),
+            Some("klr-sw-1".into()),
+            "{seconds} s after the reading"
+        );
+    }
+    assert!(
+        kept.fresh("klr-sw-1", every, start + every).is_none(),
+        "read again once the interval is over"
+    );
+    assert!(
+        kept.fresh("other", every, start).is_none(),
+        "another device has its own"
+    );
+}
+
+#[test]
+fn a_slow_device_that_did_not_answer_is_read_again_at_once() {
+    let every = Duration::from_secs(120);
+    let start = tokio::time::Instant::now();
+    let mut kept = Kept::default();
+    kept.keep(&answered("klr-sw-1", true), start);
+    kept.keep(
+        &answered("klr-sw-1", false),
+        start + Duration::from_secs(120),
+    );
+    assert!(
+        kept.fresh("klr-sw-1", every, start + Duration::from_secs(121))
+            .is_none(),
+        "a device that is down is not kept"
     );
 }

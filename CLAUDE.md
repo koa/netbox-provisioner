@@ -599,7 +599,8 @@ on the first attempt, same as the isolated two-node apply test's ARP warm-up.
 
 `backend/src/metrics/` is the devices' metrics at `/metrics` (C14, `docs/device-metrics.md`):
 each scrape reads every device with RouterOS and credentials (`scrape`, its own handler at the
-mgmt port's `/metrics`, `device_metrics: false` off), one login each, a device not done 1 s
+mgmt port's `/metrics`, `device_metrics: false` off; a device named in `device_metrics_every` is read at most that often, the
+scrapes between give its last answer, `metrics::Kept`), one login each, a device not done 1 s
 before Prometheus' `X-Prometheus-Scrape-Timeout-Seconds` (at most `DEVICE_TIMEOUT`,
 `device_budget`) down: a failed scrape would drop every device's series. It renders that with the registry
 (`render::families`); the facts are taken `Freshness::Since` the scrape's start, so nothing is
