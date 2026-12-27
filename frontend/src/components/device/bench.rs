@@ -14,10 +14,13 @@ use crate::{
 };
 use cynic::{MutationBuilder, QueryBuilder};
 use patternfly_yew::prelude::{
-    Button, ButtonVariant, Card, CardBody, CardHeader, CardTitle, DescriptionGroup,
+    Button, ButtonVariant, Card, CardBody, CardHeader, CardTitle, DescriptionGroup, List, ListItem,
+    ListOrder, ListType,
 };
 use std::fmt::{self, Display};
-use yew::{Callback, Component, Context, Html, Properties, html, platform::spawn_local};
+use yew::{
+    Callback, Component, Context, Html, Properties, html, html_nested, platform::spawn_local,
+};
 
 #[derive(Clone, PartialEq, Properties)]
 pub struct BenchProps {
@@ -171,14 +174,18 @@ impl Component for Bench {
         let error = self.error.as_ref().map(FrontendError::to_html);
         let disabled = props.disabled || self.busy;
         let body = match &self.slot {
-            Some(slot) => html! {<>
+            Some(slot) => html! {<div class="stack-sm">
                 <p>{t::on_bench(&slot.bench.name, &slot.port, &slot.device_address)}</p>
-                <p>{t::steps(&slot.bench.name, &slot.port)}</p>
+                <List r#type={ListType::Ordered(ListOrder::Number)}>
+                    { for t::steps(&slot.bench.name, &slot.port).into_iter().map(|step| html_nested! {
+                        <ListItem>{step}</ListItem>
+                    })}
+                </List>
                 <div class="row-buttons">
                     <Button variant={ButtonVariant::Secondary} label={t::RELEASE} {disabled}
                         onclick={ctx.link().callback(|_| BenchMsg::Release)}/>
                 </div>
-            </>},
+            </div>},
             None if self.candidates.is_empty() => html! {<>
                 <p>{t::INTRO}</p>
                 <p>{t::NO_CANDIDATES}</p>

@@ -22,13 +22,17 @@ pub fn port_label(name: &str, poe: bool, taken_by: Option<&str>) -> String {
 pub fn on_bench(bench: &str, port: &str, address: &str) -> String {
     format!("Hängt an der Werkbank {bench}, Port {port}, mit {address}.")
 }
-pub fn steps(bench: &str, port: &str) -> String {
-    format!(
-        "1. {bench} anwenden: der Port bekommt die Adresse der Werkbank. \
-         2. Netinstall an {port} von der Seite von {bench} (Konfiguration danach: \
-         Ersteinrichtung aus NetBox; ohne PoE: Neustart von Hand mit gedrücktem Reset-Knopf) \
-         oder, im Werkszustand, hier die Ersteinrichtung. \
-         3. Dieses Gerät anwenden (eine Funkbrücke: beide Enden gemeinsam). \
-         4. Am Ort: von der Werkbank nehmen, die nächste Anwendung beider nimmt die Adressen weg."
-    )
+/// The steps on the bench, one per line.
+pub fn steps(bench: &str, port: &str) -> [String; 4] {
+    [
+        format!("{bench} anwenden: der Port bekommt die Adresse der Werkbank."),
+        format!(
+            "Einrichten: Netinstall an {port} auf der Seite von {bench} (Konfiguration danach: \
+             Ersteinrichtung aus NetBox; ohne PoE von Hand neu starten, mit gedrücktem \
+             Reset-Knopf), oder im Werkszustand hier die Ersteinrichtung."
+        ),
+        "Dieses Gerät anwenden, bei einer Funkbrücke beide Enden gemeinsam.".into(),
+        "Am Ort: von der Werkbank nehmen; die nächste Anwendung beider nimmt die Adressen weg."
+            .into(),
+    ]
 }
