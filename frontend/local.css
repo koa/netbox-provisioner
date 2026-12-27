@@ -202,7 +202,9 @@ body {
    expandable section (the free ports). */
 .pf-v6-c-card:has(.popup-menu > .pf-v6-c-menu) {
     overflow: visible;
-    z-index: 1;
+    /* above the next card's selects: PatternFly draws a toggle's border at z-index xs, which
+       showed through the open menu (the bench's second port) */
+    z-index: var(--pf-t--global--z-index--sm);
 }
 .pf-v6-c-expandable-section__content:has(.popup-menu > .pf-v6-c-menu) {
     overflow: visible;

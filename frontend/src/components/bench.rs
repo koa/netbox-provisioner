@@ -59,11 +59,17 @@ pub struct TargetChoice(BenchTarget);
 impl Display for TargetChoice {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let target = &self.0;
-        f.write_str(&t::target(
-            &target.device.name,
-            &target.site,
-            &target.device_type,
-        ))
+        f.write_str(&t::target(&target.device.name, &target.device_type))
+    }
+}
+
+/// A site to choose the device from (`BenchTarget.site`).
+#[derive(Clone, PartialEq)]
+pub struct SiteChoice(String);
+
+impl Display for SiteChoice {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
     }
 }
 
@@ -88,6 +94,8 @@ enum Flow {
 }
 
 pub struct BenchPortCard {
+    /// the site the device is chosen from: first the site, then its device
+    site: Option<SiteChoice>,
     target: Option<TargetChoice>,
     check: Option<BenchCheck>,
     flow: Flow,
@@ -98,6 +106,7 @@ pub struct BenchPortCard {
 }
 
 pub enum BenchPortMsg {
+    Site(SiteChoice),
     Target(TargetChoice),
     Checked(Result<Option<BenchCheck>, FrontendError>),
     Start,
@@ -128,6 +137,9 @@ impl Component for BenchPortCard {
                 .map(TargetChoice)
         });
         Self {
+            site: target
+                .as_ref()
+                .map(|target| SiteChoice(target.0.site.clone())),
             target,
             check: None,
             flow: Flow::Idle,
@@ -140,6 +152,13 @@ impl Component for BenchPortCard {
     fn update(&mut self, ctx: &Context<Self>, msg: Self::Message) -> bool {
         let scope = ctx.link().clone();
         match msg {
+            BenchPortMsg::Site(site) => {
+                if self.site.as_ref() != Some(&site) {
+                    self.target = None;
+                    self.check = None;
+                }
+                self.site = Some(site);
+            }
             BenchPortMsg::Target(choice) => {
                 let variables = BenchCheckVariables {
                     id: choice.0.device.id,
@@ -233,6 +252,7 @@ impl Component for BenchPortCard {
             BenchPortMsg::Release => self.release(ctx),
             BenchPortMsg::Again => {
                 self.flow = Flow::Idle;
+                self.site = None;
                 self.target = None;
                 self.check = None;
                 self.error = None;
@@ -266,18 +286,32 @@ impl Component for BenchPortCard {
                             <DescriptionGroup term={t::POE}>
                                 {if port.poe { t::POE_YES } else { t::POE_NO }}
                             </DescriptionGroup>
-                            <DescriptionGroup term={t::TARGET}>
-                                if idle {
-                                    <Select<TargetChoice>
-                                        placeholder={t::CHOOSE_TARGET}
-                                        entries={props.targets.iter().cloned().map(TargetChoice).collect::<Vec<_>>()}
-                                        selected={self.target.clone()}
-                                        onselect={ctx.link().callback(BenchPortMsg::Target)}
+                            if idle {
+                                <DescriptionGroup term={t::SITE}>
+                                    <Select<SiteChoice>
+                                        placeholder={t::CHOOSE_SITE}
+                                        entries={self.sites(ctx)}
+                                        selected={self.site.clone()}
+                                        onselect={ctx.link().callback(BenchPortMsg::Site)}
                                     />
-                                } else if let Some(target) = &self.target {
-                                    {target.to_string()}
+                                </DescriptionGroup>
+                                if let Some(site) = &self.site {
+                                    <DescriptionGroup term={t::TARGET}>
+                                        <Select<TargetChoice>
+                                            placeholder={t::CHOOSE_TARGET}
+                                            entries={props.targets.iter()
+                                                .filter(|target| target.site == site.0)
+                                                .cloned().map(TargetChoice).collect::<Vec<_>>()}
+                                            selected={self.target.clone()}
+                                            onselect={ctx.link().callback(BenchPortMsg::Target)}
+                                        />
+                                    </DescriptionGroup>
                                 }
-                            </DescriptionGroup>
+                            } else if let Some(target) = &self.target {
+                                <DescriptionGroup term={t::TARGET}>
+                                    {format!("{} · {}", target.0.site, target)}
+                                </DescriptionGroup>
+                            }
                         </Facts>
                         {self.warnings(ctx)}
                         {self.body(ctx)}
@@ -289,6 +323,17 @@ impl Component for BenchPortCard {
 }
 
 impl BenchPortCard {
+    /// The sites with a device to choose, in the order of the devices (by site).
+    fn sites(&self, ctx: &Context<Self>) -> Vec<SiteChoice> {
+        let mut sites: Vec<SiteChoice> = Vec::new();
+        for target in ctx.props().targets.iter() {
+            if sites.last().is_none_or(|site| site.0 != target.site) {
+                sites.push(SiteChoice(target.site.clone()));
+            }
+        }
+        sites
+    }
+
     /// The device the bench sees at the port, the first if several.
     fn seen<'a>(&self, ctx: &'a Context<Self>) -> Option<&'a Seen> {
         ctx.props().seen.as_ref().and_then(|seen| seen.first())

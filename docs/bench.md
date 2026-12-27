@@ -30,8 +30,9 @@ Die Seite „Werkbank“ zeigt jeden Anschluss als Karte:
 
 - **Angeschlossen:** was das Werkbank-Gerät dort sieht (`/ip/neighbor`: Board, Version, MAC,
   Identity), alle 10 s gelesen.
-- **Wird zu:** das Gerät aus NetBox, das daraus werden soll (jedes RouterOS-Gerät ausser den
-  Werkbänken). Davor warnt die Karte, wenn das Gerät an seinem Ort antwortet (dann wird ein
+- **Site**, dann **Wird zu:** das Gerät aus NetBox, das daraus werden soll, in zwei Stufen
+  gewählt (zuerst die Site, dann eines ihrer RouterOS-Geräte; die Werkbänke selbst nicht): alle
+  Geräte in einer Liste waren zu viele. Davor warnt die Karte, wenn das Gerät an seinem Ort antwortet (dann wird ein
   Ersatzgerät vorbereitet, siehe unten) oder das angeschlossene Board nicht NetBox' Device Type
   ist (`DeviceAccess.benchCheck`).
 - **Vorbereiten** führt die Schritte nacheinander aus und zeigt sie als Stepper, darunter den

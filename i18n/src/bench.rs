@@ -17,10 +17,12 @@ pub const SEEN_UNREAD: &str = "wird gelesen …";
 pub const POE: &str = "PoE";
 pub const POE_YES: &str = "ja: Netinstall schaltet das Gerät aus und ein";
 pub const POE_NO: &str = "nein: für Netinstall von Hand neu starten";
+pub const SITE: &str = "Site";
+pub const CHOOSE_SITE: &str = "Site wählen";
 pub const TARGET: &str = "Wird zu";
-pub const CHOOSE_TARGET: &str = "Gerät aus NetBox wählen";
-pub fn target(name: &str, site: &str, device_type: &str) -> String {
-    format!("{name} ({site}, {device_type})")
+pub const CHOOSE_TARGET: &str = "Gerät wählen";
+pub fn target(name: &str, device_type: &str) -> String {
+    format!("{name} ({device_type})")
 }
 pub const START: &str = "Vorbereiten";
 pub const NOT_ALLOWED: &str = "Schreiben auf Geräte ist gesperrt (allow_apply)";
