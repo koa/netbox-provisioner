@@ -127,7 +127,7 @@ brauchen.
 ### Tests
 
 - Reine Rechnung (`layout.rs`): Breite aus Band und Kopf, Versatz, Schrifthöhe und Anzahl
-  Kopien, für M211 und M511, mit und ohne Druckzone, Stanzetikett abgelehnt. Native Tests wie
+  Kopien, für M211 (der Drucker im Einsatz) und M511, mit und ohne Druckzone, Stanzetikett abgelehnt. Native Tests wie
   die der Netz-Karte (`cargo test -p frontend --bin frontend`).
 - Der Druck selbst braucht einen Drucker und einen Browser mit Bluetooth und ist in der Sandbox
   nicht zu prüfen; die Vorschau im Browser mit einem Drucker ist die Abnahme.
@@ -152,8 +152,17 @@ brauchen.
    der Geräteliste einer Site.
 4. Doku (`docs/device-page.md`, `docs/ui.md`), Eintrag in `docs/done.md`.
 
+## Drucker
+
+Im Einsatz ist ein M211 (2026-12-27): Kopfbreite 0,63 Zoll, 203 dpi, Vorschub 0,87 Zoll (etwa
+22 mm) je Etikett. Das Layout liest Modell, Band und Auflösung weiter aus dem Status; der M211 ist
+der Fall, der zuerst stimmen muss, und auf ihn sind Tests und Abnahme ausgerichtet. Bei ihm geht
+je Etikett ein Stück Band für den Vorschub verloren, die Vorschau nennt es („+22 mm Vorschub“),
+und kurze Etiketten kosten dadurch verhältnismässig viel Band: ein Grund, mehrere Etiketten
+später in einem Druck zu schicken. Die Schrift ist auf 203 dpi gezeichnet, dafür taugen die
+geraden Formen von Barlow. Ein anderes Modell fiele auf die Vorgaben des cable-editors zurück
+(Kopf gleich Band, 0,125 Zoll Vorschub), die für M610 und M710 ungeprüft sind.
+
 ## Offen
 
-- Welches Modell steht im Einsatz (M211 oder M511)? Es ändert nur den Test, die Rechnung liest
-  das Modell aus dem Status.
 - Ob `git.panter.ch` aus der CI erreichbar ist, ist nicht geprüft.
