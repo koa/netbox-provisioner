@@ -14,6 +14,7 @@ use crate::{
             switch::{DeviceSite, DeviceSwitch, Sites},
         },
         helper_flow::HelperFlow,
+        label_printer::{LabelText, PrintLabelDialog, check_supported},
         netbox_helper::{HelperKind, HelperPreset},
         widgets::popup::{MenuActionItem, MenuGroup, PopupMenu},
     },
@@ -31,7 +32,7 @@ use crate::{
         live::{Subscription, watch},
         request,
     },
-    i18n::{device as t, helper, target},
+    i18n::{device as t, helper, label_printer, target},
     page_change::{self, Change, Watching},
     routes::{self, AppRoute, DeviceView},
     target::{SelectedTarget, choose, chosen},
@@ -41,6 +42,7 @@ use patternfly_yew::prelude::{
     Alert, AlertType, Button, ButtonVariant, Color, Icon, MenuToggleVariant, TabRouterItem,
     TabsRouter,
 };
+use std::rc::Rc;
 use yew::{
     AttrValue, Component, Context, Html, Properties, html, html_nested, platform::spawn_local,
 };
@@ -107,6 +109,10 @@ pub struct DeviceHead {
     renaming: bool,
     /// „Board erfassen“ is open
     capturing: bool,
+    /// the browser can talk to a label printer (Web Bluetooth)
+    printer_supported: bool,
+    /// „Etikett drucken“ is open
+    printing: bool,
     /// an apply was asked for and hasn't shown as a job yet
     starting: bool,
     live: Option<Subscription>,
@@ -127,6 +133,8 @@ pub enum DeviceHeadMsg {
     Target(SelectedTarget),
     Rename(bool),
     Capture(bool),
+    PrinterSupported(bool),
+    PrintLabel(bool),
     /// to a tab of the device: the changes after a helper, RouterOS from ⋮
     Go(DeviceView),
     Changed(Change),
@@ -138,6 +146,7 @@ impl Component for DeviceHead {
 
     fn create(ctx: &Context<Self>) -> Self {
         ask_allow_apply(ctx.link(), DeviceHeadMsg::AllowApply);
+        check_supported(ctx.link(), DeviceHeadMsg::PrinterSupported);
         let mut head = Self {
             seen: None,
             error: None,
@@ -145,6 +154,8 @@ impl Component for DeviceHead {
             show_target: false,
             renaming: false,
             capturing: false,
+            printer_supported: false,
+            printing: false,
             starting: false,
             live: None,
             _watching: page_change::watch(ctx.link().callback(DeviceHeadMsg::Changed)),
@@ -215,6 +226,8 @@ impl Component for DeviceHead {
             DeviceHeadMsg::Target(target) => choose(id, target),
             DeviceHeadMsg::Rename(open) => self.renaming = open,
             DeviceHeadMsg::Capture(open) => self.capturing = open,
+            DeviceHeadMsg::PrinterSupported(supported) => self.printer_supported = supported,
+            DeviceHeadMsg::PrintLabel(open) => self.printing = open,
             DeviceHeadMsg::Go(view) => {
                 self.go(ctx, view);
                 return false;
@@ -266,6 +279,9 @@ impl Component for DeviceHead {
                 <MenuGroup>
                     <MenuActionItem onclick={link.callback(|()| DeviceHeadMsg::Reload)}>{t::RELOAD}</MenuActionItem>
                     <MenuActionItem onclick={link.callback(|()| DeviceHeadMsg::Rename(true))}>{helper::RENAME}</MenuActionItem>
+                    if self.printer_supported && seen.is_some() {
+                        <MenuActionItem onclick={link.callback(|()| DeviceHeadMsg::PrintLabel(true))}>{label_printer::PRINT}</MenuActionItem>
+                    }
                     if reachable {
                         <MenuActionItem onclick={link.callback(|()| DeviceHeadMsg::Capture(true))}>{helper::BOARD_PROFILE}</MenuActionItem>
                         <MenuActionItem onclick={link.callback(|()| DeviceHeadMsg::ShowTarget(true))}>
@@ -304,7 +320,7 @@ impl Component for DeviceHead {
         </>};
         html! {
             <>
-            <HeadCard title={name}
+            <HeadCard title={name.clone()}
                 switch={html!(<DeviceSwitch device={props.id} sites={props.sites.clone()}/>)}
                 label={state} {actions} {facts}>
                 {warnings(seen)}
@@ -330,6 +346,10 @@ impl Component for DeviceHead {
                     on_written={link.callback(|()| DeviceHeadMsg::Capture(false))}
                     on_apply={link.callback(|()| DeviceHeadMsg::Go(DeviceView::Show))}
                 />
+            }
+            if self.printing {
+                <PrintLabelDialog texts={label_texts(&name, props.site, &props.sites)}
+                    onclose={link.callback(|()| DeviceHeadMsg::PrintLabel(false))}/>
             }
             if self.renaming {
                 <HelperFlow
@@ -373,6 +393,21 @@ impl DeviceHead {
         let props = ctx.props();
         routes::go(ctx.link(), AppRoute::device_tab(props.site, props.id, view));
     }
+}
+
+/// What a device's label can say: its name, with its site.
+fn label_texts(name: &str, site: u32, sites: &Sites) -> Rc<[LabelText]> {
+    let mut texts = vec![LabelText::new(
+        label_printer::VARIANT_NAME,
+        name.to_string(),
+    )];
+    if let Some(site) = sites.iter().find(|candidate| candidate.id as u32 == site) {
+        texts.push(LabelText::new(
+            label_printer::VARIANT_PLACE,
+            format!("{name} – {}", site.name),
+        ));
+    }
+    texts.into()
 }
 
 fn way_name(way: AccessWay) -> &'static str {
