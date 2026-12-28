@@ -483,6 +483,12 @@ pub fn new_device_seen(identity: &str, board: &str, port: &str, matched: bool) -
 pub fn wlan_group(name: &str, controller: &str) -> String {
     format!("{name} (Controller {controller})")
 }
+/// the tunnel gets no `/127`
+pub const WITHOUT_IPV6_TRANSFER: &str = "Keine IPv6-Adressen im Tunnel";
+pub const WITHOUT_IPV6_TRANSFER_TEXT: &str = "Für die Sites der beiden Enden gibt es kein \
+     IPv6-Prefix mit dem Tag transfer, darum bekommt der Tunnel nur ein /31 und BGP läuft nur \
+     über IPv4. Lege ein IPv6-Prefix (etwa ein /112 einer ULA) mit dem Tag transfer an und \
+     plane den Tunnel neu, oder trage das /127 danach von Hand nach.";
 /// the plan takes a bridge's last port
 pub fn emptied_bridge(bridge: &str) -> String {
     format!("{bridge} hat danach keinen Port mehr")

@@ -37,6 +37,7 @@ pub struct NetboxPlan {
     pub apply_together: Vec<DeviceRef>,
     pub emptied_bridge: Option<InterfaceRef>,
     pub replaced_address: Option<ReplacedAddress>,
+    pub without_ipv6_transfer: bool,
     pub steps: Vec<PlanStep>,
 }
 

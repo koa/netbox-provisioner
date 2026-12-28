@@ -1,14 +1,16 @@
 //! Scope: The helpers „GRE-Tunnel“ and „GRE-Tunnel abräumen“ between two hubs; not the tunnel
 //! on the devices (`device::ros::ipsec`) nor the endpoint alone (`tunnel_endpoint`).
 //!
-//! Helper „GRE-Tunnel“ (C22): a GRE tunnel between two RouterOS devices, as NetBox models one
+//! Helper „GRE-Tunnel“ (C22): a GRE tunnel between two RouterOS devices, the form offering
+//! the hubs (`vpn_hub`), as NetBox models one
 //! (`docs/netbox-modeling.md#rezept-gre-tunnel-mit-ipsec-zwischen-hubs`):
 //! - at each device its endpoint at `lo`, from the pool tagged `tunnel-endpoint` where it has
 //!   none (`tunnel_endpoint::add_to`): the address the tunnel runs from, in no BGP group;
 //! - at each a virtual interface `gre-<other device>`, the tunnel's own, with the MTU asked
 //!   (1380 without: GRE over IPv6 and ESP take about 120 bytes of 1500);
 //! - the next free `/31` of the transfer pool with an address at each, and a `/127` where an
-//!   IPv6 transfer pool is: the addresses BGP runs over;
+//!   IPv6 transfer pool is (without, the plan says so, `NetboxPlan.without_ipv6_transfer`: BGP
+//!   then runs over IPv4 alone): the addresses BGP runs over;
 //! - the tunnel, `gre`, `planned`, with the IPsec profile and the BGP groups asked, and a
 //!   termination `peer` at each interface with its endpoint as `outside_ip`.
 //!
@@ -67,7 +69,8 @@ pub struct GreTunnelRemoveInput {
 /// What the form of „GRE-Tunnel“ offers at a device.
 #[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
 pub struct GreTunnelOptions {
-    /// the other RouterOS devices
+    /// the other hubs (`vpn_hub`) with RouterOS: GRE needs a fixed IPv6 at both ends, which
+    /// only the hubs have (`docs/concepts/vpn.md#wireguard-oder-ipsec`)
     pub peers: Vec<crate::topology::findings::DeviceRef>,
     /// NetBox's IPsec profiles
     pub ipsec_profiles: Vec<IpsecProfileChoice>,
@@ -175,6 +178,7 @@ pub async fn plan(topology: &Arc<Topology>, input: &GreTunnelInput) -> Result<Ne
                 .pool_prefixes_for(PrefixPool::Transfer, true, &sites)
                 .is_empty()
         {
+            plan.without_ipv6_transfer = true;
             continue;
         }
         let super::FreeNetwork { pool, net } =
@@ -357,15 +361,24 @@ fn is_tunnel_interface(interface: &InterfaceAccess) -> bool {
     crate::device::ros::tunnel::fits(interface)
 }
 
-/// What the form offers at `device`: the profiles read from NetBox.
-pub async fn options(device: &DeviceAccess) -> Result<GreTunnelOptions, Error> {
-    let topology = device.topology();
-    let mut peers = topology
+/// The other ends the form offers at `device`: the other hubs with RouterOS, in NetBox' order.
+fn peers(device: &DeviceAccess) -> Vec<crate::topology::findings::DeviceRef> {
+    let mut peers = device
+        .topology()
         .list_devices()
-        .filter(|other| other.has_routeros() && other.id() != device.id())
+        .filter(|other| {
+            other.has_routeros() && other.vpn_hub().is_some() && other.id() != device.id()
+        })
         .map(|other| crate::topology::findings::device_ref(&other))
         .collect::<Vec<_>>();
     peers.sort_by_key(|peer| crate::topology::natural::naturalize(&peer.name));
+    peers
+}
+
+/// What the form offers at `device`: the profiles read from NetBox.
+pub async fn options(device: &DeviceAccess) -> Result<GreTunnelOptions, Error> {
+    let topology = device.topology();
+    let peers = peers(device);
     let rest = NetboxRest::reader()?;
     let profiles = rest.find("vpn/ipsec-profiles/", &[("limit", "0")]).await?;
     let ipsec_profiles = profiles["results"]

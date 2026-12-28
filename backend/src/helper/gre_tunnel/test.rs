@@ -1,4 +1,4 @@
-use super::{GreTunnelRemoveInput, plan_remove};
+use super::{GreTunnelRemoveInput, peers, plan_remove};
 use crate::helper::{
     CreateAddress, CreateInterface, CreatePrefix, CreateTunnel, CreateTunnelTermination,
     NetboxPlan, PlanInterface, PlanStep, plan_device,
@@ -437,4 +437,35 @@ async fn a_termination_at_lo_is_a_finding_and_lo_stays() {
         "{:?}",
         plan.steps
     );
+}
+
+/// The form offers the other hubs only: a router without `vpn_hub` has no fixed IPv6 for GRE,
+/// a device without RouterOS no tunnel at all.
+#[tokio::test]
+async fn only_other_hubs_are_offered() {
+    let mut builder = TopologyBuilder::default();
+    let mut add = |name: &str, has_routeros: bool, vpn_hub: Option<u32>| {
+        let id = builder.devices.next_id();
+        builder.devices.insert(
+            id,
+            Device {
+                name: name.into(),
+                has_routeros,
+                vpn_hub,
+                ..Default::default()
+            },
+        );
+        id
+    };
+    let own = add("hub-a", true, Some(2));
+    add("hub-b", true, Some(1));
+    add("router", true, None);
+    add("hub-without-routeros", false, Some(1));
+    let topology: TopologyHolder = builder.into();
+    let device = topology.devices_by_id(own).await.unwrap();
+    let names = peers(&device)
+        .into_iter()
+        .map(|peer| peer.name.to_string())
+        .collect::<Vec<_>>();
+    assert_eq!(names, ["hub-b"]);
 }

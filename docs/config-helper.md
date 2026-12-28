@@ -700,14 +700,17 @@ nie über den Tunnel selbst. „Loopback“ hält eine solche Adresse nicht für
 ### GRE-Tunnel
 
 An einem Hub in der Zeile Loopback (`helper::gre_tunnel`): ein GRE-Tunnel zu einem anderen
-RouterOS-Gerät, gewählt werden die Gegenseite, das IPsec-Profil von NetBox (oder keines), die
+Hub, gewählt werden die Gegenseite (nur RouterOS-Geräte mit `vpn_hub`: GRE braucht an beiden
+Enden ein festes IPv6), das IPsec-Profil von NetBox (oder keines), die
 BGP-Gruppen (die an Prefixen und Tunneln vorkommen) und die MTU (ohne 1380: GRE über IPv6 und ESP
 brauchen gut 100 Byte). Der Plan:
 
 1. an beiden Enden der Tunnel-Endpunkt, wo er fehlt (wie „Tunnel-Endpunkt“);
 2. an beiden ein Interface `gre-<Gegenseite>` vom Typ `virtual` mit der MTU;
 3. das nächste freie `/31` aus dem Transfer-Pool mit einer Adresse an jedem Ende, dazu ein
-   `/127`, wo ein IPv6-Transfer-Pool ist (darüber laufen die BGP-Sitzungen);
+   `/127`, wo ein IPv6-Transfer-Pool ist (darüber laufen die BGP-Sitzungen). Ohne einen solchen
+   für die Sites der beiden Enden warnt der Plan „Keine IPv6-Adressen im Tunnel“
+   (`NetboxPlan.withoutIpv6Transfer`): BGP liefe dann nur über IPv4;
 4. der Tunnel, `gre`, Status `planned`, mit Profil und Gruppen (`CreateTunnel`);
 5. zwei Terminations `peer` an den neuen Interfaces, ihr Endpunkt als `outside_ip`
    (`CreateTunnelTermination`).

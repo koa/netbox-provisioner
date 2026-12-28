@@ -276,6 +276,9 @@ pub struct NetboxPlan {
     /// an address of the device NetBox takes on no interface (a network ID, an IPv4 broadcast),
     /// written as another host of its network: the next apply replaces it on the device
     pub replaced_address: Option<address_takeover::ReplacedAddress>,
+    /// a tunnel's addresses get no `/127`: no IPv6 transfer pool for its sites, so BGP runs
+    /// over IPv4 alone (`gre_tunnel`)
+    pub without_ipv6_transfer: bool,
     #[graphql(skip)]
     device: DeviceAccess,
     /// the number of its first step, counted over the plans it follows: the steps of the plan
@@ -333,6 +336,7 @@ impl NetboxPlan {
             apply_together: Box::default(),
             emptied_bridge: None,
             replaced_address: None,
+            without_ipv6_transfer: false,
             device: device.clone(),
             first: device.topology().planned(),
         }
@@ -527,6 +531,7 @@ impl NetboxPlan {
         if self.replaced_address.is_none() {
             self.replaced_address = part.replaced_address;
         }
+        self.without_ipv6_transfer |= part.without_ipv6_transfer;
         Ok(())
     }
     pub fn fingerprint_value(&self) -> String {

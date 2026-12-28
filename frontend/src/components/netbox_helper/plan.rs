@@ -210,6 +210,11 @@ impl NetboxHelper {
                             <p>{t::replaced_address_text(&replaced.on_device, &replaced.in_netbox)}</p>
                         </Alert>
                     }
+                    if plan.netbox_plan.without_ipv6_transfer {
+                        <Alert inline=true title={t::WITHOUT_IPV6_TRANSFER} r#type={AlertType::Warning}>
+                            <p>{t::WITHOUT_IPV6_TRANSFER_TEXT}</p>
+                        </Alert>
+                    }
                     if let Some(bridge) = &plan.netbox_plan.emptied_bridge {
                         <Alert inline=true title={t::emptied_bridge(&bridge.name)} r#type={AlertType::Warning}>
                             <p>{t::EMPTIED_BRIDGE_TEXT}</p>

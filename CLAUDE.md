@@ -790,8 +790,9 @@ helpers `tunnel_endpoint` (a `/128` of that pool at `lo`; „Loopback“ skips s
 offered at the loopback of a hub or a device a generated tunnel ends at, and at the tunnel's row
 with `TunnelEndpointCarried` and no `outside_ip`, where its site's pool has one,
 `tunnel::endpoint_wanted`) and
-`gre_tunnel` (at a hub, `vpn_hub`: endpoints, interfaces `gre-<other>`, a `/31` and, with an IPv6
-transfer pool, a `/127`, `CreateTunnel` `planned` with profile and groups, `CreateTunnelTermination`;
+`gre_tunnel` (at a hub, `vpn_hub`, towards another one, the only peers its form offers:
+endpoints, interfaces `gre-<other>`, a `/31` and, with an IPv6
+transfer pool, a `/127`, without one `NetboxPlan.without_ipv6_transfer`, `CreateTunnel` `planned` with profile and groups, `CreateTunnelTermination`;
 the profile read over REST for the preview, `read_ipsec_profile`; `plan_remove`: `DeleteTunnel`,
 its terminations first, each recreated by `undo` with `Recreated` mapping tunnels too, then the
 interfaces' addresses, the interfaces, an endpoint no other tunnel of its device uses, their
