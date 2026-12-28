@@ -23,7 +23,9 @@ Von oben nach unten (die Punkte 3 bis 8 sind die Tabs: 3 und 4 mit „Änderunge
    Site und zu ihrer Karte; daneben der Zustand als Label (Entspricht NetBox, Änderungen offen,
    Keine Konfiguration erzeugt, Gerät nicht erreichbar, Auftrag läuft); rechts „Neu laden“,
    „Anwenden“ (nur mit etwas zu tun, ohne laufenden Job und mit `allow_apply`) und ⋮ mit
-   „Umbenennen“, „Zugang ändern“ und „Update, Neustart“ (zum Tab RouterOS). Darunter die Site,
+   „Umbenennen“, „Etikett drucken“ (nur wo der Browser Web Bluetooth kann, siehe
+   [Etikettendruck](#etikett-drucken)), „Zugang ändern“ und „Update, Neustart“ (zum Tab
+   RouterOS). Darunter die Site,
    das Board (eine Warnung, wenn es nicht das `model` des Device Types in NetBox ist,
    `DeviceStats.boardMatches`, `hw_facts::same_board`), „Verbunden mit“ (Adresse, Nachbar,
    Identity; eine Warnung, wenn die Identity nicht der Name in NetBox ist), „Zugang“ (siehe
@@ -146,3 +148,29 @@ Primary IP; antwortet sie (das Gerät läuft mit der Konfiguration aus NetBox), 
 Adresse. „Verbunden mit“ im Kopf nennt die Art des Wegs (primäre IP, Adresse aus NetBox,
 eingetragene Adresse, Tunnel über den Nachbarn, `Connected.way`) und bei der gemerkten Adresse
 „gemerkt“ mit dem Knopf „vergessen“ (`forgetDeviceAddress`).
+
+## Etikett drucken
+
+„Etikett drucken“ im ⋮ des Kopfes (C26, `components::label_printer`) druckt ein Etikett mit dem
+Namen des Geräts auf einem Brady-Etikettendrucker (M211 im Einsatz) per Bluetooth. Es gibt es nur
+für Admins und nur in Browsern mit Web Bluetooth (Chrome, Edge; nicht Firefox, Safari, iOS) über
+HTTPS. Der Knopf schreibt nichts in NetBox und startet keinen Job.
+
+- **Statusleiste** unten auf jeder Seite der Admins (`PrinterStatusBar`): „Etikettendrucker
+  verbinden“ öffnet die Geräteauswahl des Browsers (das verlangt einen Klick), danach stehen dort
+  Drucker, eingelegtes Band und Akku, „Etikettendrucker trennen“. Die Verbindung gehört dem
+  `BradyProvider` um die Seiten und bleibt beim Seitenwechsel.
+- **Dialog:** Auswahl des Textes (Name; Name und Ort, wo das Gerät einen Standort in NetBox hat,
+  sonst die Site; Name und Adresse, die Verwaltungsadresse), Vorschau und „Etikett drucken“. Das
+  Layout kommt live aus dem Status des Druckers: Breite des eingelegten Bandes, Kopfbreite und
+  Vorschub je Modell (`layout`, M211: 0,63 Zoll Kopf, 22 mm Vorschub), Auflösung. Wechselt der
+  Admin die Kassette, folgt die Vorschau. Ohne Verbindung, ohne Band oder mit Stanzetiketten
+  zeigt der Dialog das, statt einer Vorschau; bei getrenntem Drucker verbindet er dort selbst.
+  Die Schrift ist so gross, wie die Druckzone erlaubt (80 % der Bandbreite), in einer Zeile.
+- **Technik:** die Rechnung (`layout.rs`) ist reines Rechnen und nativ getestet; das Canvas
+  (`render.rs`, Schrift Barlow aus `@fontsource/barlow`) und der Druck (`brady-web-sdk`, das JS-SDK
+  `@bradycorporation/brady-web-sdk` über die Import-Map in `index.html`) brauchen Browser und
+  Drucker und sind nur dort zu prüfen. Das Feld `locationPath` von `DeviceAccess` gibt den Pfad
+  des Standorts.
+- Kabel, Ports und Dosen sind eine spätere Option, siehe das
+  [Konzept](concepts/etikettendruck.md).

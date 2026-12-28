@@ -1,6 +1,8 @@
 # Konzept: Etiketten für Geräte drucken
 
-Status: nicht gebaut. Entschieden am 2026-12-27 (siehe unten). Die Bibliothek und die Oberfläche
+Status: die erste Stufe (Etiketten für Geräte im Kopf der Geräteseite) ist gebaut, aber nicht mit einem
+Drucker geprüft; sie ist in [Geräteseite](../device-page.md#etikett-drucken) beschrieben, hier bleibt, was später
+kommt (Option, siehe unten). Entschieden am 2026-12-27. Die Bibliothek und die Oberfläche
 gibt es im Schwesterprojekt [cable-editor](https://github.com/koa/cable-editor)
 (`cable-editor-frontend/src/components/label_printer.rs`); hier kommt dieselbe Bibliothek in das
 Frontend des Provisioners.

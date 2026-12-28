@@ -461,6 +461,12 @@ impl DeviceAccess {
             .and_then(|a| a.primary_ip)
             .map(self.create_access())
     }
+    /// The names of its NetBox location and the ones it is in, the outermost first; empty
+    /// without a location.
+    #[graphql(name = "locationPath")]
+    async fn api_location_path(&self) -> Vec<String> {
+        self.location().iter().map(ToString::to_string).collect()
+    }
     #[graphql(name = "serial")]
     async fn api_serial(&self) -> Option<String> {
         self.serial().map(ToString::to_string)

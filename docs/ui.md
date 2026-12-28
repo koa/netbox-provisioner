@@ -70,7 +70,7 @@ geschlüsselt).
   Block), dann Rollout, „Abweichung von NetBox“ und „Vergleich mit den Geräten“.
 - **Sites:** die Sites als Tabelle (Geräte, Befunde).
 - **Gerät:** Kopf mit Zustand, „Anwenden“ und ⋮ (Neu laden, Gemeinsam anwenden, Umbenennen,
-  Zugang, Update, Neustart, Strom). Ein laufender Auftrag unter dem Kopf. Tabs: Übersicht
+  Etikett drucken, Zugang, Update, Neustart, Strom). Ein laufender Auftrag unter dem Kopf. Tabs: Übersicht
   (Änderungen, Was fehlt noch, Eckdaten, zuletzt), Interfaces, RouterOS (mit Partitionen),
   Verlauf & Log. Nebenfehler (eine nicht abrufbare Version) als kleine Zeile, nicht als Alert über
   der Seite.

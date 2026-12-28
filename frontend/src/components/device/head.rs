@@ -14,7 +14,7 @@ use crate::{
             switch::{DeviceSite, DeviceSwitch, Sites},
         },
         helper_flow::HelperFlow,
-        label_printer::{LabelText, PrintLabelDialog, check_supported},
+        label_printer::{PrintLabelDialog, check_supported, texts::device_texts},
         netbox_helper::{HelperKind, HelperPreset},
         widgets::popup::{MenuActionItem, MenuGroup, PopupMenu},
     },
@@ -42,7 +42,6 @@ use patternfly_yew::prelude::{
     Alert, AlertType, Button, ButtonVariant, Color, Icon, MenuToggleVariant, TabRouterItem,
     TabsRouter,
 };
-use std::rc::Rc;
 use yew::{
     AttrValue, Component, Context, Html, Properties, html, html_nested, platform::spawn_local,
 };
@@ -89,6 +88,10 @@ struct Seen {
     connected: Option<Connected>,
     /// the networks it filters as their gateway, worded
     internal_firewall: Box<[String]>,
+    /// its NetBox location and those it is in, outermost first
+    location: Box<[String]>,
+    /// its management address
+    address: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Properties)]
@@ -318,6 +321,16 @@ impl Component for DeviceHead {
                 </span>
             }
         </>};
+        let site_name = props
+            .sites
+            .iter()
+            .find(|site| site.id as u32 == props.site)
+            .map(|site| site.name.as_str());
+        let place = seen
+            .filter(|seen| !seen.location.is_empty())
+            .map(|seen| seen.location.join(", "))
+            .or_else(|| site_name.map(str::to_string));
+        let address = seen.and_then(|seen| seen.address.as_deref());
         html! {
             <>
             <HeadCard title={name.clone()}
@@ -348,7 +361,7 @@ impl Component for DeviceHead {
                 />
             }
             if self.printing {
-                <PrintLabelDialog texts={label_texts(&name, props.site, &props.sites)}
+                <PrintLabelDialog texts={device_texts(&name, &place, address)}
                     onclose={link.callback(|()| DeviceHeadMsg::PrintLabel(false))}/>
             }
             if self.renaming {
@@ -393,21 +406,6 @@ impl DeviceHead {
         let props = ctx.props();
         routes::go(ctx.link(), AppRoute::device_tab(props.site, props.id, view));
     }
-}
-
-/// What a device's label can say: its name, with its site.
-fn label_texts(name: &str, site: u32, sites: &Sites) -> Rc<[LabelText]> {
-    let mut texts = vec![LabelText::new(
-        label_printer::VARIANT_NAME,
-        name.to_string(),
-    )];
-    if let Some(site) = sites.iter().find(|candidate| candidate.id as u32 == site) {
-        texts.push(LabelText::new(
-            label_printer::VARIANT_PLACE,
-            format!("{name} – {}", site.name),
-        ));
-    }
-    texts.into()
 }
 
 fn way_name(way: AccessWay) -> &'static str {
@@ -490,5 +488,10 @@ fn seen(response: Response<DeviceHeadWatch>) -> Option<Seen> {
         board,
         connected,
         internal_firewall,
+        location: device.location_path.into(),
+        address: device
+            .management_address
+            .and_then(|address| address.address)
+            .map(|address| address.ip),
     })
 }

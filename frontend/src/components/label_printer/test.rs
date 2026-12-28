@@ -117,3 +117,25 @@ fn a_thin_cable_gets_its_text_more_than_once() {
     let (ratio, _) = text_layout(Some(100.0), 0.5);
     assert!(close(ratio, 0.8));
 }
+
+#[test]
+fn a_device_label_offers_what_is_known_of_the_device() {
+    use super::texts::device_texts;
+    let only_name = device_texts("1og-sw2", &None, None);
+    assert_eq!(only_name.len(), 1);
+    assert_eq!(&*only_name[0].text, "1og-sw2");
+    let all = device_texts(
+        "1og-sw2",
+        &Some("Keller, Technikraum".into()),
+        Some("172.17.1.21"),
+    );
+    let texts: Vec<&str> = all.iter().map(|choice| &*choice.text).collect();
+    assert_eq!(
+        texts,
+        [
+            "1og-sw2",
+            "1og-sw2 – Keller, Technikraum",
+            "1og-sw2 – 172.17.1.21"
+        ]
+    );
+}

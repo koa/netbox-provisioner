@@ -12,6 +12,7 @@ mod render;
 mod status_bar;
 #[cfg(test)]
 mod test;
+pub mod texts;
 
 use crate::i18n::label_printer as t;
 use brady_web_sdk::{Brady, PrinterStatus, use_brady};

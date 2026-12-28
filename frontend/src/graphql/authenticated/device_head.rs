@@ -27,10 +27,25 @@ pub struct HeadTopology {
 #[cynic(graphql_type = "DeviceAccess", variables = "TargetVariables")]
 pub struct HeadDevice {
     pub name: String,
+    pub location_path: Vec<String>,
+    pub management_address: Option<HeadAddress>,
     pub jobs: Vec<HeadJob>,
     pub internal_firewall: Vec<GatewayFirewall>,
     #[arguments(target: $target)]
     pub access: Option<HeadAccess>,
+}
+
+/// What a device's label can say besides its name: where it is and how it is reached.
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "IpAddressAccess")]
+pub struct HeadAddress {
+    pub address: Option<HeadNet>,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "IpNetGraphql")]
+pub struct HeadNet {
+    pub ip: String,
 }
 
 /// A network the device filters as its gateway (the internal firewall).
