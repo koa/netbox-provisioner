@@ -12,6 +12,7 @@ pub mod findings;
 pub mod frame;
 pub mod helper_flow;
 pub mod job;
+pub mod label_printer;
 pub mod neighbors;
 pub mod netbox_helper;
 pub mod network_map;
