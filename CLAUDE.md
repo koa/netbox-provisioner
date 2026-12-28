@@ -1591,7 +1591,12 @@ as the apply installs it first; the apply's own plan and checks read it as it is
 failed install keeps `www` on; `Needed` enables „Anwenden“ without a script and is a change of
 `certificate` in the site diff. RouterOS removes a certificate in use and leaves the service a
 dangling `*N` (CHR 7.24.6), so the provisioner's older ones go only once no other service names
-them (CHR test `webfig_gets_a_certificate_of_the_ca`, HTTPS checked against the root). `www_ca.certificate`
+them (CHR test `webfig_gets_a_certificate_of_the_ca`, HTTPS checked against the root).
+On arm64 (7.24.8) a router went on sending the old certificate with the new key until a reboot
+(E52, `docs/known-issues.md`), so a certificate attached to a `www-ssl` that is on is checked
+over TLS 1.2 (`www_certificate::signs_tls12_right`, rustls with a verifier checking only the
+handshake's signature against the certificate sent; routed only): wrong is the job event
+`WwwCertificateStale` and the title asking for a reboot, never one by itself. `www_ca.certificate`
 is the issuing CA's, then the ones above it; `root` the root's (without: the self-signed one of
 `certificate`), public at `/www-ca.crt` for the browsers (link on the sites page with the
 `wwwCa` query). The ones between the device's and the root (`Ca::chain`) go along

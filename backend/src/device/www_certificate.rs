@@ -38,7 +38,7 @@ use rcgen::{
 use std::{
     collections::BTreeSet,
     net::IpAddr,
-    sync::LazyLock,
+    sync::{Arc, LazyLock},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -470,16 +470,24 @@ pub struct WwwCertificateInstalled {
 /// Brings the device's certificate in line where `found` needs it (`WwwCertificateInstalled`):
 /// attaches the usable one, else issues one and attaches that, then removes the provisioner's
 /// certificates no service names anymore. A failure is an event only, the apply goes on with
-/// WebFig as it is.
-pub(crate) async fn install(raw: &impl Writes, device: &DeviceAccess, found: &Found, log: &Log) {
+/// WebFig as it is. The name of the certificate attached, if one was.
+pub(crate) async fn install(
+    raw: &impl Writes,
+    device: &DeviceAccess,
+    found: &Found,
+    log: &Log,
+) -> Option<Box<str>> {
     match ca().transpose() {
         Ok(Some(ca)) => install_for(raw, device.name(), &wanted(device), ca, found, log).await,
-        Ok(None) => {}
-        Err(error) => log.emit(WwwCertificateInstalled {
-            name: None,
-            days: 0,
-            error: Some(ErrorInfo::from(&error)),
-        }),
+        Ok(None) => None,
+        Err(error) => {
+            log.emit(WwwCertificateInstalled {
+                name: None,
+                days: 0,
+                error: Some(ErrorInfo::from(&error)),
+            });
+            None
+        }
     }
 }
 
@@ -491,9 +499,9 @@ pub async fn install_for(
     ca: &Ca,
     found: &Found,
     log: &Log,
-) {
+) -> Option<Box<str>> {
     if found.state != WwwCertificate::Needed {
-        return;
+        return None;
     }
     let installed = async {
         for (index, missing) in ca
@@ -522,10 +530,11 @@ pub async fn install_for(
                 }
             }
             log.emit(WwwCertificateInstalled {
-                name: Some(name),
+                name: Some(name.clone()),
                 days: (VALIDITY.as_secs() / 86400) as u32,
                 error: None,
             });
+            Some(name)
         }
         Err(error) => {
             log::warn!("{device}: no certificate for www-ssl: {error}");
@@ -534,7 +543,144 @@ pub async fn install_for(
                 days: 0,
                 error: Some(ErrorInfo::from(&error)),
             });
+            None
         }
+    }
+}
+
+/// After `certificate` was attached, `www-ssl` signs its TLS 1.2 key exchange with another
+/// key than that of the certificate it sends ([`signs_tls12_right`], E52: the old one, signed
+/// with the new key): browsers refuse WebFig (`SEC_ERROR_BAD_SIGNATURE`) until the device
+/// reboots.
+#[derive(Debug, Clone, PartialEq, SimpleObject)]
+pub struct WwwCertificateStale {
+    pub certificate: Box<str>,
+}
+
+/// How long after attaching a certificate [`signs_tls12_right`] asks: RouterOS takes it at
+/// once, the wait only keeps the check off a moment of switching.
+pub(crate) const STALE_CHECK_AFTER: Duration = Duration::from_secs(2);
+/// How long the TLS handshake of [`signs_tls12_right`] may take.
+const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(20);
+/// The port of `www-ssl`, which the generated config leaves at RouterOS' default.
+const WWW_SSL_PORT: u16 = 443;
+
+/// Whether `www-ssl` is on.
+pub(crate) async fn www_ssl_on(raw: &impl Reads) -> bool {
+    IpServiceByName::fetch(raw, &AsciiString::from("www-ssl"))
+        .await
+        .ok()
+        .flatten()
+        .is_some_and(|service| !service.data.disabled)
+}
+
+/// [`signs_tls12_right`] at `www-ssl` of the device at `address`, reached as its API is:
+/// through the management proxy, or directly.
+pub(crate) async fn webfig_signs_tls12_right(address: IpAddr) -> Option<bool> {
+    match crate::device::proxied_stream(address, WWW_SSL_PORT).await {
+        Ok(Some(stream)) => signs_tls12_right(stream, address).await,
+        Ok(None) => {
+            let target = crate::device::direct(address, WWW_SSL_PORT);
+            let stream = tokio::time::timeout(
+                crate::device::OPEN_TIMEOUT,
+                tokio::net::TcpStream::connect(target),
+            )
+            .await
+            .ok()?
+            .ok()?;
+            signs_tls12_right(stream, address).await
+        }
+        Err(error) => {
+            log::debug!("{address}: www-ssl not reached for the TLS 1.2 check: {error}");
+            None
+        }
+    }
+}
+
+/// Whether the TLS server on `stream` (at `address`) signs its TLS 1.2 key exchange
+/// (`ServerKeyExchange`) with the key of the certificate it sends; the certificate itself isn't
+/// checked. After the provisioner attached a new certificate, router-loch and
+/// router-schmidrueti (arm64, 7.24.8) went on sending the old one, signing with the new key,
+/// until a reboot; turning `www-ssl` off and on didn't help (`docs/known-issues.md`, E52,
+/// three times by 2026-12-28; never on a CHR). Browsers then refuse WebFig. `None` where the
+/// handshake tells nothing: no TLS 1.2, no answer, another failure.
+pub async fn signs_tls12_right<S>(stream: S, address: IpAddr) -> Option<bool>
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
+{
+    use tokio_rustls::{
+        TlsConnector,
+        rustls::{self, ClientConfig, pki_types::ServerName},
+    };
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let algorithms = provider.signature_verification_algorithms;
+    let config = ClientConfig::builder_with_provider(provider)
+        .with_protocol_versions(&[&rustls::version::TLS12])
+        .ok()?
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(SignatureOnly(algorithms)))
+        .with_no_client_auth();
+    let handshake =
+        TlsConnector::from(Arc::new(config)).connect(ServerName::IpAddress(address.into()), stream);
+    match tokio::time::timeout(HANDSHAKE_TIMEOUT, handshake).await {
+        Ok(Ok(_)) => Some(true),
+        Ok(Err(error)) => match error
+            .get_ref()
+            .and_then(|inner| inner.downcast_ref::<rustls::Error>())
+        {
+            Some(rustls::Error::InvalidCertificate(rustls::CertificateError::BadSignature)) => {
+                Some(false)
+            }
+            _ => {
+                log::debug!("{address}: TLS 1.2 to www-ssl: {error}");
+                None
+            }
+        },
+        Err(_) => None,
+    }
+}
+
+/// A verifier taking any certificate and checking only that the handshake is signed with its
+/// key ([`signs_tls12_right`]).
+#[derive(Debug)]
+struct SignatureOnly(tokio_rustls::rustls::crypto::WebPkiSupportedAlgorithms);
+
+impl tokio_rustls::rustls::client::danger::ServerCertVerifier for SignatureOnly {
+    fn verify_server_cert(
+        &self,
+        _end_entity: &tokio_rustls::rustls::pki_types::CertificateDer<'_>,
+        _intermediates: &[tokio_rustls::rustls::pki_types::CertificateDer<'_>],
+        _server_name: &tokio_rustls::rustls::pki_types::ServerName<'_>,
+        _ocsp_response: &[u8],
+        _now: tokio_rustls::rustls::pki_types::UnixTime,
+    ) -> Result<tokio_rustls::rustls::client::danger::ServerCertVerified, tokio_rustls::rustls::Error>
+    {
+        Ok(tokio_rustls::rustls::client::danger::ServerCertVerified::assertion())
+    }
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &tokio_rustls::rustls::pki_types::CertificateDer<'_>,
+        dss: &tokio_rustls::rustls::DigitallySignedStruct,
+    ) -> Result<
+        tokio_rustls::rustls::client::danger::HandshakeSignatureValid,
+        tokio_rustls::rustls::Error,
+    > {
+        tokio_rustls::rustls::crypto::verify_tls12_signature(message, cert, dss, &self.0)
+    }
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &tokio_rustls::rustls::pki_types::CertificateDer<'_>,
+        dss: &tokio_rustls::rustls::DigitallySignedStruct,
+    ) -> Result<
+        tokio_rustls::rustls::client::danger::HandshakeSignatureValid,
+        tokio_rustls::rustls::Error,
+    > {
+        tokio_rustls::rustls::crypto::verify_tls13_signature(message, cert, dss, &self.0)
+    }
+    fn supported_verify_schemes(&self) -> Vec<tokio_rustls::rustls::SignatureScheme> {
+        self.0.supported_schemes()
     }
 }
 

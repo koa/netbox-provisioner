@@ -238,3 +238,72 @@ fn the_chain_is_the_certificates_below_the_root() {
     assert!(ca.chain.is_empty());
     assert_eq!(ca.root(), root.certificate.trim());
 }
+
+/// A TLS server on `io` sending a certificate of its own and signing with `key` (that
+/// certificate's key, or another one: what router-schmidrueti did for TLS 1.2 until a reboot),
+/// speaking `versions`.
+fn tls_server(
+    io: tokio::io::DuplexStream,
+    key: Option<&KeyPair>,
+    versions: &'static [&'static tokio_rustls::rustls::SupportedProtocolVersion],
+) {
+    use tokio_rustls::rustls::{
+        self, ServerConfig,
+        pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer},
+        server::{ClientHello, ResolvesServerCert},
+        sign::CertifiedKey,
+    };
+    #[derive(Debug)]
+    struct Fixed(Arc<CertifiedKey>);
+    impl ResolvesServerCert for Fixed {
+        fn resolve(&self, _: ClientHello<'_>) -> Option<Arc<CertifiedKey>> {
+            Some(self.0.clone())
+        }
+    }
+    let own = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).unwrap();
+    let certificate = CertificateParams::new(vec!["192.168.100.9".into()])
+        .unwrap()
+        .self_signed(&own)
+        .unwrap();
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let signing = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(
+        key.unwrap_or(&own).serialize_der(),
+    ));
+    let signing = provider.key_provider.load_private_key(signing).unwrap();
+    let certified = CertifiedKey::new(
+        vec![CertificateDer::from(certificate.der().to_vec())],
+        signing,
+    );
+    let config = ServerConfig::builder_with_provider(provider)
+        .with_protocol_versions(versions)
+        .unwrap()
+        .with_no_client_auth()
+        .with_cert_resolver(Arc::new(Fixed(Arc::new(certified))));
+    tokio::spawn(async move {
+        let _ = tokio_rustls::TlsAcceptor::from(Arc::new(config))
+            .accept(io)
+            .await;
+    });
+}
+
+/// The TLS 1.2 check tells a server signing with its certificate's key from one signing with
+/// another, and tells nothing of a server without TLS 1.2.
+#[tokio::test]
+async fn the_tls12_check_finds_a_key_not_the_certificates() {
+    use tokio_rustls::rustls::{
+        SupportedProtocolVersion,
+        version::{TLS12, TLS13},
+    };
+    static ONLY_12: &[&SupportedProtocolVersion] = &[&TLS12];
+    static ONLY_13: &[&SupportedProtocolVersion] = &[&TLS13];
+    let address: IpAddr = "192.168.100.9".parse().unwrap();
+    let check = |key: Option<KeyPair>, versions| async move {
+        let (client, server) = tokio::io::duplex(64 * 1024);
+        tls_server(server, key.as_ref(), versions);
+        signs_tls12_right(client, address).await
+    };
+    assert_eq!(check(None, ONLY_12).await, Some(true));
+    let other = KeyPair::generate_for(&PKCS_ECDSA_P256_SHA256).unwrap();
+    assert_eq!(check(Some(other), ONLY_12).await, Some(false));
+    assert_eq!(check(None, ONLY_13).await, None);
+}

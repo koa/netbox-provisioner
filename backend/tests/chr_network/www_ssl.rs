@@ -14,6 +14,7 @@ use crate::chr_network::vm::boot_node;
 use backend::device::access::{Session, field, observe};
 use backend::device::www_certificate::{
     Ca, Names, Pem, WwwCertificate, WwwCertificateInstalled, install_for, read_for,
+    signs_tls12_right,
 };
 use backend::job::{Event, Log};
 use mikrotik_model::action::FetchProbe;
@@ -106,6 +107,15 @@ async fn own_cas(device: &Session) -> Box<[OwnCa]> {
         })
         .filter(|ca| ca.name.starts_with("netbox-provisioner-ca"))
         .collect()
+}
+
+/// [`signs_tls12_right`] at `www-ssl` of the node, through its SOCKS.
+async fn tls12_signs_right(socks_port: u16) -> Option<bool> {
+    let local = IpAddr::V4(Ipv4Addr::LOCALHOST);
+    let stream = Socks5Stream::connect(("127.0.0.1", socks_port), SocketAddr::new(local, 443))
+        .await
+        .expect("through SOCKS");
+    signs_tls12_right(stream, local).await
 }
 
 /// How many certificates `www-ssl` sends, through the node's SOCKS to its own 127.0.0.1:443,
@@ -250,6 +260,8 @@ async fn webfig_gets_a_certificate_of_the_ca() {
         2,
         "its own and the intermediate's"
     );
+    // TLS 1.2 signed with the key of the certificate sent (E52: the old one sent, the new key)
+    assert_eq!(tls12_signs_right(node.socks_port).await, Some(true));
 
     // the device as client trusts it for this check only
     set_keyed(
@@ -297,6 +309,11 @@ async fn webfig_gets_a_certificate_of_the_ca() {
         served_chain(node.socks_port, &root_pem).await,
         2,
         "the second certificate is served"
+    );
+    assert_eq!(
+        tls12_signs_right(node.socks_port).await,
+        Some(true),
+        "TLS 1.2 signed with the second certificate's key"
     );
     drop(held);
 

@@ -8,8 +8,9 @@ Aufgabe in [todo.md](todo.md)).
 
 ## WebFig sendet nach dem Tausch des Zertifikats das alte (Aufgabe E52)
 
-Stand: 2026-12-21, **offen**, zweimal aufgetreten, nicht nachgestellt. Vermutlich ein Fehler von
-RouterOS 7.24.8 auf arm64, nicht belegt.
+Stand: 2026-12-28, **offen**, dreimal aufgetreten (zweimal an router-schmidrueti), nicht
+nachgestellt. Vermutlich ein Fehler von RouterOS 7.24.8 auf arm64, nicht belegt. Das Anwenden
+erkennt es seit 2026-12-28 und meldet es ([unten](#möglichkeiten-ohne-die-ursache-zu-kennen)).
 
 ### Symptom
 
@@ -59,6 +60,16 @@ einen zweiten Dienst auf Port 443, `reverse-proxy` mit `certificate=none`.
 |---|---|---|---|
 | konfiguriert (`netbox-provisioner-www-1797836478`) | `59411e45…` | 21.12. 08:01 (Ortszeit) | mit `172.17.0.111`, `fd7e:907d:34ab::c00:0` |
 | gesendet | `3935768E3B3BE654A4B05D9A6FB345A17D41CE0F` | 21.11. | ohne diese zwei |
+
+Am **28.12.** wieder router-schmidrueti, nach zwei Applies an einem Morgen (der Endpunkt, dann
+die Adressen eines GRE-Tunnels): Gesendet wurde das Zertifikat vom 28.12. ~07:36 UTC, mit
+`172.17.0.116`, aber ohne `fd7e:907d:34ab::401:0`; konfiguriert war das neuere mit dieser
+Adresse. Firefox meldete `SEC_ERROR_BAD_SIGNATURE`, auch in einem frischen Profil; `vfychain`
+(NSS) hielt die Kette für gut. `openssl s_client -tls1_2` scheiterte mit jedem Hash
+(`ecdsa_secp256r1_sha256`, `…384`, `…512`) an `bad signature`, ein Aufruf ohne Vorgabe der
+Version gelang. router-loch, am selben Morgen ebenfalls neu zertifiziert, signierte richtig.
+`www-ssl` aus und ein half nicht, der Neustart schon. Auf router-schmidrueti liegt ausser dem
+Zertifikat des Provisioners nur eine CA von Hand mit Schlüssel (`CA_Neu`, die des OpenVPN-Servers).
 
 Log: `ip service changed by api:admin… (/ip service set www-ssl
 certificate=netbox-provisioner-www-1797836478)`, im selben Moment die `fatal alert`-Meldungen.
@@ -138,10 +149,16 @@ weiter das alte).
 - **Seltener tauschen:** Ins SAN nur Adressen, unter denen jemand WebFig öffnet (Loopback,
   Primär-IP, Uplink), nicht jede Transfer- und Tunnel-Adresse. Dann löst ein neuer Tunnel keinen
   Tausch mehr aus.
-- **Es melden:** Nach einem Tausch prüft der Apply per TLS, welche Seriennummer der Router sendet,
-  und sagt es, wenn sie nicht die neue ist („WebFig sendet noch das alte Zertifikat, Neustart
-  nötig“).
+- **Es melden (gebaut, 2026-12-28):** Hängt das Anwenden ein neues Zertifikat an ein
+  eingeschaltetes `www-ssl`, baut es 2 s danach eine TLS-1.2-Verbindung dorthin auf
+  (`www_certificate::signs_tls12_right`, rustls nur mit TLS 1.2, über den Management-Proxy oder
+  direkt; über den Tunnel eines Nachbarn nicht) und prüft allein, ob der Schlüsselaustausch mit
+  dem Schlüssel des gesendeten Zertifikats signiert ist. Ist er es nicht, meldet der Job
+  `WwwCertificateStale` („Angewendet, aber WebFig über HTTPS braucht einen Neustart des
+  Geräts“); neu gestartet wird nicht von selbst. Der Unit-Test stellt einen Server mit fremdem
+  Schlüssel nach, der CHR-Test prüft nach jedem Anhängen, dass ein CHR richtig signiert (und dass
+  rustls mit dem TLS 1.2 von RouterOS spricht).
 - **Ein Bericht an MikroTik:** Erst mit einer Reproduktion (arm64-CHR oder einem Gerät, das man
   gezielt neu zertifizieren darf). Die Ausgaben der beiden Router oben wären der Anhang.
 
-Gebaut ist davon nichts.
+Gebaut ist davon nur die Meldung.

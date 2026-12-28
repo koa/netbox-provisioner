@@ -96,6 +96,7 @@ pub enum Event {
     RadiosReprovisioned(apply::RadiosReprovisioned),
     PasswordSet(apply::PasswordSet),
     WwwCertificateInstalled(crate::device::www_certificate::WwwCertificateInstalled),
+    WwwCertificateStale(crate::device::www_certificate::WwwCertificateStale),
     BatchApply(batch::BatchApply),
     BatchStopped(batch::BatchStopped),
     BatchIncomplete(batch::BatchIncomplete),

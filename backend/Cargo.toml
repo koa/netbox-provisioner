@@ -30,6 +30,9 @@ prometheus = "0.14.0"
 # crypto rustls brings already; x509-parser reads the CA's key identifier
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem", "x509-parser"] }
 x509-parser = "0.18"
+# whether WebFig signs TLS 1.2 with its certificate's key (`www_certificate::signs_tls12_right`),
+# and the chain it sends (CHR test `webfig_gets_a_certificate_of_the_ca`)
+tokio-rustls = "0.26"
 time = "0.3"
 # the automatic rollout: a diff's fingerprint, the NetBox webhook's signature (HMAC-SHA512)
 sha2 = "0.11.1"
@@ -51,5 +54,3 @@ anyhow = "1.0.104"
 env_logger = "0.11.11"
 encoding_rs = "0.8.44"
 tokio-stream = "0.1.19"
-# the chain WebFig sends (CHR test `webfig_gets_a_certificate_of_the_ca`)
-tokio-rustls = "0.26"

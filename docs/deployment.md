@@ -50,7 +50,9 @@ CD, Secrets, Gateway) macht der Betreiber von Hand.
   dazu (`netbox-provisioner-ca-<Sekunde>-<n>`, `trusted=no`), damit WebFig sie mitschickt;
   die einer früheren CA entfernt es. Die Root selbst kommt nicht aufs Gerät, der Browser hat
   sie. Erst dann schaltet die Konfiguration `www-ssl` ein (wie `www` auf `api_networks`
-  beschränkt) und `www` aus. Die Admins laden die Root-CA einmal vom Provisioner
+  beschränkt) und `www` aus. Sendet ein Router danach noch das alte Zertifikat (RouterOS 7.24.8
+  auf arm64, [Bekannte Probleme](known-issues.md)), meldet das Anwenden, dass er einen Neustart
+  braucht. Die Admins laden die Root-CA einmal vom Provisioner
   (`/www-ca.crt`, Link auf der Seite der Sites) und importieren sie im Browser als
   Zertifizierungsstelle. Ohne `www_ca` bleibt WebFig auf HTTP. Eine CA, die sich nicht lesen
   lässt, hält den Start auf.

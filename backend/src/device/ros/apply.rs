@@ -981,6 +981,10 @@ impl AccessibleDevice {
     /// then `Planning` again): before the plan, which turns `www-ssl` on only with it attached.
     /// Outside the fallback's reach, which is harmless: an unused certificate, or one attached
     /// to a `www-ssl` that is off or had a valid one. Nothing without a CA in the config.
+    /// A certificate attached to a `www-ssl` that is on is checked over TLS 1.2: a device
+    /// sending another certificate than its key's (`www_certificate::signs_tls12_right`, E52) gets
+    /// `WwwCertificateStale`, as it needs a reboot. Only over IP: through a neighbor's tunnel
+    /// nothing is checked.
     pub(crate) async fn prepare_certificate(&self, log: &Log) -> Result<(), Error> {
         if CONFIG.www_ca.is_none() {
             return Ok(());
@@ -989,7 +993,20 @@ impl AccessibleDevice {
         let found = www_certificate::read(&raw, &self.device_config).await?;
         if found.state() == WwwCertificate::Needed {
             log.enter(ApplyState::InstallingCertificate);
-            www_certificate::install(&raw, &self.device_config, &found, log).await;
+            let attached = www_certificate::install(&raw, &self.device_config, &found, log).await;
+            if let Some(certificate) = attached
+                && matches!(self.path, crate::device::Path::Routed)
+                && www_certificate::www_ssl_on(&raw).await
+            {
+                tokio::time::sleep(www_certificate::STALE_CHECK_AFTER).await;
+                if www_certificate::webfig_signs_tls12_right(self.address).await == Some(false) {
+                    log::warn!(
+                        "{}: www-ssl sends another certificate than {certificate}, signing with its key",
+                        self.device_config.name()
+                    );
+                    log.emit(www_certificate::WwwCertificateStale { certificate });
+                }
+            }
             log.enter(ApplyState::Planning);
         }
         Ok(())

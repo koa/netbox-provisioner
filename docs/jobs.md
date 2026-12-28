@@ -134,7 +134,10 @@ Anwenden melden ihre Zustände daran. Mit `www_ca` legt das Anwenden vor dem Pla
 Zertifikat für WebFig über HTTPS an, wo es fehlt ([Betrieb](deployment.md)), ausserhalb des
 Fallbacks: harmlos, solange `www-ssl` aus ist oder ein gültiges hatte; erst der Plan danach
 schaltet `www-ssl` ein (Event `WwwCertificateInstalled`, ein Fehler hält das Anwenden nicht
-auf, WebFig bleibt dann wie es ist). Die Watchdogs werden **vor** dem Fallback ausgesetzt;
+auf, WebFig bleibt dann wie es ist). Ist `www-ssl` schon an, prüft es danach über TLS 1.2, ob
+der Router mit dem Schlüssel des Zertifikats signiert, das er sendet; sonst Event
+`WwwCertificateStale` und der Titel „Angewendet, aber WebFig über HTTPS braucht einen Neustart
+des Geräts“ ([Bekannte Probleme](known-issues.md#webfig-sendet-nach-dem-tausch-des-zertifikats-das-alte-aufgabe-e52)). Die Watchdogs werden **vor** dem Fallback ausgesetzt;
 „zurückgeladen“ ist kein Zustand, sondern ein Ende (der Auftrag liest die Marken und endet).
 
 ```mermaid

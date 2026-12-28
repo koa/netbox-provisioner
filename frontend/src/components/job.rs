@@ -230,6 +230,9 @@ fn title(job: &Job) -> Title {
         if incomplete {
             return Title::new(t::NOT_ALL_APPLIED, AlertType::Warning);
         }
+        if events().any(|e| matches!(e, Event::WwwCertificateStale(_))) {
+            return Title::new(t::APPLIED_WEBFIG_NEEDS_REBOOT, AlertType::Warning);
+        }
         if events().any(|e| matches!(e, Event::ApplyChecked(_))) {
             return Title::new(t::APPLIED, AlertType::Success);
         }
@@ -515,6 +518,7 @@ fn describe(event: &Logged) -> Html {
                 installed.days.into(),
             ),
         },
+        Event::WwwCertificateStale(stale) => e::www_certificate_stale(&stale.certificate),
         Event::PasswordSet(set) => match &set.error {
             None => e::password_set(&set.user),
             Some(error) => e::password_not_set(&set.user, &problem(error)),

@@ -91,6 +91,7 @@ pub enum Event {
     RadiosReprovisioned(RadiosReprovisioned),
     PasswordSet(PasswordSet),
     WwwCertificateInstalled(WwwCertificateInstalled),
+    WwwCertificateStale(WwwCertificateStale),
     BatchApply(BatchApply),
     BatchStopped(BatchStopped),
     BatchIncomplete(BatchIncomplete),
@@ -482,6 +483,11 @@ pub struct WwwCertificateInstalled {
     pub name: Option<String>,
     pub days: i32,
     pub error: Option<ErrorInfo>,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct WwwCertificateStale {
+    pub certificate: String,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]

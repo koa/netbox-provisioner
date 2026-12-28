@@ -41,6 +41,9 @@ pub const ROLLOUT: &str = "Netz aktualisieren";
 pub const NOTHING_TO_APPLY: &str = "Nichts anzuwenden, das Gerät entspricht NetBox";
 pub const NOT_ALL_APPLIED: &str = "Nicht alles wurde angewendet";
 pub const APPLIED: &str = "Angewendet, das Gerät entspricht jetzt NetBox";
+/// applied, but `www-ssl` signs TLS 1.2 with the key before
+pub const APPLIED_WEBFIG_NEEDS_REBOOT: &str =
+    "Angewendet, aber WebFig über HTTPS braucht einen Neustart des Geräts";
 
 pub fn set_up(address: &str) -> String {
     format!("Ersteinrichtung abgeschlossen, das Gerät antwortet an {address}")
@@ -412,6 +415,14 @@ pub mod event {
     }
     pub fn www_certificate_installed(name: &str, days: i64) -> String {
         format!("Zertifikat für WebFig über HTTPS angelegt ({name}, {days} Tage gültig)")
+    }
+    pub fn www_certificate_stale(certificate: &str) -> String {
+        format!(
+            "WebFig sendet nach dem Tausch noch ein anderes Zertifikat als {certificate}, \
+             signiert aber mit dessen Schlüssel: Browser lehnen WebFig über HTTPS ab \
+             (SEC_ERROR_BAD_SIGNATURE). Erst ein Neustart des Geräts behebt das, www-ssl aus \
+             und ein reicht nicht"
+        )
     }
     pub fn www_certificate_not_installed(error: &str) -> String {
         format!("Kein Zertifikat für WebFig über HTTPS, WebFig bleibt, wie es ist: {error}")
