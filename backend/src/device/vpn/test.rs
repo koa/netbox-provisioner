@@ -425,3 +425,60 @@ async fn netbox_answers_a_tunnel() {
     let read = of_device(&device, &VpnTables::default(), None);
     assert_eq!(read.netbox_only.len(), 1, "{read:?}");
 }
+
+/// The provisioner's GRE tunnel (`device::ros::ipsec`): its IPsec peer `netbox-tunnel-<id>`,
+/// with the comment of the GRE6 interface, is that tunnel's IPsec (router-loch showed it as an
+/// IPsec of its own, "nicht in NetBox"): the GRE6 row has IPsec and is up only with its phase 2.
+#[test]
+fn the_provisioners_ipsec_belongs_to_its_gre_tunnel() {
+    let comment = "netbox-provisioner: tunnel 35";
+    let tables = |ph2: &str| VpnTables {
+        gre6: Box::new([row::<InterfaceGre6SeenStateBuilder, _>(&[
+            (".id", "*7"),
+            ("name", "gre-router-schmidrueti"),
+            ("comment", comment),
+            ("local-address", "2001:db8::2"),
+            ("remote-address", "2001:db8::1"),
+            ("disabled", "false"),
+            ("running", "true"),
+        ])]),
+        ipsec_peers: Box::new([row::<IpIpsecSeenPeerStateBuilder, _>(&[
+            (".id", "*3"),
+            ("name", "netbox-tunnel-35"),
+            ("comment", comment),
+            ("address", "2001:db8::1/128"),
+            ("dynamic", "false"),
+            ("disabled", "false"),
+        ])]),
+        ipsec_policies: Box::new([row::<IpIpsecSeenPolicyStateBuilder, _>(&[
+            (".id", "*1000002"),
+            ("peer", "netbox-tunnel-35"),
+            ("ph2-state", ph2),
+        ])]),
+        ..Default::default()
+    };
+    let seen = |ph2| {
+        inventory(&tables(ph2))
+            .tunnels
+            .iter()
+            .map(|tunnel| {
+                (
+                    tunnel.kind,
+                    tunnel.name.to_string(),
+                    tunnel.state,
+                    tunnel.ipsec,
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let gre = |state| {
+        vec![(
+            TunnelKind::Gre6,
+            "gre-router-schmidrueti".to_string(),
+            state,
+            true,
+        )]
+    };
+    assert_eq!(seen("established"), gre(TunnelState::Up));
+    assert_eq!(seen("no-phase2"), gre(TunnelState::Down));
+}

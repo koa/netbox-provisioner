@@ -314,7 +314,7 @@ fn tunnel_row(tunnel: &TunnelSeen, netbox: &str) -> Html {
                     {or_dash(&tunnel.remote)}
                 } else {
                     <List r#type={ListType::Plain}>
-                        { for tunnel.peers.iter().map(peer) }
+                        { for tunnel.peers.iter().map(|p| peer(p, tunnel.state == TunnelState::Disabled)) }
                     </List>
                 }
             </TableData>
@@ -323,8 +323,9 @@ fn tunnel_row(tunnel: &TunnelSeen, netbox: &str) -> Html {
     }
 }
 
-/// A WireGuard peer: how it reaches the other end, where that was seen, its handshake.
-fn peer(peer: &WireguardPeerSeen) -> VChild<ListItem> {
+/// A WireGuard peer: how it reaches the other end, where that was seen, its handshake; off
+/// with its interface (`off`), not down.
+fn peer(peer: &WireguardPeerSeen, off: bool) -> VChild<ListItem> {
     let seconds = |nanos: u64| nanos / 1_000_000_000;
     let mut parts = vec![match &peer.endpoint {
         Some(endpoint) => t::endpoint(endpoint),
@@ -340,7 +341,7 @@ fn peer(peer: &WireguardPeerSeen) -> VChild<ListItem> {
     if let Some(keepalive) = peer.persistent_keepalive {
         parts.push(t::keepalive(seconds(keepalive)));
     }
-    let state = match (peer.disabled, peer.up) {
+    let state = match (peer.disabled || off, peer.up) {
         (true, _) => TunnelState::Disabled,
         (false, true) => TunnelState::Up,
         (false, false) => TunnelState::Down,

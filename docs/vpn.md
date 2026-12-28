@@ -16,18 +16,19 @@ und mit „Neu lesen“; sie ändert nichts.
 | Art | RouterOS | gezeigt |
 |---|---|---|
 | WireGuard | `/interface/wireguard`, `/interface/wireguard/peers` | Listen-Port; pro Peer, wohin er aufbaut (Name oder Adresse mit Port) oder dass er auf die Gegenseite wartet, wo die Gegenseite zuletzt war, der letzte Handshake, das Keepalive |
-| GRE, GRE6, IPIP, EoIP | `/interface/gre`, `gre6`, `ipip`, `eoip` | lokale und entfernte Adresse, „mit IPsec“ bei `ipsec-secret` |
+| GRE, GRE6, IPIP, EoIP | `/interface/gre`, `gre6`, `ipip`, `eoip` | lokale und entfernte Adresse, „mit IPsec“ bei `ipsec-secret` oder dem IPsec des Provisioners |
 | OpenVPN-Client | `/interface/ovpn-client` | der Server mit Port |
 | OpenVPN-Server | `/interface/ovpn-server` (die Bindungen eines Benutzers an ein Interface) | der Benutzer |
-| IPsec | `/ip/ipsec/peer` (die eigenen, nicht die, die ein `ipsec-secret` anlegt), `/ip/ipsec/policy` | lokale und entfernte Adresse |
+| IPsec | `/ip/ipsec/peer` (die eigenen, nicht die, die ein `ipsec-secret` anlegt, und nicht der Peer `netbox-tunnel-<ID>` eines GRE-Tunnels aus NetBox: der gehört zu dessen GRE6-Zeile, am gleichen Kommentar erkannt), `/ip/ipsec/policy` | lokale und entfernte Adresse |
 | BGP | `/routing/bgp/session` | Gegenstelle mit AS, verbunden oder nicht, seit wann, wie viele Prefixe angenommen |
 
 Der Zustand eines Tunnels: **läuft**, wenn das Interface `running` ist; bei WireGuard, wenn ein
 Peer in den letzten 3 min einen Handshake hatte (`HANDSHAKE_UP`: WireGuard handshakt alle 2 min
 neu, solange der Tunnel etwas trägt, mit `persistent-keepalive` immer); bei IPsec, wenn eine
 Policy des Peers ihre Phase 2 hat (`ph2-state=established`), bei GRE mit `ipsec-secret` zudem
-die Policy des Peers, den RouterOS nach dem Tunnel benennt. **aus**, wenn deaktiviert, sonst
-**unten**.
+die Policy des Peers, den RouterOS nach dem Tunnel benennt, bei einem GRE-Tunnel aus NetBox die
+seines Peers `netbox-tunnel-<ID>`. **aus**, wenn deaktiviert, sonst **unten**; die Peers eines
+ausgeschalteten WireGuard-Interfaces sind mit ihm aus.
 
 Eine Tabelle, die ein Gerät nicht hat (RouterOS 6, ein fehlendes Paket), zählt als leer. Ein
 Gerät, das nicht antwortet, steht unter „Nicht gelesen“ mit dem Grund; eines ohne Tunnel und

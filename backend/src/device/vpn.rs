@@ -290,6 +290,16 @@ pub fn inventory(tables: &VpnTables) -> VpnInventory {
                     .is_some_and(|s| s.to_string() == "established")
         })
     };
+    // the provisioner's IPsec of a GRE tunnel (`device::ros::ipsec`): its peer carries the
+    // comment of the tunnel's GRE6 interface and belongs to that one, no tunnel of its own
+    let own_ipsec = |comment: &Option<AsciiString>| {
+        let comment = given(comment).filter(|c| c.starts_with("netbox-provisioner: tunnel "))?;
+        tables
+            .ipsec_peers
+            .iter()
+            .find(|peer| given(&peer.comment).as_deref() == Some(&*comment))
+            .map(|peer| text(&peer.name))
+    };
     let mut tunnels = Vec::new();
     for interface in &tables.wireguard {
         let name = text(&interface.name);
@@ -321,8 +331,12 @@ pub fn inventory(tables: &VpnTables) -> VpnInventory {
         ($rows:expr, $kind:expr) => {
             for row in $rows.iter() {
                 let name = text(&row.name);
-                let ipsec = given(&row.ipsec_secret).is_some();
-                let up = row.running == Some(true) && (!ipsec || established(&name));
+                // IPsec by `ipsec-secret` (a peer named after the interface), or the
+                // provisioner's own of the tunnel
+                let peer = own_ipsec(&row.comment)
+                    .or_else(|| given(&row.ipsec_secret).map(|_| name.clone()));
+                let ipsec = peer.is_some();
+                let up = row.running == Some(true) && peer.is_none_or(|peer| established(&peer));
                 tunnels.push(TunnelSeen {
                     kind: $kind,
                     state: state(row.disabled, up),
@@ -373,10 +387,15 @@ pub fn inventory(tables: &VpnTables) -> VpnInventory {
             kind_differs: false,
         });
     }
+    let of_gre6 = tables
+        .gre6
+        .iter()
+        .filter_map(|row| own_ipsec(&row.comment))
+        .collect::<std::collections::HashSet<_>>();
     for peer in tables
         .ipsec_peers
         .iter()
-        .filter(|peer| peer.dynamic != Some(true))
+        .filter(|peer| peer.dynamic != Some(true) && !of_gre6.contains(&text(&peer.name)))
     {
         let name = text(&peer.name);
         tunnels.push(TunnelSeen {
