@@ -6,7 +6,7 @@
 use crate::{
     components::{
         frame::login::Login, frame::login_expired::LoginExpired, frame::masthead::AppMasthead,
-        frame::page_head::PageHead,
+        frame::page_head::PageHead, label_printer::PrinterStatusBar,
     },
     error::FrontendError,
     graphql::{
@@ -27,6 +27,7 @@ use crate::{
     },
     routes::{AppRoute, DeviceView, SiteView},
 };
+use brady_web_sdk::BradyProvider;
 use cynic::QueryBuilder;
 use patternfly_yew::prelude::{BackdropViewer, Bullseye, PageSection, Spinner, Stack, ToastViewer};
 use yew::{Component, Context, Html, Properties, function_component, html, platform::spawn_local};
@@ -142,7 +143,9 @@ impl Component for RoleGate {
             None => html!(<Bullseye><Spinner/></Bullseye>),
             Some(Ok(RoleKind::Admin)) => html! {
                 <Router<AppRoute> default={AppRoute::default()}>
-                    <MainPage/>
+                    <BradyProvider>
+                        <MainPage/>
+                    </BradyProvider>
                 </Router<AppRoute>>
             },
             Some(Ok(RoleKind::Resident)) => html! {
@@ -189,6 +192,7 @@ fn main_page() -> Html {
             <ToastViewer>
                     <LoginExpired/>
                     <RouterSwitch<AppRoute> render={content}/>
+                    <PrinterStatusBar/>
             </ToastViewer>
         </BackdropViewer>
     }

@@ -875,3 +875,74 @@ body {
         overflow-wrap: anywhere;
     }
 }
+
+/* Label printing (components/label_printer) */
+
+/* The label font, copied to the dist root by index.html */
+@font-face {
+    font-family: "Barlow";
+    font-style: normal;
+    font-weight: 700;
+    src: url("barlow-latin-700-normal.woff2") format("woff2");
+}
+
+/* The printer's status, fixed at the bottom below dialogs (Backdrop is z-index lg) */
+.printer-status-bar {
+    position: fixed;
+    inset-inline: 0;
+    inset-block-end: 0;
+    z-index: var(--pf-t--global--z-index--md);
+    padding: var(--pf-t--global--spacer--xs) var(--pf-t--global--spacer--md);
+    background-color: var(--pf-t--global--background--color--secondary--default);
+    border-block-start: 1px solid var(--pf-t--global--border--color--default);
+    font-size: var(--pf-t--global--font--size--body--sm);
+
+    & .printer-status-bar__row {
+        display: flex;
+        align-items: center;
+        gap: var(--pf-t--global--spacer--sm);
+    }
+
+    & .printer-status-bar__text {
+        flex: 1;
+        min-width: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}
+
+/* In the flow after the page: keeps its end reachable above the bar */
+.printer-status-bar-spacer {
+    height: 3rem;
+}
+
+/* A printer error with a button to dismiss it in the alert's corner */
+.printer-error {
+    position: relative;
+
+    & .pf-v6-c-alert {
+        padding-inline-end: calc(var(--pf-t--global--spacer--md) + 2rem);
+    }
+
+    & > .pf-v6-c-button {
+        position: absolute;
+        inset-block-start: var(--pf-t--global--spacer--xs);
+        inset-inline-end: var(--pf-t--global--spacer--xs);
+    }
+}
+
+/* The live preview of a label */
+.label-printer__preview {
+    display: block;
+    max-width: 100%;
+    max-height: 48px;
+    border: 1px solid var(--pf-t--global--border--color--default);
+}
+
+@media print {
+    .printer-status-bar,
+    .printer-status-bar-spacer {
+        display: none;
+    }
+}

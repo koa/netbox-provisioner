@@ -1,13 +1,22 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
+    <!-- Must precede any module script: the label printer's SDK (`components::label_printer`) -->
+    <script type="importmap">
+        { "imports": { "brady-web-sdk": "/brady-web-sdk/bundle.js" } }
+    </script>
     <meta charset="utf-8"/>
     <meta http-equiv="Permissions-Policy" content="interest-cohort=()">
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <link data-trunk rel="scss" href="node/node_modules/@patternfly/patternfly/patternfly.scss">
     <link data-trunk rel="scss" href="node/node_modules/@patternfly/patternfly/patternfly-addons.scss">
     <link data-trunk rel="copy-dir" href="node/node_modules/@patternfly/patternfly/assets" data-target-path="assets/">
-    <link data-trunk rel="css" href="local.css"></head>
+    <link data-trunk rel="css" href="local.css">
+    <!-- The label font, declared in local.css -->
+    <link data-trunk rel="copy-file" href="node/node_modules/@fontsource/barlow/files/barlow-latin-700-normal.woff2">
+    <!-- The Brady SDK loads its wasm and pdf.js relative to bundle.js -->
+    <link data-trunk rel="copy-dir" href="node/node_modules/@bradycorporation/brady-web-sdk/dist" data-target-path="brady-web-sdk">
+</head>
 <body>
 </body>
 </html>

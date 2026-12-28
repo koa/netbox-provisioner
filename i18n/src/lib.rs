@@ -24,6 +24,9 @@ pub mod menu;
 
 pub mod pages;
 
+/// Printing labels on the Brady printer (`components::label_printer`).
+pub mod label_printer;
+
 /// Jobs saved before a restart that didn't go on (`components::saved_jobs`).
 pub mod saved_jobs;
 
