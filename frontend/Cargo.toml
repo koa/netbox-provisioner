@@ -30,6 +30,9 @@ futures = "0.3"
 i18n = { path = "../i18n" }
 cynic = "3.14"
 qrcode = { version = "0.15.0", default-features = false }
+# label printing over Bluetooth (C26), a Rust wrapper of Brady's JS SDK; the revision is the
+# cable-editor's
+brady-web-sdk = { git = "https://git.panter.ch/open-source/brady-web-sdk-rs.git" }
 
 [features]
 # the build script writes the schema from the backend; without, it reads the file

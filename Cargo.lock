@@ -945,6 +945,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "brady-web-sdk"
+version = "0.1.0"
+source = "git+https://git.panter.ch/open-source/brady-web-sdk-rs.git#ee4012c053fd71df9bd213a90623cbc30c56442f"
+dependencies = [
+ "js-sys",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-stream",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "yew",
+]
+
+[[package]]
 name = "brotli"
 version = "9.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2054,6 +2069,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "backend",
+ "brady-web-sdk",
  "console_error_panic_hook",
  "cynic",
  "cynic-codegen",
@@ -5946,6 +5962,7 @@ dependencies = [
  "futures-core",
  "pin-project-lite",
  "tokio",
+ "tokio-util",
 ]
 
 [[package]]
