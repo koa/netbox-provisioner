@@ -105,3 +105,48 @@ fn other_types_and_instances_are_left_out() {
         );
     }
 }
+
+/// An external LSA is the route its originator redistributes: v2 its `id` with the netmask,
+/// v3 its prefix, a host without a length (rows as lab-np2 answered, 7.24.8).
+#[test]
+fn an_external_lsa_is_the_route_redistributed() {
+    let external = |instance: &str, id: &str, body: &str| {
+        row(&[
+            ("instance", instance),
+            ("type", "external"),
+            ("originator", "192.168.100.3"),
+            ("id", id),
+            ("body", body),
+        ])
+    };
+    let route = |net: &str| {
+        Some(Lsa::External {
+            originator: "192.168.100.3".parse().unwrap(),
+            net: net.parse().unwrap(),
+        })
+    };
+    assert_eq!(
+        external(
+            "default-v2",
+            "172.17.1.80",
+            "options=E\nnetmask=255.255.255.252\nforwarding-address=0.0.0.0\nmetric=1 type-1\nroute-tag=0\n"
+        ),
+        route("172.17.1.80/30")
+    );
+    assert_eq!(
+        external(
+            "default-v3",
+            "0.0.0.0",
+            "prefix=2a02:16a:fe00:8000::3\nmetric=1 type-1\ntag=0\n"
+        ),
+        route("2a02:16a:fe00:8000::3/128")
+    );
+    assert_eq!(
+        external(
+            "default-v3",
+            "5.0.0.0",
+            "prefix=::/0\nmetric=1 type-1\ntag=0\n"
+        ),
+        route("::/0")
+    );
+}

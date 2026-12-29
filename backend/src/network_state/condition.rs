@@ -146,7 +146,7 @@ pub async fn network_condition(devices: Vec<DeviceAccess>) -> NetworkCondition {
         .filter(|d| supports_ospf(d, &readers))
         .cloned()
         .collect::<Vec<_>>();
-    let (edges, lsdb_error) = match read(&readers).await {
+    let (edges, lsdb_error) = match read(&devices, &readers).await {
         Ok(Some(read)) => (Some(edges(&devices, &read.lsdb)), None),
         Ok(None) => (None, None),
         Err(error) => (None, Some(ErrorInfo::from(&error))),

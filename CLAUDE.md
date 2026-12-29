@@ -631,9 +631,16 @@ counts only for routers whose own router LSA links to its DR. CHR test
 against its limit (`device::poe::load`): the limits are currents per group of ports, below and
 above 30 V, from the product pages (`hw_facts::poe_groups`); a port counts at the voltage it
 reports, as a netPower with two PSUs feeds 24 V and 48 V per port. A board without entered
-limits shows nothing. `read::read` gets the LSDB from one router (the
-management proxy's device if it has OSPF, else a site's or the whole topology's OSPF routers by
-name), its table up to `read::LSDB_AGE` (5 s) old. `graphql::network_state` turns that
+limits shows nothing. `read::read` gets an LSDB from one router of each OSPF network
+(`read::networks`: the groups NetBox's cables and wireless links join, a tunnel none; a site
+behind a tunnel speaks BGP and is one of its own), the management proxy's device first, else by
+name, two tries per network, a network whose routers are in an LSDB read already counted, all
+joined into one (`LsdbRead.others`, `NetworkState.alsoReadFrom`), each table up to
+`read::LSDB_AGE` (5 s) old. Every active NetBox tunnel with both ends at devices is an edge
+`MapEdgeKind::Tunnel` (`edges::tunnel_edges`), up where each end redistributes into OSPF a
+route inside the other end's site's prefixes of the tunnel's BGP groups (external LSAs, which
+`lsa` reads too: v2 `id`+`netmask`, v3 `prefix`), `Unknown` where the LSDB can't tell. The map
+is called „Netzplan“ in the UI. `graphql::network_state` turns that
 into `NetworkState` (nodes, edges, the router read from, the routers outside NetBox and where
 they come in), left out for a device without OSPF (no RouterOS, no primary IPv4, or no `ospf`
 interface anywhere, `graphql::supports_ospf`) and its edges, unless it is a plain switch

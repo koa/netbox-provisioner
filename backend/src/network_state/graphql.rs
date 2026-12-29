@@ -9,7 +9,7 @@
 
 use super::{
     device_data::{self, DeviceMapData},
-    edges::{DownReason, EdgeKind, EdgeState, Lsdb, edges},
+    edges::{DownReason, EdgeKind, EdgeState, Lsdb, edges, tunnel_edges},
     read::{LsdbRead, read, readers},
 };
 use crate::device::rollout::status::{self, RolloutNode};
@@ -35,7 +35,9 @@ pub struct NetworkState {
     /// the router the LSDB was read from; none if none answered (`error`) or the site has no
     /// OSPF router
     read_from: Option<DeviceRef>,
-    /// seconds since the reading
+    /// the routers read for the other OSPF networks (a site behind a tunnel)
+    also_read_from: Box<[DeviceRef]>,
+    /// seconds since the oldest reading
     age: u32,
     /// why no router answered
     error: Option<ErrorInfo>,
@@ -162,6 +164,8 @@ impl From<&DeviceMapData> for (Vec<MapHealth>, Option<MapResources>) {
 pub enum MapEdgeKind {
     Cable,
     Radio,
+    /// a tunnel NetBox has between the two (`wireguard`, `gre`): BGP between OSPF networks
+    Tunnel,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Enum)]
@@ -170,6 +174,8 @@ pub enum MapEdgeState {
     V3Down,
     Down,
     NotOspf,
+    /// a tunnel the LSDB can't judge (`edges::tunnel_carries`)
+    Unknown,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Enum)]
@@ -188,6 +194,8 @@ pub struct MapEdge {
     reason: Option<MapDownReason>,
     /// the device `reason` is about
     reason_device: Option<u32>,
+    /// a tunnel's NetBox `encapsulation`
+    encapsulation: Option<Box<str>>,
 }
 
 /// A PSE→PD arrow: `pse` feeds `pd` over a cable NetBox has between them.
@@ -319,23 +327,25 @@ fn on_map_devices(
 /// read from one router; see [`network_state_details`] for health, resources and PoE.
 pub async fn network_state(devices: Vec<DeviceAccess>) -> NetworkState {
     let readers = readers(&devices);
-    let lsdb_result = read(&readers).await;
+    let lsdb_result = read(&devices, &readers).await;
     let (read_from, age, lsdb, error) = match lsdb_result {
         Ok(Some(LsdbRead {
             device,
+            others,
             lsdb,
             as_of,
         })) => {
             let age = as_of.elapsed().as_secs() as u32;
-            (Some(device), age, Some(lsdb), None)
+            let read_from = std::iter::once(device).chain(others).collect();
+            (read_from, age, Some(lsdb), None)
         }
-        Ok(None) => (None, 0, None, None),
-        Err(error) => (None, 0, None, Some(ErrorInfo::from(&error))),
+        Ok(None) => (Vec::new(), 0, None, None),
+        Err(error) => (Vec::new(), 0, None, Some(ErrorInfo::from(&error))),
     };
     let lsdb = lsdb.unwrap_or_default();
     NetworkState {
         rollout: status::running(),
-        ..build(&devices, &readers, &lsdb, read_from, age, error)
+        ..build(&devices, &readers, &lsdb, &read_from, age, error)
     }
 }
 
@@ -345,7 +355,7 @@ fn build(
     devices: &[DeviceAccess],
     readers: &[DeviceAccess],
     lsdb: &Lsdb,
-    read_from: Option<DeviceAccess>,
+    read_from: &[DeviceAccess],
     age: u32,
     error: Option<ErrorInfo>,
 ) -> NetworkState {
@@ -380,6 +390,15 @@ fn build(
             .entry(device_b.id())
             .or_default()
             .insert(device_a.id());
+    }
+    // a tunnel's far end of another site is on a site's map, as a cable's is
+    let tunnels = tunnel_edges(devices, lsdb);
+    for tunnel in &tunnels {
+        for end in [tunnel.a, tunnel.b] {
+            if let Some(device) = interface(end).and_then(|i| i.device()) {
+                by_id.entry(device.id()).or_insert(device);
+            }
+        }
     }
     let OnMap {
         on_map,
@@ -437,9 +456,40 @@ fn build(
             state,
             reason,
             reason_device,
+            encapsulation: None,
         });
     }
-    let reader = read_from.as_ref().map(DeviceAccess::id);
+    for tunnel in &tunnels {
+        let (Some(a), Some(b)) = (interface(tunnel.a), interface(tunnel.b)) else {
+            continue;
+        };
+        let (Some(device_a), Some(device_b)) = (a.device(), b.device()) else {
+            continue;
+        };
+        if !on_map.contains(&device_a.id()) || !on_map.contains(&device_b.id()) {
+            continue;
+        }
+        for device in [device_a, device_b] {
+            nodes.entry(device.id()).or_insert(device);
+        }
+        result_edges.push(MapEdge {
+            kind: MapEdgeKind::Tunnel,
+            a: interface_ref(&a),
+            b: interface_ref(&b),
+            state: match tunnel.carries {
+                Some(true) => MapEdgeState::Up,
+                Some(false) => MapEdgeState::Down,
+                None => MapEdgeState::Unknown,
+            },
+            reason: None,
+            reason_device: None,
+            encapsulation: Some(tunnel.encapsulation.clone()),
+        });
+    }
+    let read = read_from
+        .iter()
+        .map(DeviceAccess::id)
+        .collect::<BTreeSet<_>>();
     let mut result_nodes = nodes
         .values()
         .map(|device| {
@@ -447,7 +497,7 @@ fn build(
                 NodeState::NotOspf
             } else {
                 match router_id(device) {
-                    _ if Some(device.id()) == reader || up.contains(&device.id()) => {
+                    _ if read.contains(&device.id()) || up.contains(&device.id()) => {
                         NodeState::Reached
                     }
                     Some(id) if lsdb.routers().contains(&id) => NodeState::Isolated,
@@ -491,7 +541,8 @@ fn build(
         .map(|device| device.id().0)
         .collect();
     NetworkState {
-        read_from: read_from.as_ref().map(device_ref),
+        read_from: read_from.first().map(device_ref),
+        also_read_from: read_from.iter().skip(1).map(device_ref).collect(),
         age,
         error,
         nodes: result_nodes.into(),

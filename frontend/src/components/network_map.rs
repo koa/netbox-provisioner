@@ -327,7 +327,13 @@ impl Component for NetworkMap {
                     t::NO_ROUTER_ALL
                 };
                 let source = match (&state.read_from, &state.error) {
-                    (Some(device), _) => t::read_from(&device.name, state.age as u32),
+                    (Some(device), _) => t::read_from(
+                        &std::iter::once(device)
+                            .chain(&state.also_read_from)
+                            .map(|device| device.name.as_str())
+                            .collect::<Vec<_>>(),
+                        state.age as u32,
+                    ),
                     (None, Some(error)) => t::unreadable(&ServerProblem::from(error).text()),
                     (None, None) => no_router.to_string(),
                 };
@@ -652,13 +658,17 @@ fn map(
             MapEdgeState::Down => "down",
             _ => "not-ospf",
         };
-        let radio = if edge.kind == MapEdgeKind::Radio {
-            " radio"
-        } else {
-            ""
+        let tunnel = edge.kind == MapEdgeKind::Tunnel;
+        let radio = match edge.kind {
+            MapEdgeKind::Radio => " radio",
+            MapEdgeKind::Tunnel => " tunnel",
+            _ => "",
         };
         let name = |id| names.get(&id).copied().unwrap_or_default();
         let state_text = match edge.state {
+            MapEdgeState::Up if tunnel => t::TUNNEL_UP.to_string(),
+            MapEdgeState::Down if tunnel => t::TUNNEL_DOWN.to_string(),
+            MapEdgeState::Unknown => t::TUNNEL_UNKNOWN.to_string(),
             MapEdgeState::Up => t::EDGE_UP.to_string(),
             MapEdgeState::V3Down => t::EDGE_V3_DOWN.to_string(),
             MapEdgeState::Down => {
@@ -678,10 +688,13 @@ fn map(
             edge.a.name,
             edge.b.device.name,
             edge.b.name,
-            if radio.is_empty() {
-                String::new()
-            } else {
-                format!(" ({})", t::RADIO)
+            match edge.kind {
+                MapEdgeKind::Radio => format!(" ({})", t::RADIO),
+                MapEdgeKind::Tunnel => format!(
+                    " ({})",
+                    t::tunnel(edge.encapsulation.as_deref().unwrap_or_default())
+                ),
+                _ => String::new(),
             },
         );
         Some(html! {

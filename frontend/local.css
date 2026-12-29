@@ -529,6 +529,7 @@ body {
     &.down { stroke: var(--pf-t--global--color--status--danger--default); }
     &.not-ospf { stroke-dasharray: 2 4; }
     &.radio { stroke-dasharray: 8 4; }
+    &.tunnel { stroke-dasharray: 12 4 2 4; }
     &.outside {
         stroke-width: 1;
         stroke-dasharray: 1 3;

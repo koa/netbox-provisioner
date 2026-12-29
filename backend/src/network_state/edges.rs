@@ -31,6 +31,8 @@ pub struct Lsdb {
     neighbors_v3: HashMap<Ipv4Addr, HashSet<Ipv4Addr>>,
     /// the v3 segments: DR's router ID, routers
     segments_v3: Vec<(Ipv4Addr, BTreeSet<Ipv4Addr>)>,
+    /// the routes each router redistributes (external LSAs, v2 and v3)
+    externals: HashMap<Ipv4Addr, Vec<IpNet>>,
 }
 
 impl FromIterator<Lsa> for Lsdb {
@@ -80,6 +82,9 @@ impl FromIterator<Lsa> for Lsdb {
                     routers,
                     ..
                 } => lsdb.segments_v3.push((originator, routers)),
+                Lsa::External { originator, net } => {
+                    lsdb.externals.entry(originator).or_default().push(net)
+                }
             }
         }
         lsdb
@@ -90,6 +95,10 @@ impl Lsdb {
     /// The router IDs with a v2 router LSA (a router gone lately too, see [`Lsdb`]).
     pub fn routers(&self) -> &BTreeSet<Ipv4Addr> {
         &self.routers_v2
+    }
+    /// The routes `router` redistributes into OSPF (connected, static, learned over BGP).
+    pub fn externals(&self, router: Ipv4Addr) -> &[IpNet] {
+        self.externals.get(&router).map_or(&[], Vec::as_slice)
     }
     /// The routers `router` shares a v2 segment with, both linking to it.
     pub fn segment_neighbors(&self, router: Ipv4Addr) -> BTreeSet<Ipv4Addr> {
@@ -268,5 +277,105 @@ fn state(a: &InterfaceAccess, b: &InterfaceAccess, lsdb: &Lsdb) -> EdgeState {
     if v3 { EdgeState::Up } else { EdgeState::V3Down }
 }
 
+/// A tunnel NetBox has between two devices (`wireguard` or `gre`, active), with whether it
+/// carries as far as the LSDB tells.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TunnelEdge {
+    pub a: InterfaceId,
+    pub b: InterfaceId,
+    /// NetBox's `encapsulation`
+    pub encapsulation: Box<str>,
+    /// `Some(true)` where each end redistributes into OSPF what it learns over BGP of the
+    /// other end's site, `Some(false)` where one doesn't; `None` where the LSDB can't tell
+    /// ([`tunnel_carries`])
+    pub carries: Option<bool>,
+}
+
+/// The tunnels at `devices` NetBox generates and has active, each with both ends at a
+/// device (not `planned` or `disabled`; one to an end outside NetBox has no edge).
+pub fn tunnel_edges(devices: &[DeviceAccess], lsdb: &Lsdb) -> Vec<TunnelEdge> {
+    let Some(topology) = devices.first().map(|device| device.topology().clone()) else {
+        return Vec::new();
+    };
+    let ours = devices.iter().map(DeviceAccess::id).collect::<HashSet<_>>();
+    let prefixes = topology.bgp_prefixes();
+    let mut found = Vec::new();
+    for tunnel in topology.tunnels().values() {
+        if !crate::device::ros::tunnel::GENERATED.contains(&&*tunnel.encapsulation)
+            || &*tunnel.status != "active"
+        {
+            continue;
+        }
+        let ends = tunnel
+            .ends
+            .iter()
+            .filter_map(|end| topology.get_interface_by_id(end.interface?))
+            .collect::<Vec<_>>();
+        let [a, b] = &ends[..] else { continue };
+        let (Some(device_a), Some(device_b)) = (a.device(), b.device()) else {
+            continue;
+        };
+        if !ours.contains(&device_a.id()) && !ours.contains(&device_b.id()) {
+            continue;
+        }
+        found.push(TunnelEdge {
+            a: a.id(),
+            b: b.id(),
+            encapsulation: tunnel.encapsulation.clone(),
+            carries: tunnel_carries(&device_a, &device_b, &tunnel.bgp_groups, &prefixes, lsdb),
+        });
+    }
+    found.sort_by_key(|edge| (edge.a, edge.b));
+    found
+}
+
+/// Whether the tunnel between `a` and `b` carrying the BGP groups `groups` carries, by the
+/// external LSAs: OSPF redistributes what BGP learns (`ospf_redistribute`), so each end
+/// redistributes routes inside the other end's site's prefixes of those groups while the
+/// tunnel's session is up. `None` without groups, a router ID at an end, or such prefixes at
+/// one end's site. It tells that some way between the two carries: of two tunnels between
+/// the same routers, both look alike.
+fn tunnel_carries(
+    a: &DeviceAccess,
+    b: &DeviceAccess,
+    groups: &[Box<str>],
+    prefixes: &[crate::topology::BgpPrefix],
+    lsdb: &Lsdb,
+) -> Option<bool> {
+    if groups.is_empty() {
+        return None;
+    }
+    let router = |device: &DeviceAccess| match device.primary_ip_v4()?.addr()? {
+        IpAddr::V4(id) => Some(id),
+        IpAddr::V6(_) => None,
+    };
+    let of_site = |device: &DeviceAccess| {
+        let site = device
+            .site()
+            .map(|site| crate::topology::access::AccessTopology::id(&site));
+        prefixes
+            .iter()
+            .filter(|prefix| {
+                site.is_some()
+                    && prefix.site == site
+                    && prefix.groups.iter().any(|group| groups.contains(group))
+            })
+            .map(|prefix| prefix.net)
+            .collect::<Vec<_>>()
+    };
+    let learns = |at: &DeviceAccess, of: &DeviceAccess| -> Option<bool> {
+        let theirs = of_site(of);
+        if theirs.is_empty() {
+            return None;
+        }
+        Some(
+            lsdb.externals(router(at)?)
+                .iter()
+                .any(|route| theirs.iter().any(|prefix| prefix.contains(route))),
+        )
+    };
+    Some(learns(a, b)? && learns(b, a)?)
+}
+
 #[cfg(test)]
-mod test;
+pub(super) mod test;

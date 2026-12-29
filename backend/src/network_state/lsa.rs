@@ -18,10 +18,19 @@
 //!                 router-id=172.16.1.1
 //! ```
 //!
-//! (`neighbor-iface-if` is RouterOS's spelling.) Other LSA types (`external`, `link`,
-//! `intra-area-prefix`, …) are left out.
+//! (`neighbor-iface-if` is RouterOS's spelling.) An external LSA (a route redistributed into
+//! OSPF: connected, static, learned over BGP) has its network in `id` and the netmask in the
+//! body in v2, the prefix in the body in v3, without a length for a host (lab-np2, 7.24.8):
+//!
+//! ```text
+//! external v2  id=172.17.1.80  options=E netmask=255.255.255.252 forwarding-address=0.0.0.0 …
+//! external v3                  prefix=2a02:16a:fe00:8000::3 metric=1 type-1 tag=0
+//! external v3                  prefix=::/0 …
+//! ```
+//!
+//! Other LSA types (`link`, `intra-area-prefix`, …) are left out.
 
-use ipnet::Ipv4Net;
+use ipnet::{IpNet, Ipv4Net, Ipv6Net};
 use mikrotik_model::model::{OspfLsaType, RoutingOspfLsaState};
 use std::{collections::BTreeSet, net::Ipv4Addr};
 
@@ -65,6 +74,8 @@ pub enum Lsa {
         netmask: Option<Ipv4Addr>,
         routers: BTreeSet<Ipv4Addr>,
     },
+    /// A route the originator redistributes into OSPF
+    External { originator: Ipv4Addr, net: IpNet },
 }
 
 impl Lsa {
@@ -97,6 +108,31 @@ impl Lsa {
                     .filter_map(|id| id.parse().ok())
                     .collect(),
             }),
+            OspfLsaType::External => {
+                let net = match version {
+                    OspfVersion::V2 => {
+                        let netmask = std::iter::once(header)
+                            .chain(lines)
+                            .find_map(|line| value(line, "netmask"))?
+                            .parse()
+                            .ok()?;
+                        IpNet::V4(Ipv4Net::with_netmask(lsa.id, netmask).ok()?.trunc())
+                    }
+                    OspfVersion::V3 => {
+                        let prefix = std::iter::once(header)
+                            .chain(lines)
+                            .find_map(|line| value(line, "prefix"))?;
+                        match prefix.parse::<IpNet>() {
+                            Ok(net) => net.trunc(),
+                            Err(_) => IpNet::V6(Ipv6Net::new(prefix.parse().ok()?, 128).ok()?),
+                        }
+                    }
+                };
+                Some(Lsa::External {
+                    originator: lsa.originator,
+                    net,
+                })
+            }
             _ => None,
         }
     }

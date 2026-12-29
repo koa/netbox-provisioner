@@ -5,7 +5,7 @@ pub const NOT_LOADED: &str = "Nicht geladen";
 pub const AREAS: &str = "Bereiche";
 pub const SITES: &str = "Sites";
 /// the network map of every site
-pub const ALL_SITES_MAP: &str = "Netzwerkkarte";
+pub const ALL_SITES_MAP: &str = "Netzplan";
 /// the RouterOS updates over several sites
 pub const ROLLOUT: &str = "Updates";
 /// the admins' page of what to check or maintain
@@ -31,11 +31,11 @@ pub fn other_device(site: &str) -> String {
     format!("Anderes Gerät von {site}")
 }
 /// the site's network map, and back to its devices, from the site's head
-pub const SITE_MAP: &str = "Karte";
+pub const SITE_MAP: &str = "Netzplan";
 pub const SITE_DEVICES: &str = "Geräte";
 /// the head of a site's map
 pub fn site_map(site: &str) -> String {
-    format!("Karte von {site}")
+    format!("Netzplan von {site}")
 }
 /// a site or device NetBox doesn't have
 pub const UNKNOWN: &str = "unbekannt";

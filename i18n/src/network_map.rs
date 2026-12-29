@@ -1,13 +1,13 @@
 //! Scope: The texts of the network map; nothing else.
-pub const TITLE: &str = "Netz-Karte";
-pub const INTRO: &str = "Die Geräte der Site und ihre Kabel und Funkstrecken aus NetBox, ihr Zustand aus der OSPF-Datenbank eines Routers; Geräte ohne OSPF werden nicht dargestellt. Liest nur, alle paar Sekunden neu.";
-pub const INTRO_ALL: &str = "Alle Geräte des OSPF-Netzes über alle Sites, ihre Kabel und Funkstrecken aus NetBox, ihr Zustand aus der OSPF-Datenbank eines Routers; Geräte ohne OSPF werden nicht dargestellt. Liest nur, alle paar Sekunden neu.";
+pub const TITLE: &str = "Netzplan";
+pub const INTRO: &str = "Die Geräte der Site und ihre Kabel, Funkstrecken und Tunnel aus NetBox, ihr Zustand aus der OSPF-Datenbank je eines Routers jedes OSPF-Netzes; Geräte ohne OSPF werden nicht dargestellt. Liest nur, alle paar Sekunden neu.";
+pub const INTRO_ALL: &str = "Alle Geräte über alle Sites, ihre Kabel, Funkstrecken und Tunnel aus NetBox, ihr Zustand aus der OSPF-Datenbank je eines Routers jedes OSPF-Netzes (ein Standort hinter einem Tunnel ist eines für sich); Geräte ohne OSPF werden nicht dargestellt. Liest nur, alle paar Sekunden neu.";
 pub const NO_ROUTER: &str =
     "Die Site hat keinen OSPF-Router, von dem sich die OSPF-Datenbank lesen liesse.";
 pub const NO_ROUTER_ALL: &str =
     "Kein Gerät hat einen OSPF-Router, von dem sich die OSPF-Datenbank lesen liesse.";
-pub fn read_from(device: &str, age: u32) -> String {
-    format!("Gelesen von {device}, vor {age} s")
+pub fn read_from(devices: &[&str], age: u32) -> String {
+    format!("Gelesen von {}, vor {age} s", devices.join(", "))
 }
 pub fn unreadable(error: &str) -> String {
     format!("Kein Router antwortet: {error}")
@@ -28,6 +28,20 @@ pub const EDGE_V3_DOWN: &str = "OSPFv2 oben, OSPFv3 nicht (IPv6 aus?)";
 pub const EDGE_DOWN: &str = "unten";
 pub const EDGE_NOT_OSPF: &str = "ohne OSPF: OSPF sagt nichts darüber";
 pub const RADIO: &str = "Funkstrecke";
+/// a tunnel of NetBox's `encapsulation` (`gre`, `wireguard`)
+pub fn tunnel(encapsulation: &str) -> String {
+    match encapsulation {
+        "gre" => "GRE-Tunnel".into(),
+        "wireguard" => "WireGuard-Tunnel".into(),
+        other => format!("Tunnel {other}"),
+    }
+}
+pub const TUNNEL_UP: &str =
+    "trägt: beide Enden geben in OSPF weiter, was sie über BGP vom anderen Standort lernen";
+pub const TUNNEL_DOWN: &str =
+    "trägt nicht: ein Ende gibt in OSPF nichts vom anderen Standort weiter";
+pub const TUNNEL_UNKNOWN: &str =
+    "Zustand aus OSPF nicht erkennbar (ohne BGP-Gruppen oder ohne Prefixe der Sites)";
 pub fn router_missing(device: &str) -> String {
     format!("{device} fehlt in der OSPF-Datenbank")
 }
@@ -141,6 +155,6 @@ pub fn publish_failed(error: &str) -> String {
 pub const OPEN_DEVICE: &str = "Geräteseite öffnen";
 pub const CLOSE_NODE: &str = "Schliessen";
 /// the ⋮ of the map's head
-pub const MAP_TOOLS: &str = "Werkzeuge der Karte";
+pub const MAP_TOOLS: &str = "Werkzeuge des Netzplans";
 pub const EXPORT_SVG: &str = "Als SVG exportieren";
 pub const EXPORT_PNG: &str = "Als PNG exportieren";

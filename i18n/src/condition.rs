@@ -2,7 +2,7 @@
 use crate::network_map::uptime;
 
 pub const TITLE: &str = "Zustand";
-pub const INTRO: &str = "Was im Netz zu kontrollieren oder zu warten ist, das Dringendste zuerst: Router, die der Provisioner nicht erreicht, Strecken unten, Uplinks mit Verlust, WLAN-Clients mit schwachem Signal, Neustarts der letzten 24 h, PoE-Ports im Widerspruch zu NetBox oder ohne Last. Liest beim Öffnen und mit „Neu lesen“ die OSPF-Datenbank, jeden Router mit seinen WLAN-Clients und den Ping zum Gateway des Uplinks; was die Netz-Karte vor höchstens 30 s gelesen hat, nimmt die Seite von dort. Health wird gezeigt, nicht beurteilt; Alarme gehören in Prometheus.";
+pub const INTRO: &str = "Was im Netz zu kontrollieren oder zu warten ist, das Dringendste zuerst: Router, die der Provisioner nicht erreicht, Strecken unten, Uplinks mit Verlust, WLAN-Clients mit schwachem Signal, Neustarts der letzten 24 h, PoE-Ports im Widerspruch zu NetBox oder ohne Last. Liest beim Öffnen und mit „Neu lesen“ die OSPF-Datenbank, jeden Router mit seinen WLAN-Clients und den Ping zum Gateway des Uplinks; was der Netzplan vor höchstens 30 s gelesen hat, nimmt die Seite von dort. Health wird gezeigt, nicht beurteilt; Alarme gehören in Prometheus.";
 pub const RELOAD: &str = "Neu lesen";
 /// the head's label without findings, and with
 pub const NOTHING_LABEL: &str = "Nichts zu tun";

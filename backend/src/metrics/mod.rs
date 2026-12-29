@@ -175,7 +175,7 @@ async fn round(devices: &[DeviceAccess], since: Instant, deadline: Instant) -> S
 /// NetBox's cables and wireless links between OSPF routers with their state in the link-state
 /// database of the first router that answers (as the network map reads it); none if none does.
 async fn links(devices: &[DeviceAccess]) -> Box<[LinkSample]> {
-    let Ok(Some(read)) = read::read(&read::readers(devices)).await else {
+    let Ok(Some(read)) = read::read(devices, &read::readers(devices)).await else {
         return Box::default();
     };
     let topology = read.device.topology().clone();

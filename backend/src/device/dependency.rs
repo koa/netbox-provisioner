@@ -95,7 +95,7 @@ impl Paths {
     /// NetBox has if none answers within `LSDB_WAIT`.
     pub async fn of(device: &DeviceAccess) -> Paths {
         let devices = device.topology().list_devices().collect::<Vec<_>>();
-        let lsdb = timeout(LSDB_WAIT, read(&readers(&devices)))
+        let lsdb = timeout(LSDB_WAIT, read(&devices, &readers(&devices)))
             .await
             .ok()
             .and_then(Result::ok)

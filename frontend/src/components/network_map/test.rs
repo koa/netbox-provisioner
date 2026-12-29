@@ -346,6 +346,7 @@ fn edge(a: i32, b: i32) -> MapEdge {
         state: MapEdgeState::Up,
         reason: None,
         reason_device: None,
+        encapsulation: None,
     }
 }
 
@@ -363,6 +364,7 @@ fn many_small_sites_dont_overlap() {
         .collect();
     let state = State {
         read_from: None,
+        also_read_from: Vec::new(),
         age: 0,
         error: None,
         outside: 0,
@@ -397,6 +399,7 @@ fn many_small_sites_dont_overlap() {
 fn a_device_with_an_external_edge_is_pulled_toward_it() {
     let state = State {
         read_from: None,
+        also_read_from: Vec::new(),
         age: 0,
         error: None,
         outside: 0,
@@ -428,6 +431,7 @@ fn a_device_with_an_external_edge_is_pulled_toward_it() {
 fn two_sites_get_their_own_circle() {
     let state = State {
         read_from: None,
+        also_read_from: Vec::new(),
         age: 0,
         error: None,
         outside: 0,
@@ -471,6 +475,7 @@ fn two_sites_get_their_own_circle() {
 fn a_device_without_a_site_gets_no_circle() {
     let state = State {
         read_from: None,
+        also_read_from: Vec::new(),
         age: 0,
         error: None,
         outside: 1,
@@ -501,6 +506,7 @@ fn a_device_without_a_site_gets_no_circle() {
 fn a_lone_device_at_a_site_still_gets_a_circle() {
     let state = State {
         read_from: None,
+        also_read_from: Vec::new(),
         age: 0,
         error: None,
         outside: 0,
@@ -526,6 +532,7 @@ fn a_lone_device_at_a_site_still_gets_a_circle() {
 fn a_pinned_device_in_a_clustered_site_lets_others_react_around_it() {
     let state = State {
         read_from: None,
+        also_read_from: Vec::new(),
         age: 0,
         error: None,
         outside: 0,
@@ -564,6 +571,7 @@ fn a_pinned_device_in_a_clustered_site_lets_others_react_around_it() {
 fn clustered_layout_is_deterministic() {
     let state = State {
         read_from: None,
+        also_read_from: Vec::new(),
         age: 0,
         error: None,
         outside: 1,
@@ -603,6 +611,7 @@ fn clustered_layout_is_deterministic() {
 fn the_outside_node_is_only_added_when_there_is_one() {
     let none = State {
         read_from: None,
+        also_read_from: Vec::new(),
         age: 0,
         error: None,
         nodes: vec![],
@@ -776,6 +785,7 @@ fn faults(state: &State, positions: &HashMap<i32, Point>, circles: &[SiteCircle]
 fn export_state() -> State {
     State {
         read_from: None,
+        also_read_from: Vec::new(),
         age: 0,
         error: None,
         outside: 0,

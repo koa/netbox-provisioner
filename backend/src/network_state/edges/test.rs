@@ -265,3 +265,151 @@ fn a_segment_without_one_of_the_routers_is_down() {
     ]);
     assert_eq!(states[0], EdgeState::Down(DownReason::NotOnSegment(net.r2)));
 }
+
+/// Two hubs at two sites, each with a prefix of the group `intern` scoped to its site and a
+/// cable with `ospf` from `ether2` to a switch of its own (sw-a, sw-b: two OSPF networks), and
+/// a GRE tunnel with that group between `gre-b` of hub-a (172.16.1.1) and `gre-a` of hub-b
+/// (172.16.2.1); `groups` false leaves the tunnel without groups. The devices: hub-a, hub-b,
+/// sw-a, sw-b.
+pub(in crate::network_state) fn two_sites(groups: bool) -> (Arc<Topology>, Vec<DeviceAccess>) {
+    use crate::topology::{IpPrefixData, Scope, SiteData, TunnelData, TunnelEnd};
+    let mut builder = TopologyBuilder::default();
+    let mut site = |name: &str| {
+        let id = builder.sites.next_id();
+        builder.sites.insert(
+            id,
+            SiteData {
+                name: name.into(),
+                devices: Box::new([]),
+                auto_rollout: false,
+                asn: None,
+                regions: Box::new([]),
+                groups: Box::new([]),
+            },
+        );
+        id
+    };
+    let (site_a, site_b) = (site("A"), site("B"));
+    let a = device(&mut builder, "hub-a", Some("172.16.1.1/32"));
+    let b = device(&mut builder, "hub-b", Some("172.16.2.1/32"));
+    builder.devices.get_mut(&a).unwrap().site = Some(site_a);
+    builder.devices.get_mut(&b).unwrap().site = Some(site_b);
+    for (net, site) in [("10.1.0.0/16", site_a), ("10.2.0.0/16", site_b)] {
+        let id = builder.ip_prefixes.next_id();
+        builder.ip_prefixes.insert(
+            id,
+            IpPrefixData {
+                prefix: net.parse().unwrap(),
+                addresses: Box::new([]),
+                children: Box::new([]),
+                parent: None,
+                ranges: Box::new([]),
+                pool: None,
+                scope: Some(Scope::Site(site)),
+                dhcp_lease_time: None,
+                firewall: Default::default(),
+                bgp_groups: Box::new(["intern".into()]),
+            },
+        );
+    }
+    let sw_a = device(&mut builder, "sw-a", Some("172.16.1.2/32"));
+    let sw_b = device(&mut builder, "sw-b", Some("172.16.2.2/32"));
+    builder.devices.get_mut(&sw_a).unwrap().site = Some(site_a);
+    builder.devices.get_mut(&sw_b).unwrap().site = Some(site_b);
+    for (hub, switch, net) in [(a, sw_a, "10.1.255"), (b, sw_b, "10.2.255")] {
+        let at_hub = port(&mut builder, hub, "ether2", Some(&format!("{net}.0/31")));
+        let at_switch = port(&mut builder, switch, "ether1", Some(&format!("{net}.1/31")));
+        cable(&mut builder, at_hub, at_switch);
+    }
+    let at_a = port(&mut builder, a, "gre-b", Some("172.17.0.116/31"));
+    let at_b = port(&mut builder, b, "gre-a", Some("172.17.0.117/31"));
+    for interface in [at_a, at_b] {
+        let interface = builder.interfaces.get_mut(&interface).unwrap();
+        interface.external = None;
+        interface.port_type = None;
+        interface.use_ospf = false;
+    }
+    let id = builder.tunnels.next_id();
+    builder.tunnels.insert(
+        id,
+        TunnelData {
+            name: "hub-a – hub-b".into(),
+            status: "active".into(),
+            encapsulation: "gre".into(),
+            ends: [at_a, at_b]
+                .map(|interface| TunnelEnd {
+                    interface: Some(interface),
+                    role: "peer".into(),
+                    ..Default::default()
+                })
+                .into(),
+            bgp_groups: if groups {
+                Box::new(["intern".into()])
+            } else {
+                Box::new([])
+            },
+            ..Default::default()
+        },
+    );
+    let topology = Arc::new(builder.build());
+    let devices = [a, b, sw_a, sw_b]
+        .into_iter()
+        .map(|id| topology.get_device_by_id(&id).unwrap())
+        .collect();
+    (topology, devices)
+}
+
+fn external(originator: &str, net: &str) -> Lsa {
+    Lsa::External {
+        originator: originator.parse().unwrap(),
+        net: net.parse().unwrap(),
+    }
+}
+
+/// A tunnel carries where each hub redistributes a route of the other's site it learned
+/// over BGP (inside its prefixes of the tunnel's groups); a hub redistributing only its own
+/// routes leaves it down, and without groups the LSDB can't tell.
+#[test]
+fn a_tunnel_carries_by_the_routes_each_end_redistributes() {
+    let carries = |groups, lsas: Vec<Lsa>| {
+        let (_topology, devices) = two_sites(groups);
+        let edges = tunnel_edges(&devices, &lsas.into_iter().collect());
+        assert_eq!(edges.len(), 1);
+        assert_eq!(&*edges[0].encapsulation, "gre");
+        edges[0].carries
+    };
+    let both = vec![
+        external("172.16.1.1", "10.2.5.0/24"),
+        external("172.16.2.1", "10.1.7.0/24"),
+    ];
+    assert_eq!(carries(true, both.clone()), Some(true));
+    // hub-b redistributes its own network only: nothing of site A reaches it
+    let one = vec![
+        external("172.16.1.1", "10.2.5.0/24"),
+        external("172.16.2.1", "10.2.9.0/24"),
+    ];
+    assert_eq!(carries(true, one), Some(false));
+    assert_eq!(carries(true, Vec::new()), Some(false));
+    assert_eq!(carries(false, both), None);
+}
+
+/// Each hub with its switch is an OSPF network of its own: the tunnel joins none.
+#[test]
+fn a_tunnel_joins_no_ospf_networks() {
+    let (_topology, devices) = two_sites(true);
+    let names = |ids: &std::collections::BTreeSet<DeviceId>| {
+        let mut names = devices
+            .iter()
+            .filter(|device| ids.contains(&device.id()))
+            .map(|device| device.name().to_string())
+            .collect::<Vec<_>>();
+        names.sort();
+        names
+    };
+    let mut networks = crate::network_state::read::networks(&devices)
+        .iter()
+        .map(names)
+        .collect::<Vec<_>>();
+    networks.sort();
+    assert_eq!(networks, [["hub-a", "sw-a"], ["hub-b", "sw-b"]]);
+}

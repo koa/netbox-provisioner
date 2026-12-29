@@ -35,6 +35,7 @@ pub struct MapTopology {
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
 pub struct NetworkState {
     pub read_from: Option<DeviceRef>,
+    pub also_read_from: Vec<DeviceRef>,
     pub age: i32,
     pub error: Option<ErrorInfo>,
     pub outside: i32,
@@ -88,6 +89,7 @@ pub struct MapEdge {
     pub state: MapEdgeState,
     pub reason: Option<MapDownReason>,
     pub reason_device: Option<i32>,
+    pub encapsulation: Option<String>,
 }
 
 #[derive(cynic::QueryFragment, Debug)]
@@ -188,6 +190,7 @@ pub enum NodeState {
 pub enum MapEdgeKind {
     Cable,
     Radio,
+    Tunnel,
     #[cynic(fallback)]
     Other,
 }
@@ -199,6 +202,7 @@ pub enum MapEdgeState {
     V3Down,
     Down,
     NotOspf,
+    Unknown,
     #[cynic(fallback)]
     Other,
 }

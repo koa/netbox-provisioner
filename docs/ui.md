@@ -8,7 +8,7 @@ Umgesetzt wird er Schritt für Schritt; [Stand](#stand) sagt, was schon so ist.
 
 Zwei Ebenen, jede mit einer Aufgabe:
 
-- **Kopfleiste** (`components/frame/masthead.rs`): wählt den Bereich. Sites, Netzwerkkarte,
+- **Kopfleiste** (`components/frame/masthead.rs`): wählt den Bereich. Sites, Netzplan,
   Zustand, Updates, Anwohner; eine Site und ihre Geräte zählen zu „Sites“. Rechts das
   Benutzermenü mit dem Namen aus dem ID-Token, dem Download der Root-CA von WebFig (nur mit
   `www_ca`) und „Abmelden“. Sieht auf jeder Seite gleich aus.
@@ -74,7 +74,7 @@ geschlüsselt).
   (Änderungen, Was fehlt noch, Eckdaten, zuletzt), Interfaces, RouterOS (mit Partitionen),
   Verlauf & Log. Nebenfehler (eine nicht abrufbare Version) als kleine Zeile, nicht als Alert über
   der Seite.
-- **Netzwerkkarte:** die Karte über die ganze Fläche, ein Klick auf einen Knoten zeigt ihn in einem
+- **Netzplan:** die Karte über die ganze Fläche, ein Klick auf einen Knoten zeigt ihn in einem
   Drawer mit dem Link zur Geräteseite; Export, Zurücksetzen und Veröffentlichen im ⋮ des Kopfs,
   die der Karte über `page_change` gesagt werden (`components/network_map/tools.rs`).
 - **Zustand:** zuerst die Befunde, dann die Router als sortierbare Tabelle mit eigenen Spalten.
@@ -91,4 +91,4 @@ geschlüsselt).
 | Geräteseite | umgesetzt 2026-12-08 (E44) |
 | Site-Seite und Sites | umgesetzt 2026-12-08 (E45), mit den Zahlen im Kopf; „Alle Geräte prüfen“ und „Nachbarn lesen“ bleiben Karten unter der Tabelle (ihre Ergebnisse stehen dort) |
 | Zustand | umgesetzt 2026-12-08 (E46): Kopf mit Befunden und „Neu lesen“, die Befunde, die Router als sortierbare Tabelle (RouterOS, läuft seit, CPU, RAM frei, Disk frei, Health; knapp markiert unter 10 MiB Disk oder 20 % RAM, zuerst nach freier Disk) |
-| Netzwerkkarte, Updates, Anwohner | umgesetzt 2026-12-08 (E46): Titel und Erklärung im Kopf; Updates mit den Schritten und der Auswahl als eigener Karte, Plan und Ausführung darunter; Anwohner als Route `/resident/<owner>` mit Name, ▾ und „Support-Ansicht“ im Kopf (ohne Wahl der erste); die Karte mit dem Knoten im Drawer und ihren Werkzeugen im ⋮ des Kopfs |
+| Netzplan (bis 2026-12-29 Netzwerkkarte), Updates, Anwohner | umgesetzt 2026-12-08 (E46): Titel und Erklärung im Kopf; Updates mit den Schritten und der Auswahl als eigener Karte, Plan und Ausführung darunter; Anwohner als Route `/resident/<owner>` mit Name, ▾ und „Support-Ansicht“ im Kopf (ohne Wahl der erste); die Karte mit dem Knoten im Drawer und ihren Werkzeugen im ⋮ des Kopfs |

@@ -1,4 +1,4 @@
-# Netz-Ansicht (Ist-Zustand, Health, PoE)
+# Netzplan (Ist-Zustand, Health, PoE)
 
 Gebaut als C9 (2026-11-01 bis 2026-11-13), alle fünf Schritte der
 [Reihenfolge](#reihenfolge-der-umsetzung): LSA-Parser, Zustand der Kanten und Knoten,
@@ -9,8 +9,9 @@ die Last der PoE-Gruppen gegen ihre Grenzen, Drag, `localStorage`, `publishLayou
 gebaut: der Klick auf eine Kante; die Idee eines
 Log-Aggregators steht im Konzept [Überwachung](concepts/monitoring.md#historie-über-syslog).
 
-Eine Seite pro Site, und eine über alle Sites (`/network-map`, „Netzwerkkarte“ in der Kopfleiste; die
-Karte einer Site über „Karte“ im Kopf der Site und im ▾ eines Geräts): das Netz als Graph, Soll aus
+Eine Seite pro Site, und eine über alle Sites (`/network-map`, „Netzplan“ in der Kopfleiste,
+bis 2026-12-29 „Netzwerkkarte“; der Netzplan einer Site über „Netzplan“ im Kopf der Site und im
+▾ eines Geräts): das Netz als Graph, Soll aus
 NetBox, Ist live aus dem Netz. Knoten sind Geräte, Kanten Kabel und
 Funkbrücken; ein Gerät ohne OSPF (`network_state::graphql::supports_ospf`: kein RouterOS, keine
 primäre IPv4 oder kein `ospf`-Interface) erscheint auf keiner der beiden Karten, mit seinen
@@ -119,6 +120,33 @@ Gegenprobe: Kante oben in v2, aber nicht in v3, heisst orange. Das hätte den Fa
 abgeschaltetem IPv6 sofort gezeigt (`docs/ospf-generation.md`). Der ursprüngliche Wunsch „wahlweise v2
 oder v3“ wird so zu „v2 für die Zuordnung, v3 als Prüfung“. Ein Umschalter ist trotzdem
 möglich.
+
+### Mehrere OSPF-Netze und Tunnel (2026-12-29)
+
+Ein Standort, der über einen Tunnel mit BGP angebunden ist (Loch 2 über GRE an
+router-schmidrueti), ist ein OSPF-Netz für sich: Seine Router stehen in keiner LSDB der anderen.
+`read::read` teilt die Geräte darum nach NetBox in Gruppen, die Kabel und Funkstrecken verbinden
+(`read::networks`; ein Tunnel verbindet keine), und liest aus jeder die LSDB eines Routers, wie
+sonst den des Management-Proxys zuerst, je Netz höchstens zwei Versuche
+(`TRIES_PER_NETWORK`), damit ein Netz ohne antwortenden Router die Karte nicht aufhält. Ein Netz,
+dessen Router schon in einer gelesenen LSDB stehen, zählt als gelesen. Die LSAs aller werden zu
+einer LSDB zusammengelegt: Die Netze sind getrennt, ihre Router-IDs auch. `NetworkState.readFrom`
+ist der erste gelesene Router, `alsoReadFrom` die der übrigen Netze; die Karte nennt alle.
+
+Jeder aktive Tunnel aus NetBox (`wireguard`, `gre`, nicht `planned` oder `disabled`) mit beiden
+Enden an einem Gerät ist eine Kante der Art `TUNNEL` (`edges::tunnel_edges`), gestrichelt (`12 4 2
+4`), mit der Verkapselung im Tooltip. Ihr Zustand kommt aus den **externen LSAs**: OSPF verteilt,
+was BGP lernt (`ospf_redistribute`), also trägt jeder Router einer Tunnel-Seite die Routen der
+Gegenseite als externe LSA ins eigene Netz ein, solange die BGP-Sitzung steht
+(`edges::tunnel_carries`). Oben ist der Tunnel, wenn jedes Ende eine Route einträgt, die in einem
+Prefix der Site des anderen Endes mit einer BGP-Gruppe des Tunnels liegt; unten, wenn eines das
+nicht tut; `UNKNOWN`, wo die LSDB es nicht sagen kann (Tunnel ohne BGP-Gruppen, ein Ende ohne
+Router-ID, eine Site ohne solche Prefixe). Laufen zwei Tunnel zwischen denselben Routern, sehen
+beide gleich aus: Die externen LSAs sagen, dass ein Weg trägt, nicht welcher. Ein WireGuard-Tunnel
+liesse sich auch über seine eigene `/31` nicht beurteilen, sein Interface gilt immer als laufend.
+
+Externe LSAs liest `lsa` aus dem Body (lab-np2, 7.24.8): v2 das Netz in `id` mit `netmask=…`, v3
+`prefix=…`, ein Host ohne Länge (`/128`). Auch „Zustand“ liest die LSDB so, Netz für Netz.
 
 ### Router ausserhalb von NetBox
 

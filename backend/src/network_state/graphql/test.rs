@@ -111,7 +111,7 @@ fn net(far: impl FnOnce(&mut TopologyBuilder) -> DeviceId) -> (Vec<DeviceAccess>
 #[test]
 fn a_device_without_routeros_is_off_the_map() {
     let (devices, _topology) = net(|builder| device(builder, "printer", false, None));
-    let state = build(&devices, &[], &Lsdb::default(), None, 0, None);
+    let state = build(&devices, &[], &Lsdb::default(), &[], 0, None);
     assert_eq!(
         state
             .nodes
@@ -136,7 +136,7 @@ fn a_device_without_routeros_is_off_the_map() {
 #[test]
 fn a_routeros_device_without_ospf_is_off_the_map() {
     let (devices, _topology) = net(|builder| device(builder, "r3", true, Some("172.16.1.3/32")));
-    let state = build(&devices, &[], &Lsdb::default(), None, 0, None);
+    let state = build(&devices, &[], &Lsdb::default(), &[], 0, None);
     assert_eq!(
         state
             .nodes
@@ -158,7 +158,7 @@ fn a_routeros_device_without_ospf_is_off_the_map() {
 #[test]
 fn both_ospf_routers_are_on_the_map() {
     let (devices, _topology) = net(|builder| device(builder, "printer", false, None));
-    let state = build(&devices, &[], &Lsdb::default(), None, 0, None);
+    let state = build(&devices, &[], &Lsdb::default(), &[], 0, None);
     assert_eq!(state.nodes.len(), 2);
     assert!(state.nodes.iter().all(|n| n.state == NodeState::Missing));
     assert_eq!(state.edges.len(), 1);
@@ -316,7 +316,7 @@ fn a_switch_between_ospf_neighbors_is_on_the_map() {
     .iter()
     .filter_map(|fields| row(fields))
     .collect::<Lsdb>();
-    let state = build(&devices, &[], &lsdb, None, 0, None);
+    let state = build(&devices, &[], &lsdb, &[], 0, None);
     let mut names = state
         .nodes
         .iter()
@@ -351,7 +351,7 @@ fn a_switch_between_ospf_neighbors_is_on_the_map() {
 #[test]
 fn a_switch_without_a_confirmed_segment_is_off_the_map() {
     let (devices, _topology) = bridged_net();
-    let state = build(&devices, &[], &Lsdb::default(), None, 0, None);
+    let state = build(&devices, &[], &Lsdb::default(), &[], 0, None);
     let names = state
         .nodes
         .iter()
@@ -366,4 +366,57 @@ fn a_switch_without_a_confirmed_segment_is_off_the_map() {
         state.edges.is_empty(),
         "neither cable through sw is shown without that proof"
     );
+}
+
+/// Two OSPF networks joined by a GRE tunnel: the tunnel is an edge of its own, up where each
+/// hub redistributes routes of the other's site, and the hub read for the second network is
+/// reached like the first network's reader.
+#[test]
+fn a_tunnel_between_two_ospf_networks_is_an_edge() {
+    let (_topology, devices) = crate::network_state::edges::test::two_sites(true);
+    let lsdb: Lsdb = [
+        Lsa::External {
+            originator: "172.16.1.1".parse().unwrap(),
+            net: "10.2.5.0/24".parse().unwrap(),
+        },
+        Lsa::External {
+            originator: "172.16.2.1".parse().unwrap(),
+            net: "10.1.7.0/24".parse().unwrap(),
+        },
+    ]
+    .into_iter()
+    .collect();
+    // every device is an OSPF router (`readers` would read the config for the proxy)
+    let readers = devices.clone();
+    let hubs = devices[..2].to_vec();
+    let state = build(&devices, &readers, &lsdb, &hubs, 0, None);
+    let tunnels = state
+        .edges
+        .iter()
+        .filter(|edge| edge.kind == MapEdgeKind::Tunnel)
+        .map(|edge| {
+            (
+                &*edge.a.name,
+                &*edge.b.name,
+                edge.state,
+                edge.encapsulation.as_deref(),
+            )
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(tunnels, [("gre-b", "gre-a", MapEdgeState::Up, Some("gre"))]);
+    assert_eq!(state.read_from.as_ref().map(|d| &*d.name), Some("hub-a"));
+    assert_eq!(
+        state
+            .also_read_from
+            .iter()
+            .map(|d| &*d.name)
+            .collect::<Vec<_>>(),
+        ["hub-b"]
+    );
+    let hub_b = state
+        .nodes
+        .iter()
+        .find(|node| &*node.device.name == "hub-b")
+        .unwrap();
+    assert_eq!(hub_b.state, NodeState::Reached);
 }
