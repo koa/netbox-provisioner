@@ -28,7 +28,8 @@ pub struct HeadTopology {
 pub struct HeadDevice {
     pub name: String,
     pub location_path: Vec<String>,
-    pub management_address: Option<HeadAddress>,
+    pub primary_ipv4: Option<HeadAddress>,
+    pub primary_ipv6: Option<HeadAddress>,
     pub jobs: Vec<HeadJob>,
     pub internal_firewall: Vec<GatewayFirewall>,
     #[arguments(target: $target)]

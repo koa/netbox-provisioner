@@ -8,7 +8,9 @@ pub const TEXT: &str = "Text";
 pub const PREVIEW: &str = "Vorschau";
 pub const VARIANT_NAME: &str = "Name";
 pub const VARIANT_PLACE: &str = "Name und Ort";
-pub const VARIANT_ADDRESS: &str = "Name und Adresse";
+pub const VARIANT_IPV4: &str = "Name und IPv4";
+pub const VARIANT_IPV6: &str = "Name und IPv6";
+pub const VARIANT_QR: &str = "QR-Code";
 pub const NO_PRINTER: &str = "Der Etikettendrucker ist nicht verbunden.";
 pub const NO_SUPPLY: &str =
     "Der Drucker meldet kein Band. Ein Band einlegen und einen Moment warten.";

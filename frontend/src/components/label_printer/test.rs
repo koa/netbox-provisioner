@@ -120,22 +120,85 @@ fn a_thin_cable_gets_its_text_more_than_once() {
 
 #[test]
 fn a_device_label_offers_what_is_known_of_the_device() {
-    use super::texts::device_texts;
-    let only_name = device_texts("1og-sw2", &None, None);
+    use super::texts::{DeviceLabel, device_texts};
+    let only_name = device_texts(&DeviceLabel {
+        name: "1og-sw2",
+        ..DeviceLabel::default()
+    });
     assert_eq!(only_name.len(), 1);
-    assert_eq!(&*only_name[0].text, "1og-sw2");
-    let all = device_texts(
-        "1og-sw2",
-        &Some("Keller, Technikraum".into()),
-        Some("172.17.1.21"),
-    );
-    let texts: Vec<&str> = all.iter().map(|choice| &*choice.text).collect();
+    assert_eq!(only_name[0].text(), "1og-sw2");
+    assert_eq!(only_name[0].qr, None);
+    let all = device_texts(&DeviceLabel {
+        name: "1og-sw2",
+        place: Some("Keller, Technikraum"),
+        ipv4: Some("172.17.1.21"),
+        ipv6: Some("2a02:16a:fe00:1b2::21"),
+        url: Some("https://provisioner.example/device/42"),
+    });
+    let lines: Vec<Vec<&str>> = all
+        .iter()
+        .map(|choice| choice.lines.iter().map(|line| line.as_str()).collect())
+        .collect();
+    // name and the rest on two lines
     assert_eq!(
-        texts,
+        lines,
         [
-            "1og-sw2",
-            "1og-sw2 – Keller, Technikraum",
-            "1og-sw2 – 172.17.1.21"
+            vec!["1og-sw2"],
+            vec!["1og-sw2", "Keller, Technikraum"],
+            vec!["1og-sw2", "172.17.1.21"],
+            vec!["1og-sw2", "2a02:16a:fe00:1b2::21"],
+            vec!["1og-sw2"],
         ]
     );
+    let qr: Vec<Option<&str>> = all.iter().map(|choice| choice.qr.as_deref()).collect();
+    assert_eq!(
+        qr,
+        [
+            None,
+            None,
+            None,
+            None,
+            Some("https://provisioner.example/device/42")
+        ]
+    );
+}
+
+#[test]
+fn the_qr_code_leads_to_the_device_by_its_id() {
+    use super::texts::device_url;
+    use crate::routes::AppRoute;
+    use yew_nested_router::target::Target;
+    let url = device_url("https://provisioner.example", 42);
+    assert_eq!(url, "https://provisioner.example/device/42");
+    let path = url.trim_start_matches("https://provisioner.example/");
+    assert_eq!(
+        AppRoute::parse_path(&path.split('/').collect::<Vec<_>>()),
+        Some(AppRoute::Device { id: 42 })
+    );
+}
+
+#[test]
+fn lines_share_the_height_of_one_largest_line() {
+    use super::layout::{LINE_GAP_RATIO, MAX_TEXT_RATIO, lines_layout};
+    let (one, centres) = lines_layout(1);
+    assert!(close(one, MAX_TEXT_RATIO));
+    assert_eq!(centres.len(), 1);
+    assert!(close(centres[0], 0.5));
+    let (two, centres) = lines_layout(2);
+    assert!(close(2.0 * two + LINE_GAP_RATIO * two, MAX_TEXT_RATIO));
+    // centred on the band, the first on top
+    assert!(close(centres[0] + centres[1], 1.0));
+    assert!(centres[0] < centres[1]);
+    // the outer edges of the lines are those of one largest line
+    assert!(close(centres[0] - two / 2.0, 0.5 - MAX_TEXT_RATIO / 2.0));
+}
+
+#[test]
+fn a_qr_code_takes_whole_dots_per_module() {
+    use super::layout::qr_module_dots;
+    // a 12 mm band at 203 dpi, a code of version 3
+    assert_eq!(qr_module_dots(96.0, 29), 3);
+    assert_eq!(qr_module_dots(57.0, 29), 1);
+    // never less than one dot
+    assert_eq!(qr_module_dots(10.0, 29), 1);
 }

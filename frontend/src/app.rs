@@ -18,6 +18,7 @@ use crate::{
     pages::{
         bench::BenchPage,
         condition::ConditionPage,
+        device_redirect::DeviceRedirect,
         network_map::AllSitesMap,
         residents::ResidentsPage,
         rollout::Rollout,
@@ -212,6 +213,7 @@ fn content(route: AppRoute) -> Html {
         AppRoute::Residents => html! {<ResidentsPage support=true/>},
         AppRoute::Resident { id } => html! {<ResidentsPage support=true picked={Some(id)}/>},
         AppRoute::Site { id, view } => site_content(view, id),
+        AppRoute::Device { id } => html! {<DeviceRedirect key={id} {id}/>},
         AppRoute::NotFound => html! {<h1>{i18n::pages::NOT_FOUND}</h1>},
     };
     html! {

@@ -2,9 +2,10 @@
 //!
 //! The pages, one per route, as the masthead and the ▾ in a page's head lead to them (`routes`): the sites, the map of
 //! all sites, the network's condition, the VPNs, the residents (support view, and a resident's own page), and below a site its
-//! devices, its map and each device.
+//! devices, its map and each device; a device by its id alone goes on to its page.
 pub mod bench;
 pub mod condition;
+pub mod device_redirect;
 pub mod network_map;
 pub mod residents;
 pub mod rollout;

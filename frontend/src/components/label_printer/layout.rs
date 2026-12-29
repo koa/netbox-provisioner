@@ -109,6 +109,31 @@ impl Geometry {
     }
 }
 
+/// Gap between the lines of a label relative to a line's height.
+pub const LINE_GAP_RATIO: f64 = 0.25;
+/// Blank modules between a QR code and the text beside it, and before the code.
+pub const QR_QUIET_MODULES: u32 = 2;
+
+/// Height of each of `lines` lines relative to the print band and the centre of each, top
+/// first: lines and gaps together take the area of one largest line, centred on the band.
+pub fn lines_layout(lines: usize) -> (f64, Vec<f64>) {
+    let count = lines.max(1);
+    let n = count as f64;
+    let ratio = MAX_TEXT_RATIO / (n + (n - 1.0) * LINE_GAP_RATIO);
+    let step = ratio * (1.0 + LINE_GAP_RATIO);
+    let centres = (0..count)
+        .map(|line| 0.5 + (line as f64 - (n - 1.0) / 2.0) * step)
+        .collect();
+    (ratio, centres)
+}
+
+/// Dots per module of a QR code `modules` wide on a band `height` dots high: whole dots, so
+/// every module prints alike, as many as fit across the band (the tape beyond the print band
+/// is the code's quiet zone across it).
+pub fn qr_module_dots(height: f64, modules: u32) -> u32 {
+    ((height / f64::from(modules.max(1))).floor() as u32).max(1)
+}
+
 /// Text height relative to the print band and how many copies of the text fit across it.
 /// The text height is capped to a share of the cable diameter; small text is repeated so
 /// it can be read from more sides once the band is wrapped around the cable.

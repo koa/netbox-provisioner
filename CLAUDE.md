@@ -934,7 +934,8 @@ once a minute, concurrent requests wait for that fetch), and each request gets t
 moment as app data (`binary::issuer_keys`, `with_issuer_keys`; the WebSocket asks
 `IssuerKeys::for_token`): `actix-4-jwt-auth` keeps the keys it got. The UI picks a
 NetBox site first, then one of its devices (`/sites`, `/site/<id>`, `/site/<id>/device/<id>/show`,
-`routes.rs`, each rendered by `app.rs`): no sidebar, PatternFly's masthead with a horizontal nav
+`routes.rs`, each rendered by `app.rs`; `/device/<id>`, a device label's QR code, finds the
+site and replaces itself by the device's page, `pages::device_redirect`): no sidebar, PatternFly's masthead with a horizontal nav
 of the areas (sites, network map, condition, updates, residents) and the user's menu
 (`components/frame/masthead.rs`), and above every page `PageHead` with the route alone, which
 picks the head, its title, ▾ to the siblings (`components/frame/switch.rs`) and tabs (a device's

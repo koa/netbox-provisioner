@@ -461,6 +461,16 @@ impl DeviceAccess {
             .and_then(|a| a.primary_ip)
             .map(self.create_access())
     }
+    /// Its primary IPv4 in NetBox (a label names it).
+    #[graphql(name = "primaryIpv4")]
+    async fn api_primary_ipv4(&self) -> Option<IpAddressAccess> {
+        self.primary_ip_v4()
+    }
+    /// Its primary IPv6 in NetBox (a label names it).
+    #[graphql(name = "primaryIpv6")]
+    async fn api_primary_ipv6(&self) -> Option<IpAddressAccess> {
+        self.primary_ip_v6()
+    }
     /// The names of its NetBox location and the ones it is in, the outermost first; empty
     /// without a location.
     #[graphql(name = "locationPath")]

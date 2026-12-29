@@ -10,7 +10,8 @@ use yew_nested_router::{Target, prelude::RouterContext};
 /// (updates across sites), `/residents` and `/resident/<owner>` (the admins' support view of a
 /// resident), `/site/<site>`
 /// (its devices), `/site/<site>/map`, `/site/<site>/device/<device>/show` and its other tabs
-/// (`interfaces`, `routeros`, `history`)
+/// (`interfaces`, `routeros`, `history`), `/device/<device>` (a label's QR code: goes on to the
+/// device's page at its site)
 #[derive(Debug, Clone, Default, PartialEq, Eq, Target)]
 pub enum AppRoute {
     NotFound,
@@ -33,6 +34,12 @@ pub enum AppRoute {
         id: u32,
         #[target(nested)]
         view: SiteView,
+    },
+    /// a device by its NetBox id alone (`/device/<id>`, a label's QR code), which stays valid
+    /// when the device is renamed or moves to another site: its page at its site
+    /// (`pages::device_redirect`)
+    Device {
+        id: u32,
     },
 }
 

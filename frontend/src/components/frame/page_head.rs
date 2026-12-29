@@ -103,7 +103,8 @@ impl Component for PageHead {
                 id: site,
                 view: SiteView::Device { id, .. },
             } => html!(<DeviceHead key={*id} site={*site} id={*id} {sites}/>),
-            AppRoute::NotFound => html!(),
+            // goes on to the device's page, which has the head
+            AppRoute::Device { .. } | AppRoute::NotFound => html!(),
         };
         html! {<>
             if let Some(error) = &self.error {

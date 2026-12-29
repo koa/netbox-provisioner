@@ -14,7 +14,10 @@ use crate::{
             switch::{DeviceSite, DeviceSwitch, Sites},
         },
         helper_flow::HelperFlow,
-        label_printer::{PrintLabelDialog, check_supported, texts::device_texts},
+        label_printer::{
+            PrintLabelDialog, check_supported,
+            texts::{DeviceLabel, device_texts, device_url},
+        },
         netbox_helper::{HelperKind, HelperPreset},
         widgets::popup::{MenuActionItem, MenuGroup, PopupMenu},
     },
@@ -26,7 +29,7 @@ use crate::{
                 AccessWay, ApplyDeviceCfg, Connected, ForgetDeviceAddress, RefreshDevice,
                 TargetVariables, WwwCertificate,
             },
-            device_head::{DeviceHeadWatch, HeadDevice},
+            device_head::{DeviceHeadWatch, HeadAddress, HeadDevice},
             types::{DeviceVariables, JobState},
         },
         live::{Subscription, watch},
@@ -90,8 +93,9 @@ struct Seen {
     internal_firewall: Box<[String]>,
     /// its NetBox location and those it is in, outermost first
     location: Box<[String]>,
-    /// its management address
-    address: Option<String>,
+    /// its primary addresses in NetBox
+    ipv4: Option<String>,
+    ipv6: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Properties)]
@@ -330,7 +334,18 @@ impl Component for DeviceHead {
             .filter(|seen| !seen.location.is_empty())
             .map(|seen| seen.location.join(", "))
             .or_else(|| site_name.map(str::to_string));
-        let address = seen.and_then(|seen| seen.address.as_deref());
+        let url = gloo::utils::window()
+            .location()
+            .origin()
+            .ok()
+            .map(|origin| device_url(&origin, props.id));
+        let label = DeviceLabel {
+            name: name.as_str(),
+            place: place.as_deref(),
+            ipv4: seen.and_then(|seen| seen.ipv4.as_deref()),
+            ipv6: seen.and_then(|seen| seen.ipv6.as_deref()),
+            url: url.as_deref(),
+        };
         html! {
             <>
             <HeadCard title={name.clone()}
@@ -361,7 +376,7 @@ impl Component for DeviceHead {
                 />
             }
             if self.printing {
-                <PrintLabelDialog texts={device_texts(&name, &place, address)}
+                <PrintLabelDialog texts={device_texts(&label)}
                     onclose={link.callback(|()| DeviceHeadMsg::PrintLabel(false))}/>
             }
             if self.renaming {
@@ -489,9 +504,14 @@ fn seen(response: Response<DeviceHeadWatch>) -> Option<Seen> {
         connected,
         internal_firewall,
         location: device.location_path.into(),
-        address: device
-            .management_address
-            .and_then(|address| address.address)
-            .map(|address| address.ip),
+        ipv4: address(device.primary_ipv4),
+        ipv6: address(device.primary_ipv6),
     })
+}
+
+/// The IP of one of the device's addresses in NetBox.
+fn address(address: Option<HeadAddress>) -> Option<String> {
+    address
+        .and_then(|address| address.address)
+        .map(|address| address.ip)
 }

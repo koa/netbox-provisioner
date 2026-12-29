@@ -8,6 +8,7 @@ pub mod bench;
 pub mod condition;
 pub mod device;
 pub mod device_head;
+pub mod device_site;
 pub mod findings;
 pub mod helper;
 pub mod helper_options;

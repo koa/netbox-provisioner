@@ -20,20 +20,45 @@ use yew::{
     platform::spawn_local, use_effect_with, use_memo, use_state,
 };
 
-/// One text choice for a label, e.g. the device's name or its name with its place.
+/// One choice for a label, e.g. the device's name, its name above its place, or its name beside
+/// a QR code.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LabelText {
     /// Name of the choice shown in the dialog.
     pub label: AttrValue,
-    pub text: AttrValue,
+    /// the lines of text, top first
+    pub lines: Rc<[AttrValue]>,
+    /// what a QR code before the lines holds, none without one
+    pub qr: Option<AttrValue>,
 }
 
 impl LabelText {
-    pub fn new(label: impl Into<AttrValue>, text: impl Into<AttrValue>) -> Self {
+    pub fn new<L: Into<AttrValue>>(
+        label: impl Into<AttrValue>,
+        lines: impl IntoIterator<Item = L>,
+    ) -> Self {
         LabelText {
             label: label.into(),
-            text: text.into(),
+            lines: lines.into_iter().map(Into::into).collect(),
+            qr: None,
         }
+    }
+
+    /// With a QR code holding `content` before the lines.
+    pub fn with_qr(self, content: impl Into<AttrValue>) -> Self {
+        LabelText {
+            qr: Some(content.into()),
+            ..self
+        }
+    }
+
+    /// The lines in one, for the preview's alternative text and the log.
+    pub fn text(&self) -> String {
+        self.lines
+            .iter()
+            .map(AttrValue::as_str)
+            .collect::<Vec<_>>()
+            .join(" / ")
     }
 }
 
@@ -63,21 +88,22 @@ pub fn PrintLabelDialog(props: &PrintLabelDialogProps) -> Html {
             });
         });
     }
-    let text = props
+    let choice = props
         .texts
         .get(*selected)
-        .map(|choice| choice.text.clone())
-        .unwrap_or_default();
+        .cloned()
+        .unwrap_or_else(|| LabelText::new("", [""]));
+    let text = choice.text();
     let geometry = brady
         .as_ref()
         .map(|brady| Geometry::from_status(&TapeStatus::from(&brady.status)));
     let usable = geometry.and_then(Result::ok);
     let preview = use_memo(
-        (text.clone(), usable, *font_ready),
-        |(text, geometry, _)| {
+        (choice.clone(), usable, *font_ready),
+        |(choice, geometry, _)| {
             let geometry = (*geometry)?;
             Some((|| {
-                let canvas = render_label(text, None, &geometry)?;
+                let canvas = render_label(choice, None, &geometry)?;
                 let length =
                     geometry.length_mm(f64::from(canvas.width()), f64::from(canvas.height()));
                 Ok::<_, PrinterError>((canvas.to_data_url()?, length, geometry.feed_mm()))
@@ -138,15 +164,15 @@ pub fn PrintLabelDialog(props: &PrintLabelDialogProps) -> Html {
         }
     });
     let onprint = {
-        let (sdk, onclose, text) = (brady.sdk.clone(), props.onclose.clone(), text.clone());
+        let (sdk, onclose, choice) = (brady.sdk.clone(), props.onclose.clone(), choice.clone());
         let (error, busy) = (error.clone(), busy.clone());
         Callback::from(move |_| {
             let Some(geometry) = usable else {
                 return;
             };
-            let (sdk, onclose, text) = (sdk.clone(), onclose.clone(), text.clone());
+            let (sdk, onclose, choice) = (sdk.clone(), onclose.clone(), choice.clone());
             run(&error, &busy, async move {
-                print_label(&sdk, &text, geometry).await?;
+                print_label(&sdk, &choice, geometry).await?;
                 onclose.emit(());
                 Ok(())
             });
@@ -173,10 +199,14 @@ pub fn PrintLabelDialog(props: &PrintLabelDialogProps) -> Html {
     }
 }
 
-/// Draws `text` for `geometry` and prints it.
-async fn print_label(sdk: &BradySdk, text: &str, geometry: Geometry) -> Result<(), PrinterError> {
-    log::debug!("Label {text:?} with {geometry:?} on {:?}", sdk.status());
-    let image = image_from_canvas(&render_label(text, None, &geometry)?).await?;
+/// Draws `label` for `geometry` and prints it.
+async fn print_label(
+    sdk: &BradySdk,
+    label: &LabelText,
+    geometry: Geometry,
+) -> Result<(), PrinterError> {
+    log::debug!("Label {label:?} with {geometry:?} on {:?}", sdk.status());
+    let image = image_from_canvas(&render_label(label, None, &geometry)?).await?;
     sdk.print_all_offset(std::slice::from_ref(&image), geometry.x_offset_inch, 0.0)
         .await?;
     Ok(())

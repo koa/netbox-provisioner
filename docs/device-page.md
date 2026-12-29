@@ -160,13 +160,24 @@ HTTPS. Der Knopf schreibt nichts in NetBox und startet keinen Job.
   verbinden“ öffnet die Geräteauswahl des Browsers (das verlangt einen Klick), danach stehen dort
   Drucker, eingelegtes Band und Akku, „Etikettendrucker trennen“. Die Verbindung gehört dem
   `BradyProvider` um die Seiten und bleibt beim Seitenwechsel.
-- **Dialog:** Auswahl des Textes (Name; Name und Ort, wo das Gerät einen Standort in NetBox hat,
-  sonst die Site; Name und Adresse, die Verwaltungsadresse), Vorschau und „Etikett drucken“. Das
+- **Dialog:** Auswahl des Etiketts, Vorschau und „Etikett drucken“. Zur Wahl stehen, soweit
+  bekannt: „Name“; zweizeilig der Name und darunter „Ort“ (der Standort in NetBox, sonst die
+  Site), „IPv4“ oder „IPv6“ (die primären Adressen in NetBox, `primaryIpv4`/`primaryIpv6`); und
+  „QR-Code“: links ein QR-Code, rechts der Name. Der Code enthält die Adresse des Provisioners,
+  bei dem gedruckt wurde, mit der Geräte-ID allein (`/device/<id>`, `texts::device_url`). Die
+  Seite dort (`pages::device_redirect`) sucht nach dem Login die Site des Geräts und ersetzt sich
+  durch die Geräteseite; so bleibt der Code gültig, wenn das Gerät umbenannt wird oder an eine
+  andere Site kommt. Ein Gerät, das NetBox nicht (mehr) hat, gibt „Gerät nicht gefunden“. Das
   Layout kommt live aus dem Status des Druckers: Breite des eingelegten Bandes, Kopfbreite und
   Vorschub je Modell (`layout`, M211: 0,63 Zoll Kopf, 22 mm Vorschub), Auflösung. Wechselt der
   Admin die Kassette, folgt die Vorschau. Ohne Verbindung, ohne Band oder mit Stanzetiketten
   zeigt der Dialog das, statt einer Vorschau; bei getrenntem Drucker verbindet er dort selbst.
-  Die Schrift ist so gross, wie die Druckzone erlaubt (80 % der Bandbreite), in einer Zeile.
+  Eine Zeile allein ist so gross, wie die Druckzone erlaubt (80 % der Bandbreite); zwei Zeilen
+  teilen sich diese Höhe mit einem Viertel Zeilenhöhe Abstand, beide gleich hoch (gemessen an
+  `Hg`). Der QR-Code nimmt die ganze Bandbreite in ganzen Punkten je Modul (Fehlerkorrektur L,
+  damit die Module gross bleiben; ein 12-mm-Band bei 203 dpi gibt etwa 3 Punkte, 0,4 mm, je
+  Modul), mit zwei Modulen Rand davor und vor dem Text; ob das Band ausserhalb der Druckzone als
+  Ruhezone quer zum Band reicht und das Handy den Code liest, ist mit dem M211 zu prüfen.
 - **Technik:** die Rechnung (`layout.rs`) ist reines Rechnen und nativ getestet; das Canvas
   (`render.rs`, Schrift Barlow aus `@fontsource/barlow`) und der Druck (`brady-web-sdk`, das JS-SDK
   `@bradycorporation/brady-web-sdk` über die Import-Map in `index.html`) brauchen Browser und
