@@ -139,22 +139,33 @@ fn a_device_label_offers_what_is_known_of_the_device() {
         .iter()
         .map(|choice| choice.lines.iter().map(|line| line.as_str()).collect())
         .collect();
-    // name and the rest on two lines
+    // never more than two lines: name and IPv4 above the IPv6
     assert_eq!(
         lines,
         [
             vec!["1og-sw2"],
             vec!["1og-sw2", "Keller, Technikraum"],
-            vec!["1og-sw2", "172.17.1.21"],
-            vec!["1og-sw2", "2a02:16a:fe00:1b2::21"],
+            vec!["1og-sw2 – 172.17.1.21", "2a02:16a:fe00:1b2::21"],
             vec!["1og-sw2"],
         ]
     );
+    // one address known: on the name's line or below it
+    let only_v4 = device_texts(&DeviceLabel {
+        name: "1og-sw2",
+        ipv4: Some("172.17.1.21"),
+        ..DeviceLabel::default()
+    });
+    assert_eq!(only_v4[1].text(), "1og-sw2 – 172.17.1.21");
+    let only_v6 = device_texts(&DeviceLabel {
+        name: "1og-sw2",
+        ipv6: Some("2a02:16a:fe00:1b2::21"),
+        ..DeviceLabel::default()
+    });
+    assert_eq!(only_v6[1].text(), "1og-sw2 / 2a02:16a:fe00:1b2::21");
     let qr: Vec<Option<&str>> = all.iter().map(|choice| choice.qr.as_deref()).collect();
     assert_eq!(
         qr,
         [
-            None,
             None,
             None,
             None,

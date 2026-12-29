@@ -18,20 +18,28 @@ pub struct DeviceLabel<'a> {
     pub url: Option<&'a str>,
 }
 
-/// The choices for a device's label: its name, below it its place or one of its addresses, and
-/// its name beside a QR code leading to its page, as far as they are known. The name alone is
-/// the first, preselected.
+/// The choices for a device's label: its name; its name above its place; its name and IPv4
+/// above its IPv6 (those known); and its name beside a QR code leading to its page, as far as
+/// they are known. Never more than two lines. The name alone is the first, preselected.
 pub fn device_texts(device: &DeviceLabel) -> Rc<[LabelText]> {
     let name = device.name;
-    let below = [
-        (t::VARIANT_PLACE, device.place),
-        (t::VARIANT_IPV4, device.ipv4),
-        (t::VARIANT_IPV6, device.ipv6),
-    ];
+    let first = match device.ipv4 {
+        Some(ipv4) => format!("{name} – {ipv4}"),
+        None => name.to_string(),
+    };
+    let addresses = (device.ipv4.is_some() || device.ipv6.is_some()).then(|| {
+        LabelText::new(
+            t::VARIANT_ADDRESSES,
+            std::iter::once(first).chain(device.ipv6.map(str::to_string)),
+        )
+    });
     std::iter::once(LabelText::new(t::VARIANT_NAME, [name]))
-        .chain(below.into_iter().filter_map(|(variant, second)| {
-            second.map(|second| LabelText::new(variant, [name, second]))
-        }))
+        .chain(
+            device
+                .place
+                .map(|place| LabelText::new(t::VARIANT_PLACE, [name, place])),
+        )
+        .chain(addresses)
         .chain(
             device
                 .url

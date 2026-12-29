@@ -161,8 +161,9 @@ HTTPS. Der Knopf schreibt nichts in NetBox und startet keinen Job.
   Drucker, eingelegtes Band und Akku, „Etikettendrucker trennen“. Die Verbindung gehört dem
   `BradyProvider` um die Seiten und bleibt beim Seitenwechsel.
 - **Dialog:** Auswahl des Etiketts, Vorschau und „Etikett drucken“. Zur Wahl stehen, soweit
-  bekannt: „Name“; zweizeilig der Name und darunter „Ort“ (der Standort in NetBox, sonst die
-  Site), „IPv4“ oder „IPv6“ (die primären Adressen in NetBox, `primaryIpv4`/`primaryIpv6`); und
+  bekannt: „Name“; „Name und Ort“, darunter der Standort in NetBox, sonst die Site; „Name und
+  Adressen“, oben Name und primäre IPv4, darunter die primäre IPv6 (`primaryIpv4`/`primaryIpv6`,
+  nur die bekannten; höchstens zwei Zeilen); und
   „QR-Code“: links ein QR-Code, rechts der Name. Der Code enthält die Adresse des Provisioners,
   bei dem gedruckt wurde, mit der Geräte-ID allein (`/device/<id>`, `texts::device_url`). Die
   Seite dort (`pages::device_redirect`) sucht nach dem Login die Site des Geräts und ersetzt sich
