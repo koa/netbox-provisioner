@@ -25,6 +25,7 @@ fn net() -> Net {
             asn: None,
             regions: Box::new([]),
             groups: Box::new([]),
+            position: None,
         },
     );
     net.builder.devices.get_mut(&net.r1).unwrap().site = Some(site);

@@ -19,6 +19,7 @@ use crate::{
         bench::BenchPage,
         condition::ConditionPage,
         device_redirect::DeviceRedirect,
+        geo_map::GeoMapPage,
         network_map::AllSitesMap,
         residents::ResidentsPage,
         rollout::Rollout,
@@ -206,6 +207,7 @@ fn content(route: AppRoute) -> Html {
     let content = match route {
         AppRoute::Sites => html! {<Sites/>},
         AppRoute::NetworkMap => html! {<AllSitesMap/>},
+        AppRoute::GeoMap => html! {<GeoMapPage/>},
         AppRoute::Condition => html! {<ConditionPage/>},
         AppRoute::Bench => html! {<BenchPage/>},
         AppRoute::Vpn => html! {<VpnPage/>},

@@ -947,3 +947,56 @@ body {
         display: none;
     }
 }
+
+/* the map of the sites (`components::geo_map`): Leaflet sets the colours of its circles and
+   lines as SVG attributes, which can't take tokens, so they come from these classes */
+.geo-map {
+    height: 70vh;
+    min-height: 320px;
+    border: 1px solid var(--pf-t--global--border--color--default);
+    border-radius: var(--pf-t--global--border--radius--small);
+}
+.geo-site {
+    stroke: var(--pf-t--global--text--color--regular);
+    stroke-width: 2;
+    fill-opacity: 1;
+    fill: var(--pf-t--global--border--color--default);
+
+    &.up { fill: var(--pf-t--global--color--status--success--default); }
+    &.degraded { fill: var(--pf-t--global--color--status--warning--default); }
+    &.down { fill: var(--pf-t--global--color--status--danger--default); }
+}
+.geo-link {
+    stroke-opacity: 0.9;
+    stroke: var(--pf-t--global--border--color--default);
+
+    &.up { stroke: var(--pf-t--global--color--status--success--default); }
+    &.degraded { stroke: var(--pf-t--global--color--status--warning--default); }
+    &.down { stroke: var(--pf-t--global--color--status--danger--default); }
+    &.radio { stroke-dasharray: 10 6; }
+    &.tunnel { stroke-dasharray: 14 5 3 5; }
+}
+/* the legend's and the problem list's dots, the same colours */
+.geo-dot {
+    display: inline-block;
+    width: 0.8em;
+    height: 0.8em;
+    margin-inline: var(--pf-t--global--spacer--sm) var(--pf-t--global--spacer--xs);
+    border-radius: 50%;
+    border: 1px solid var(--pf-t--global--text--color--regular);
+    background: var(--pf-t--global--border--color--default);
+    vertical-align: middle;
+
+    &.up { background: var(--pf-t--global--color--status--success--default); }
+    &.degraded { background: var(--pf-t--global--color--status--warning--default); }
+    &.down { background: var(--pf-t--global--color--status--danger--default); }
+}
+.geo-legend,
+.geo-unplaced,
+.geo-problems {
+    margin-block-end: var(--pf-t--global--spacer--sm);
+}
+/* a tooltip's text from NetBox, its lines kept */
+.geo-text {
+    white-space: pre-line;
+}

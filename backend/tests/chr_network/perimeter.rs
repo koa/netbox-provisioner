@@ -101,6 +101,7 @@ fn build() -> Net {
             asn: None,
             regions: Box::new([]),
             groups: Box::new([]),
+            position: None,
         },
     );
     for id in [router, client] {

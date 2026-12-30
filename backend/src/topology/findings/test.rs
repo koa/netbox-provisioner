@@ -1160,6 +1160,7 @@ fn add_site(builder: &mut TopologyBuilder, name: &str) -> SiteId {
             asn: None,
             regions: Box::new([]),
             groups: Box::new([]),
+            position: None,
         },
     );
     id

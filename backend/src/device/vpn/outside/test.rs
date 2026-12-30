@@ -29,6 +29,7 @@ fn partner(groups: &[&str], role: &str) -> (TopologyHolder, DeviceId, TunnelId) 
             asn: Some(65001),
             regions: Box::new([]),
             groups: Box::new([]),
+            position: None,
         },
     );
     let prefix = builder.ip_prefixes.next_id();

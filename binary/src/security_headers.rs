@@ -5,12 +5,17 @@
 //! The page's inline scripts (the import map of the label printer's SDK, trunk's start of the
 //! wasm) change with every build, so their hashes are taken from the embedded `index.html` at
 //! the start. The wasm needs `'wasm-unsafe-eval'`, Yew's `style` attributes `'unsafe-inline'`
-//! for styles; the issuer is the one other origin the page fetches from (discovery, token). The
-//! label printer's SDK also fetches from analytics services of its own (Brady's, `ipify`): the
-//! policy keeps them out, the SDK only logs that.
+//! for styles; the issuer is the one other origin the page fetches from (discovery, token), and
+//! swisstopo's tiles the one other it shows images of (the map of the sites). The label
+//! printer's SDK also fetches from analytics services of its own (Brady's, `ipify`): the policy
+//! keeps them out, the SDK only logs that.
 use actix_web::middleware::DefaultHeaders;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use sha2::{Digest, Sha256};
+
+/// Where the map of the sites (`components::geo_map`) loads its backgrounds from: swisstopo's
+/// tiles, as the cable-editor does.
+const SWISSTOPO_TILES: &str = "https://wmts.geo.admin.ch";
 
 /// The CSP source of each inline `<script>` of `html` (one without `src`), as
 /// `'sha256-…'` of its text.
@@ -54,7 +59,7 @@ pub fn content_security_policy(scripts: &[String], issuer: &str) -> String {
         "default-src 'self'".to_string(),
         format!("script-src {scripts}"),
         "style-src 'self' 'unsafe-inline'".into(),
-        "img-src 'self' data: blob:".into(),
+        format!("img-src 'self' data: blob: {SWISSTOPO_TILES}"),
         "font-src 'self' data:".into(),
         format!("connect-src {connect}"),
         "worker-src 'self' blob:".into(),
@@ -112,6 +117,7 @@ init();
         assert!(policy.contains("connect-src 'self' https://id.example;"));
         assert!(policy.contains("script-src 'self' 'wasm-unsafe-eval' 'sha256-abc';"));
         assert!(policy.ends_with("frame-ancestors 'none'"));
+        assert!(policy.contains("img-src 'self' data: blob: https://wmts.geo.admin.ch;"));
         assert!(!policy.contains(" 'unsafe-eval'"));
         let without = content_security_policy(&[], "not a url");
         assert!(without.contains("connect-src 'self';"));

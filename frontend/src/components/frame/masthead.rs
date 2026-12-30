@@ -49,6 +49,9 @@ pub fn AppMasthead() -> Html {
                                         <NavRouterItem<AppRoute> to={AppRoute::NetworkMap}>
                                             {t::ALL_SITES_MAP}
                                         </NavRouterItem<AppRoute>>
+                                        <NavRouterItem<AppRoute> to={AppRoute::GeoMap}>
+                                            {t::GEO_MAP}
+                                        </NavRouterItem<AppRoute>>
                                         <NavRouterItem<AppRoute> to={AppRoute::Condition}>
                                             {t::CONDITION}
                                         </NavRouterItem<AppRoute>>

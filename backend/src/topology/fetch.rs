@@ -143,6 +143,11 @@ impl<'a> Locations<'a> {
     }
 }
 
+/// `degrees` in millionths of a degree ([`SiteData::position`]).
+fn micro_degrees(degrees: f64) -> i32 {
+    (degrees * 1e6).round() as i32
+}
+
 /// A site while its devices are gathered.
 struct SiteGathered {
     name: Box<str>,
@@ -151,6 +156,7 @@ struct SiteGathered {
     asn: Option<u32>,
     regions: Box<[RegionId]>,
     groups: Box<[SiteGroupId]>,
+    position: Option<(i32, i32)>,
 }
 
 /// The topology's maps while [`build_topology_from`] fills them, and what one pass gathers
@@ -317,6 +323,11 @@ impl Builder {
                     asn: device.site.asns.first().and_then(|asn| asn.asn.as_u32()),
                     regions: regions_of(device.site.region.as_ref()),
                     groups: groups_of(device.site.group.as_ref()),
+                    position: device
+                        .site
+                        .latitude
+                        .zip(device.site.longitude)
+                        .map(|(lat, lon)| (micro_degrees(lat.0), micro_degrees(lon.0))),
                 })
                 .devices
                 .push(device_id);
@@ -939,6 +950,7 @@ impl Builder {
                         asn: site.asn,
                         regions: site.regions,
                         groups: site.groups,
+                        position: site.position,
                     };
                     (id, data)
                 })

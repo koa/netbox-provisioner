@@ -48,6 +48,9 @@ pub mod resident;
 /// The site's devices and edges as OSPF sees them (`components::network_map`).
 pub mod network_map;
 
+/// The map of the sites (`components::geo_map`).
+pub mod geo_map;
+
 /// The admins' page „Zustand“ (`pages::condition`).
 pub mod condition;
 

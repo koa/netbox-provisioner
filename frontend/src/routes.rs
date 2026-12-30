@@ -5,7 +5,7 @@
 use yew::{Callback, Component, html::Scope};
 use yew_nested_router::{Target, prelude::RouterContext};
 
-/// `/sites`, `/network-map` (every site), `/condition` (what to check or maintain), `/bench`
+/// `/sites`, `/network-map` (every site), `/geo-map` (the sites at their places), `/condition` (what to check or maintain), `/bench`
 /// (devices prepared for the field), `/vpn`, `/rollout`
 /// (updates across sites), `/residents` and `/resident/<owner>` (the admins' support view of a
 /// resident), `/site/<site>`
@@ -19,6 +19,9 @@ pub enum AppRoute {
     Sites,
     #[target(rename = "network-map")]
     NetworkMap,
+    /// the sites at their places (`components::geo_map`)
+    #[target(rename = "geo-map")]
+    GeoMap,
     Condition,
     /// where devices are prepared for the field (`device::bench`)
     Bench,

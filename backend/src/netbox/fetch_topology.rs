@@ -289,6 +289,9 @@ pub struct Site {
     pub group: Option<SiteGroup>,
     pub custom_field_data: JSON,
     pub asns: Vec<Asn>,
+    /// where it is (WGS 84), for the map of the sites
+    pub latitude: Option<Decimal>,
+    pub longitude: Option<Decimal>,
 }
 
 /// Up to six levels of a site's group hierarchy.

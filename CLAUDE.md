@@ -669,7 +669,12 @@ a single drag) and the circle's center goes into a second map (`site_overrides`,
 `localStorage` key). Each `DragMove` computes the absolute position from where the drag
 started plus the total pointer movement, not a step onto the last result: several
 `pointermove`s can arrive before Yew renders, and the step-wise version lost movement.
-`publishLayout` writes
+The map of the sites (`components::geo_map`, `/geo-map`, `docs/network-map.md` "Landkarte")
+draws each site as one Leaflet circle at its NetBox latitude/longitude (`SiteData::position`,
+millionths of a degree, `SiteAccess.latitude`/`longitude`) over swisstopo's tiles (CSP
+`img-src` lets in `wmts.geo.admin.ch`), coloured by `geo_map::summary` from the same
+`networkState`: a site as bad as its worst device or link inside, the links between two sites
+as one line as bad as the worst. `publishLayout` writes
 the browser's current layout to each device's `map_position` custom field directly via
 `NetboxRest` (`NetboxWritesAllowed`, no `NetboxPlan`/job: idempotent single-field writes need
 none of that machinery); `clearLayout` removes every `map_position`, `undoLayout` writes back

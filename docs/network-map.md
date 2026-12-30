@@ -356,6 +356,34 @@ keine Warnung. So leuchtet auch ein absichtlich nicht angeschlossenes Netzteil
   wurde. Jeder Kreis wächst, bis er seine Geräte fasst. Ein Kreis ohne publizierte Geräte weicht
   den anderen aus. Kreise mit publizierten Geräten überlappen, wenn die Anordnung es so will.
 
+## Landkarte
+
+**Umgesetzt** (2026-12-30, `components::geo_map`, Seite `/geo-map`, Menüpunkt „Landkarte“): jede
+Site als ein Punkt an ihrem Ort in NetBox (`latitude`/`longitude` der Site, neu in der Topologie
+und als `SiteAccess.latitude`/`longitude`), die Verbindungen zwischen Sites als Linien. Daten wie
+beim Netzplan aller Sites (`networkState`, alle 5 s), zusammengefasst in `geo_map::summary`:
+
+- **Gesamtzustand der Site:** so schlecht wie ihr schlechtestes Gerät oder ihre schlechteste
+  Verbindung innerhalb der Site: gestört (ein Gerät fehlt in OSPF oder eine Verbindung ist
+  down), eingeschränkt (Gerät isoliert, OSPFv3 down), in Ordnung, sonst unbekannt (nichts mit
+  OSPF). Was nicht in Ordnung ist, steht unter der Legende, je Site mit Link auf ihren Netzplan.
+- **Verbindungen:** alle Kanten zwischen zwei Sites als eine gerade Linie in der Farbe der
+  schlechtesten, gestrichelt nur wenn alle Funk sind, strichpunktiert wenn alle Tunnel; beim
+  Überfahren jede Kante mit ihrem Zustand.
+- **Karte:** Leaflet (`leaflet` 0.5, wie der cable-editor), Landeskarte oder Luftbild von
+  swisstopo (`wmts.geo.admin.ch`, die CSP lässt dessen Bilder zu; der Browser des Betrachters
+  holt sie direkt). Die Wahl bleibt im Browser. Ein Klick auf eine Site öffnet ihren Netzplan.
+  Sites ohne Koordinaten stehen über der Karte.
+- **Komponente mit Site als Prop** (`GeoMap { site }`): mit einer Site passt sie die Ansicht an
+  diese und ihre Nachbarn an, für den geplanten Umbau (Karte als View von Netz und Site,
+  `docs/concepts/ui.md`).
+
+**Offen: der Weg einer Leitung.** NetBox' Circuit hat nur `distance`/`distance_unit`, keinen
+geografischen Verlauf. Vorschlag: ein Custom Field `geo_path` (JSON, GeoJSON-`LineString` in
+WGS 84) am Circuit, das der cable-editor beim Sync aus den Trassen des Kabels schreibt (wie heute
+die Länge). Die Landkarte zeichnet eine Verbindung, deren Kabel über einen Circuit mit
+`geo_path` läuft, dann entlang dieses Wegs statt gerade.
+
 ## Backend
 
 - Neues Modul `network_state`: ein Hintergrund-Task pro Site. Er startet, wenn jemand die Ansicht

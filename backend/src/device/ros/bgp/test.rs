@@ -47,6 +47,7 @@ fn net_with(partner_asn: Option<u32>) -> Net {
                 asn: Some(asn),
                 regions: Box::new([]),
                 groups: Box::new([]),
+                position: None,
             },
         );
         devices.push((device, site));

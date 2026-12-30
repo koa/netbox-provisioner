@@ -147,7 +147,7 @@
           cargoArtifacts = wasmDeps;
           npmDeps = pkgs.fetchNpmDeps {
             src = ./frontend/node;
-            hash = "sha256-frl/987lpOYXQDxXZcIicoqyLkB6TceATf3h8BP2OLk=";
+            hash = "sha256-YVSxjqmTJysk16kSrygYJ2LuVua0D1azDa3iQJZheew=";
           };
           npmRoot = "frontend/node";
           PROVISIONER_SCHEMA = schema;

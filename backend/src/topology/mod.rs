@@ -644,6 +644,9 @@ pub struct SiteData {
     /// be scoped to for the site ([`Topology::scope_covers`]).
     pub regions: Box<[RegionId]>,
     pub groups: Box<[SiteGroupId]>,
+    /// Where it is (latitude, longitude, WGS 84, in millionths of a degree, about 10 cm), as
+    /// NetBox has it: the map of the sites.
+    pub position: Option<(i32, i32)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

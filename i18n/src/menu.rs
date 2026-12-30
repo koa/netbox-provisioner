@@ -6,6 +6,8 @@ pub const AREAS: &str = "Bereiche";
 pub const SITES: &str = "Sites";
 /// the network map of every site
 pub const ALL_SITES_MAP: &str = "Netzplan";
+/// the map of the sites at their places
+pub const GEO_MAP: &str = "Landkarte";
 /// the RouterOS updates over several sites
 pub const ROLLOUT: &str = "Updates";
 /// the admins' page of what to check or maintain

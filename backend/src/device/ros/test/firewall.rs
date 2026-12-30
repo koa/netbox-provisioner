@@ -398,6 +398,7 @@ fn site_with(
             asn: None,
             regions: Box::new([]),
             groups: Box::new([]),
+            position: None,
         },
     );
     builder.sites.insert(
@@ -409,6 +410,7 @@ fn site_with(
             asn: None,
             regions: Box::new([]),
             groups: Box::new([]),
+            position: None,
         },
     );
     for (index, (addresses, ports)) in services.iter().enumerate() {

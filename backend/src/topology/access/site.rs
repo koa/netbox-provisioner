@@ -46,6 +46,12 @@ impl SiteAccess {
     pub fn asn(&self) -> Option<u32> {
         self.data().and_then(|d| d.asn)
     }
+    /// Where it is (latitude, longitude, WGS 84), as NetBox has it.
+    pub fn position(&self) -> Option<(f64, f64)> {
+        self.data()
+            .and_then(|d| d.position)
+            .map(|(lat, lon)| (f64::from(lat) / 1e6, f64::from(lon) / 1e6))
+    }
     pub fn devices(&self) -> impl Iterator<Item = DeviceAccess> {
         self.data()
             .into_iter()
@@ -73,6 +79,14 @@ impl SiteAccess {
             .collect::<Box<[_]>>();
         devices.sort_by(|a, b| a.name().cmp(b.name()));
         devices
+    }
+    /// Its latitude in NetBox (WGS 84), with `longitude` where it is on the map of the sites.
+    async fn latitude(&self) -> Option<f64> {
+        self.position().map(|(lat, _)| lat)
+    }
+    /// Its longitude in NetBox (WGS 84).
+    async fn longitude(&self) -> Option<f64> {
+        self.position().map(|(_, lon)| lon)
     }
     /// The findings about its devices, the worst first.
     async fn findings(&self) -> Vec<Finding> {
@@ -109,6 +123,7 @@ mod test {
                 asn: None,
                 regions: Box::new([]),
                 groups: Box::new([]),
+                position: None,
             },
         );
         let manual = net.builder.sites.next_id();
@@ -121,6 +136,7 @@ mod test {
                 asn: None,
                 regions: Box::new([]),
                 groups: Box::new([]),
+                position: None,
             },
         );
         for (device, site) in [(net.r1, automatic), (net.r2, automatic), (net.b1, manual)] {

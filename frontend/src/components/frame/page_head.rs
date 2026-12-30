@@ -21,7 +21,7 @@ use crate::{
         authenticated::list_devices::ListSites,
         live::{Subscription, watch_data},
     },
-    i18n::{bench, menu as t, network_map as map, rollout},
+    i18n::{bench, geo_map, menu as t, network_map as map, rollout},
     routes::{AppRoute, SiteView},
 };
 use cynic::SubscriptionBuilder;
@@ -80,6 +80,9 @@ impl Component for PageHead {
             AppRoute::NetworkMap => html! {
                 <HeadCard title={t::ALL_SITES_MAP} actions={html!(<MapTools/>)}
                     facts={html!(<span>{map::INTRO_ALL}</span>)}/>
+            },
+            AppRoute::GeoMap => html! {
+                <HeadCard title={t::GEO_MAP} facts={html!(<span>{geo_map::INTRO}</span>)}/>
             },
             AppRoute::Condition => html!(<ConditionHead/>),
             AppRoute::Bench => html! {

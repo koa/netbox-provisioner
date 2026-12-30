@@ -10,6 +10,7 @@ pub mod device_link;
 pub mod diff_view;
 pub mod findings;
 pub mod frame;
+pub mod geo_map;
 pub mod helper_flow;
 pub mod job;
 pub mod label_printer;

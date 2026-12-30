@@ -51,6 +51,9 @@ pub(crate) fn example_response() -> serde_json::Value {
     {
         if let Some(site) = device["site"].as_object_mut() {
             site.entry("group").or_insert(serde_json::Value::Null);
+            // nor where the sites are: nowhere on the map of the sites
+            site.entry("latitude").or_insert(serde_json::Value::Null);
+            site.entry("longitude").or_insert(serde_json::Value::Null);
         }
         // nor the devices' tags: none is the provisioner's host
         if let Some(device) = device.as_object_mut() {

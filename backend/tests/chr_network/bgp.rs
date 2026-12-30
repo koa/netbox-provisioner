@@ -218,6 +218,7 @@ async fn carries_the_groups_prefixes(kind: Tunnel) {
                 asn: Some(asn),
                 regions: Box::new([]),
                 groups: Box::new([]),
+                position: None,
             },
         );
         for net in site_nets {

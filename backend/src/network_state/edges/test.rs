@@ -285,6 +285,7 @@ pub(in crate::network_state) fn two_sites(groups: bool) -> (Arc<Topology>, Vec<D
                 asn: None,
                 regions: Box::new([]),
                 groups: Box::new([]),
+                position: None,
             },
         );
         id

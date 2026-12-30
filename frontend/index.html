@@ -16,6 +16,10 @@
     <link data-trunk rel="copy-file" href="node/node_modules/@fontsource/barlow/files/barlow-latin-700-normal.woff2">
     <!-- The Brady SDK loads its wasm and pdf.js relative to bundle.js -->
     <link data-trunk rel="copy-dir" href="node/node_modules/@bradycorporation/brady-web-sdk/dist" data-target-path="brady-web-sdk">
+    <!-- The map of the sites (`components::geo_map`): Leaflet, its CSS loads its images from images/ -->
+    <link data-trunk rel="css" href="node/node_modules/leaflet/dist/leaflet.css">
+    <link data-trunk rel="copy-dir" href="node/node_modules/leaflet/dist/images">
+    <script data-trunk src="node/node_modules/leaflet/dist/leaflet.js"></script>
 </head>
 <body>
 </body>
