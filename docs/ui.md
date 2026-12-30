@@ -21,11 +21,20 @@ Der Grund der Seiten ist PatternFlys sekundäres Grau (`pf-m-secondary` am Seite
 Karten stehen einzeln weiss darauf, über die ganze Breite; die Hülle um den Seitenbereich ist über
 ihre eigenen Variablen unsichtbar (`local.css`, `.app-page`).
 
+**Pfade** (`routes.rs`, seit U1 des [Konzepts](concepts/ui.md#umsetzung)):
+`/<typ>/<id>/<view>` mit der NetBox-ID (`ids.rs`), `/<typ>` ist die Liste. Heute: `/site`,
+`/site/<id>/devices` und `/map`, `/device/<id>/overview`, `/ports`, `/software`, `/history`
+(`/device/<id>` öffnet die Übersicht, der QR-Code der Etiketten), `/network/problems`, `/map`,
+`/geo`, `/software`. Noch ohne Objekt: `/bench`, `/vpn`, `/residents`, `/resident/<owner>`. Die
+alten Pfade (`/sites`, `/site/<id>/device/<id>/show`, `/network-map`, `/geo-map`,
+`/condition`, `/rollout`) ersetzen sich durch ihren neuen (`AppRoute::canonical`); „Zurück“
+landet nicht wieder dort. Die Query einer Seite übersteht den Login (`auth::start_login`).
+
 Brotkrumen gibt es nicht mehr: Sie wiederholten den Bereich der Kopfleiste. Ein Anwohner sieht
 die Kopfleiste nicht, nur seine eigene Seite.
 
-„Updates“ heisst der Bereich der RouterOS-Updates über mehrere Sites (`/rollout`, früher „Netz
-aktualisieren“). „Rollout“ meint im Programm das automatische Ausrollen der Konfiguration pro
+„Updates“ heisst der Bereich der RouterOS-Updates über mehrere Sites (`/network/software`,
+früher „Netz aktualisieren“). „Rollout“ meint im Programm das automatische Ausrollen der Konfiguration pro
 Site, das auf der Site-Seite steht.
 
 ## Kopf aus der Route

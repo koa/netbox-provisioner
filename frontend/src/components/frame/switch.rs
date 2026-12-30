@@ -35,7 +35,7 @@ use yew_nested_router::{components::Link, prelude::RouterContext};
 pub type Sites = Rc<[Site]>;
 
 /// The site with the device `device`.
-fn site_of(sites: &[Site], device: u32) -> Option<&Site> {
+pub(crate) fn site_of(sites: &[Site], device: u32) -> Option<&Site> {
     sites
         .iter()
         .find(|site| site.devices.iter().any(|d| d.id as u32 == device))
@@ -72,16 +72,13 @@ pub fn SiteHead(props: &SiteHeadProps) -> Html {
     };
     let entries = props.sites.iter().map(|site| {
         html! {
-            <MenuLinkItem key={site.id} to={AppRoute::Site { id: site.id as u32, view: SiteView::Devices }}
+            <MenuLinkItem key={site.id} to={AppRoute::site(site.id as u32, SiteView::Devices)}
                 selected={site.id as u32 == props.site}>
                 {site.name.clone()}
             </MenuLinkItem>
         }
     });
-    let to = AppRoute::Site {
-        id: props.site,
-        view: other,
-    };
+    let to = AppRoute::site(props.site, other);
     let facts = match props.map {
         true => html!(<span>{map::INTRO}</span>),
         false => html!(),
@@ -142,7 +139,7 @@ pub fn DeviceSwitch(props: &DeviceSwitchProps) -> Html {
     let site_id = site.id as u32;
     let devices = site.devices.iter().map(|entry| {
         html! {
-            <MenuLinkItem key={entry.id} to={AppRoute::device(site_id, entry.id as u32)}
+            <MenuLinkItem key={entry.id} to={AppRoute::device(entry.id as u32)}
                 selected={entry.id as u32 == device}>
                 {entry.name.clone()}
             </MenuLinkItem>
@@ -151,10 +148,10 @@ pub fn DeviceSwitch(props: &DeviceSwitchProps) -> Html {
     let entries = html! {<>
         <MenuGroup title={site.name.clone()}>{for devices}</MenuGroup>
         <MenuGroup divider=true>
-            <MenuLinkItem to={AppRoute::Site { id: site_id, view: SiteView::Devices }}>
+            <MenuLinkItem to={AppRoute::site(site_id, SiteView::Devices)}>
                 {t::SITE_DEVICES}
             </MenuLinkItem>
-            <MenuLinkItem to={AppRoute::Site { id: site_id, view: SiteView::Map }}>
+            <MenuLinkItem to={AppRoute::site(site_id, SiteView::Map)}>
                 {t::SITE_MAP}
             </MenuLinkItem>
         </MenuGroup>
@@ -168,10 +165,7 @@ pub fn DeviceSite(props: &DeviceSwitchProps) -> Html {
     let Some(site) = site_of(&props.sites, props.device) else {
         return html!();
     };
-    let to = AppRoute::Site {
-        id: site.id as u32,
-        view: SiteView::Devices,
-    };
+    let to = AppRoute::site(site.id as u32, SiteView::Devices);
     html!(<Link<AppRoute> {to}>{site.name.clone()}</Link<AppRoute>>)
 }
 

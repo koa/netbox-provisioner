@@ -2,3 +2,8 @@
 resolver = "2"
 members = [ "binary", "frontend", "backend", "i18n"]
 default-members = ["binary"]
+
+# the router with query parameters (docs/concepts/ui.md); patched for patternfly-yew too, whose
+# tabs must see the same router as the pages
+[patch.crates-io]
+yew-nested-router = { git = "https://github.com/koa/yew-nested-router.git", branch = "main" }

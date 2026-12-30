@@ -1,70 +1,143 @@
-//! Scope: The routes of the UI; not what they show (`app`, `pages`).
+//! Scope: The routes of the UI and where the old ones lead now; not what they show (`app`,
+//! `pages`).
 //!
-//! The routes of the UI: what the masthead and the links lead to (`app` renders each one's
-//! page).
+//! A route is `/<type>/<id>/<view>` (docs/concepts/ui.md): the object by its NetBox id, then the
+//! view of it. `/<type>` alone is the list of that type. The network has no id
+//! (`/network/<view>`). Some pages have no object yet (`/bench`, `/vpn`, `/residents`); they
+//! move when their object's views are built. The paths before (`/sites`, `/network-map`,
+//! `/site/<id>/device/<id>/show`, …) lead on to their new place (`AppRoute::canonical`), so
+//! bookmarks and links in NetBox stay valid.
+use crate::ids::{DeviceId, SiteId};
 use yew::{Callback, Component, html::Scope};
 use yew_nested_router::{Target, prelude::RouterContext};
 
-/// `/sites`, `/network-map` (every site), `/geo-map` (the sites at their places), `/condition` (what to check or maintain), `/bench`
-/// (devices prepared for the field), `/vpn`, `/rollout`
-/// (updates across sites), `/residents` and `/resident/<owner>` (the admins' support view of a
-/// resident), `/site/<site>`
-/// (its devices), `/site/<site>/map`, `/site/<site>/device/<device>/show` and its other tabs
-/// (`interfaces`, `routeros`, `history`), `/device/<device>` (a label's QR code: goes on to the
-/// device's page at its site)
-#[derive(Debug, Clone, Default, PartialEq, Eq, Target)]
+#[derive(Debug, Clone, PartialEq, Eq, Target)]
 pub enum AppRoute {
     NotFound,
-    #[default]
-    Sites,
-    #[target(rename = "network-map")]
-    NetworkMap,
-    /// the sites at their places (`components::geo_map`)
-    #[target(rename = "geo-map")]
-    GeoMap,
-    Condition,
-    /// where devices are prepared for the field (`device::bench`)
+    /// the whole network (`/network/<view>`)
+    Network {
+        #[target(nested, default)]
+        view: NetworkView,
+    },
+    /// `/site` (the list) and `/site/<id>/<view>`
+    Site(#[target(nested)] SiteRoute),
+    /// `/device/<id>/<view>`; `/device/<id>` is a label's QR code, which stays valid when the
+    /// device is renamed or moves to another site
+    Device(#[target(nested)] DeviceRoute),
+    /// where devices are prepared for the field (`device::bench`); to be a site's view (Z74)
     Bench,
-    /// what VPNs and BGP sessions the routers run (C22's inventory)
+    /// what VPNs and BGP sessions the routers run (C22's inventory); to be a device's view
     Vpn,
-    Rollout,
     Residents,
-    /// the support view of one resident (`/resident/<owner>`)
+    /// the support view of one resident (`/resident/<owner>`, a NetBox owner's id)
     Resident {
         id: u32,
     },
-    Site {
-        id: u32,
-        #[target(nested)]
-        view: SiteView,
-    },
-    /// a device by its NetBox id alone (`/device/<id>`, a label's QR code), which stays valid
-    /// when the device is renamed or moves to another site: its page at its site
-    /// (`pages::device_redirect`)
-    Device {
-        id: u32,
-    },
+    // the paths before, each leading on to its new place (`canonical`)
+    /// → `/site`
+    Sites,
+    /// → `/network/map`
+    #[target(rename = "network-map")]
+    NetworkMap,
+    /// → `/network/geo`
+    #[target(rename = "geo-map")]
+    GeoMap,
+    /// → `/network/problems`
+    Condition,
+    /// → `/network/software`
+    Rollout,
+}
+
+impl Default for AppRoute {
+    /// The start page.
+    fn default() -> Self {
+        Self::Site(SiteRoute::List)
+    }
+}
+
+/// The views of the network.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Target)]
+pub enum NetworkView {
+    /// every open finding (today the condition of every device)
+    #[default]
+    Problems,
+    /// every device with its links (`components::network_map`)
+    Map,
+    /// the sites at their places (`components::geo_map`)
+    Geo,
+    /// RouterOS of every device against its target (today the updates across sites)
+    Software,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Target)]
-pub enum SiteView {
+pub enum SiteRoute {
+    /// `/site`
     #[target(index)]
+    List,
+    /// `/site/<id>/<view>`
+    #[target(index)]
+    Object {
+        id: SiteId,
+        #[target(nested, default)]
+        view: SiteView,
+    },
+}
+
+/// The views of a site.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Target)]
+pub enum SiteView {
+    #[default]
     Devices,
     Map,
+    /// a device's page before, `/site/<site>/device/<id>/<tab>` → `/device/<id>/<view>`
     Device {
-        id: u32,
+        id: DeviceId,
         #[target(nested)]
+        view: OldDeviceTab,
+    },
+}
+
+/// The tabs of a device's page before (`/site/<site>/device/<id>/<tab>`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Target)]
+pub enum OldDeviceTab {
+    Show,
+    Interfaces,
+    Routeros,
+    History,
+}
+
+impl From<OldDeviceTab> for DeviceView {
+    fn from(tab: OldDeviceTab) -> Self {
+        match tab {
+            OldDeviceTab::Show => DeviceView::Overview,
+            OldDeviceTab::Interfaces => DeviceView::Ports,
+            OldDeviceTab::Routeros => DeviceView::Software,
+            OldDeviceTab::History => DeviceView::History,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Target)]
+pub enum DeviceRoute {
+    /// `/device/<id>/<view>`
+    #[target(index)]
+    Object {
+        id: DeviceId,
+        #[target(nested, default)]
         view: DeviceView,
     },
 }
-/// The tabs of a device's page, each a route of its own (the head renders them, `PageHead`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Target)]
+
+/// The views of a device, each a tab of its head (`device::head`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Target)]
 pub enum DeviceView {
     /// what is open: the changes, what is missing, the latest history
-    Show,
-    Interfaces,
+    #[default]
+    Overview,
+    /// its interfaces
+    Ports,
     /// RouterOS, its device mode and partitions, with update and reboot
-    Routeros,
+    Software,
     /// the device's history in NetBox and its log
     History,
 }
@@ -72,22 +145,54 @@ pub enum DeviceView {
 impl DeviceView {
     /// The tabs in their order.
     pub const ALL: [DeviceView; 4] = [
-        DeviceView::Show,
-        DeviceView::Interfaces,
-        DeviceView::Routeros,
+        DeviceView::Overview,
+        DeviceView::Ports,
+        DeviceView::Software,
         DeviceView::History,
     ];
 }
 
 impl AppRoute {
-    pub fn device(site: u32, device: u32) -> Self {
-        Self::device_tab(site, device, DeviceView::Show)
+    /// The list of the sites.
+    pub const fn sites() -> Self {
+        Self::Site(SiteRoute::List)
     }
-    /// The tab `view` of a device's page.
-    pub fn device_tab(site: u32, device: u32, view: DeviceView) -> Self {
-        Self::Site {
-            id: site,
-            view: SiteView::Device { id: device, view },
+    /// The view `view` of the site `id`.
+    pub fn site(id: impl Into<SiteId>, view: SiteView) -> Self {
+        Self::Site(SiteRoute::Object {
+            id: id.into(),
+            view,
+        })
+    }
+    /// A device's page as it opens.
+    pub fn device(device: impl Into<DeviceId>) -> Self {
+        Self::device_tab(device, DeviceView::Overview)
+    }
+    /// The view `view` of a device's page.
+    pub fn device_tab(device: impl Into<DeviceId>, view: DeviceView) -> Self {
+        Self::Device(DeviceRoute::Object {
+            id: device.into(),
+            view,
+        })
+    }
+    /// The network's view `view`.
+    pub const fn network(view: NetworkView) -> Self {
+        Self::Network { view }
+    }
+
+    /// Where a path before leads now; none for a route of today.
+    pub fn canonical(&self) -> Option<Self> {
+        match self {
+            Self::Sites => Some(Self::sites()),
+            Self::NetworkMap => Some(Self::network(NetworkView::Map)),
+            Self::GeoMap => Some(Self::network(NetworkView::Geo)),
+            Self::Condition => Some(Self::network(NetworkView::Problems)),
+            Self::Rollout => Some(Self::network(NetworkView::Software)),
+            Self::Site(SiteRoute::Object {
+                view: SiteView::Device { id, view },
+                ..
+            }) => Some(Self::device_tab(*id, (*view).into())),
+            _ => None,
         }
     }
 }
@@ -99,3 +204,6 @@ pub fn go<C: Component>(link: &Scope<C>, route: AppRoute) {
         router.push(route);
     }
 }
+
+#[cfg(test)]
+mod test;

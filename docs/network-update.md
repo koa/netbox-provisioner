@@ -3,7 +3,7 @@
 Ein Knopf für eine Auswahl von Sites (eine, mehrere, alle): „Alle Geräte auf `long-term`
 bringen“. Der Provisioner plant die Reihenfolge, zeigt den Plan, führt ihn nach Bestätigung aus
 und hält beim ersten Problem an. Pro Gerät läuft ein gewöhnlicher Update-Job; der Rollout
-regelt, was *zwischen* den Geräten passiert. Die Seite ist `/rollout`, „Updates“ in der Kopfleiste (bis
+regelt, was *zwischen* den Geräten passiert. Die Seite ist `/network/software`, „Updates“ in der Kopfleiste (bis
 2026-12-08 „Netz aktualisieren“).
 
 ## Wer schneidet wen ab

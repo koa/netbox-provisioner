@@ -157,7 +157,7 @@ impl Component for GeoMap {
                         { for unplaced.iter().enumerate().map(|(i, site)| html! {
                             <>
                                 if i > 0 { {", "} }
-                                <Link<AppRoute> to={AppRoute::Site { id: site.id as u32, view: SiteView::Map }}>
+                                <Link<AppRoute> to={AppRoute::site(site.id as u32, SiteView::Map)}>
                                     {&site.name}
                                     {summaries.get(&site.id).map(|s| format!(" ({})", health_text(s.health)))}
                                 </Link<AppRoute>>
@@ -170,7 +170,7 @@ impl Component for GeoMap {
                         { for troubled.iter().map(|(id, summary)| html! {
                             <li>
                                 <span class={classes!("geo-dot", summary.health.class())}/>
-                                <Link<AppRoute> to={AppRoute::Site { id: **id as u32, view: SiteView::Map }}>
+                                <Link<AppRoute> to={AppRoute::site(**id as u32, SiteView::Map)}>
                                     {&summary.name}
                                 </Link<AppRoute>>
                                 {": "}
@@ -224,10 +224,7 @@ impl Component for GeoMap {
             let site = *id as u32;
             let layer = site_point(summary, place, move || {
                 if let Some(router) = &router {
-                    router.push(AppRoute::Site {
-                        id: site,
-                        view: SiteView::Map,
-                    });
+                    router.push(AppRoute::site(site, SiteView::Map));
                 }
             });
             layer.add_to(&map.map);

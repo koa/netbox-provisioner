@@ -66,7 +66,7 @@ wichtigsten Befunde:
 | VLAN | `/vlan/<id>/<view>` | ein Netz mit seinen Prefixen; seine WLANs verlinkt | NetBox VLAN + Prefix |
 | WLAN-Gruppe | `/wlan-group/<id>/<view>` | ein Controller mit seinen Access Points | NetBox Wireless LAN Group |
 | WLAN | `/wlan/<id>/<view>` | eine SSID; ihr VLAN verlinkt | NetBox Wireless LAN |
-| Anwohner | `/tenant/<id>/<view>` | ein Haushalt mit Dosen, Geräten, Netzen | NetBox Tenant |
+| Anwohner | `/tenant/<id>/<view>` | ein Haushalt mit Dosen, Geräten, Netzen | NetBox Owner (heute `/resident/<owner>`) |
 | Auftrag | `/job/<id>/<view>` | ein Anwenden, Update, Schreiben in NetBox | Provisioner |
 
 Die Dose ist ein Port (ein Front-Port in ihrem Standort), die Werkbank eine View der Site (Z74).
@@ -404,8 +404,15 @@ Helfer). Andere Sitzungen am Frontend bekommen vor jedem Schritt die Liste der D
 
 Aufwand grob wie in [todo.md](../todo.md): **S** Stunden, **M** ein bis zwei Tage, **L** mehr.
 
-**U1 Router und Pfade** (M). `yew-nested-router` aus dem Fork (git, Branch `master`, im
-`Cargo.lock`). Neue `AppRoute`: `/<typ>/<id>/<view>` mit typisierten NetBox-IDs (`SiteId`,
+**U1 Router und Pfade** (M). **Erledigt 2026-12-30**, bis auf die Query-Strukturen: die
+bekommt jede View mit ihrer Werkzeugleiste (U3, U6) und ihrem Entwurf (U8). Gelernt: der Fork
+muss per `[patch.crates-io]` auch unter patternfly-yew liegen (sonst sehen dessen Tabs einen
+anderen Router), sein Branch heisst `main`; `yew-oauth2` wirft nach dem Login die ganze Query weg,
+der Login kehrt darum ohne Query zurück und setzt sie aus dem `sessionStorage` wieder ein
+(`auth::start_login`); `/device/<id>` braucht die Site nicht mehr (die Weiterleitung über die
+Site entfällt); die Anwohner-ID ist ein NetBox-Owner, kein Tenant (bleibt `/resident/<owner>`
+bis U9). `/bench` und `/vpn` bleiben, bis ihre Views stehen (U5, U4). Der Plan war:
+`yew-nested-router` aus dem Fork (git, im `Cargo.lock`). Neue `AppRoute`: `/<typ>/<id>/<view>` mit typisierten NetBox-IDs (`SiteId`,
 `LocationId`, `DeviceId`, `InterfaceId`, …), Views als Enums, Query-Parameter als Struktur pro View
 (`TargetParamSet`), `push` bei einer Wahl, `replace` beim Tippen. Weiterleitung der alten Pfade
 (`/site/<id>/device/<id>/show` → `/device/<id>/overview`, `/device/<id>`, `/network-map`,

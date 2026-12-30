@@ -651,7 +651,7 @@ in `graphql::test` with a hand-built topology, no live device needed.
 `Query.topology.networkState(siteId)` serves it, a site's devices with `siteId`, every device
 of every site without it, from the LSDB alone, no device polled: fast. The frontend
 (`components::network_map`) shows it as an SVG at `/site/<id>/map` and, over every site, at
-`/network-map` (linked from the devices page and the sites page), polled every 5 s, laid out by
+`/network/map` (linked from the devices page and the sites page), polled every 5 s, laid out by
 `force_layout`, a Fruchterman-Reingold force-directed layout (nodes repel, edges pull their ends
 together, a temperature cools over 300 rounds), its own small implementation (no JS library),
 deterministic (a node without a pinned position starts at one hashed from its id, not randomly,
@@ -669,7 +669,7 @@ a single drag) and the circle's center goes into a second map (`site_overrides`,
 `localStorage` key). Each `DragMove` computes the absolute position from where the drag
 started plus the total pointer movement, not a step onto the last result: several
 `pointermove`s can arrive before Yew renders, and the step-wise version lost movement.
-The map of the sites (`components::geo_map`, `/geo-map`, `docs/network-map.md` "Landkarte")
+The map of the sites (`components::geo_map`, `/network/geo`, `docs/network-map.md` "Landkarte")
 draws each site as one Leaflet circle at its NetBox latitude/longitude (`SiteData::position`,
 millionths of a degree, `SiteAccess.latitude`/`longitude`) over swisstopo's tiles (CSP
 `img-src` lets in `wmts.geo.admin.ch`), coloured by `geo_map::summary` from the same
@@ -741,7 +741,7 @@ updates its state (`device::rollout::status::nodes`, from the newest rollout's e
 last `RolloutDevice` per device, offline as the rollout page has it), drawn as a ring around
 the node, so the fill stays reachability (Z16).
 
-The admins' page „Zustand“ (`/condition`, `pages::condition`, C8) is
+The admins' page „Zustand“ (`/network/problems`, `pages::condition`, C8) is
 `Query.topology.networkCondition(siteId)` (`network_state::condition`): the map's candidates,
 read in turn (one device's reads stay sequential) as the LSDB, `device_data::read_all`, each
 router's `wlan_clients` and `leases` and, at a
@@ -955,10 +955,16 @@ connection again with its current token (`graphql::live::token_expired`). The is
 are fetched at the start, every hour and at once for a token naming an unknown `kid` (at most
 once a minute, concurrent requests wait for that fetch), and each request gets the `Oidc` of the
 moment as app data (`binary::issuer_keys`, `with_issuer_keys`; the WebSocket asks
-`IssuerKeys::for_token`): `actix-4-jwt-auth` keeps the keys it got. The UI picks a
-NetBox site first, then one of its devices (`/sites`, `/site/<id>`, `/site/<id>/device/<id>/show`,
-`routes.rs`, each rendered by `app.rs`; `/device/<id>`, a device label's QR code, finds the
-site and replaces itself by the device's page, `pages::device_redirect`): no sidebar, PatternFly's masthead with a horizontal nav
+`IssuerKeys::for_token`): `actix-4-jwt-auth` keeps the keys it got. The UI's routes are
+`/<type>/<id>/<view>` by NetBox id (`routes.rs`, typed ids in `ids.rs`, each rendered by
+`app.rs`; docs/concepts/ui.md): `/site`, `/site/<id>/{devices,map}`,
+`/device/<id>/{overview,ports,software,history}` (`/device/<id>`, a device label's QR code,
+opens on the overview), `/network/{problems,map,geo,software}`; the paths before (`/sites`,
+`/site/<id>/device/<id>/show`, `/network-map`, …) lead on by `AppRoute::canonical`, replacing
+themselves. `yew-nested-router` is koa's fork (query parameters), patched for patternfly-yew
+too in the workspace's `Cargo.toml`. The login comes back to the page without its query
+(`yew-oauth2` drops the whole query after it) and puts the query back from the session
+(`auth::start_login`, `login_options`). No sidebar, PatternFly's masthead with a horizontal nav
 of the areas (sites, network map, condition, updates, residents) and the user's menu
 (`components/frame/masthead.rs`), and above every page `PageHead` with the route alone, which
 picks the head, its title, ▾ to the siblings (`components/frame/switch.rs`) and tabs (a device's
@@ -1732,7 +1738,7 @@ update lease from before the upload to the end and a reboot lease per reboot, an
 while a consumer holds an update lease or a device updating is reached only through it and the
 devices rebooting (`BehindUpdating`), an update waits to start while a supplier reboots or the
 rebooting devices cut it off (`BehindRebooting`), all under one lock. A device NetBox's ways
-don't reach at all holds nothing back. `rolloutPlan` (`device::rollout`, page `/rollout`)
+don't reach at all holds nothing back. `rolloutPlan` (`device::rollout`, page `/network/software`)
 plans an update across sites, reading only: per RouterOS device the step, the download against
 `free-hdd-space` (`free-memory` where the root directory is in RAM, `progress::root_in_ram`:
 16 MiB of flash, the uploads take memory), the way back, leftovers; a pilot per architecture

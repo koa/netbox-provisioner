@@ -4,6 +4,7 @@
 //! The frame of every page: the login's settings from the backend, the OIDC session, the router,
 //! and each route's page below the masthead.
 use crate::{
+    auth,
     components::{
         frame::login::Login, frame::login_expired::LoginExpired, frame::masthead::AppMasthead,
         frame::page_head::PageHead, label_printer::PrinterStatusBar,
@@ -18,7 +19,6 @@ use crate::{
     pages::{
         bench::BenchPage,
         condition::ConditionPage,
-        device_redirect::DeviceRedirect,
         geo_map::GeoMapPage,
         network_map::AllSitesMap,
         residents::ResidentsPage,
@@ -27,13 +27,19 @@ use crate::{
         sites::Sites,
         vpn::VpnPage,
     },
-    routes::{AppRoute, DeviceView, SiteView},
+    routes::{AppRoute, DeviceRoute, DeviceView, NetworkView, SiteRoute, SiteView},
 };
 use brady_web_sdk::BradyProvider;
 use cynic::QueryBuilder;
 use patternfly_yew::prelude::{BackdropViewer, Bullseye, PageSection, Spinner, Stack, ToastViewer};
-use yew::{Component, Context, Html, Properties, function_component, html, platform::spawn_local};
-use yew_nested_router::{Router, prelude::Switch as RouterSwitch};
+use yew::{
+    Component, Context, Html, Properties, function_component, html, platform::spawn_local,
+    use_effect_with, use_memo,
+};
+use yew_nested_router::{
+    Router,
+    prelude::{Switch as RouterSwitch, use_router},
+};
 use yew_oauth2::{
     openid::{Config, OAuth2},
     prelude::Authenticated,
@@ -114,8 +120,10 @@ pub fn main_oauth2(props: &MainOAuth2Props) -> Html {
         props.config.issuer_url.clone(),
     );
     let scopes = props.config.scopes.clone();
+    // once: new options would configure the login anew
+    let login_options = use_memo((), |()| auth::login_options());
     html! {
-     <OAuth2 {config} {scopes}>
+     <OAuth2 {config} {scopes} login_options={(*login_options).clone()}>
         <Authenticated>
             <RoleGate/>
         </Authenticated>
@@ -203,20 +211,31 @@ fn main_page() -> Html {
 /// The page of `route` in PatternFly's page layout below the masthead (`AppMasthead`), without
 /// a sidebar; the document scrolls instead of the main container (`.app-page` in `local.css`).
 fn content(route: AppRoute) -> Html {
+    if let Some(to) = route.canonical() {
+        return html!(<LeadOn {to}/>);
+    }
     let head = html!(<PageHead route={route.clone()}/>);
     let content = match route {
-        AppRoute::Sites => html! {<Sites/>},
-        AppRoute::NetworkMap => html! {<AllSitesMap/>},
-        AppRoute::GeoMap => html! {<GeoMapPage/>},
-        AppRoute::Condition => html! {<ConditionPage/>},
+        AppRoute::Network { view } => match view {
+            NetworkView::Problems => html! {<ConditionPage/>},
+            NetworkView::Map => html! {<AllSitesMap/>},
+            NetworkView::Geo => html! {<GeoMapPage/>},
+            NetworkView::Software => html! {<Rollout/>},
+        },
+        AppRoute::Site(SiteRoute::List) => html! {<Sites/>},
+        AppRoute::Site(SiteRoute::Object { id, view }) => site_content(view, id.get()),
+        AppRoute::Device(DeviceRoute::Object { id, view }) => device_content(id.get(), view),
         AppRoute::Bench => html! {<BenchPage/>},
         AppRoute::Vpn => html! {<VpnPage/>},
-        AppRoute::Rollout => html! {<Rollout/>},
         AppRoute::Residents => html! {<ResidentsPage support=true/>},
         AppRoute::Resident { id } => html! {<ResidentsPage support=true picked={Some(id)}/>},
-        AppRoute::Site { id, view } => site_content(view, id),
-        AppRoute::Device { id } => html! {<DeviceRedirect key={id} {id}/>},
-        AppRoute::NotFound => html! {<h1>{i18n::pages::NOT_FOUND}</h1>},
+        // led on above (`AppRoute::canonical`)
+        AppRoute::Sites
+        | AppRoute::NetworkMap
+        | AppRoute::GeoMap
+        | AppRoute::Condition
+        | AppRoute::Rollout
+        | AppRoute::NotFound => html! {<h1>{i18n::pages::NOT_FOUND}</h1>},
     };
     html! {
         <div class="pf-v6-c-page pf-m-no-sidebar app-page">
@@ -237,11 +256,30 @@ fn site_content(view: SiteView, site: u32) -> Html {
         // keyed: another site or device from a ▾ loads the page anew
         SiteView::Devices => html! {<Devices key={site} {site}/>},
         SiteView::Map => html! {<SiteMap key={site} {site}/>},
-        SiteView::Device { id, view } => device_content(site, id, view),
+        // led on (`AppRoute::canonical`)
+        SiteView::Device { .. } => html!(),
     }
 }
 
 /// A device's page, keyed by the device only: another tab keeps its readings.
-fn device_content(site: u32, id: u32, view: DeviceView) -> Html {
-    html! {<ShowDevice key={id} {site} {id} {view}/>}
+fn device_content(id: u32, view: DeviceView) -> Html {
+    html! {<ShowDevice key={id} {id} {view}/>}
+}
+
+#[derive(Debug, Clone, PartialEq, Properties)]
+struct LeadOnProps {
+    to: AppRoute,
+}
+
+/// A path before, replaced by its new place (`AppRoute::canonical`): going back doesn't land
+/// here again.
+#[function_component]
+fn LeadOn(props: &LeadOnProps) -> Html {
+    let router = use_router::<AppRoute>();
+    use_effect_with(props.to.clone(), move |to| {
+        if let Some(router) = router {
+            router.replace(to.clone());
+        }
+    });
+    html!(<Bullseye><Spinner/></Bullseye>)
 }

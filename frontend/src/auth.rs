@@ -4,18 +4,55 @@
 //! The login: leaving for the provider ([`start_login`]), and whether the server takes the token
 //! (E20): the requests (`graphql::post`) and the WebSocket (`graphql::live`) [`report`] it, the
 //! note `components::frame::login_expired` [`watch`]es it.
+use reqwest::Url;
 use std::cell::{Cell, RefCell};
+use wasm_bindgen::JsValue;
 use yew::{Callback, Component, html::Scope};
-use yew_oauth2::{agent::OAuth2Operations, components::context::Agent, openid::Client};
+use yew_nested_router::History;
+use yew_oauth2::{
+    agent::{LoginOptions, OAuth2Operations},
+    components::context::Agent,
+    openid::Client,
+};
 
 /// Leaves for the provider's login, which comes back to the current page; the error if it
 /// can't start. Also for a session whose token the server refuses: without a refresh token
 /// (Pocket-ID without `offline_access`) `yew-oauth2` keeps an expired one as authenticated.
+///
+/// The provider comes back to the page without its query: `yew-oauth2` drops the whole query
+/// after the login, with its `code` and `state` the page's own (a list's filters, a draft,
+/// docs/concepts/ui.md). The page with its query waits in the session meanwhile and comes back
+/// by [`login_options`].
 pub(crate) fn start_login<C: Component>(scope: &Scope<C>) -> Option<String> {
+    let mut options = login_options();
+    if let Some(page) = page_without_query() {
+        options = options.with_redirect_url(page);
+    }
     scope
         .context::<Agent<Client>>(Callback::noop())
-        .and_then(|(agent, _)| agent.start_login().err())
+        .and_then(|(agent, _)| agent.start_login_opts(options).err())
         .map(|error| error.to_string())
+}
+
+/// What every login takes (`app::MainOAuth2`): after it, the page it left, query and all,
+/// in place of the one the provider came back to.
+pub(crate) fn login_options() -> LoginOptions {
+    LoginOptions::default().with_redirect_callback(Callback::from(|page: String| {
+        if let Err(error) = History::replace_state(JsValue::NULL, &page) {
+            log::warn!("back to {page} after the login: {error:?}");
+        }
+    }))
+}
+
+/// The current page without its query (and fragment); none without a window or with a query
+/// it doesn't have.
+fn page_without_query() -> Option<Url> {
+    let href = gloo::utils::window().location().href().ok()?;
+    let mut url = Url::parse(&href).ok()?;
+    url.query()?;
+    url.set_query(None);
+    url.set_fragment(None);
+    Some(url)
 }
 
 /// Ends the session („Abmelden“ in the masthead); the error if it can't.

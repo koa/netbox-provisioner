@@ -1,0 +1,96 @@
+//! The routes there and back, and where the paths before lead.
+use super::{AppRoute, DeviceView, NetworkView, SiteView};
+use yew_nested_router::target::Target;
+
+fn parse(path: &str) -> Option<AppRoute> {
+    let segments = path
+        .trim_start_matches('/')
+        .split('/')
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>();
+    AppRoute::parse_path(&segments, &[])
+}
+
+fn render(route: &AppRoute) -> String {
+    format!("/{}", route.render_path().join("/"))
+}
+
+#[test]
+fn every_route_comes_back_from_its_path() {
+    let mut routes = vec![
+        AppRoute::sites(),
+        AppRoute::site(7u32, SiteView::Devices),
+        AppRoute::site(7u32, SiteView::Map),
+        AppRoute::Bench,
+        AppRoute::Vpn,
+        AppRoute::Residents,
+        AppRoute::Resident { id: 3 },
+    ];
+    routes.extend(
+        [
+            NetworkView::Problems,
+            NetworkView::Map,
+            NetworkView::Geo,
+            NetworkView::Software,
+        ]
+        .map(AppRoute::network),
+    );
+    routes.extend(DeviceView::ALL.map(|view| AppRoute::device_tab(42u32, view)));
+    for route in routes {
+        let path = render(&route);
+        assert_eq!(parse(&path), Some(route), "{path}");
+    }
+}
+
+#[test]
+fn the_paths_are_type_id_view() {
+    assert_eq!(render(&AppRoute::sites()), "/site");
+    assert_eq!(render(&AppRoute::site(7u32, SiteView::Map)), "/site/7/map");
+    assert_eq!(
+        render(&AppRoute::device_tab(42u32, DeviceView::Software)),
+        "/device/42/software"
+    );
+    assert_eq!(render(&AppRoute::network(NetworkView::Geo)), "/network/geo");
+}
+
+#[test]
+fn an_object_without_a_view_opens_on_its_first() {
+    assert_eq!(parse("/device/42"), Some(AppRoute::device(42u32)));
+    assert_eq!(
+        parse("/site/7"),
+        Some(AppRoute::site(7u32, SiteView::Devices))
+    );
+    assert_eq!(
+        parse("/network"),
+        Some(AppRoute::network(NetworkView::Problems))
+    );
+}
+
+#[test]
+fn the_paths_before_lead_to_their_new_place() {
+    let cases = [
+        ("/sites", "/site"),
+        ("/network-map", "/network/map"),
+        ("/geo-map", "/network/geo"),
+        ("/condition", "/network/problems"),
+        ("/rollout", "/network/software"),
+        ("/site/7/device/42/show", "/device/42/overview"),
+        ("/site/7/device/42/interfaces", "/device/42/ports"),
+        ("/site/7/device/42/routeros", "/device/42/software"),
+        ("/site/7/device/42/history", "/device/42/history"),
+    ];
+    for (before, now) in cases {
+        let route = parse(before).unwrap_or_else(|| panic!("{before} parses"));
+        let canonical = route
+            .canonical()
+            .unwrap_or_else(|| panic!("{before} leads on"));
+        assert_eq!(render(&canonical), now, "{before}");
+        assert_eq!(canonical.canonical(), None, "{now} is final");
+    }
+}
+
+#[test]
+fn ids_that_are_no_numbers_find_nothing() {
+    assert_eq!(parse("/device/lab-sxt-a"), None);
+    assert_eq!(parse("/site/lab/map"), None);
+}

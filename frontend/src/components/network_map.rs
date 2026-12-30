@@ -918,8 +918,8 @@ fn selected_panel(
 ) -> Option<Html> {
     let node = state.nodes.iter().find(|n| n.device.id == id)?;
     let facts = node_facts(state, details, id)?;
-    let link = node.device.site.map(|site| {
-        let to = AppRoute::device(site as u32, id as u32);
+    let link = node.device.site.map(|_| {
+        let to = AppRoute::device(id as u32);
         html!(<Link<AppRoute> {to}>{t::OPEN_DEVICE}</Link<AppRoute>>)
     });
     Some(html! {<>

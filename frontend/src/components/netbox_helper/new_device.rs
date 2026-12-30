@@ -142,9 +142,9 @@ impl NetboxHelper {
     }
     pub(super) fn new_device_form(&self, ctx: &Context<Self>) -> Html {
         let choice = &self.new_device;
-        if let Some(WrittenDevice { site, id }) = choice.written {
+        if let Some(WrittenDevice { id }) = choice.written {
             return html! {
-                <p><Link<AppRoute> to={AppRoute::device(site, id)}>{t::NEW_DEVICE_OPEN}</Link<AppRoute>></p>
+                <p><Link<AppRoute> to={AppRoute::device(id)}>{t::NEW_DEVICE_OPEN}</Link<AppRoute>></p>
             };
         }
         if choice.port.is_none() {
@@ -280,20 +280,16 @@ pub(super) fn fetch_written_device(scope: Scope<NetboxHelper>, name: String) {
                     .all_devices
                     .into_iter()
                     .find(|d| d.name.eq_ignore_ascii_case(name.trim()))
-                    .and_then(|d| {
-                        Some(WrittenDevice {
-                            site: d.site?.id as u32,
-                            id: d.id as u32,
-                        })
-                    })
+                    // without a site it isn't the provisioner's yet
+                    .filter(|d| d.site.is_some())
+                    .map(|d| WrittenDevice { id: d.id as u32 })
             });
         scope.send_message(NewDeviceMsg::Written(device));
     });
 }
 
-/// The device written: its site and id.
+/// The device written, at a site: its id.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WrittenDevice {
-    site: u32,
     id: u32,
 }

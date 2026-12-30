@@ -11,7 +11,7 @@ use crate::{
         device::{adjust_target::AdjustTarget, changes::nothing_to_do},
         frame::{
             page_head::{HeadCard, HeadLabel},
-            switch::{DeviceSite, DeviceSwitch, Sites},
+            switch::{DeviceSite, DeviceSwitch, Sites, site_of},
         },
         helper_flow::HelperFlow,
         label_printer::{
@@ -100,7 +100,6 @@ struct Seen {
 
 #[derive(Debug, Clone, PartialEq, Properties)]
 pub struct DeviceHeadProps {
-    pub site: u32,
     pub id: u32,
     /// the sites with their devices (`PageHead`), for ▾ and the site among the facts
     pub sites: Sites,
@@ -202,7 +201,7 @@ impl Component for DeviceHead {
                     scope.send_message(DeviceHeadMsg::Started(started));
                 });
                 // the page shows the job on its overview
-                self.go(ctx, DeviceView::Show);
+                self.go(ctx, DeviceView::Overview);
             }
             DeviceHeadMsg::Started(Ok(())) => return false,
             DeviceHeadMsg::Started(Err(error)) => {
@@ -271,7 +270,7 @@ impl Component for DeviceHead {
         let target = chosen(props.id);
         let tabs = DeviceView::ALL.into_iter().map(|view| {
             html_nested! {
-                <TabRouterItem<AppRoute> to={AppRoute::device_tab(props.site, props.id, view)}
+                <TabRouterItem<AppRoute> to={AppRoute::device_tab(props.id, view)}
                     title={tab_title(view)}/>
             }
         });
@@ -295,7 +294,7 @@ impl Component for DeviceHead {
                             {t::CHANGE_ACCESS}
                         </MenuActionItem>
                     }
-                    <MenuActionItem onclick={link.callback(|()| DeviceHeadMsg::Go(DeviceView::Routeros))}>
+                    <MenuActionItem onclick={link.callback(|()| DeviceHeadMsg::Go(DeviceView::Software))}>
                         {t::ROUTEROS_ACTIONS}
                     </MenuActionItem>
                 </MenuGroup>
@@ -325,11 +324,7 @@ impl Component for DeviceHead {
                 </span>
             }
         </>};
-        let site_name = props
-            .sites
-            .iter()
-            .find(|site| site.id as u32 == props.site)
-            .map(|site| site.name.as_str());
+        let site_name = site_of(&props.sites, props.id).map(|site| site.name.as_str());
         let place = seen
             .filter(|seen| !seen.location.is_empty())
             .map(|seen| seen.location.join(", "))
@@ -372,7 +367,7 @@ impl Component for DeviceHead {
                     title={helper::BOARD_PROFILE.to_string()}
                     onclose={link.callback(|()| DeviceHeadMsg::Capture(false))}
                     on_written={link.callback(|()| DeviceHeadMsg::Capture(false))}
-                    on_apply={link.callback(|()| DeviceHeadMsg::Go(DeviceView::Show))}
+                    on_apply={link.callback(|()| DeviceHeadMsg::Go(DeviceView::Overview))}
                 />
             }
             if self.printing {
@@ -387,7 +382,7 @@ impl Component for DeviceHead {
                     title={helper::RENAME.to_string()}
                     onclose={link.callback(|()| DeviceHeadMsg::Rename(false))}
                     on_written={link.callback(|()| DeviceHeadMsg::Rename(false))}
-                    on_apply={link.callback(|()| DeviceHeadMsg::Go(DeviceView::Show))}
+                    on_apply={link.callback(|()| DeviceHeadMsg::Go(DeviceView::Overview))}
                 />
             }
             </>
@@ -419,7 +414,7 @@ impl DeviceHead {
     /// To the tab `view` of this device.
     fn go(&self, ctx: &Context<Self>, view: DeviceView) {
         let props = ctx.props();
-        routes::go(ctx.link(), AppRoute::device_tab(props.site, props.id, view));
+        routes::go(ctx.link(), AppRoute::device_tab(props.id, view));
     }
 }
 
@@ -456,9 +451,9 @@ fn warnings(seen: Option<&Seen>) -> Html {
 
 fn tab_title(view: DeviceView) -> &'static str {
     match view {
-        DeviceView::Show => t::TAB_OVERVIEW,
-        DeviceView::Interfaces => t::TAB_INTERFACES,
-        DeviceView::Routeros => t::TAB_ROUTEROS,
+        DeviceView::Overview => t::TAB_OVERVIEW,
+        DeviceView::Ports => t::TAB_INTERFACES,
+        DeviceView::Software => t::TAB_ROUTEROS,
         DeviceView::History => t::TAB_HISTORY,
     }
 }

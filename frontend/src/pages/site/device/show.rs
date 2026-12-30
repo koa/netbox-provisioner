@@ -36,7 +36,7 @@ use crate::{
         live::{Subscription, watch},
         path_segment, request,
     },
-    i18n::device as t,
+    i18n::{self, device as t},
     page_change::{self, Change, Watching},
     reading_time::{read_at, same_reading},
     routes::{self, AppRoute, DeviceView},
@@ -98,6 +98,8 @@ struct Reached {
 
 #[derive(Debug, Default)]
 pub struct ShowDeviceData {
+    /// NetBox has no device of this id (`/device/<id>` of a label for one deleted since)
+    missing: bool,
     configured_name: Box<str>,
     /// its planned changes; `None` if the device couldn't be reached
     access: Option<Reached>,
@@ -136,7 +138,6 @@ pub struct ShowDeviceData {
 }
 #[derive(Debug, Properties, Clone, PartialEq)]
 pub struct ShowDeviceProps {
-    pub site: u32,
     pub id: u32,
     /// the tab shown (its head, `components::device::head`, is above the page)
     pub view: DeviceView,
@@ -350,7 +351,7 @@ impl Component for ShowDevice {
                 true
             }
             ShowDeviceMessage::ShowChanges => {
-                self.go(ctx, DeviceView::Show);
+                self.go(ctx, DeviceView::Overview);
                 self.scroll_to_changes = true;
                 true
             }
@@ -470,6 +471,11 @@ impl ShowDevice {
     }
     /// The page once the overview is there, `job` below the head.
     fn data_view(&self, ctx: &Context<Self>, data: &ShowDeviceData, job: Option<Html>) -> Html {
+        if data.missing {
+            return html! {
+                <Alert inline=true r#type={AlertType::Warning} title={i18n::pages::DEVICE_NOT_FOUND}/>
+            };
+        }
         // a job runs, or writing is locked
         let running = self.job_running || !self.allow_apply;
         let locked = (!self.allow_apply).then(|| {
@@ -545,7 +551,7 @@ impl ShowDevice {
             </Changes>
         };
         let content = match ctx.props().view {
-            DeviceView::Show => html! {
+            DeviceView::Overview => html! {
                 <div class="device-overview-tab">
                     <Stack gutter=true>
                         if let Some(left) = &data.leftovers {
@@ -572,7 +578,7 @@ impl ShowDevice {
                     </div>
                 </div>
             },
-            DeviceView::Interfaces => html! {
+            DeviceView::Ports => html! {
                 <Stack gutter=true>
                     <Interfaces
                         id={self.id}
@@ -586,7 +592,7 @@ impl ShowDevice {
                     />
                 </Stack>
             },
-            DeviceView::Routeros => html! {
+            DeviceView::Software => html! {
                 <Stack gutter=true>
                     { for data.side_problems.iter().map(|problem| html! {
                         <Alert inline=true plain=true r#type={AlertType::Warning} title={problem.to_string()}/>
@@ -616,7 +622,7 @@ impl ShowDevice {
     /// To the tab `view` of this device.
     fn go(&self, ctx: &Context<Self>, view: DeviceView) {
         let props = ctx.props();
-        routes::go(ctx.link(), AppRoute::device_tab(props.site, props.id, view));
+        routes::go(ctx.link(), AppRoute::device_tab(props.id, view));
     }
     /// Subscribes to the overview with the target chosen, ending the subscription before.
     fn start_live(&mut self, ctx: &Context<Self>) {
@@ -775,8 +781,12 @@ fn overview_message(id: u32, response: Response<DeviceOverview>) -> ShowDeviceMe
                 power_supply: d.power_supply,
                 running_job,
                 jobs_over,
+                missing: false,
             })
-            .unwrap_or_default();
+            .unwrap_or_else(|| ShowDeviceData {
+                missing: true,
+                ..ShowDeviceData::default()
+            });
         ShowDeviceMessage::Data {
             data: Box::new(data),
             error,

@@ -22,7 +22,7 @@ use crate::{
         live::{Subscription, watch_data},
     },
     i18n::{bench, geo_map, menu as t, network_map as map, rollout},
-    routes::{AppRoute, SiteView},
+    routes::{AppRoute, DeviceRoute, NetworkView, SiteRoute, SiteView},
 };
 use cynic::SubscriptionBuilder;
 use patternfly_yew::prelude::{Card, CardBody, Color, Label, Level, Title};
@@ -76,38 +76,54 @@ impl Component for PageHead {
     fn view(&self, ctx: &Context<Self>) -> Html {
         let sites = self.sites.clone();
         let head = match &ctx.props().route {
-            AppRoute::Sites => html!(<HeadCard title={t::SITES}/>),
-            AppRoute::NetworkMap => html! {
+            AppRoute::Site(SiteRoute::List) => html!(<HeadCard title={t::SITES}/>),
+            AppRoute::Network {
+                view: NetworkView::Map,
+            } => html! {
                 <HeadCard title={t::ALL_SITES_MAP} actions={html!(<MapTools/>)}
                     facts={html!(<span>{map::INTRO_ALL}</span>)}/>
             },
-            AppRoute::GeoMap => html! {
+            AppRoute::Network {
+                view: NetworkView::Geo,
+            } => html! {
                 <HeadCard title={t::GEO_MAP} facts={html!(<span>{geo_map::INTRO}</span>)}/>
             },
-            AppRoute::Condition => html!(<ConditionHead/>),
+            AppRoute::Network {
+                view: NetworkView::Problems,
+            } => html!(<ConditionHead/>),
             AppRoute::Bench => html! {
                 <HeadCard title={t::BENCH} facts={html!(<span>{bench::INTRO}</span>)}/>
             },
             AppRoute::Vpn => html!(<VpnHead/>),
-            AppRoute::Rollout => html! {
+            AppRoute::Network {
+                view: NetworkView::Software,
+            } => html! {
                 <HeadCard title={t::ROLLOUT} facts={html!(<span>{rollout::INTRO}</span>)}/>
             },
             AppRoute::Residents => html!(<ResidentHead/>),
             AppRoute::Resident { id } => html!(<ResidentHead id={Some(*id)}/>),
-            AppRoute::Site {
+            AppRoute::Site(SiteRoute::Object {
                 id,
                 view: SiteView::Devices,
-            } => html!(<SiteHead site={*id} {sites}/>),
-            AppRoute::Site {
+            }) => html!(<SiteHead site={id.get()} {sites}/>),
+            AppRoute::Site(SiteRoute::Object {
                 id,
                 view: SiteView::Map,
-            } => html!(<SiteHead site={*id} map=true {sites}/>),
-            AppRoute::Site {
-                id: site,
-                view: SiteView::Device { id, .. },
-            } => html!(<DeviceHead key={*id} site={*site} id={*id} {sites}/>),
-            // goes on to the device's page, which has the head
-            AppRoute::Device { .. } | AppRoute::NotFound => html!(),
+            }) => html!(<SiteHead site={id.get()} map=true {sites}/>),
+            AppRoute::Device(DeviceRoute::Object { id, .. }) => {
+                html!(<DeviceHead key={id.get()} id={id.get()} {sites}/>)
+            }
+            // led on to their new place (`AppRoute::canonical`)
+            AppRoute::Site(SiteRoute::Object {
+                view: SiteView::Device { .. },
+                ..
+            })
+            | AppRoute::Sites
+            | AppRoute::NetworkMap
+            | AppRoute::GeoMap
+            | AppRoute::Condition
+            | AppRoute::Rollout
+            | AppRoute::NotFound => html!(),
         };
         html! {<>
             if let Some(error) = &self.error {

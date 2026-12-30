@@ -7,6 +7,7 @@ pub mod components;
 mod error;
 mod graphql;
 mod i18n;
+mod ids;
 mod local_storage;
 mod page_change;
 pub mod pages;

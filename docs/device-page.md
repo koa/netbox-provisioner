@@ -166,9 +166,8 @@ HTTPS. Der Knopf schreibt nichts in NetBox und startet keinen Job.
   nur die bekannten; höchstens zwei Zeilen); und
   „QR-Code“: links ein QR-Code, rechts der Name. Der Code enthält die Adresse des Provisioners,
   bei dem gedruckt wurde, mit der Geräte-ID allein (`/device/<id>`, `texts::device_url`). Die
-  Seite dort (`pages::device_redirect`) sucht nach dem Login die Site des Geräts und ersetzt sich
-  durch die Geräteseite; so bleibt der Code gültig, wenn das Gerät umbenannt wird oder an eine
-  andere Site kommt. Ein Gerät, das NetBox nicht (mehr) hat, gibt „Gerät nicht gefunden“. Das
+  Adresse ist die Geräteseite selbst, ohne View öffnet sie die Übersicht (`routes.rs`); so bleibt
+  der Code gültig, wenn das Gerät umbenannt wird oder an eine andere Site kommt. Ein Gerät, das NetBox nicht (mehr) hat, gibt „Gerät nicht gefunden“. Das
   Layout kommt live aus dem Status des Druckers: Breite des eingelegten Bandes, Kopfbreite und
   Vorschub je Modell (`layout`, M211: 0,63 Zoll Kopf, 22 mm Vorschub), Auflösung. Wechselt der
   Admin die Kassette, folgt die Vorschau. Ohne Verbindung, ohne Band oder mit Stanzetiketten

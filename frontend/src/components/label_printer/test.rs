@@ -183,8 +183,8 @@ fn the_qr_code_leads_to_the_device_by_its_id() {
     assert_eq!(url, "https://provisioner.example/device/42");
     let path = url.trim_start_matches("https://provisioner.example/");
     assert_eq!(
-        AppRoute::parse_path(&path.split('/').collect::<Vec<_>>()),
-        Some(AppRoute::Device { id: 42 })
+        AppRoute::parse_path(&path.split('/').collect::<Vec<_>>(), &[]),
+        Some(AppRoute::device(42u32))
     );
 }
 

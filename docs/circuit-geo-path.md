@@ -6,7 +6,7 @@ noch nicht. Dieses Dokument ist der Auftrag dafür: Es richtet sich an den, der 
 
 ## Wozu
 
-Die Landkarte des Provisioners (`/geo-map`, [network-map.md](network-map.md), „Landkarte“)
+Die Landkarte des Provisioners (`/network/geo`, [network-map.md](network-map.md), „Landkarte“)
 zeigt jede Site als Punkt und die Verbindungen zwischen Sites als Linien. Läuft ein Kabelweg
 zwischen zwei Routern durch einen Circuit (eine Glasfaser zwischen Gebäuden, im cable-editor
 geplant und als `FIBER-…`-Circuit nach NetBox synchronisiert), soll die Linie dem Weg im

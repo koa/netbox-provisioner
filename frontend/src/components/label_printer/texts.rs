@@ -1,9 +1,8 @@
 //! Scope: What the label of a device can say, and the address its QR code leads to; nothing
 //! else.
 use super::LabelText;
-use crate::{i18n::label_printer as t, routes::AppRoute};
+use crate::i18n::label_printer as t;
 use std::rc::Rc;
-use yew_nested_router::target::Target;
 
 /// What is known of a device for its label.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -49,9 +48,8 @@ pub fn device_texts(device: &DeviceLabel) -> Rc<[LabelText]> {
 }
 
 /// The address of the device `id` at the provisioner at `origin` (`https://host`): its id
-/// only, so it stays valid when the device is renamed or moves to another site; the page there
-/// finds its site and goes on to it.
+/// only, so it stays valid when the device is renamed or moves to another site, and short for
+/// the code: without a view, the device's page opens on its first (`AppRoute::device`).
 pub fn device_url(origin: &str, id: u32) -> String {
-    let path = AppRoute::Device { id }.render_path().join("/");
-    format!("{}/{path}", origin.trim_end_matches('/'))
+    format!("{}/device/{id}", origin.trim_end_matches('/'))
 }

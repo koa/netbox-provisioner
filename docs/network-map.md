@@ -9,7 +9,7 @@ die Last der PoE-Gruppen gegen ihre Grenzen, Drag, `localStorage`, `publishLayou
 gebaut: der Klick auf eine Kante; die Idee eines
 Log-Aggregators steht im Konzept [Überwachung](concepts/monitoring.md#historie-über-syslog).
 
-Eine Seite pro Site, und eine über alle Sites (`/network-map`, „Netzplan“ in der Kopfleiste,
+Eine Seite pro Site, und eine über alle Sites (`/network/map`, „Netzplan“ in der Kopfleiste,
 bis 2026-12-29 „Netzwerkkarte“; der Netzplan einer Site über „Netzplan“ im Kopf der Site und im
 ▾ eines Geräts): das Netz als Graph, Soll aus
 NetBox, Ist live aus dem Netz. Knoten sind Geräte, Kanten Kabel und
@@ -358,7 +358,7 @@ keine Warnung. So leuchtet auch ein absichtlich nicht angeschlossenes Netzteil
 
 ## Landkarte
 
-**Umgesetzt** (2026-12-30, `components::geo_map`, Seite `/geo-map`, Menüpunkt „Landkarte“): jede
+**Umgesetzt** (2026-12-30, `components::geo_map`, Seite `/network/geo`, Menüpunkt „Landkarte“): jede
 Site als ein Punkt an ihrem Ort in NetBox (`latitude`/`longitude` der Site, neu in der Topologie
 und als `SiteAccess.latitude`/`longitude`), die Verbindungen zwischen Sites als Linien. Daten wie
 beim Netzplan aller Sites (`networkState`, alle 5 s), zusammengefasst in `geo_map::summary`:

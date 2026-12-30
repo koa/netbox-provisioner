@@ -13,7 +13,7 @@ use crate::{
         www_ca::WwwCaItem,
     },
     i18n::menu as t,
-    routes::AppRoute,
+    routes::{AppRoute, NetworkView},
 };
 use patternfly_yew::prelude::{Icon, MenuToggleVariant, NavRouterItem};
 use yew::{Callback, Html, function_component, html, use_context, use_state};
@@ -22,8 +22,9 @@ use yew_oauth2::{components::context::Agent, context::OAuth2Context, openid::Cli
 
 #[function_component]
 pub fn AppMasthead() -> Html {
+    // a device is at a site
     let sites =
-        Callback::from(|route: AppRoute| matches!(route, AppRoute::Sites | AppRoute::Site { .. }));
+        Callback::from(|route: AppRoute| matches!(route, AppRoute::Site(_) | AppRoute::Device(_)));
     let residents = Callback::from(|route: AppRoute| {
         matches!(route, AppRoute::Residents | AppRoute::Resident { .. })
     });
@@ -31,7 +32,7 @@ pub fn AppMasthead() -> Html {
         <header class="pf-v6-c-masthead">
             <div class="pf-v6-c-masthead__main">
                 <div class="pf-v6-c-masthead__brand">
-                    <Link<AppRoute> to={AppRoute::Sites} class="pf-v6-c-masthead__logo app-brand">
+                    <Link<AppRoute> to={AppRoute::sites()} class="pf-v6-c-masthead__logo app-brand">
                         {t::BRAND}
                     </Link<AppRoute>>
                 </div>
@@ -43,16 +44,16 @@ pub fn AppMasthead() -> Html {
                             <div class="pf-v6-c-toolbar__item pf-m-overflow-container">
                                 <nav class="pf-v6-c-nav pf-m-horizontal" aria-label={t::AREAS}>
                                     <ul class="pf-v6-c-nav__list" role="list">
-                                        <NavRouterItem<AppRoute> to={AppRoute::Sites} predicate={sites}>
+                                        <NavRouterItem<AppRoute> to={AppRoute::sites()} predicate={sites}>
                                             {t::SITES}
                                         </NavRouterItem<AppRoute>>
-                                        <NavRouterItem<AppRoute> to={AppRoute::NetworkMap}>
+                                        <NavRouterItem<AppRoute> to={AppRoute::network(NetworkView::Map)}>
                                             {t::ALL_SITES_MAP}
                                         </NavRouterItem<AppRoute>>
-                                        <NavRouterItem<AppRoute> to={AppRoute::GeoMap}>
+                                        <NavRouterItem<AppRoute> to={AppRoute::network(NetworkView::Geo)}>
                                             {t::GEO_MAP}
                                         </NavRouterItem<AppRoute>>
-                                        <NavRouterItem<AppRoute> to={AppRoute::Condition}>
+                                        <NavRouterItem<AppRoute> to={AppRoute::network(NetworkView::Problems)}>
                                             {t::CONDITION}
                                         </NavRouterItem<AppRoute>>
                                         <NavRouterItem<AppRoute> to={AppRoute::Bench}>
@@ -61,7 +62,7 @@ pub fn AppMasthead() -> Html {
                                         <NavRouterItem<AppRoute> to={AppRoute::Vpn}>
                                             {t::VPN}
                                         </NavRouterItem<AppRoute>>
-                                        <NavRouterItem<AppRoute> to={AppRoute::Rollout}>
+                                        <NavRouterItem<AppRoute> to={AppRoute::network(NetworkView::Software)}>
                                             {t::ROLLOUT}
                                         </NavRouterItem<AppRoute>>
                                         <NavRouterItem<AppRoute> to={AppRoute::Residents} predicate={residents}>

@@ -367,12 +367,14 @@ pub struct NewDeviceTopology {
 pub struct NewDeviceDevice {
     pub id: i32,
     pub name: String,
-    pub site: Option<SiteId>,
+    pub site: Option<NewDeviceSite>,
 }
 
+/// Whether the device is at a site: a selection needs a field.
 #[derive(cynic::QueryFragment, Debug)]
 #[cynic(graphql_type = "SiteAccess")]
-pub struct SiteId {
+pub struct NewDeviceSite {
+    #[allow(dead_code, reason = "asked only for the site to be there")]
     pub id: i32,
 }
 

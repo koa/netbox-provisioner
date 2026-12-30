@@ -63,10 +63,7 @@ impl Component for Sites {
                     {plain_head(&[t::SITE, t::DEVICES, t::FINDINGS])}
                     <TableBody>
                         { for sites.iter().map(|site| {
-                            let to = AppRoute::Site {
-                                id: site.id as u32,
-                                view: SiteView::Devices,
-                            };
+                            let to = AppRoute::site(site.id as u32, SiteView::Devices);
                             let findings = findings::count(site.findings.iter().map(|f| f.severity))
                                 .unwrap_or_default();
                             html! {

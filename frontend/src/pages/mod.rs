@@ -5,7 +5,6 @@
 //! devices, its map and each device; a device by its id alone goes on to its page.
 pub mod bench;
 pub mod condition;
-pub mod device_redirect;
 pub mod geo_map;
 pub mod network_map;
 pub mod residents;
