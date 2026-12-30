@@ -336,6 +336,18 @@ keine Warnung. So leuchtet auch ein absichtlich nicht angeschlossenes Netzteil
 - **Eigene Änderungen im Browser:** Jeder Benutzer startet mit dem offiziellen Layout; was er
   verschiebt, bleibt in seinem Browser (`localStorage`) und lässt sich auf das offizielle
   zurücksetzen.
+- **Veröffentlichte Anordnung zurücknehmen** (2026-12-30): Im ⋮ des Netzplans stehen neben
+  „Anordnung veröffentlichen“ „Letzte Veröffentlichung rückgängig machen“ (`undoLayout`) und
+  „Veröffentlichte Anordnung entfernen“ (`clearLayout`, löscht `map_position` aller Geräte, die
+  Karte legt sich wieder selbst aus). Rückgängig liest NetBox' Änderungsprotokoll
+  (`core/object-changes/`): Jede Schreibung trägt die Nachricht „Netz-Karte, Layout publiziert
+  / entfernt / zurückgeholt (Benutzer, Startzeit)“; die neueste mit diesem Anfang samt den
+  übrigen Änderungen mit derselben Nachricht ist die letzte Schreibung, ihr `prechange_data`
+  gibt jedem Gerät seinen Wert davor zurück. Ältere Veröffentlichungen trugen nur den Benutzer;
+  sie trennt die Zeit (höchstens 2 Minuten zwischen zwei Änderungen) und dass jedes Gerät nur
+  einmal vorkommt. Rückgängig ist selbst eine Schreibung: ein zweites nimmt das erste zurück.
+  Kein neues Feld in NetBox; was NetBox' Protokoll nicht mehr hat (Aufbewahrung), lässt sich
+  nicht zurückholen.
 - **Site-Kreise folgen ihren Geräten** (2026-12-30): `map_position` ist absolut, die Kreise
   aber legt die Karte bei jedem Rendern neu aus. Seit die Karte Tunnel und jedes OSPF-Netz
   zeigt, lagen die Kreise anderswo als beim Publizieren, die Geräte ausserhalb. Jetzt

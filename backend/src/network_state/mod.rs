@@ -9,4 +9,5 @@ pub mod device_data;
 pub mod edges;
 pub mod graphql;
 pub mod lsa;
+pub mod published_layout;
 pub mod read;

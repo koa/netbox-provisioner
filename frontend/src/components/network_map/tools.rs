@@ -1,5 +1,6 @@
 //! Scope: The tools of a network map in its page's head (⋮): export, the own arrangement taken
-//! back or published; not doing them (the map, `components::network_map`).
+//! back or published, the published one taken back or removed; not doing them (the map,
+//! `components::network_map`).
 //!
 //! The head and the map are apart (`PageHead`), so a tool is told to the map
 //! (`page_change::MapTool`), which has the drawn SVG and the arrangement.
@@ -53,6 +54,8 @@ impl Component for MapTools {
                     <MenuGroup divider=true>
                         <MenuActionItem onclick={tool(MapTool::Reset)}>{t::RESET}</MenuActionItem>
                         <MenuActionItem onclick={tool(MapTool::Publish)}>{t::PUBLISH}</MenuActionItem>
+                        <MenuActionItem onclick={tool(MapTool::UndoPublished)}>{t::UNDO_PUBLISHED}</MenuActionItem>
+                        <MenuActionItem onclick={tool(MapTool::ClearPublished)}>{t::CLEAR_PUBLISHED}</MenuActionItem>
                     </MenuGroup>
                 }
             </PopupMenu>

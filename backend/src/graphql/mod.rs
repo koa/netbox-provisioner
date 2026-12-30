@@ -21,7 +21,9 @@ use crate::{
     helper::{self, Helper, NetboxPlan},
     job::{self, Job, JobKind, JobSubject, Log, resume::saved_update},
     journal::Started,
-    netbox, saved_job,
+    netbox,
+    network_state::published_layout,
+    saved_job,
     topology::{
         DeviceId, SiteId, TopologyHolder,
         access::{DeviceTarget, device::DeviceAccess, site::SiteAccess},
@@ -32,7 +34,6 @@ use async_graphql::{
     futures_util::Stream,
 };
 use guard::{Admin, NetboxWritesAllowed, WritesAllowed};
-use serde_json::json;
 use std::sync::Arc;
 pub mod guard;
 pub mod live;
@@ -222,6 +223,26 @@ pub(crate) async fn refetch(topology: &TopologyHolder) {
 }
 
 impl MutationAdmin {
+    /// Writes `positions` of the network map's layout with the changelog message of `what`,
+    /// fetches the topology again and returns how many it wrote.
+    async fn write_layout(
+        &self,
+        ctx: &Context<'_>,
+        what: &str,
+        positions: &std::collections::BTreeMap<u32, Option<(i32, i32)>>,
+    ) -> Result<u32, ApiError> {
+        if positions.is_empty() {
+            return Ok(0);
+        }
+        let rest =
+            netbox::rest::NetboxRest::writer(published_layout::message(what, &user_label(ctx)))
+                .map_err(Error::Netbox)?;
+        published_layout::write(&rest, positions)
+            .await
+            .map_err(Error::Netbox)?;
+        refetch(&self.topology).await;
+        Ok(positions.len() as u32)
+    }
     async fn device(&self, id: u32) -> Result<DeviceAccess, Error> {
         self.topology
             .devices_by_id(DeviceId(id))
@@ -437,28 +458,45 @@ impl MutationAdmin {
     /// a position is a single idempotent field with nothing else depending on it, so none of
     /// that machinery's fingerprint check, undo log or job buys anything here. Not a job itself
     /// either, since a handful of fast field writes don't need one; the topology is fetched
-    /// again before returning so the next `networkState` already has them.
+    /// again before returning so the next `networkState` already has them. Its changelog
+    /// message lets `undoLayout` take it back (`network_state::published_layout`).
     #[graphql(guard = "Admin.and(NetboxWritesAllowed)")]
     async fn publish_layout(
         &self,
         ctx: &Context<'_>,
         positions: Vec<DevicePositionInput>,
     ) -> Result<u32, ApiError> {
-        let rest = netbox::rest::NetboxRest::writer(format!(
-            "Netz-Karte, Layout publiziert ({})",
-            user_label(ctx)
-        ))
-        .map_err(Error::Netbox)?;
-        for position in &positions {
-            rest.update(
-                &format!("dcim/devices/{}/", position.device_id),
-                json!({ "custom_fields": { "map_position": { "x": position.x, "y": position.y } } }),
-            )
+        let positions = positions
+            .iter()
+            .map(|p| (p.device_id, Some((p.x, p.y))))
+            .collect();
+        self.write_layout(ctx, "publiziert", &positions).await
+    }
+    /// Removes the network map's published layout (`map_position` of every device that has
+    /// one): the map lays itself out again. Returns how many positions it removed.
+    #[graphql(guard = "Admin.and(NetboxWritesAllowed)")]
+    async fn clear_layout(&self, ctx: &Context<'_>) -> Result<u32, ApiError> {
+        let positions = self
+            .topology
+            .devices()
+            .await
+            .iter()
+            .filter(|device| device.map_position().is_some())
+            .map(|device| (device.id().0, None))
+            .collect();
+        self.write_layout(ctx, "entfernt", &positions).await
+    }
+    /// Takes back the last write of the published layout (published, removed or taken back),
+    /// with each device's position from before it, as NetBox's changelog has it. Returns how
+    /// many positions it wrote, 0 when the changelog has no such write.
+    #[graphql(guard = "Admin.and(NetboxWritesAllowed)")]
+    async fn undo_layout(&self, ctx: &Context<'_>) -> Result<u32, ApiError> {
+        let reader = netbox::rest::NetboxRest::reader().map_err(Error::Netbox)?;
+        let changes = published_layout::recent_changes(&reader)
             .await
             .map_err(Error::Netbox)?;
-        }
-        refetch(&self.topology).await;
-        Ok(positions.len() as u32)
+        let positions = published_layout::before_last_write(&changes);
+        self.write_layout(ctx, "zurückgeholt", &positions).await
     }
     /// Starts the initial setup over mac-telnet from a neighbor along
     /// `DeviceAccess.bootstrapPlan` (the first neighbor that answers, checked again), for a device that can't be reached over IP yet

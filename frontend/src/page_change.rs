@@ -26,6 +26,10 @@ pub enum MapTool {
     Reset,
     /// the arrangement as shown written to NetBox
     Publish,
+    /// the arrangement published in NetBox removed
+    ClearPublished,
+    /// the last write of the arrangement in NetBox taken back
+    UndoPublished,
 }
 
 thread_local! {

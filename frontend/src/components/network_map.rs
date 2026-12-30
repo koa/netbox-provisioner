@@ -24,10 +24,12 @@ use crate::{
         RETRY,
         authenticated::{
             network_map::{
-                DevicePositionInput, MapDownReason, MapEdgeKind, MapEdgeState, MapVariables,
-                NetworkMap as NetworkMapQuery, NetworkMapDetails as NetworkMapDetailsQuery,
-                NetworkState as State, NetworkStateDetails as DetailsState, NodeState,
+                ClearLayout as ClearLayoutQuery, DevicePositionInput, MapDownReason, MapEdgeKind,
+                MapEdgeState, MapVariables, NetworkMap as NetworkMapQuery,
+                NetworkMapDetails as NetworkMapDetailsQuery, NetworkState as State,
+                NetworkStateDetails as DetailsState, NodeState,
                 PublishLayout as PublishLayoutQuery, PublishLayoutVariables, RolloutNodeState,
+                UndoLayout as UndoLayoutQuery,
             },
             types::PoeProblem,
         },
@@ -132,9 +134,44 @@ pub enum DragTarget {
 enum PublishState {
     #[default]
     Idle,
-    Publishing,
-    Done(u32),
-    Failed(String),
+    Publishing(LayoutWrite),
+    Done(LayoutWrite, u32),
+    Failed(LayoutWrite, String),
+}
+
+/// A write of the published layout (`docs/network-map.md`, "Positionen speichern").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LayoutWrite {
+    /// the arrangement as shown
+    Publish,
+    /// every published position removed
+    Clear,
+    /// the last write taken back
+    Undo,
+}
+
+impl LayoutWrite {
+    fn running(self) -> &'static str {
+        match self {
+            LayoutWrite::Publish => t::PUBLISHING,
+            LayoutWrite::Clear => t::CLEARING,
+            LayoutWrite::Undo => t::UNDOING,
+        }
+    }
+    fn done(self, count: u32) -> String {
+        match self {
+            LayoutWrite::Publish => t::published(count),
+            LayoutWrite::Clear => t::cleared(count),
+            LayoutWrite::Undo => t::undone(count),
+        }
+    }
+    fn failed(self, error: &str) -> String {
+        match self {
+            LayoutWrite::Publish => t::publish_failed(error),
+            LayoutWrite::Clear => t::clear_failed(error),
+            LayoutWrite::Undo => t::undo_failed(error),
+        }
+    }
 }
 
 pub enum NetworkMapMsg {
@@ -158,7 +195,8 @@ pub enum NetworkMapMsg {
     /// drag-specific state of its own (see `drag_base`'s own doc comment for why)
     DragMove(Point),
     DragEnd,
-    Published(Result<u32, FrontendError>),
+    /// how a write of the published layout went, with the number of positions written
+    Published(LayoutWrite, Result<u32, FrontendError>),
 }
 
 /// Where a browser's own, unpublished arrangement is kept (`local_storage`): scoped to the page
@@ -297,14 +335,14 @@ impl Component for NetworkMap {
                     }
                 }
             }
-            NetworkMapMsg::Published(Ok(count)) => {
-                self.publish = PublishState::Done(count);
+            NetworkMapMsg::Published(write, Ok(count)) => {
+                self.publish = PublishState::Done(write, count);
                 self.overridden.clear();
                 self.site_overrides.clear();
                 local_storage::remove(&storage_key(ctx.props().site));
             }
-            NetworkMapMsg::Published(Err(error)) => {
-                self.publish = PublishState::Failed(error.to_string())
+            NetworkMapMsg::Published(write, Err(error)) => {
+                self.publish = PublishState::Failed(write, error.to_string())
             }
             NetworkMapMsg::Hover(device) => self.hover = device,
         }
@@ -412,14 +450,36 @@ impl NetworkMap {
                         })
                     })
                     .collect();
-                self.publish = PublishState::Publishing;
+                self.publish = PublishState::Publishing(LayoutWrite::Publish);
                 let scope = ctx.link().clone();
                 spawn_local(async move {
                     let variables = PublishLayoutVariables { positions };
                     let result = request(scope.clone(), PublishLayoutQuery::build(variables))
                         .await
                         .map(|data| data.publish_layout as u32);
-                    scope.send_message(NetworkMapMsg::Published(result));
+                    scope.send_message(NetworkMapMsg::Published(LayoutWrite::Publish, result));
+                });
+                true
+            }
+            MapTool::ClearPublished => {
+                self.publish = PublishState::Publishing(LayoutWrite::Clear);
+                let scope = ctx.link().clone();
+                spawn_local(async move {
+                    let result = request(scope.clone(), ClearLayoutQuery::build(()))
+                        .await
+                        .map(|data| data.clear_layout as u32);
+                    scope.send_message(NetworkMapMsg::Published(LayoutWrite::Clear, result));
+                });
+                true
+            }
+            MapTool::UndoPublished => {
+                self.publish = PublishState::Publishing(LayoutWrite::Undo);
+                let scope = ctx.link().clone();
+                spawn_local(async move {
+                    let result = request(scope.clone(), UndoLayoutQuery::build(()))
+                        .await
+                        .map(|data| data.undo_layout as u32);
+                    scope.send_message(NetworkMapMsg::Published(LayoutWrite::Undo, result));
                 });
                 true
             }
@@ -810,10 +870,10 @@ fn map(
     let onpointerleave = onpointerup.clone();
     let publish_status = match publish {
         PublishState::Idle => None,
-        PublishState::Publishing => Some(html!(<span>{t::PUBLISHING}</span>)),
-        PublishState::Done(count) => Some(html!(<span>{t::published(*count)}</span>)),
-        PublishState::Failed(error) => {
-            Some(html!(<span class="pf-v6-u-color-danger">{t::publish_failed(error)}</span>))
+        PublishState::Publishing(write) => Some(html!(<span>{write.running()}</span>)),
+        PublishState::Done(write, count) => Some(html!(<span>{write.done(*count)}</span>)),
+        PublishState::Failed(write, error) => {
+            Some(html!(<span class="pf-v6-u-color-danger">{write.failed(error)}</span>))
         }
     };
     // the tools are in the head (`tools`); here what dragging does and how publishing went

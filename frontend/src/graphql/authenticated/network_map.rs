@@ -216,3 +216,17 @@ pub enum MapDownReason {
     #[cynic(fallback)]
     Other,
 }
+
+/// The published layout removed (`MutationAdmin.clearLayout`).
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "Mutation")]
+pub struct ClearLayout {
+    pub clear_layout: i32,
+}
+
+/// The last write of the published layout taken back (`MutationAdmin.undoLayout`).
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "Mutation")]
+pub struct UndoLayout {
+    pub undo_layout: i32,
+}

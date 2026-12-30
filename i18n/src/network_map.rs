@@ -151,6 +151,28 @@ pub fn published(count: u32) -> String {
 pub fn publish_failed(error: &str) -> String {
     format!("Veröffentlichen fehlgeschlagen: {error}")
 }
+/// the published layout removed from NetBox (`clearLayout`)
+pub const CLEAR_PUBLISHED: &str = "Veröffentlichte Anordnung entfernen";
+pub const CLEARING: &str = "Entfernt die veröffentlichte Anordnung …";
+pub fn cleared(count: u32) -> String {
+    format!("{count} veröffentlichte Position(en) entfernt.")
+}
+pub fn clear_failed(error: &str) -> String {
+    format!("Entfernen fehlgeschlagen: {error}")
+}
+/// the last write of the published layout taken back (`undoLayout`)
+pub const UNDO_PUBLISHED: &str = "Letzte Veröffentlichung rückgängig machen";
+pub const UNDOING: &str = "Macht die letzte Veröffentlichung rückgängig …";
+pub fn undone(count: u32) -> String {
+    if count == 0 {
+        "Im Änderungsprotokoll von NetBox steht keine Veröffentlichung.".to_string()
+    } else {
+        format!("{count} Position(en) auf den Stand davor zurückgesetzt.")
+    }
+}
+pub fn undo_failed(error: &str) -> String {
+    format!("Rückgängig machen fehlgeschlagen: {error}")
+}
 /// the drawer of a node clicked on the map
 pub const OPEN_DEVICE: &str = "Geräteseite öffnen";
 pub const CLOSE_NODE: &str = "Schliessen";

@@ -672,7 +672,12 @@ started plus the total pointer movement, not a step onto the last result: severa
 `publishLayout` writes
 the browser's current layout to each device's `map_position` custom field directly via
 `NetboxRest` (`NetboxWritesAllowed`, no `NetboxPlan`/job: idempotent single-field writes need
-none of that machinery); "veröffentlichen" and "zurücksetzen" are in the ⋮ of the map's head
+none of that machinery); `clearLayout` removes every `map_position`, `undoLayout` writes back
+each device's value from before the last of these writes, found in NetBox's changelog
+(`network_state::published_layout`: each write's changelog message holds its start, so one
+write's changes share it; a device once per write; taking back is a write too, so a second one
+takes the first back). "veröffentlichen" and "zurücksetzen", "rückgängig" and "entfernen" of the
+published one, are in the ⋮ of the map's head
 (`components::network_map::tools`, only with `allowNetboxWrite`, beside the export), which tells
 the map (`page_change::MapTool`): it has the SVG and the arrangement (`arranged`). A node clicked
 shows in a drawer beside the map, its link to the device page at the node's own site
