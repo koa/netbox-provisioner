@@ -217,6 +217,21 @@ Admin dieselben unter `/tenant/<id>/…`, für den Anwohner unter seiner eigenen
     anlegen“).
   - Dasselbe gilt für jedes andere Ziel ausserhalb (WebFig, MikroTik-Doku): der Name des Ziels im
     Text und das Symbol. Kein Klick auf eine Tabellenzeile öffnet etwas ausserhalb.
+- **Referenzen zeigen, was sich vom Ort der View unterscheidet.** Ein Gerät kann als Name, als
+  Site und Name oder als Site, Standortpfad und Name erscheinen. Welche Form, folgt aus dem Ort
+  der aktuellen View (eine Site, ein Standort, der Standort des gezeigten Geräts; keiner auf
+  netzweiten Seiten, bei Verbindungen, VLANs und WLANs): Der gemeinsame Anfang des Pfads fällt
+  weg. Von lab-hex (Lab › Keller › Rack) aus heisst lab-np2 im selben Rack nur `lab-np2`,
+  lab-sxt-a `Dach › lab-sxt-a`, ein Gerät einer anderen Site `Nord › Zentrale › router-nord`;
+  auf `/network/problems` steht immer der ganze Pfad.
+  - Nur der Name ist der Link zum Gerät; der Pfad davor steht gedämpft, jedes Glied ein Link zu
+    Site oder Standort. Der volle Pfad steht immer im Tooltip.
+  - Tabellen, die man sortiert oder filtert, haben statt des Präfixes eigene Spalten (Site,
+    Standort, bei Befunden „Ort“); eine Spalte, die überall gleich wäre, fällt weg (in der
+    Gerätetabelle einer Site keine Spalte Site). Im Baum der Standorte steht nur der Name, der Baum
+    sagt den Ort.
+  - Grund: NetBox hält Gerätenamen nur innerhalb einer Site eindeutig, und der Standort sagt bei
+    der Diagnose, wohin man vor Ort geht.
 - **Befunde gehören zu einem Objekt** und stehen dort; Zustand-Views (Netz, Site, Gerät) sammeln
   die ihrer Objekte und verlinken auf das Objekt mit der View, die den Grund zeigt.
 - **Aktionen am Objekt, auf das sie wirken:** an der View, die das Betroffene zeigt (Anwenden in
