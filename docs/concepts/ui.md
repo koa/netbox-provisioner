@@ -279,9 +279,10 @@ eingibt, nicht das Ergebnis; das Ergebnis rechnet der Server bei jedem Laden neu
   Zustand, Details in der View des Objekts statt im Block.
 - **Die Liste aller Geräte** (`/device`, heute 63 RouterOS-Geräte, es werden mehr) ist keine
   flache Tabelle:
-  - Ohne Filter nach Site gruppiert, jede Site eine aufklappbare Karte mit „n Geräte“ und den
-    Zählern (Fehler, Warnungen) im Kopf und „Site öffnen“; aufgeklappt der Baum der Standorte
-    wie unter `/site/<id>/devices`. Sites mit Fehlern sind aufgeklappt, die übrigen zu.
+  - Ohne Filter eine einzige Tree Table: oben je Site eine Zeile mit „n Geräte“ und den Zählern
+    (Fehler, Warnungen), aufklappbar; darunter der Baum ihrer Standorte mit den Geräten wie unter
+    `/site/<id>/devices`. Sites mit Fehlern sind aufgeklappt, die übrigen zu; „Alle aufklappen“
+    und „Alle zuklappen“. Keine Karte pro Site.
   - Darüber eine Werkzeugleiste (PatternFly Toolbar): Suche (Name, IP, MAC, Seriennummer),
     Zustand, Rolle, RouterOS-Version, „nur mit Problemen“ und die Sortierung; gesetzte Filter als
     Chips, einzeln und alle zusammen entfernbar, dazu „n von m Geräten“.
