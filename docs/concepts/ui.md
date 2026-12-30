@@ -98,6 +98,11 @@ Listen der Typen sind `/<typ>` und stehen in der Kopfleiste, nicht als Views des
 - `problems` **Probleme:** Läuft das Netz? Alle offenen Befunde aller Objekte nach Schwere, mit
   Ort; die Zahl der offenen steht im Tab. Startseite.
 - `map` **Plan:** die Karte aller Geräte mit OSPF und ihrer Verbindungen (heute „Netzplan“).
+- `geo` **Landkarte:** jede Site an ihrem Ort (Breiten- und Längengrad aus NetBox) auf der Karte
+  von swisstopo, gefärbt nach ihrem schlimmsten Gerät oder ihrer schlimmsten Verbindung, Linien
+  für die Verbindungen zwischen Sites; ein Klick öffnet die Site. Heute `/geo-map` mit einem
+  Eintrag in der Kopfleiste (`components::geo_map`, Leaflet); beim Umbau wird sie diese View, die
+  Komponente bleibt.
 - `software` **Software:** RouterOS jedes Geräts gegen das Ziel seines Kanals; hier wird ein
   Update geplant (siehe Aufgaben).
 - `jobs` **Aufträge:** laufende und letzte, über alle Objekte.
@@ -110,6 +115,8 @@ Listen der Typen sind `/<typ>` und stehen in der Kopfleiste, nicht als Views des
 - `problems` **Probleme:** die offenen Befunde der Site und ihrer Objekte (Geräte, Verbindungen,
   VLANs, WLANs) nach Schwere, dazu die Zahlen (erreicht, weichen ab, Fehler, Warnungen).
 - `map` **Plan:** die Karte der Site.
+- `geo` **Landkarte:** die Site an ihrem Ort, mit den Verbindungen zu anderen Sites (dieselbe
+  Komponente, die Site als Auswahl, `site: Option<u32>`).
 - `rollout` **Ausrollen:** die Automatik (Runden, gehaltene Geräte mit Grund, Vorbedingung) und
   die Geräte, die abweichen; hier wird gemeinsam angewendet.
 - `bench` **Werkbank:** die Anschlüsse der Werkbank an dieser Site, was daran hängt, was es
@@ -378,6 +385,8 @@ Muster wie bei den Admins, nur mit seinen Objekten.
   Passwörter ausgenommen.
 - Ports stehen mit der NetBox-ID ihres Interfaces im Pfad, nicht mit ihrem Namen.
 - Langsame Live-Werte laden einzeln, die View erscheint sofort.
+- Die Landkarte ist eine View von Netz und Site (`/network/geo`, `/site/<id>/geo`), kein Eintrag
+  der Kopfleiste; die Kopfleiste hat nur Objekttypen.
 
 ## Schritte
 
