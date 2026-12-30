@@ -5,6 +5,12 @@ Aufgabe C28 in [todo.md](../todo.md). Ersetzt, wenn umgesetzt, den Aufbau in [ui
 Vor diesem Umbau wird nichts Neues an die alte Struktur gebaut, auch nicht die Seiten aus
 [Konten und Notzugang](device-accounts.md).
 
+Ein klickbarer Prototyp mit PatternFly 6 (Design-Canvas „Provisioner-Oberfläche“,
+https://claude.ai/artifact/6JWnHRx1tLSGroB1Vi6w11, 2026-12-30) zeigt alle Objekte und Views mit
+den Daten des Labs, Desktop und Telefon; die dunkle Leiste oben zeigt den Pfad mit dem Entwurf
+in der Query. Gebaut wird mit den Bausteinen von PatternFly und patternfly-yew; eigene
+Gestaltung nur, wo PatternFly nichts hat (die Frontansicht der Ports).
+
 ## Grundsätze
 
 1. **Zwei Dimensionen.** Die Oberfläche zeigt das Netz und lässt es ändern (Struktur), und mit ihr
