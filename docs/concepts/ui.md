@@ -74,6 +74,11 @@ Port, an dem sie liegen.
 getrennt nummeriert: `/connection/cable/12`, `/connection/link/3`, `/connection/tunnel/5` (Z72).
 `/connection` ist die Liste aller, `/connection/cable` die der Kabel.
 
+Eine Verbindung gehört **keiner Site**: Tunnel und Funkstrecken verbinden oft zwei. Sie gehört zu
+ihren Enden. Ihre Brotkrume ist die Liste ihrer Art („Verbindungen › Kabel“), ihre Bezüge sind
+beide Enden, jedes mit Gerät und dessen Site. In einer Site erscheint sie nur über ihre Enden:
+unter „Probleme“, wenn ein Ende in der Site liegt, und bei den Geräten und Ports dieser Enden.
+
 **VLAN und WLAN bleiben getrennt** (Z73): NetBox kennt keine Beziehung zwischen VLAN-Gruppe und
 WLAN-Gruppe, und die WLANs einer WLAN-Gruppe können VLANs aus verschiedenen VLAN-Gruppen haben;
 eine Netzgruppe aus beiden wäre also nicht einfach. Verknüpft sind VLAN und WLAN: Ein WLAN hat
