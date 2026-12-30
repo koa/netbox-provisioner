@@ -1,0 +1,1015 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Provisioner nach Objekten und Views</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./pf/patternfly.min.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.proto-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:6px 16px;background:var(--pf-t--global--background--color--inverse--default,#292929);color:var(--pf-t--global--text--color--inverse,#fff);font-size:12px}
+.proto-bar .addr{font-family:var(--pf-t--global--font--family--mono);white-space:nowrap;overflow-x:auto;flex:1 1 240px;min-width:0}
+.proto-bar .q{color:#d2b4ff}
+.proto-bar button{background:transparent;color:inherit;border:1px solid rgba(255,255,255,.35);border-radius:4px;padding:2px 8px;cursor:pointer}
+.view-row{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.view-main{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.view-aside{flex:1 1 240px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.what{color:var(--pf-t--global--text--color--subtle);max-width:72ch}
+.stand{color:var(--pf-t--global--text--color--subtle);font-size:var(--pf-t--global--font--size--body--sm);display:inline-flex;align-items:center;gap:4px}
+.front{display:flex;flex-wrap:wrap;gap:6px;padding:10px;border:1px solid var(--pf-t--global--border--color--default);border-radius:8px;background:var(--pf-t--global--background--color--secondary--default)}
+.jack{width:56px;border:1px solid var(--pf-t--global--border--color--default);border-radius:6px;background:var(--pf-t--global--background--color--primary--default);padding:6px 4px 4px;text-align:center;cursor:pointer;font:inherit}
+.jack .hole{height:14px;border-radius:3px;margin:0 6px 4px;background:var(--pf-t--global--border--color--default)}
+.jack.ok .hole{background:var(--pf-t--global--color--status--success--default)}
+.jack.err .hole{background:var(--pf-t--global--color--status--danger--default)}
+.jack.draft .hole{background:var(--pf-t--global--color--nonstatus--purple--default)}
+.jack .nm{font-family:var(--pf-t--global--font--family--mono);font-size:11px}
+.tabs-scroll .pf-v6-c-tabs__list{overflow-x:auto;scrollbar-width:thin}
+.t{border-collapse:separate;border-spacing:0;overflow:clip}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.fig-n{font-family:var(--pf-t--global--font--family--heading);font-size:24px;font-weight:600}
+.preview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width: 767px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.preview{grid-template-columns:repeat(1,minmax(0,1fr))}.hide-sm{display:none}}
+</style>
+</helmet>
+<div class="pf-v6-c-page" style="min-height: 100vh">
+
+<header class="pf-v6-c-masthead">
+<div class="pf-v6-c-masthead__main">
+<div class="pf-v6-c-masthead__brand">
+<span class="pf-v6-c-title pf-m-lg" style="color: inherit">Provisioner</span>
+</div>
+</div>
+<div class="pf-v6-c-masthead__content" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-width: 0">
+<nav class="pf-v6-c-nav pf-m-horizontal" aria-label="Objekttypen" style="flex: 1 1 480px; min-width: 0; overflow-x: auto">
+<ul class="pf-v6-c-nav__list" role="list">
+<sc-for list="{{ types }}" as="ty" hint-placeholder-count="7">
+<li class="pf-v6-c-nav__item"><a href="#" class="{{ ty.cls }}" onClick="{{ ty.go }}"><span class="pf-v6-c-nav__link-text">{{ ty.label }}</span></a></li>
+</sc-for>
+</ul>
+</nav>
+<div style="display: flex; align-items: center; gap: 12px">
+<div style="position: relative">
+<div class="pf-v6-c-text-input-group" style="width: 260px">
+<div class="pf-v6-c-text-input-group__main pf-m-icon">
+<span class="pf-v6-c-text-input-group__text">
+<span class="pf-v6-c-text-input-group__icon"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5L14 14"></path></svg></span>
+<input class="pf-v6-c-text-input-group__text-input" type="text" placeholder="Springen zu: Name, IP, MAC, Seriennummer" aria-label="Zu einem Objekt springen" aria-autocomplete="list" aria-expanded="{{ searchOpen }}" value="{{ search }}" onChange="{{ onSearch }}" onKeyDown="{{ onSearchKey }}">
+</span>
+</div>
+</div>
+<sc-if value="{{ searchOpen }}" hint-placeholder-val="{{ false }}">
+<div class="pf-v6-c-menu" style="position: absolute; top: calc(100% + 4px); right: 0; width: min(440px, 92vw); max-height: 70vh; overflow-y: auto; z-index: 40">
+<div class="pf-v6-c-menu__content">
+<sc-if value="{{ searchEmpty }}" hint-placeholder-val="{{ false }}"><ul class="pf-v6-c-menu__list" role="menu"><li class="pf-v6-c-menu__list-item" role="none"><span class="pf-v6-c-menu__item"><span class="pf-v6-c-menu__item-main"><span class="pf-v6-c-menu__item-text">Nichts gefunden für „{{ search }}“</span></span></span></li></ul></sc-if>
+<sc-for list="{{ searchGroups }}" as="sg" hint-placeholder-count="2">
+<section class="pf-v6-c-menu__group">
+<h1 class="pf-v6-c-menu__group-title">{{ sg.title }}</h1>
+<ul class="pf-v6-c-menu__list" role="menu" aria-label="{{ sg.title }}">
+<sc-for list="{{ sg.items }}" as="si" hint-placeholder-count="3">
+<li class="pf-v6-c-menu__list-item" role="none"><button class="pf-v6-c-menu__item" type="button" role="menuitem" onClick="{{ si.go }}"><span class="pf-v6-c-menu__item-main"><span class="pf-v6-c-menu__item-text">{{ si.text }}</span></span><span class="pf-v6-c-menu__item-description">{{ si.desc }}</span></button></li>
+</sc-for>
+<sc-if value="{{ sg.hasMore }}" hint-placeholder-val="{{ false }}"><li class="pf-v6-c-menu__list-item" role="none"><button class="pf-v6-c-menu__item" type="button" role="menuitem" onClick="{{ sg.moreGo }}"><span class="pf-v6-c-menu__item-main"><span class="pf-v6-c-menu__item-text">{{ sg.more }}</span></span></button></li></sc-if>
+</ul>
+</section>
+</sc-for>
+</div>
+</div>
+</sc-if>
+</div>
+<button class="pf-v6-c-button pf-m-plain" type="button" onClick="{{ nav.jobs }}"><span class="pf-v6-c-button__text">{{ jobsText }}</span></button>
+</div>
+</div>
+</header>
+
+<div class="pf-v6-c-page__main-container">
+<main class="pf-v6-c-page__main" tabindex="-1">
+
+<div class="proto-bar" role="region" aria-label="Prototyp">
+<strong>Prototyp</strong>
+<button type="button" onClick="{{ back }}" disabled="{{ noBack }}">← Zurück</button>
+<span class="addr">{{ addrPath }}<span class="q">{{ addrQuery }}</span></span>
+</div>
+
+<sc-if value="{{ hasHead }}" hint-placeholder-val="{{ true }}">
+<section class="pf-v6-c-page__main-section" style="padding-block-end: 0">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<sc-if value="{{ head.hasCrumbs }}" hint-placeholder-val="{{ true }}">
+<nav class="pf-v6-c-breadcrumb" aria-label="Ort im Netz">
+<ol class="pf-v6-c-breadcrumb__list" role="list">
+<sc-for list="{{ head.crumbs }}" as="c" hint-placeholder-count="3">
+<li class="pf-v6-c-breadcrumb__item">
+<sc-if value="{{ c.notFirst }}" hint-placeholder-val="{{ false }}"><span class="pf-v6-c-breadcrumb__item-divider"><svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3l5 5-5 5"></path></svg></span></sc-if>
+<a href="#" class="pf-v6-c-breadcrumb__link" onClick="{{ c.go }}">{{ c.label }}</a>
+</li>
+</sc-for>
+</ol>
+</nav>
+</sc-if>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
+<sc-if value="{{ head.hasType }}" hint-placeholder-val="{{ true }}"><span class="pf-v6-c-label pf-m-outline pf-m-compact"><span class="pf-v6-c-label__content"><span class="pf-v6-c-label__text">{{ head.type }}</span></span></span></sc-if>
+<h1 class="pf-v6-c-title pf-m-2xl">{{ head.name }}</h1>
+<sc-if value="{{ head.hasState }}" hint-placeholder-val="{{ true }}"><span class="{{ head.stateCls }}"><span class="pf-v6-c-label__content"><span class="pf-v6-c-label__text">{{ head.stateText }}</span></span></span></sc-if>
+<div style="margin-left: auto; display: flex; gap: 8px; align-items: center">
+<sc-if value="{{ head.hasNetbox }}" hint-placeholder-val="{{ false }}"><a href="{{ head.netboxHref }}" target="_blank" rel="noopener" class="pf-v6-c-button pf-m-link ext" onClick="{{ head.netboxGo }}" title="{{ head.netboxHref }}" aria-label="{{ head.netboxAria }}"><span class="pf-v6-c-button__text">In NetBox</span><span class="pf-v6-c-button__icon pf-m-end"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5"></path><path d="M11.5 9.5v3.5a.5.5 0 0 1-.5.5H3a.5.5 0 0 1-.5-.5V5a.5.5 0 0 1 .5-.5h3.5"></path></svg></span></a></sc-if>
+<sc-if value="{{ head.hasPrimary }}" hint-placeholder-val="{{ false }}"><button class="pf-v6-c-button pf-m-primary" type="button" onClick="{{ head.primaryGo }}"><span class="pf-v6-c-button__text">{{ head.primaryLabel }}</span></button></sc-if>
+<sc-if value="{{ head.hasKebab }}" hint-placeholder-val="{{ false }}"><button class="pf-v6-c-button pf-m-plain" type="button" aria-label="Weitere Aktionen" title="Umbenennen, Etikett drucken, Zugang ändern"><span class="pf-v6-c-button__icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="3" r="1.4"></circle><circle cx="8" cy="8" r="1.4"></circle><circle cx="8" cy="13" r="1.4"></circle></svg></span></button></sc-if>
+</div>
+</div>
+<sc-if value="{{ head.hasFacts }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 4px 24px; color: var(--pf-t--global--text--color--subtle)">
+<sc-for list="{{ head.facts }}" as="f" hint-placeholder-count="3"><span>{{ f.k }} <strong style="color: var(--pf-t--global--text--color--regular); font-weight: 500">{{ f.v }}</strong></span></sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ head.hasTabs }}" hint-placeholder-val="{{ true }}">
+<div class="pf-v6-c-tabs tabs-scroll" role="region" aria-label="Views">
+<ul class="pf-v6-c-tabs__list" role="tablist">
+<sc-for list="{{ head.tabs }}" as="t" hint-placeholder-count="6">
+<li class="{{ t.cls }}" role="presentation">
+<button type="button" class="pf-v6-c-tabs__link" role="tab" aria-selected="{{ t.current }}" onClick="{{ t.go }}"><span class="pf-v6-c-tabs__item-text">{{ t.label }}</span><sc-if value="{{ t.hasCount }}" hint-placeholder-val="{{ false }}"><span class="{{ t.countCls }}" style="margin-left: 6px">{{ t.count }}</span></sc-if></button>
+</li>
+</sc-for>
+</ul>
+</div>
+</sc-if>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{ jobOn }}" hint-placeholder-val="{{ false }}">
+<section class="pf-v6-c-page__main-section" style="padding-block: 8px">
+<div class="pf-v6-c-alert pf-m-info pf-m-inline" aria-live="polite">
+<div class="pf-v6-c-alert__icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="8" cy="8" r="2.2"></circle><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2"></path></svg></div>
+<p class="pf-v6-c-alert__title">{{ job.title }}</p>
+<div class="pf-v6-c-alert__description" style="display: flex; flex-direction: column; gap: 6px">
+<div class="pf-v6-c-progress pf-m-sm">
+<div class="pf-v6-c-progress__description">{{ job.step }}</div>
+<div class="pf-v6-c-progress__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ job.pct }}"><div class="pf-v6-c-progress__indicator" style="{{ job.width }}"></div></div>
+</div>
+<span><button class="pf-v6-c-button pf-m-link pf-m-inline" type="button" onClick="{{ nav.job }}"><span class="pf-v6-c-button__text">Auftrag ansehen</span></button></span>
+</div>
+</div>
+</section>
+</sc-if>
+
+<section class="pf-v6-c-page__main-section pf-m-secondary">
+<div class="view-row">
+<div class="view-main">
+<sc-if value="{{ hasStand }}" hint-placeholder-val="{{ true }}"><div class="stand" style="justify-content: flex-end; width: 100%">Stand 07:31 · {{ standSource }} <button class="pf-v6-c-button pf-m-plain pf-m-small" type="button" aria-label="Neu lesen" onClick="{{ refresh }}"><span class="pf-v6-c-button__icon"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M13 4v3.5H9.5"></path><path d="M12.6 7.4A5 5 0 1 0 13 10"></path></svg></span></button></div></sc-if>
+<sc-for list="{{ cards }}" as="card" hint-placeholder-count="2">
+<div class="pf-v6-c-card">
+<div class="pf-v6-c-card__header">
+<div class="pf-v6-c-card__header-main" style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; width: 100%">
+<sc-if value="{{ card.hasToggle }}" hint-placeholder-val="{{ false }}"><button class="pf-v6-c-button pf-m-plain pf-m-small" type="button" onClick="{{ card.toggleGo }}" aria-expanded="{{ card.expanded }}" aria-label="{{ card.toggleAria }}"><span class="pf-v6-c-button__icon"><sc-if value="{{ card.expanded }}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M3 6l5 5 5-5z"></path></svg></sc-if><sc-if value="{{ card.collapsed }}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M6 3l5 5-5 5z"></path></svg></sc-if></span></button></sc-if>
+<h2 class="pf-v6-c-card__title-text">{{ card.title }}</h2>
+<sc-if value="{{ card.hasSummary }}" hint-placeholder-val="{{ false }}"><span class="what">{{ card.summary }}</span><sc-for list="{{ card.summaryLabels }}" as="x" hint-placeholder-count="2"><span class="{{ x.cls }}"><span class="pf-v6-c-label__content"><span class="pf-v6-c-label__text">{{ x.text }}</span></span></span></sc-for></sc-if>
+<sc-if value="{{ card.hasOpenLink }}" hint-placeholder-val="{{ false }}"><button class="pf-v6-c-button pf-m-link pf-m-inline" type="button" onClick="{{ card.openGo }}" style="margin-left: auto"><span class="pf-v6-c-button__text">{{ card.openLabel }}</span></button></sc-if>
+<sc-if value="{{ card.isDraft }}" hint-placeholder-val="{{ false }}"><span class="pf-v6-c-label pf-m-purple pf-m-compact"><span class="pf-v6-c-label__content"><span class="pf-v6-c-label__text">Entwurf</span></span></span></sc-if>
+
+</div>
+</div>
+<div class="pf-v6-c-card__body" style="display: flex; flex-direction: column; gap: 12px">
+<sc-if value="{{ card.hasWhat }}" hint-placeholder-val="{{ true }}"><p class="what" style="margin: 0">{{ card.what }}</p></sc-if>
+<sc-if value="{{ card.hasToolbar }}" hint-placeholder-val="{{ false }}">
+<div class="pf-v6-c-toolbar" style="padding: 0">
+<div class="pf-v6-c-toolbar__content" style="padding: 0">
+<div class="pf-v6-c-toolbar__content-section" style="flex-wrap: wrap; gap: 8px 12px">
+<sc-for list="{{ card.toolbar }}" as="ti" hint-placeholder-count="5">
+<div class="pf-v6-c-toolbar__item">
+<sc-if value="{{ ti.isSearch }}" hint-placeholder-val="{{ false }}"><div class="pf-v6-c-text-input-group" style="width: 260px"><div class="pf-v6-c-text-input-group__main pf-m-icon"><span class="pf-v6-c-text-input-group__text"><span class="pf-v6-c-text-input-group__icon"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5L14 14"></path></svg></span><input class="pf-v6-c-text-input-group__text-input" type="text" aria-label="{{ ti.label }}" placeholder="{{ ti.placeholder }}" value="{{ ti.value }}" onChange="{{ ti.onChange }}"></span></div></div></sc-if>
+<sc-if value="{{ ti.isSelect }}" hint-placeholder-val="{{ true }}"><span class="pf-v6-c-form-control" style="min-width: 150px"><select aria-label="{{ ti.label }}" value="{{ ti.value }}" onChange="{{ ti.onChange }}"><sc-for list="{{ ti.options }}" as="o" hint-placeholder-count="3"><option value="{{ o.value }}">{{ o.label }}</option></sc-for></select><span class="pf-v6-c-form-control__utilities"><span class="pf-v6-c-form-control__toggle-icon"><svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M3 6l5 5 5-5z"></path></svg></span></span></span></sc-if>
+<sc-if value="{{ ti.isSwitch }}" hint-placeholder-val="{{ false }}"><label class="pf-v6-c-switch"><input class="pf-v6-c-switch__input" type="checkbox" role="switch" checked="{{ ti.checked }}" onChange="{{ ti.onChange }}"><span class="pf-v6-c-switch__toggle"></span><span class="pf-v6-c-switch__label">{{ ti.label }}</span></label></sc-if>
+</div>
+</sc-for>
+</div>
+</div>
+<sc-if value="{{ card.hasChips }}" hint-placeholder-val="{{ false }}">
+<div class="pf-v6-c-toolbar__content" style="padding: 8px 0 0; gap: 8px; flex-wrap: wrap; align-items: center">
+<div class="pf-v6-c-label-group"><div class="pf-v6-c-label-group__main"><ul class="pf-v6-c-label-group__list" role="list" aria-label="Gesetzte Filter">
+<sc-for list="{{ card.chips }}" as="ch" hint-placeholder-count="2">
+<li class="pf-v6-c-label-group__list-item"><span class="pf-v6-c-label pf-m-outline"><span class="pf-v6-c-label__content"><span class="pf-v6-c-label__text">{{ ch.text }}</span></span><span class="pf-v6-c-label__actions"><button class="pf-v6-c-button pf-m-plain pf-m-no-padding" type="button" aria-label="{{ ch.aria }}" onClick="{{ ch.remove }}"><span class="pf-v6-c-button__icon"><svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"></path></svg></span></button></span></span></li>
+</sc-for>
+</ul></div></div>
+<button class="pf-v6-c-button pf-m-link pf-m-inline" type="button" onClick="{{ card.clearChips }}"><span class="pf-v6-c-button__text">Alle Filter entfernen</span></button>
+<span class="what">{{ card.hitText }}</span>
+</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ card.hasAlert }}" hint-placeholder-val="{{ false }}">
+<div class="{{ card.alertCls }}">
+<div class="pf-v6-c-alert__icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="7"></circle></svg></div>
+<p class="pf-v6-c-alert__title">{{ card.alertTitle }}</p>
+<div class="pf-v6-c-alert__description"><p style="margin: 0"><sc-for list="{{ card.alertParts }}" as="x" hint-placeholder-count="3"><sc-if value="{{ x.isText }}" hint-placeholder-val="{{ true }}">{{ x.text }}</sc-if><sc-if value="{{ x.isSpin }}" hint-placeholder-val="{{ false }}"><svg class="pf-v6-c-spinner pf-m-sm" role="progressbar" viewBox="0 0 100 100" aria-label="{{ x.text }}" style="vertical-align: middle"><circle class="pf-v6-c-spinner__path" cx="50" cy="50" r="45" fill="none"></circle></svg></sc-if><sc-if value="{{ x.isLink }}" hint-placeholder-val="{{ false }}"><button class="pf-v6-c-button pf-m-link pf-m-inline" type="button" onClick="{{ x.go }}"><span class="pf-v6-c-button__text">{{ x.text }}</span></button></sc-if><sc-if value="{{ x.isRef }}" hint-placeholder-val="{{ false }}"><span><sc-for list="{{ x.path }}" as="pp" hint-placeholder-count="0"><button class="pf-v6-c-button pf-m-link pf-m-inline" type="button" onClick="{{ pp.go }}" style="--pf-v6-c-button--m-link--Color: var(--pf-t--global--text--color--subtle)"><span class="pf-v6-c-button__text">{{ pp.text }}</span></button><span style="color: var(--pf-t--global--text--color--subtle)"> › </span></sc-for><button class="pf-v6-c-button pf-m-link pf-m-inline" type="button" onClick="{{ x.go }}" title="{{ x.title }}"><span class="pf-v6-c-button__text">{{ x.text }}</span></button></span></sc-if><sc-if value="{{ x.isExt }}" hint-placeholder-val="{{ false }}"><a href="{{ x.href }}" target="_blank" rel="noopener" class="pf-v6-c-button pf-m-link pf-m-inline ext" onClick="{{ x.go }}" title="{{ x.title }}" aria-label="{{ x.aria }}"><span class="pf-v6-c-button__text">{{ x.text }}</span><span class="pf-v6-c-button__icon pf-m-end"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5"></path><path d="M11.5 9.5v3.5a.5.5 0 0 1-.5.5H3a.5.5 0 0 1-.5-.5V5a.5.5 0 0 1 .5-.5h3.5"></path></svg></span></a></sc-if><sc-if value="{{ x.isLabel }}" hint-placeholder-val="{{ false }}"><span class="{{ x.cls }}"><span class="pf-v6-c-label__content"><span class="pf-v6-c-label__text">{{ x.text }}</span></span></span></sc-if></sc-for></p></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ card.hasFigs }}" hint-placeholder-val="{{ false }}">
+<div class="figs">
+<sc-for list="{{ card.figs }}" as="g" hint-placeholder-count="4"><div style="border: 1px solid var(--pf-t--global--border--color--default); border-radius: 8px; padding: 10px 12px"><div class="fig-n">{{ g.n }}</div><div class="what">{{ g.l }}</div></div></sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ card.hasJacks }}" hint-placeholder-val="{{ false }}">
+<div class="front" aria-label="Frontansicht">
+<sc-for list="{{ card.jacks }}" as="j" hint-placeholder-count="5"><button type="button" class="{{ j.cls }}" onClick="{{ j.go }}" aria-label="{{ j.aria }}"><div class="hole"></div><div class="nm">{{ j.short }}</div></button></sc-for>
+</div>
+</sc-if>
+
+<sc-for list="{{ card.paras }}" as="p" hint-placeholder-count="0">
+<p style="margin: 0"><sc-for list="{{ p.parts }}" as="x" hint-placeholder-count="3"><sc-if value="{{ x.isText }}" hint-placeholder-val="{{ true }}">{{ x.text }}</sc-if><sc-if value="{{ x.isSpin }}" hint-placeholder-val="{{ false }}"><svg class="pf-v6-c-spinner pf-m-sm" role="progressbar" viewBox="0 0 100 100" aria-label="{{ x.text }}" style="vertical-align: middle"><circle class="pf-v6-c-spinner__path" cx="50" cy="50" r="45" fill="none"></circle></svg></sc-if><sc-if value="{{ x.isBold }}" hint-placeholder-val="{{ false }}"><strong>{{ x.text }}</strong></sc-if><sc-if value="{{ x.isLink }}" hint-placeholder-val="{{ false }}"><button class="pf-v6-c-button pf-m-link pf-m-inline" type="button" onClick="{{ x.go }}"><span class="pf-v6-c-button__text">{{ x.text }}</span></button></sc-if><sc-if value="{{ x.isRef }}" hint-placeholder-val="{{ false }}"><span><sc-for list="{{ x.path }}" as="pp" hint-placeholder-count="0"><button class="pf-v6-c-button pf-m-link pf-m-inline" type="button" onClick="{{ pp.go }}" style="--pf-v6-c-button--m-link--Color: var(--pf-t--global--text--color--subtle)"><span class="pf-v6-c-button__text">{{ pp.text }}</span></button><span style="color: var(--pf-t--global--text--color--subtle)"> › </span></sc-for><button class="pf-v6-c-button pf-m-link pf-m-inline" type="button" onClick="{{ x.go }}" title="{{ x.title }}"><span class="pf-v6-c-button__text">{{ x.text }}</span></button></span></sc-if><sc-if value="{{ x.isExt }}" hint-placeholder-val="{{ false }}"><a href="{{ x.href }}" target="_blank" rel="noopener" class="pf-v6-c-button pf-m-link pf-m-inline ext" onClick="{{ x.go }}" title="{{ x.title }}" aria-label="{{ x.aria }}"><span class="pf-v6-c-button__text">{{ x.text }}</span><span class="pf-v6-c-button__icon pf-m-end"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5"></path><path d="M11.5 9.5v3.5a.5.5 0 0 1-.5.5H3a.5.5 0 0 1-.5-.5V5a.5.5 0 0 1 .5-.5h3.5"></path></svg></span></a></sc-if><sc-if value="{{ x.isLabel }}" hint-placeholder-val="{{ false }}"><span class="{{ x.cls }}"><span class="pf-v6-c-label__content"><span class="pf-v6-c-label__text">{{ x.text }}</span></span></span></sc-if></sc-for></p>
+</sc-for>
+
+<sc-if value="{{ card.hasDl }}" hint-placeholder-val="{{ false }}">
+<dl class="pf-v6-c-description-list pf-m-horizontal pf-m-compact">
+<sc-for list="{{ card.dl }}" as="d" hint-placeholder-count="4">
+<div class="pf-v6-c-description-list__group">
+<dt class="pf-v6-c-description-list__term"><span class="pf-v6-c-description-list__text">{{ d.k }}</span></dt>
+<dd class="pf-v6-c-description-list__description"><div class="pf-v6-c-description-list__text"><sc-for list="{{ d.parts }}" as="x" hint-placeholder-count="1"><sc-if value="{{ x.isText }}" hint-placeholder-val="{{ true }}">{{ x.text }}</sc-if><sc-if value="{{ x.isSpin }}" hint-placeholder-val="{{ false }}"><svg class="pf-v6-c-spinner pf-m-sm" role="progressbar" viewBox="0 0 100 100" aria-label="{{ x.text }}" style="vertical-align: middle"><circle class="pf-v6-c-spinner__path" cx="50" cy="50" r="45" fill="none"></circle></svg></sc-if><sc-if value="{{ x.isLink }}" hint-placeholder-val="{{ false }}"><button class="pf-v6-c-button pf-m-link pf-m-inline" type="button" onClick="{{ x.go }}"><span class="pf-v6-c-button__text">{{ x.text }}</span></button></sc-if><sc-if value="{{ x.isRef }}" hint-placeholder-val="{{ false }}"><span><sc-for list="{{ x.path }}" as="pp" hint-placeholder-count="0"><button class="pf-v6-c-button pf-m-link pf-m-inline" type="button" onClick="{{ pp.go }}" style="--pf-v6-c-button--m-link--Color: var(--pf-t--global--text--color--subtle)"><span class="pf-v6-c-button__text">{{ pp.text }}</span></button><span style="color: var(--pf-t--global--text--color--subtle)"> › </span></sc-for><button class="pf-v6-c-button pf-m-link pf-m-inline" type="button" onClick="{{ x.go }}" title="{{ x.title }}"><span class="pf-v6-c-button__text">{{ x.text }}</span></button></span></sc-if><sc-if value="{{ x.isExt }}" hint-placeholder-val="{{ false }}"><a href="{{ x.href }}" target="_blank" rel="noopener" class="pf-v6-c-button pf-m-link pf-m-inline ext" onClick="{{ x.go }}" title="{{ x.title }}" aria-label="{{ x.aria }}"><span class="pf-v6-c-button__text">{{ x.text }}</span><span class="pf-v6-c-button__icon pf-m-end"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5"></path><path d="M11.5 9.5v3.5a.5.5 0 0 1-.5.5H3a.5.5 0 0 1-.5-.5V5a.5.5 0 0 1 .5-.5h3.5"></path></svg></span></a></sc-if><sc-if value="{{ x.isLabel }}" hint-placeholder-val="{{ false }}"><span class="{{ x.cls }}"><span class="pf-v6-c-label__content"><span class="pf-v6-c-label__text">{{ x.text }}</span></span></span></sc-if></sc-for></div></dd>
+</div>
+</sc-for>
+</dl>
+</sc-if>
+
+<sc-if value="{{ card.hasToggles }}" hint-placeholder-val="{{ false }}">
+<div class="pf-v6-c-toggle-group pf-m-compact" role="group" aria-label="Darstellung">
+<sc-for list="{{ card.toggles }}" as="tg" hint-placeholder-count="4"><div class="pf-v6-c-toggle-group__item"><button type="button" class="{{ tg.cls }}" aria-pressed="{{ tg.on }}" onClick="{{ tg.go }}"><span class="pf-v6-c-toggle-group__text">{{ tg.label }}</span></button></div></sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ card.hasTable }}" hint-placeholder-val="{{ false }}">
+<div style="overflow-x: auto">
+<table class="pf-v6-c-table pf-m-grid-md pf-m-compact t" role="grid" aria-label="{{ card.title }}" style="width: 100%">
+<thead class="pf-v6-c-table__thead"><tr class="pf-v6-c-table__tr" role="row"><sc-for list="{{ card.cols }}" as="col" hint-placeholder-count="4"><th class="pf-v6-c-table__th" role="columnheader" scope="col">{{ col }}</th></sc-for></tr></thead>
+<tbody class="pf-v6-c-table__tbody" role="rowgroup">
+<sc-for list="{{ card.rows }}" as="r" hint-placeholder-count="4">
+<tr class="pf-v6-c-table__tr" role="row">
+<sc-for list="{{ r.cells }}" as="cell" hint-placeholder-count="4">
+<td class="pf-v6-c-table__td" role="cell" data-label="{{ cell.col }}"><sc-for list="{{ cell.parts }}" as="x" hint-placeholder-count="1"><sc-if value="{{ x.isToggle }}" hint-placeholder-val="{{ false }}"><button class="pf-v6-c-button pf-m-plain pf-m-small" type="button" onClick="{{ x.go }}" aria-expanded="{{ x.open }}" aria-label="{{ x.aria }}" style="margin-right: 4px"><span class="pf-v6-c-button__icon"><sc-if value="{{ x.open }}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M3 6l5 5 5-5z"></path></svg></sc-if><sc-if value="{{ x.closed }}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M6 3l5 5-5 5z"></path></svg></sc-if></span></button></sc-if><sc-if value="{{ x.isText }}" hint-placeholder-val="{{ true }}">{{ x.text }}</sc-if><sc-if value="{{ x.isSpin }}" hint-placeholder-val="{{ false }}"><svg class="pf-v6-c-spinner pf-m-sm" role="progressbar" viewBox="0 0 100 100" aria-label="{{ x.text }}" style="vertical-align: middle"><circle class="pf-v6-c-spinner__path" cx="50" cy="50" r="45" fill="none"></circle></svg></sc-if><sc-if value="{{ x.isLink }}" hint-placeholder-val="{{ false }}"><button class="pf-v6-c-button pf-m-link pf-m-inline" type="button" onClick="{{ x.go }}"><span class="pf-v6-c-button__text">{{ x.text }}</span></button></sc-if><sc-if value="{{ x.isRef }}" hint-placeholder-val="{{ false }}"><span><sc-for list="{{ x.path }}" as="pp" hint-placeholder-count="0"><button class="pf-v6-c-button pf-m-link pf-m-inline" type="button" onClick="{{ pp.go }}" style="--pf-v6-c-button--m-link--Color: var(--pf-t--global--text--color--subtle)"><span class="pf-v6-c-button__text">{{ pp.text }}</span></button><span style="color: var(--pf-t--global--text--color--subtle)"> › </span></sc-for><button class="pf-v6-c-button pf-m-link pf-m-inline" type="button" onClick="{{ x.go }}" title="{{ x.title }}"><span class="pf-v6-c-button__text">{{ x.text }}</span></button></span></sc-if><sc-if value="{{ x.isExt }}" hint-placeholder-val="{{ false }}"><a href="{{ x.href }}" target="_blank" rel="noopener" class="pf-v6-c-button pf-m-link pf-m-inline ext" onClick="{{ x.go }}" title="{{ x.title }}" aria-label="{{ x.aria }}"><span class="pf-v6-c-button__text">{{ x.text }}</span><span class="pf-v6-c-button__icon pf-m-end"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5"></path><path d="M11.5 9.5v3.5a.5.5 0 0 1-.5.5H3a.5.5 0 0 1-.5-.5V5a.5.5 0 0 1 .5-.5h3.5"></path></svg></span></a></sc-if><sc-if value="{{ x.isLabel }}" hint-placeholder-val="{{ false }}"><span class="{{ x.cls }}"><span class="pf-v6-c-label__content"><span class="pf-v6-c-label__text">{{ x.text }}</span></span></span></sc-if><sc-if value="{{ x.isCheck }}" hint-placeholder-val="{{ false }}"><input type="checkbox" class="pf-v6-c-check__input" checked="{{ x.checked }}" onChange="{{ x.go }}" aria-label="{{ x.text }}"></sc-if></sc-for></td>
+</sc-for>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</sc-if>
+
+<sc-if value="{{ card.hasFields }}" hint-placeholder-val="{{ false }}">
+<div class="pf-v6-c-form" style="max-width: 460px">
+<sc-for list="{{ card.fields }}" as="fd" hint-placeholder-count="2">
+<div class="pf-v6-c-form__group">
+<div class="pf-v6-c-form__group-label"><label class="pf-v6-c-form__label" for="{{ fd.id }}"><span class="pf-v6-c-form__label-text">{{ fd.label }}</span></label></div>
+<div class="pf-v6-c-form__group-control">
+<sc-if value="{{ fd.isSelect }}" hint-placeholder-val="{{ true }}">
+<span class="pf-v6-c-form-control"><select id="{{ fd.id }}" value="{{ fd.value }}" onChange="{{ fd.onChange }}"><sc-for list="{{ fd.options }}" as="o" hint-placeholder-count="3"><option value="{{ o.value }}">{{ o.label }}</option></sc-for></select><span class="pf-v6-c-form-control__utilities"><span class="pf-v6-c-form-control__toggle-icon"><svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M3 6l5 5 5-5z"></path></svg></span></span></span>
+</sc-if>
+<sc-if value="{{ fd.isInput }}" hint-placeholder-val="{{ false }}">
+<span class="pf-v6-c-form-control"><input id="{{ fd.id }}" type="{{ fd.type }}" value="{{ fd.value }}" onChange="{{ fd.onChange }}" autocomplete="off"></span>
+</sc-if>
+<sc-if value="{{ fd.hasHint }}" hint-placeholder-val="{{ false }}"><div class="pf-v6-c-form__helper-text"><div class="pf-v6-c-helper-text"><div class="pf-v6-c-helper-text__item"><span class="pf-v6-c-helper-text__item-text">{{ fd.hint }}</span></div></div></div></sc-if>
+</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ card.hasPreview }}" hint-placeholder-val="{{ false }}">
+<div class="preview">
+<sc-for list="{{ card.preview }}" as="pv" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<strong>{{ pv.title }}</strong>
+<div class="pf-v6-c-code-block"><div class="pf-v6-c-code-block__content"><pre class="pf-v6-c-code-block__pre" style="white-space: pre-wrap; word-break: break-word"><code class="pf-v6-c-code-block__code">{{ pv.text }}</code></pre></div></div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ card.hasButtons }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<sc-for list="{{ card.buttons }}" as="b" hint-placeholder-count="2"><button type="button" class="{{ b.cls }}" onClick="{{ b.go }}" disabled="{{ b.disabled }}"><span class="pf-v6-c-button__text">{{ b.label }}</span></button></sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ card.hasNote }}" hint-placeholder-val="{{ false }}"><p class="what" style="margin: 0; font-size: var(--pf-t--global--font--size--body--sm)">{{ card.note }}</p></sc-if>
+</div>
+</div>
+</sc-for>
+</div>
+
+<sc-if value="{{ hasAside }}" hint-placeholder-val="{{ true }}">
+<aside class="view-aside" aria-label="Bezüge">
+<div class="pf-v6-c-card pf-m-compact">
+<div class="pf-v6-c-card__header"><div class="pf-v6-c-card__header-main"><h2 class="pf-v6-c-card__title-text">Bezüge</h2></div></div>
+<div class="pf-v6-c-card__body">
+<dl class="pf-v6-c-description-list pf-m-compact">
+<sc-for list="{{ aside }}" as="ar" hint-placeholder-count="3">
+<div class="pf-v6-c-description-list__group">
+<dt class="pf-v6-c-description-list__term"><span class="pf-v6-c-description-list__text">{{ ar.k }}</span></dt>
+<dd class="pf-v6-c-description-list__description"><div class="pf-v6-c-description-list__text" style="display: flex; flex-direction: column; align-items: flex-start; gap: 2px"><sc-for list="{{ ar.links }}" as="x" hint-placeholder-count="1"><sc-if value="{{ x.isLink }}" hint-placeholder-val="{{ true }}"><button class="pf-v6-c-button pf-m-link pf-m-inline" type="button" onClick="{{ x.go }}"><span class="pf-v6-c-button__text">{{ x.text }}</span></button></sc-if><sc-if value="{{ x.isRef }}" hint-placeholder-val="{{ false }}"><span><sc-for list="{{ x.path }}" as="pp" hint-placeholder-count="0"><button class="pf-v6-c-button pf-m-link pf-m-inline" type="button" onClick="{{ pp.go }}" style="--pf-v6-c-button--m-link--Color: var(--pf-t--global--text--color--subtle)"><span class="pf-v6-c-button__text">{{ pp.text }}</span></button><span style="color: var(--pf-t--global--text--color--subtle)"> › </span></sc-for><button class="pf-v6-c-button pf-m-link pf-m-inline" type="button" onClick="{{ x.go }}" title="{{ x.title }}"><span class="pf-v6-c-button__text">{{ x.text }}</span></button></span></sc-if><sc-if value="{{ x.isText }}" hint-placeholder-val="{{ false }}">{{ x.text }}</sc-if></sc-for></div></dd>
+</div>
+</sc-for>
+</dl>
+</div>
+</div>
+</aside>
+</sc-if>
+</div>
+</section>
+</main>
+</div>
+
+<sc-if value="{{ toastOn }}" hint-placeholder-val="{{ false }}">
+<ul class="pf-v6-c-alert-group pf-m-toast" role="list">
+<li class="pf-v6-c-alert-group__item">
+<div class="pf-v6-c-alert pf-m-success" aria-live="polite">
+<div class="pf-v6-c-alert__icon"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8.5l3 3 7-7"></path></svg></div>
+<p class="pf-v6-c-alert__title">{{ toast }}</p>
+<div class="pf-v6-c-alert__action"><button class="pf-v6-c-button pf-m-plain" type="button" aria-label="Schliessen" onClick="{{ closeToast }}"><span class="pf-v6-c-button__icon"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"></path></svg></span></button></div>
+</div>
+</li>
+</ul>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"start":{"editor":"enum","default":"/network/problems","options":["/network/problems","/site/1/devices","/device/9/ports","/device/1/overview","/device/9/port/1202/overview","/wlan/1/overview","/tenant/1/overview"]},"$preview":{"width":1280,"height":1500}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { path: props.start || '/network/problems', q: {}, hist: [], job: null, pw: '', toast: '', search: '', loadStart: Date.now() };
+    this.h = {};
+  }
+  componentDidMount() { this.ticker = setInterval(() => { if (Date.now() - this.state.loadStart < 2800) this.forceUpdate(); }, 200); }
+  componentWillUnmount() { clearInterval(this.timer); clearInterval(this.ticker); }
+
+  /* navigation */
+  go(path, q) { this.setState(s => ({ hist: s.hist.concat([{ path: s.path, q: s.q }]), path: path, q: q || {}, toast: '', loadStart: s.path === path ? s.loadStart : Date.now() })); }
+  to(path, q) {
+    const key = path + '|' + JSON.stringify(q || {});
+    if (!this.h[key]) this.h[key] = (e) => { if (e && e.preventDefault) e.preventDefault(); this.go(path, q); };
+    return this.h[key];
+  }
+  setQ(q) { this.setState({ q: q }); }
+
+  /* the lab, partly invented for the prototype */
+  data() {
+    const devices = {
+      3: { name: 'lab-np2', role: 'Switch, Management-Proxy', board: 'CRS318-16P-2S+', arch: 'arm', ros: '7.24.8', loc: 6, st: 'warn', why: 'Disk frei 1 MiB', up: '3 T 23 h', cpu: '1 %', ram: '177 / 256 MiB', disk: '1 MiB', health: '55 °C, PoE 3.1 W', reach: 'Management-Proxy, direkt' },
+      9: { name: 'lab-hex', role: 'Router', board: 'RB750Gr3', arch: 'mmips', ros: '7.24.6', loc: 6, st: 'diverge', why: '1 Änderung, 2 Ports mit Fehlern', up: '17 T 15 h', cpu: '0 %', ram: '192 / 256 MiB', disk: '4 MiB', health: '23.5 V, 32 °C', reach: 'primäre IP über lab-np2 ether5' },
+      4: { name: 'lab-crs125', role: 'Switch', board: 'CRS125-24G-1S', arch: 'mipsbe', ros: '7.24.6', loc: 6, st: 'warn', why: 'ether4 führt tagged VLANs', up: '26 T 20 h', cpu: '2 %', ram: '74 / 128 MiB', disk: '44 MiB', health: '24.5 V, 26 °C', reach: 'primäre IP über OSPF' },
+      10: { name: 'lab-crs226', role: 'Switch', board: 'CRS226-24G-2S+', arch: 'mipsbe', ros: '7.24.6', loc: 6, st: 'ok', why: '', up: '17 T 15 h', cpu: '7 %', ram: '26 / 64 MiB', disk: '45 MiB', health: '24.4 V, 32 °C', reach: 'primäre IP über OSPF' },
+      6: { name: 'lab-wap', role: 'Access Point', board: 'wAP ac', arch: 'arm', ros: '7.23.8', loc: 9, st: 'err', why: 'nicht erreicht: lab-np2 ether3 ohne Link seit 2 T 23 h' },
+      11: { name: 'lab-ap1', role: 'Access Point', board: 'SXT G-5HPacD', arch: 'mipsbe', ros: '7.23.8', loc: 6, st: 'err', why: 'nicht erreicht: an der Werkbank, kein Gerät zu sehen' },
+      1: { name: 'lab-sxt-a', role: 'Funk', board: 'SXT Lite5', arch: 'mipsbe', ros: '7.23.8', loc: 12, st: 'err', why: 'nicht erreicht: lab-hex ether3 ohne Link seit 2 T 23 h' },
+      2: { name: 'lab-sxt-b', role: 'Funk', board: 'SXT Lite5', arch: 'mipsbe', ros: '7.23.8', loc: 12, st: 'err', why: 'nicht erreicht: hinter Funkstrecke lab-link-2' },
+      7: { name: 'lab-w60-a', role: 'Funk 60 GHz', board: 'wAP 60G', arch: 'arm', ros: '7.24.6', loc: 12, st: 'err', why: 'nicht erreicht: kein OSPF-Nachbar an lab-hex ether5' },
+      8: { name: 'lab-w60-b', role: 'Funk 60 GHz', board: 'wAP 60G', arch: 'arm', ros: '7.24.6', loc: 12, st: 'err', why: 'nicht erreicht: hinter Funkstrecke lab-w60' },
+    };
+    devices[20] = { name: 'router-nord', role: 'Router', board: 'RB5009UG+S+', arch: 'arm64', ros: '7.24.8', loc: 20, st: 'ok', why: '', up: '41 T 2 h', cpu: '3 %', ram: '812 / 1024 MiB', disk: '921 MiB', health: '24 V, 41 °C', reach: 'über den Tunnel von lab-hex' };
+    if (this.state.updated) devices[9].ros = '7.24.8';
+    const locations = {
+      5: { name: 'Keller', parent: null, children: [6] }, 6: { name: 'Rack', parent: 5, children: [] },
+      7: { name: '1. OG', parent: null, children: [8] }, 8: { name: 'Wohnung Meier', parent: 7, children: [9], tenant: 1 },
+      9: { name: 'Wohnzimmer', parent: 8, children: [] }, 12: { name: 'Dach', parent: null, children: [] },
+      20: { name: 'Zentrale', parent: null, children: [], site: 2 },
+    };
+    const ports = [
+      { id: 1201, name: 'ether1', st: 'ok', peer: [3, 'ether5'], conn: 'cable/21', net: '192.168.101.30/30', note: 'Direktverbindung, OSPF-Nachbar lab-np2' },
+      { id: 1202, name: 'ether2', st: 'off', peer: null, conn: null, net: '', note: 'frei' },
+      { id: 1203, name: 'ether3', st: 'err', peer: [1, 'ether1'], conn: 'cable/22', net: '192.168.101.1/29', note: 'kein Link seit 2 T 23 h; dahinter Funkstrecke lab-link-2' },
+      { id: 1204, name: 'ether4', st: 'off', peer: null, conn: null, net: '', note: 'frei' },
+      { id: 1205, name: 'ether5', st: 'err', peer: [7, 'ether1'], conn: 'cable/23', net: '', note: 'Link, aber kein OSPF-Nachbar; dahinter Funkstrecke lab-w60' },
+      { id: 1206, name: 'lo', st: 'ok', peer: null, conn: null, net: '192.168.100.9/32, 2a02:16a:fe00:8000::9/128', note: 'Loopback' },
+    ];
+    const conns = {
+      'cable/21': { kind: 'cable', name: 'Kabel lab-hex ether1 – lab-np2 ether5', a: [9, 'ether1'], b: [3, 'ether5'], st: 'ok', path: 'direkt, 2 m, Cat6', net: '192.168.101.28/30', live: 'Link 1 Gbit/s voll, 0 Fehler seit 17 T.' },
+      'cable/22': { kind: 'cable', name: 'Kabel lab-hex ether3 – lab-sxt-a ether1', a: [9, 'ether3'], b: [1, 'ether1'], st: 'err', path: 'über die Dachdurchführung, PoE von lab-hex', net: '192.168.101.0/29', live: 'lab-hex ether3: kein Link seit 2 T 23 h. lab-sxt-a antwortet nicht.' },
+      'cable/23': { kind: 'cable', name: 'Kabel lab-hex ether5 – lab-w60-a ether1', a: [9, 'ether5'], b: [7, 'ether1'], st: 'warn', path: 'direkt', net: '–', live: 'Link 1 Gbit/s; lab-w60-a meldet sich nicht im OSPF.' },
+      'link/2': { kind: 'link', name: 'lab-link-2', a: [1, 'wlan1'], b: [2, 'wlan1'], st: 'unknown', path: 'Funk 5 GHz, 5180 MHz, 20/40 MHz', net: '192.168.101.0/29', live: 'Keines der Enden antwortet. Zuletzt gelesen vor 2 T 23 h: Signal −61 dBm, 173 Mbit/s.' },
+      'tunnel/5': { kind: 'tunnel', name: 'GRE lab-hex – router-nord', a: [9, 'gre-nord'], b: [20, 'gre-lab'], st: 'ok', path: 'GRE über IPv6, mit IPsec', net: '172.17.0.116/31', live: 'Beide Enden verteilen die Routen der anderen Site im OSPF (External): der Tunnel trägt.' },
+      'link/3': { kind: 'link', name: 'lab-w60', a: [7, 'wlan60-1'], b: [8, 'wlan60-1'], st: 'unknown', path: 'Funk 60 GHz, Kanal 2', net: '–', live: 'Keines der Enden antwortet.' },
+    };
+    const vlans = {
+      301: { name: 'lab-kunde-301', group: 2, prefix: '–', gw: '–', dhcp: 'nein', owner: null, st: 'warn', why: 'Kein L3-Übergang: kein Gerät hat eine Adresse darin, die Clients erreichen nichts.', wlans: [], ports: [[4, 'ether2', 'untagged'], [4, 'ether4', 'tagged']] },
+      302: { name: 'lab-kunde-302', group: 2, prefix: '–', gw: '–', dhcp: 'nein', owner: null, st: 'warn', why: 'Kein L3-Übergang.', wlans: [], ports: [[4, 'ether3', 'untagged'], [4, 'ether4', 'tagged']] },
+      10: { name: 'lab-wlan', group: 1, prefix: '10.10.0.0/24, 2a02:16a:fe00:8010::/64', gw: 'lab-hex 10.10.0.1', dhcp: 'ja, auf lab-hex', owner: 1, st: 'err', why: 'Das WLAN darauf sendet auf keinem Access Point.', wlans: [1], ports: [[3, 'ether3', 'untagged']] },
+    };
+    const findings = [
+      ['err', 'device', 1, 'nicht erreicht; lab-hex ether3 ohne Link seit 2 T 23 h', 'overview'],
+      ['err', 'device', 2, 'nicht erreicht; hinter Funkstrecke lab-link-2', 'overview'],
+      ['err', 'connection', 'link/2', 'keines der Enden antwortet', 'live'],
+      ['err', 'device', 6, 'nicht erreicht; lab-np2 ether3 ohne Link', 'overview'],
+      ['err', 'device', 11, 'nicht erreicht; an der Werkbank, kein Gerät zu sehen', 'overview'],
+      ['err', 'device', 7, 'nicht erreicht; kein OSPF-Nachbar an lab-hex ether5', 'overview'],
+      ['err', 'wlan', 1, 'sendet auf keinem Access Point', 'overview'],
+      ['warn', 'device', 3, 'Disk frei 1 MiB: ein Update hat keinen Platz', 'overview'],
+      ['warn', 'device', 9, 'weicht ab: 1 Änderung nicht angewendet', 'changes'],
+      ['warn', 'vlan', 301, 'kein L3-Übergang: die Clients erreichen nichts', 'overview'],
+      ['warn', 'vlan', 302, 'kein L3-Übergang', 'overview'],
+    ];
+    const sites = { 1: 'Lab', 2: 'Nord', 3: 'Süd', 4: 'Ost', 5: 'West' };
+    const okVlan = (name, group, prefix, gw, wl) => ({ name: name, group: group, prefix: prefix, gw: gw, dhcp: 'ja, auf ' + gw.split(' ')[0], owner: null, st: 'ok', why: '', wlans: wl, ports: [] });
+    vlans[410] = okVlan('nord-schule', 3, '10.20.10.0/24', 'router-nord 10.20.10.1', [2]);
+    vlans[411] = okVlan('nord-gast', 3, '10.20.11.0/24', 'router-nord 10.20.11.1', [3]);
+    vlans[420] = okVlan('nord-gemeinde', 3, '10.20.20.0/24', 'router-nord 10.20.20.1', []);
+    vlans[510] = okVlan('sued-haus-a', 4, '10.30.10.0/24', 'sued-router 10.30.10.1', [4]);
+    vlans[511] = okVlan('sued-haus-b', 4, '10.30.11.0/24', 'sued-router 10.30.11.1', []);
+    const vlanGroups = { 1: { name: 'haushalte', vni: '10010', via: ['lab-hex', 'lab-np2'] }, 2: { name: 'kunden', vni: '', via: [] }, 3: { name: 'nord', vni: '20010', via: ['router-nord', 'nord-sw1'] }, 4: { name: 'sued', vni: '', via: [] } };
+    const wlans = {
+      1: { ssid: 'lab-wlan', vlan: 10, group: 1, st: 'err', why: 'sendet auf keinem Access Point', aps: ['lab-wap', 'lab-ap1'] },
+      2: { ssid: 'nord-schule', vlan: 410, group: 2, st: 'ok', why: '', aps: ['nord-ap-schule-1', 'nord-ap-schule-2', 'nord-ap-turnhalle'] },
+      3: { ssid: 'nord-gast', vlan: 411, group: 2, st: 'ok', why: '', aps: ['nord-ap-schule-1', 'nord-ap-schule-2', 'nord-ap-turnhalle', 'nord-ap-saal', 'nord-ap-buero'] },
+      4: { ssid: 'sued-wlan', vlan: 510, group: 3, st: 'warn', why: 'auf 6 von 7 Access Points: sued-ap-turnhalle nicht erreicht', aps: ['sued-ap-a1', 'sued-ap-a2', 'sued-ap-a3', 'sued-ap-b1', 'sued-ap-b2', 'sued-ap-turnhalle'] },
+    };
+    const wlanGroups = { 1: { name: 'lab-aps', controller: 'lab-hex' }, 2: { name: 'nord-aps', controller: 'router-nord' }, 3: { name: 'sued-aps', controller: 'sued-router' } };
+    const kinds = { Router: ['RB5009UG+S+', 'arm64'], Switch: ['CRS326-24G-2S+', 'arm'], 'Access Point': ['cAP ax', 'arm64'], Funk: ['SXTsq 5 ac', 'arm'], 'Funk 60 GHz': ['wAP 60G', 'arm'] };
+    const R = 'Router', W = 'Switch', A = 'Access Point', F = 'Funk', G = 'Funk 60 GHz';
+    const plan = [
+      [2, [[20, [['nord-sw1', W], ['nord-sw2', W]]], ['Schulhaus', [['nord-sw-schule', W], ['nord-ap-schule-1', A], ['nord-ap-schule-2', A], ['nord-ap-turnhalle', A]]], ['Gemeindehaus', [['nord-sw-gemeinde', W], ['nord-ap-saal', A], ['nord-ap-buero', A]]], ['Dach', [['nord-sxt-schule', F], ['nord-sxt-gemeinde', F], ['nord-w60-a', G]]]]],
+      [3, [['Zentrale', [['sued-router', R], ['sued-sw1', W], ['sued-sw2', W]]], ['Haus A', [['sued-sw-a', W], ['sued-ap-a1', A], ['sued-ap-a2', A], ['sued-ap-a3', A]]], ['Haus B', [['sued-sw-b', W], ['sued-ap-b1', A], ['sued-ap-b2', A]]], ['Turnhalle', [['sued-ap-turnhalle', A]]], ['Dach', [['sued-sxt-1', F], ['sued-sxt-2', F], ['sued-sxt-3', F]]]]],
+      [4, [['Keller', [['ost-router', R], ['ost-sw-keller', W], ['ost-sw2', W]]], ['Werkstatt', [['ost-sw-werkstatt', W], ['ost-ap-werkstatt', A]]], ['Wohnhaus', [['ost-sw-wohnhaus', W], ['ost-ap-eg', A], ['ost-ap-og1', A], ['ost-ap-og2', A]]], ['Dach', [['ost-sxt-1', F], ['ost-sxt-2', F], ['ost-w60-a', G], ['ost-w60-b', G]]]]],
+      [5, [['Zentrale', [['west-router', R], ['west-sw1', W]]], ['Schule', [['west-sw-schule', W], ['west-ap-1', A], ['west-ap-2', A], ['west-ap-3', A], ['west-ap-4', A]]], ['Hof', [['west-sw-hof', W], ['west-ap-hof', A]]], ['Dach', [['west-sxt-1', F], ['west-sxt-2', F], ['west-sxt-3', F], ['west-sxt-4', F]]]]],
+    ];
+    const special = {
+      'sued-ap-turnhalle': ['err', 'nicht erreicht: sued-sw-b ether7 ohne Link seit 4 h'], 'nord-sxt-schule': ['err', 'nicht erreicht: Funkstrecke zur Schule ohne Signal'],
+      'ost-sw-keller': ['warn', 'Disk frei 2 MiB'], 'ost-router': ['diverge', '2 Änderungen nicht angewendet'], 'west-ap-2': ['warn', '3 WLAN-Clients mit schwachem Signal'],
+    };
+    const older = { 'sued-sw1': '7.24.6', 'sued-sw2': '7.24.6', 'ost-sw2': '7.23.8', 'west-sxt-3': '7.23.8', 'west-sxt-4': '7.23.8', 'nord-ap-saal': '7.24.6' };
+    let nextLoc = 300, nextDev = 200;
+    plan.forEach(([sid, locs]) => locs.forEach(([loc, devs]) => {
+      let lid = loc;
+      if (typeof loc === 'string') { lid = nextLoc++; locations[lid] = { name: loc, parent: null, children: [], site: sid }; }
+      devs.forEach(([name, role]) => {
+        const sp = special[name], k = kinds[role];
+        devices[nextDev++] = { name: name, role: role, board: k[0], arch: k[1], ros: older[name] || '7.24.8', loc: lid, st: sp ? sp[0] : 'ok', why: sp ? sp[1] : '',
+          up: sp && sp[0] === 'err' ? null : '12 T 4 h', cpu: '2 %', ram: '402 / 512 MiB', disk: '18 MiB', health: '24 V, 38 °C', reach: 'primäre IP über OSPF' };
+        if (sp) findings.push([sp[0] === 'diverge' ? 'warn' : sp[0], 'device', nextDev - 1, sp[1], sp[0] === 'diverge' ? 'changes' : 'overview']);
+      });
+    }));
+    Object.keys(devices).forEach(i => { if (devices[i].up === null) delete devices[i].up; });
+    const hex = (n, w) => n.toString(16).toUpperCase().padStart(w, '0');
+    Object.keys(devices).forEach(k => { const n = +k, d = devices[k];
+      d.ip = n < 100 ? '2a02:16a:fe00:8000::' + n : '2a02:16a:fe00:' + (8000 + Math.floor(n / 50)) + '::' + (n % 50 + 1);
+      d.ip4 = n < 100 ? '192.168.100.' + n : '10.250.0.' + (n - 199);
+      d.mac = '48:A9:8A:' + hex((n * 37) % 256, 2) + ':' + hex((n * 101) % 256, 2) + ':' + hex(n % 256, 2);
+      d.serial = 'HF' + hex(n * 7919 % 65536, 4) + hex(n * 104729 % 4096, 3) + 'N';
+      d.addrs = [['lo', d.ip4 + '/32'], ['lo', d.ip + '/128'], ['ether1', '10.' + (n % 250) + '.255.' + (n % 2 ? 1 : 0) + '/31'], ['ether1', 'fd7e:907d:34ab::' + hex(n, 3).toLowerCase() + ':' + (n % 2) + '/127']];
+      if (d.role === 'Router') d.addrs.push(['vlan10', '10.' + (n % 250) + '.10.1/24'], ['vlan10', '2a02:16a:fe00:' + (8100 + n) + '::1/64']); });
+    devices[9].addrs = [['lo', '192.168.100.9/32'], ['lo', '2a02:16a:fe00:8000::9/128'], ['ether1', '192.168.101.30/30'], ['ether3', '192.168.101.1/29'], ['ether3', 'fd7e:907d:34ab::401:0/127'], ['vlan10', '10.10.0.1/24'], ['vlan10', '2a02:16a:fe00:8010::1/64'], ['gre-nord', '172.17.0.116/31']];
+    return { devices, locations, ports, conns, vlans, findings, sites, vlanGroups, wlans, wlanGroups };
+  }
+
+  renderVals() {
+    const self = this, st = this.state, q = st.q, D = this.data();
+    const ST = { ok: ['pf-m-green', 'Ok'], warn: ['pf-m-orange', 'Warnung'], err: ['pf-m-red', 'Fehler'], unknown: ['', 'unbekannt'], off: ['pf-m-outline', 'frei'], draft: ['pf-m-purple', 'Entwurf'], diverge: ['pf-m-orange pf-m-outline', 'weicht ab'], rolling: ['pf-m-blue', 'läuft'] };
+    const lcls = (s) => 'pf-v6-c-label pf-m-compact ' + ST[s][0];
+    const T = (text) => ({ isText: true, text: text });
+    const B = (text) => ({ isBold: true, text: text });
+    const L = (text, path, qq) => ({ isLink: true, text: text, go: self.to(path, qq) });
+    const hashOf = (k) => { let h = 7; for (const ch of k) h = (h * 31 + ch.charCodeAt(0)) % 100000; return h; };
+    const V = (key, parts) => (Date.now() - st.loadStart < 500 + hashOf(st.path + key) % 1900) ? [{ isSpin: true, text: 'wird gelesen' }] : parts;
+    const NB = 'https://netbox.lab.example/';
+    const openNb = (path) => (e) => { if (e && e.preventDefault) e.preventDefault(); self.setState({ toast: 'Öffnet NetBox in einem neuen Tab: ' + NB + path + ' (im Prototyp nur angezeigt)' }); };
+    const N = (text, path, what) => ({ isExt: true, text: text, href: NB + path, title: NB + path, aria: (what || text) + ' in NetBox öffnen, neuer Tab', go: openNb(path) });
+    const S = (s, word) => ({ isLabel: true, cls: lcls(s), text: word || ST[s][1] });
+    let ctx = null;
+    const locSite = (lid) => { let l = lid; while (D.locations[l].parent != null) l = D.locations[l].parent; return D.locations[l].site || 1; };
+    const placeItems = (sid, lid) => [{ key: 's' + sid, text: D.sites[sid], path: '/site/' + sid + '/devices' }]
+      .concat(lid == null ? [] : locPath(lid).map(l => ({ key: 'l' + l, text: D.locations[l].name, path: '/location/' + l + '/devices' })));
+    const relItems = (sid, lid) => {
+      const full = placeItems(sid, lid), here = ctx ? placeItems(ctx.site, ctx.loc) : [];
+      let i = 0; while (i < full.length && i < here.length && full[i].key === here[i].key) i++;
+      return { full: full, rest: full.slice(i) };
+    };
+    const ref = (name, path, items) => ({ isRef: true, text: name, go: self.to(path), title: items.full.map(x => x.text).concat([name]).join(' › '),
+      path: items.rest.map(x => ({ text: x.text, go: self.to(x.path) })) });
+    const dev = (id, view) => { const d = D.devices[id]; return ref(d.name, '/device/' + id + '/' + (view || 'overview'), relItems(locSite(d.loc), d.loc)); };
+    const devPlain = (id, view) => { const d = D.devices[id]; const items = relItems(locSite(d.loc), d.loc); return ref(d.name, '/device/' + id + '/' + (view || 'overview'), { full: items.full, rest: [] }); };
+    const placeParts = (sid, lid) => { const r = relItems(sid, lid).rest; if (!r.length) return [T('–')]; const out = []; r.forEach((x, i) => { if (i) out.push(T(' › ')); out.push(L(x.text, x.path)); }); return out; };
+    const kl = (k) => k === 'cable' ? 'Kabel' : k === 'link' ? 'Funkstrecke' : 'Tunnel';
+    const klp = (k) => k === 'cable' ? 'Kabel' : k === 'link' ? 'Funkstrecken' : 'Tunnel';
+    const nbConn = (k) => k === 'cable' ? 'dcim/cables/' : k === 'link' ? 'wireless/wireless-links/' : 'vpn/tunnels/';
+    const portOf = (name) => D.ports.find(x => x.name === name);
+    const portL = (id, p) => (id === 9 && portOf(p)) ? L(p, '/device/9/port/' + portOf(p).id + '/overview') : T(p);
+    const end = (e) => [dev(e[0]), T(' '), portL(e[0], e[1])];
+    const locPath = (lid) => { const out = []; let l = lid; while (l != null) { out.unshift(l); l = D.locations[l].parent; } return out; };
+    const locLabel = (lid) => locPath(lid).map(l => D.locations[l].name).join(' › ');
+    const sevN = (s) => s === 'err' ? 2 : 1;
+    const card = (o) => Object.assign({ title: '', what: '', source: '', paras: [], isDraft: false }, o, {
+      hasWhat: !!o.what, hasSource: !!o.source, hasAlert: !!o.alertTitle, hasFigs: !!o.figs, hasJacks: !!o.jacks, hasDl: !!o.dl, hasToggles: !!o.toggles,
+      hasTable: !!o.rows, hasFields: !!o.fields, hasToolbar: !!o.toolbar, hasChips: !!(o.chips && o.chips.length), hasToggle: !!o.toggleGo, expanded: !!o.expanded, collapsed: !o.expanded, hasSummary: !!o.summary, summaryLabels: o.summaryLabels || [], hasOpenLink: !!o.openGo, hasPreview: !!o.preview, hasButtons: !!o.buttons, hasNote: !!o.note, alertParts: o.alertParts || [],
+    });
+    const table = (cols, rows) => ({ cols: cols, rows: rows.map(cells => ({ cells: cells.map((parts, i) => ({ col: cols[i], parts: Array.isArray(parts) ? parts : [parts] })) })) });
+    const btn = (label, go, kind, disabled) => ({ label: label, go: go, cls: 'pf-v6-c-button ' + (kind || 'pf-m-secondary'), disabled: !!disabled });
+    const objOf = (t, id) => t === 'device' ? [D.devices[id].name, '/device/' + id]
+      : t === 'connection' ? [D.conns[id].name, '/connection/' + id]
+      : t === 'vlan' ? ['VLAN ' + id + ' ' + D.vlans[id].name, '/vlan/' + id] : ['WLAN lab-wlan', '/wlan/' + id];
+    const findingSites = (f) => f[1] === 'device' ? [locSite(D.devices[f[2]].loc)] : f[1] === 'connection' ? [locSite(D.devices[D.conns[f[2]].a[0]].loc), locSite(D.devices[D.conns[f[2]].b[0]].loc)] : [1];
+    const findingPlace = (f) => {
+      if (f[1] === 'device') return placeParts(locSite(D.devices[f[2]].loc), D.devices[f[2]].loc);
+      if (f[1] === 'connection') { const c = D.conns[f[2]]; const ss = [locSite(D.devices[c.a[0]].loc), locSite(D.devices[c.b[0]].loc)].filter((x, i, a) => a.indexOf(x) === i); const out = []; ss.forEach((x, i) => { if (i) out.push(T(', ')); out.push(...placeParts(x, null)); }); return out; }
+      return [T('–')];
+    };
+    const findingRows = (list) => list.slice().sort((x, y) => sevN(y[0]) - sevN(x[0])).map(f => {
+      const o = objOf(f[1], f[2]);
+      return [S(f[0]), L(o[0], o[1] + '/' + f[4]), findingPlace(f), T(f[3])];
+    });
+    const tabsFor = (base, list, cur) => list.map(v => ({
+      label: v[1], current: v[0] === cur, cls: 'pf-v6-c-tabs__item' + (v[0] === cur ? ' pf-m-current' : ''), go: self.to(base + '/' + v[0]),
+      hasCount: !!v[2], count: v[2] || '', countCls: 'pf-v6-c-badge ' + (v[3] === 'read' ? 'pf-m-read' : 'pf-m-unread'),
+    }));
+    const crumbs = (list) => list.map((c, i) => ({ label: c[0], go: self.to(c[1], c[2]), notFirst: i > 0 }));
+    const headOf = (o) => Object.assign({ crumbs: [], facts: [], tabs: [] }, o, {
+      hasType: !!o.type, hasCrumbs: !!(o.crumbs && o.crumbs.length), hasState: !!o.st, stateCls: o.st ? lcls(o.st) : '', stateText: o.st ? (o.stWord || ST[o.st][1]) : '',
+      hasNetbox: !!o.netbox, netboxHref: o.netbox ? NB + o.netbox : '', netboxGo: o.netbox ? openNb(o.netbox) : null, netboxAria: o.netbox ? o.name + ' in NetBox öffnen, neuer Tab' : '',
+      hasPrimary: !!o.primaryLabel, hasKebab: !!o.kebab, hasFacts: !!(o.facts && o.facts.length), hasTabs: !!(o.tabs && o.tabs.length),
+    });
+    const rel = (rows) => rows.map(r => ({ k: r[0], links: r[1] }));
+    const siteCrumb = ['Lab', '/site/1/devices'];
+    const devCrumbs = (id) => [[D.sites[locSite(D.devices[id].loc)], '/site/' + locSite(D.devices[id].loc) + '/devices']].concat(locPath(D.devices[id].loc).map(l => [D.locations[l].name, '/location/' + l + '/devices']));
+
+    const parts = st.path.split('/').filter(Boolean);
+    const t = parts[0], id = parts[1];
+    ctx = (t === 'site' && id) ? { site: +id, loc: null }
+      : t === 'location' ? { site: locSite(+id), loc: +id }
+      : (t === 'device' && id) ? { site: locSite(D.devices[+id].loc), loc: D.devices[+id].loc }
+      : (t === 'tenant' && id) ? { site: 1, loc: 8 } : null;
+    const rank = (x) => x === 'err' ? 2 : x === 'ok' ? 0 : 1;
+    const nbsp = '\u00a0\u00a0\u00a0';
+    const siteRoots = (sid) => Object.keys(D.locations).map(Number).filter(l => D.locations[l].parent == null && locSite(l) === sid);
+    const under = (lid) => [lid].concat(...D.locations[lid].children.map(under));
+    const devsAt = (lids) => Object.keys(D.devices).map(Number).filter(i => lids.includes(D.devices[i].loc));
+    const siteDevs = (sid) => Object.keys(D.devices).map(Number).filter(i => locSite(D.devices[i].loc) === sid);
+    const byName = (list, name) => list.slice().sort((x, y) => name(x).localeCompare(name(y), 'de'));
+    const treeRows = (sid, base, keep, roots) => {
+      const rows = [], ok = keep || (() => true);
+      const walk = (lid, depth) => {
+        const l = D.locations[lid], all = devsAt(under(lid)).filter(ok);
+        if (!all.length && keep) return;
+        const errs = all.filter(i => D.devices[i].st === 'err').length, warns = all.filter(i => rank(D.devices[i].st) === 1).length;
+        rows.push([L(nbsp.repeat(depth) + l.name, '/location/' + lid + '/devices'), T(''),
+          errs ? S('err', errs + ' Fehler') : warns ? S('warn', warns + (warns === 1 ? ' Warnung' : ' Warnungen')) : all.length ? S('ok') : T('–'),
+          l.tenant ? [T('Anwohner '), L('Familie Meier', '/tenant/1/overview')] : T(''), T('')]);
+        byName(devsAt([lid]).filter(ok), i => D.devices[i].name).forEach(i => {
+          const f = D.findings.find(x => x[1] === 'device' && x[2] === i), d = D.devices[i];
+          rows.push([[T(nbsp.repeat(depth + 1)), devPlain(i, f ? f[4] : 'overview')], T(d.role), S(d.st), T(f ? f[3] : (d.why || '–')), T(d.ros)]);
+        });
+        byName(l.children, c => D.locations[c].name).forEach(c => walk(c, depth + 1));
+      };
+      byName(roots || siteRoots(sid), l => D.locations[l].name).forEach(l => walk(l, base || 0));
+      return rows;
+    };
+    const TREE_COLS = ['Standort und Gerät', 'Rolle', 'Zustand', 'Grund', 'RouterOS'];
+    const countLabels = (ids) => { const e = ids.filter(i => D.devices[i].st === 'err').length, w = ids.filter(i => rank(D.devices[i].st) === 1).length;
+      return (e ? [S('err', e + ' Fehler')] : []).concat(w ? [S('warn', w + (w === 1 ? ' Warnung' : ' Warnungen'))] : []).concat(!e && !w ? [S('ok')] : []); };
+    const errCount = (list) => list.filter(f => f[0] === 'err').length;
+    const needle = (q.q || '').trim().toLowerCase();
+    const hasN = (...xs) => !needle || xs.some(x => String(x).toLowerCase().indexOf(needle) >= 0);
+    const listBar = (placeholder, filters, problems, hits, total, noun) => {
+      const setF = (k, val) => { const n = Object.assign({}, q); if (val) n[k] = val; else delete n[k]; self.setQ(n); };
+      const items = [{ isSearch: true, label: 'In der Liste auswählen', placeholder: placeholder, value: q.q || '', onChange: (e) => setF('q', e.target.value) }];
+      const chips = q.q ? [{ text: 'Suche: ' + q.q, aria: 'Suche entfernen', remove: () => setF('q', '') }] : [];
+      filters.forEach(f => { items.push({ isSelect: true, label: f.label, value: q[f.key] || '', options: f.options.map(o => ({ value: o[0], label: o[1] })), onChange: (e) => setF(f.key, e.target.value) });
+        if (q[f.key]) chips.push({ text: f.label + ': ' + (f.options.find(o => o[0] === q[f.key]) || [0, q[f.key]])[1], aria: 'Filter ' + f.label + ' entfernen', remove: () => setF(f.key, '') }); });
+      if (problems) { items.push({ isSwitch: true, label: 'nur mit Problemen', checked: q.problems === '1', onChange: (e) => setF('problems', e.target.checked ? '1' : '') });
+        if (q.problems === '1') chips.push({ text: 'nur mit Problemen', aria: 'Filter nur mit Problemen entfernen', remove: () => setF('problems', '') }); }
+      return { toolbar: items, chips: chips, clearChips: () => self.setQ({}), hitText: hits + ' von ' + total + ' ' + noun };
+    };
+    const tabProblems = (list) => ['problems', 'Probleme', list.length ? String(list.length) : ''];
+    const problemsCard = (list, what) => card({ title: 'Probleme', what: what, source: 'OSPF, NetBox', ...(list.length ? table(['Zustand', 'Objekt', 'Ort', 'Grund'], findingRows(list)) : { paras: [{ parts: [S('ok'), T(' Keine offenen Probleme.')] }] }) });
+    const idOf = (name) => +Object.keys(D.devices).find(k => D.devices[k].name === name);
+    const stLabels = (states) => { const e = states.filter(x => x === 'err').length, w = states.filter(x => rank(x) === 1).length;
+      return [].concat(e ? [S('err', e + ' Fehler')] : [], w ? [S('warn', w + (w === 1 ? ' Warnung' : ' Warnungen'))] : [], !e && !w ? [S('ok')] : []).reduce((o, x, k) => o.concat(k ? [T(' '), x] : [x]), []); };
+    const vlanL = (vid) => L(vid + ' ' + D.vlans[vid].name, '/vlan/' + vid + '/overview');
+    const wlanL = (wid) => L(D.wlans[wid].ssid, '/wlan/' + wid + '/overview');
+    let head = null, cards = [], aside = null;
+
+    if (t === 'network' || !t) {
+      const v = id || 'problems';
+      head = headOf({ type: 'Netz', name: 'Netz', st: 'err', stWord: errCount(D.findings) + ' Fehler', tabs: tabsFor('/network', [['problems', 'Probleme', String(D.findings.length)], ['map', 'Plan'], ['geo', 'Landkarte'], ['software', 'Software'], ['jobs', 'Aufträge']], v) });
+      if (v === 'problems') {
+        cards.push(card({ title: 'Läuft das Netz?', what: 'Alle offenen Probleme aller Objekte, das Dringendste zuerst. Jeder führt zum Objekt und zur View, die den Grund zeigt.', source: 'OSPF von lab-np2, alle Geräte',
+          figs: (() => { const ids = Object.keys(D.devices).map(Number); return [{ n: String(ids.length), l: 'Geräte' }, { n: ids.filter(x => D.devices[x].st !== 'err').length + ' von ' + ids.length, l: 'erreicht' }, { n: String(errCount(D.findings)), l: 'Fehler' }, { n: String(D.findings.length - errCount(D.findings)), l: 'Warnungen' }]; })(),
+          ...table(['Zustand', 'Objekt', 'Ort', 'Grund'], findingRows(D.findings)) }));
+      } else if (v === 'map') {
+        cards.push(card({ title: 'Plan', what: 'Die Karte aller Geräte mit OSPF und ihrer Verbindungen, wie heute der Netzplan; ein Knoten öffnet das Gerät, eine Linie die Verbindung.', source: 'OSPF von lab-np2',
+          paras: [{ parts: [T('Im Prototyp nicht neu gezeichnet: Die Karte bleibt, wie sie ist, und wird eine View des Netzes und jeder Site. Zum Ausprobieren: '), dev(1), T(', '), L('lab-link-2', '/connection/link/2/live'), T('.')] }] }));
+      } else if (v === 'geo') {
+        cards.push(card({ title: 'Landkarte', what: 'Jede Site an ihrem Ort (Breiten- und Längengrad aus NetBox) auf der Karte von swisstopo, gefärbt nach ihrem schlimmsten Gerät oder ihrer schlimmsten Verbindung; Linien zwischen Sites für die Verbindungen über die Site hinaus. Ein Klick auf eine Site öffnet sie.', source: 'NetBox, OSPF',
+          paras: [{ parts: [T('Im Prototyp nicht gezeichnet: gebaut als Komponente '), B('components::geo_map'), T(' (Leaflet), heute unter /geo-map. Die Sites: ')].concat(byName(Object.keys(D.sites).map(Number), x => D.sites[x]).map((sid, k) => [k ? T(', ') : T(''), L(D.sites[sid], '/site/' + sid + '/geo')]).reduce((o, x) => o.concat(x), [])) }] }));
+      } else if (v === 'software') {
+        const planned = q.plan === '1';
+        const ids = Object.keys(D.devices).map(Number).sort((x, y) => locSite(D.devices[x].loc) - locSite(D.devices[y].loc));
+        const rows = ids.map(i => { const d = D.devices[i]; return [dev(i, 'software'), T(d.arch), T(d.ros), T(d.ros === '7.24.8' ? '–' : '7.24.8'), d.st === 'err' ? S('unknown') : d.ros === '7.24.8' ? S('ok') : S('diverge')]; });
+        cards.push(card({ title: 'Software', what: 'RouterOS jedes Geräts gegen das Ziel seines Kanals (long-term 7.24.8). Von hier wird ein Update geplant; der Plan ist ein Entwurf in der URL.', source: 'alle Geräte',
+          ...table(['Gerät', 'Architektur', 'Ist', 'Ziel', 'Zustand'], rows), buttons: planned ? null : [btn('Update planen', () => self.setQ({ plan: '1' }))] }));
+        if (planned) {
+          cards.push(card({ title: 'Update auf 7.24.8', isDraft: true, what: 'Zuerst je ein Pilot pro Architektur, dann von aussen nach innen. Ein Gerät startet erst neu, wenn keines, das nur über es erreichbar ist, gerade ein Update macht. Nicht erreichte Geräte bleiben draussen.',
+            ...table(['Runde', 'Geräte', 'Warum'], [[T('1'), dev(9, 'software'), T('Pilot mmips')], [T('2'), [dev(4, 'software'), T(', '), dev(10, 'software')], T('Pilot mipsbe, dann der Rest')]]),
+            paras: [{ parts: [dev(3), T(' fehlt: Disk frei 1 MiB.')] }],
+            buttons: [btn('Ausführen', () => { self.setState({ q: {} }); self.startJob(); }, 'pf-m-primary'), btn('Verwerfen', () => self.setQ({}), 'pf-m-link')] }));
+        }
+      } else {
+        const rows = [];
+        if (st.job) rows.push([S('rolling'), L('Update lab-hex auf 7.24.8', '/job/58/overview'), T('jetzt')]);
+        rows.push([S('ok', 'fertig'), L('Rückgängig in NetBox (lab-hex)', '/job/58/overview'), T('24.12. 14:30')], [S('ok', 'fertig'), L('Schreiben in NetBox (lab-hex)', '/job/58/overview'), T('24.12. 14:29')], [S('err', 'fehlgeschlagen'), L('Anwenden lab-hex', '/job/58/overview'), T('23.12. 09:55')]);
+        cards.push(card({ title: 'Aufträge', what: 'Was der Provisioner tut und getan hat, über alle Objekte.', source: 'Provisioner', ...table(['Zustand', 'Auftrag', 'Wann'], rows) }));
+      }
+    } else if (t === 'site' && !id) {
+      head = headOf({ type: '', name: 'Sites' });
+      const all = byName(Object.keys(D.sites).map(Number), x => D.sites[x]);
+      const hit = all.filter(sid => hasN(D.sites[sid]) && (q.problems !== '1' || siteDevs(sid).some(i => D.devices[i].st !== 'ok')));
+      cards.push(card(Object.assign({ title: 'Sites', what: 'Alle Sites nach Namen, mit der Zahl ihrer Geräte und deren Problemen.', source: 'NetBox, OSPF' }, listBar('Name', [], true, hit.length, all.length, 'Sites'),
+        hit.length ? table(['Site', 'Geräte', 'Zustand'], hit.map(sid => [L(D.sites[sid], '/site/' + sid + '/devices'), T(String(siteDevs(sid).length)), countLabels(siteDevs(sid))])) : { paras: [{ parts: [T('Keine Site passt.')] }] })));
+    } else if (t === 'site') {
+      const v = parts[2] || 'devices';
+      const sid = +id, siteFindings = D.findings.filter(f => findingSites(f).includes(sid));
+      head = headOf({ type: 'Site', name: D.sites[sid], netbox: 'dcim/sites/' + sid + '/', st: errCount(siteFindings) ? 'err' : siteFindings.length ? 'warn' : 'ok', stWord: errCount(siteFindings) ? errCount(siteFindings) + ' Fehler' : '', crumbs: crumbs([['Netz', '/network/problems']]),
+        tabs: tabsFor('/site/' + sid, [['devices', 'Geräte'], ['problems', 'Probleme', siteFindings.length ? String(siteFindings.length) : ''], ['map', 'Plan'], ['geo', 'Landkarte'], ['rollout', 'Ausrollen', '1'], ['bench', 'Werkbank'], ['netbox', 'NetBox', '5'], ['neighbors', 'Nachbarn']], v) });
+      const roots = siteRoots(sid);
+      aside = rel([['Netz', [L('Netz', '/network/problems')]], ['Standorte', roots.map(l => L(D.locations[l].name, '/location/' + l + '/devices'))]].concat(sid === 1 ? [['Anwohner', [L('Familie Meier', '/tenant/1/overview')]]] : []));
+      if (sid !== 1 && !['devices', 'problems', 'geo'].includes(v)) cards.push(card({ title: 'Im Prototyp', paras: [{ parts: [T('Diese View ist im Prototyp nur für die Site '), L('Lab', '/site/1/' + v), T(' ausgearbeitet.')] }] }));
+      else
+      if (v === 'devices') {
+        cards.push(card({ title: 'Geräte', what: 'Alle Geräte der Site in ihren Standorten, das Dringendste zuerst. Ein Standort zeigt, wie viele Geräte darin gestört sind.', source: 'OSPF, NetBox',
+          ...table(TREE_COLS, treeRows(sid)) }));
+      }
+      else if (v === 'geo') cards.push(card({ title: 'Landkarte', what: 'Die Site an ihrem Ort auf der Karte von swisstopo, mit den Verbindungen zu anderen Sites.', source: 'NetBox, OSPF',
+        paras: [{ parts: [T('Im Prototyp nicht gezeichnet: dieselbe Komponente wie beim Netz ('), B('components::geo_map'), T(', mit der Site als Auswahl).')] }] }));
+      else if (v === 'map') cards.push(card({ title: 'Plan', what: 'Die Karte der Site, wie heute der Netzplan.', source: 'OSPF von lab-np2', paras: [{ parts: [T('Im Prototyp nicht neu gezeichnet.')] }] }));
+      else if (v === 'problems') {
+        cards.push(card({ title: 'Probleme', what: 'Alle offenen Probleme der Site und ihrer Objekte (Geräte, Verbindungen, VLANs, WLANs), das Dringendste zuerst. Jedes führt zum Objekt und zur View mit dem Grund.', source: 'OSPF von lab-np2',
+          figs: (() => { const ids = siteDevs(sid); return [{ n: ids.filter(x => D.devices[x].st !== 'err').length + ' von ' + ids.length, l: 'Geräte erreicht' }, { n: String(ids.filter(x => D.devices[x].st === 'diverge').length), l: 'weichen ab' }, { n: String(errCount(siteFindings)), l: 'Fehler' }, { n: String(siteFindings.length - errCount(siteFindings)), l: 'Warnungen' }]; })(),
+          ...(siteFindings.length ? table(['Zustand', 'Objekt', 'Ort', 'Grund'], findingRows(siteFindings)) : { paras: [{ parts: [S('ok'), T(' Keine offenen Probleme.')] }] }) }));
+      } else if (v === 'rollout') {
+        const sel = q.apply ? q.apply.split(',') : [];
+        const toggle = (i) => () => { const next = sel.includes(i) ? sel.filter(x => x !== i) : sel.concat([i]); self.setQ(next.length ? { apply: next.join(',') } : {}); };
+        cards.push(card({ title: 'Automatik', what: 'Ob die Automatik ausrollt und was sie hält.', source: 'letzte Runde vor 2 min',
+          alertCls: 'pf-v6-c-alert pf-m-warning pf-m-inline', alertTitle: 'Ausgesetzt: die Vorbedingung ist verletzt',
+          alertParts: [dev(7), T(' und '), dev(8), T(' haben keine Verbindung zu den übrigen automatischen Geräten. Sobald sie erfüllt ist, läuft die Automatik von selbst weiter.')] }));
+        cards.push(card({ title: 'Weichen ab', what: 'Geräte, die nicht der Konfiguration aus NetBox entsprechen. Gewählte werden gemeinsam angewendet.', source: 'NetBox, Geräte',
+          ...table(['Wählen', 'Gerät', 'Änderungen', 'Zustand'], [
+            [{ isCheck: true, checked: sel.includes('9'), go: toggle('9'), text: 'lab-hex wählen' }, dev(9, 'changes'), T('1: ether5 umbenennen'), S('diverge')],
+            [{ isCheck: true, checked: sel.includes('4'), go: toggle('4'), text: 'lab-crs125 wählen' }, dev(4, 'changes'), T('nicht gelesen seit 2 h'), S('unknown')]]),
+          buttons: [btn(sel.length ? sel.length + ' gemeinsam anwenden' : 'Geräte wählen', () => self.setState({ toast: 'Gemeinsames Anwenden gestartet (Prototyp).' }), 'pf-m-primary', !sel.length), btn('Alle prüfen', () => self.setState({ toast: 'Alle Geräte werden geprüft (Prototyp).' }))] }));
+      } else if (v === 'neighbors') {
+        const read = q.read === '1';
+        const nrow = (dv, port, nb, seen, stt, why) => [[dev(dv), T(' ' + port)], nb, read ? V('n' + dv + port, seen) : [T('–')], read ? V('s' + dv + port, [S(stt)]) : [S('unknown')], read ? V('w' + dv + port, [T(why)]) : [T('nicht gelesen')]];
+        cards.push(card({ title: 'Nachbarn', what: 'Was die Geräte an ihren Ports sehen (/ip/neighbor), gegen die Kabel in NetBox. Liest jedes Gerät; ändert nichts.', source: read ? 'Geräte live' : 'noch nicht gelesen',
+          ...table(['Port', 'Laut NetBox', 'Gerät sieht', 'Zustand', 'Grund'], [
+            nrow(9, 'ether1', [dev(3), T(' ether5')], [dev(3), T(' ether5')], 'ok', 'passt'),
+            nrow(3, 'ether3', [dev(6), T(' ether1')], [T('niemand')], 'err', 'kein Nachbar: steckt das Kabel?'),
+            nrow(4, 'ether2', [T('–')], [T('meier-pc (aa:bb:cc:01:02:03)')], 'warn', 'ein Gerät, das NetBox an diesem Port nicht kennt')]),
+          buttons: [btn(read ? 'Neu lesen' : 'Nachbarn lesen', () => self.setState({ q: { read: '1' }, loadStart: Date.now() }), 'pf-m-primary')] }));
+      } else if (v === 'bench') {
+        const want = q.prep || '';
+        cards.push(card({ title: 'Werkbank', what: 'Die Anschlüsse der Werkbank an dieser Site: was daran hängt und was es werden soll. Ein Gerät, das antwortet, wird zurückgesetzt, sonst per Netinstall neu installiert.', source: 'lab-np2, Nachbarn',
+          ...table(['Anschluss', 'Angeschlossen', 'PoE', 'Soll werden'], [[[dev(3), T(' ether3')], T('kein Gerät zu sehen'), T('ja'), T('–')], [[dev(3), T(' ether9')], [dev(11), T(' (SXT G-5HPacD)')], T('ja'), T(want || '–')]]),
+          fields: [{ id: 'prep9', label: 'ether9 soll werden', isSelect: true, value: want, onChange: (e) => self.setQ(e.target.value ? { prep: e.target.value } : {}), options: [{ value: '', label: '–' }, { value: 'lab-ap1', label: 'lab-ap1' }] }],
+          buttons: [btn('Vorbereiten', () => self.setState({ toast: 'lab-ap1 wird an ether9 vorbereitet (Prototyp).', q: {} }), 'pf-m-primary', !want)] }));
+      } else {
+        cards.push(card({ title: 'NetBox', what: 'Was in den NetBox-Daten der Site fehlt oder sich widerspricht. Jeder Befund führt zur View mit dem Feld.', source: 'NetBox',
+          ...table(['Zustand', 'Objekt', 'Grund', 'Beheben'], [
+            [S('warn'), L('VLAN 301 lab-kunde-301', '/vlan/301/overview'), T('kein L3-Übergang: kein Gerät hat eine Adresse darin'), N('Prefix in NetBox anlegen', 'ipam/prefixes/add/?vlan=301', 'Prefix für VLAN 301')],
+            [S('warn'), L('VLAN 302 lab-kunde-302', '/vlan/302/overview'), T('kein L3-Übergang'), N('Prefix in NetBox anlegen', 'ipam/prefixes/add/?vlan=302', 'Prefix für VLAN 302')],
+            [S('warn'), L('lab-crs125 ether4', '/device/4/ports'), T('führt tagged VLAN 301 und 302; tagged VLANs an Ports sind nicht vorgesehen'), N('Port in NetBox ändern', 'dcim/interfaces/44/edit/', 'lab-crs125 ether4')],
+            [S('warn'), L('lab-w60-a', '/device/7/overview'), T('Watchdog überwacht nichts: kein Ziel mit Default-Route'), N('watchdog_target in NetBox setzen', 'dcim/devices/7/edit/', 'lab-w60-a')]]),
+          note: 'Ein Objektname führt immer zu seiner Seite im Provisioner. Was nach NetBox führt, sagt es im Text und trägt das Symbol für einen neuen Tab.' }));
+      }
+    } else if (t === 'location') {
+      const lid = +id, l = D.locations[lid], v = parts[2] || 'devices', sid = locSite(lid);
+      const inside = under(lid), locFindings = D.findings.filter(f => f[1] === 'device' && inside.includes(D.devices[f[2]].loc));
+      head = headOf({ type: 'Standort', name: l.name, netbox: 'dcim/locations/' + lid + '/', crumbs: crumbs([[D.sites[sid], '/site/' + sid + '/devices']].concat(locPath(lid).slice(0, -1).map(x => [D.locations[x].name, '/location/' + x + '/devices']))),
+        tabs: tabsFor('/location/' + lid, [['devices', 'Geräte'], tabProblems(locFindings), ['sockets', 'Dosen']], v) });
+      aside = rel([['Site', [L(D.sites[sid], '/site/' + sid + '/devices')]]].concat(l.parent != null ? [['Liegt in', [L(D.locations[l.parent].name, '/location/' + l.parent + '/devices')]]] : [], l.tenant ? [['Anwohner', [L('Familie Meier', '/tenant/1/overview')]]] : []));
+      if (v === 'sockets') cards.push(card({ title: 'Dosen', what: 'Jede Dose mit ihrem Weg zum Switch, ihrem Netz und dem Link.', source: 'NetBox, Switch-Ports',
+        ...(lid === 8 || lid === 9 ? table(['Dose', 'Weg', 'Netz', 'Zustand'], [[T('Wohnzimmer 1'), [T('Patchpanel Keller 1 → '), dev(3), T(' ether3')], L('lab-wlan', '/vlan/10/overview'), [S('err'), T(' kein Link')]]]) : { paras: [{ parts: [T('Keine Dosen an diesem Standort.')] }] }) }));
+      else if (v === 'problems') cards.push(problemsCard(locFindings, 'Die offenen Probleme der Geräte an diesem Standort und darunter.'));
+      else cards.push(card({ title: 'Geräte', what: 'Die Unterstandorte mit ihren Geräten, wie unter der Site, ab diesem Standort.', source: 'OSPF, NetBox', ...table(TREE_COLS, treeRows(sid, 0, null, [lid])) }));
+    } else if (t === 'device' && !id) {
+      const all = Object.keys(D.devices).map(Number);
+      const f = { q: q.q || '', state: q.state || '', role: q.role || '', ros: q.ros || '', problems: q.problems === '1' };
+      const setF = (k, val) => { const n = Object.assign({}, q); if (val) n[k] = val; else delete n[k]; self.setQ(n); };
+      const group = (x) => x === 'err' ? 'err' : x === 'ok' ? 'ok' : x === 'diverge' ? 'diverge' : 'warn';
+      const match = (i) => { const d = D.devices[i], needle = f.q.trim().toLowerCase();
+        if (needle && ![d.name, d.board, d.mac, d.serial].concat(d.addrs.map(a => a[1])).some(x => String(x).toLowerCase().indexOf(needle) >= 0)) return false;
+        if (f.state && group(d.st) !== f.state) return false;
+        if (f.role && d.role.indexOf(f.role) !== 0) return false;
+        if (f.ros && d.ros !== f.ros) return false;
+        if (f.problems && d.st === 'ok') return false;
+        return true; };
+      const filtered = !!(f.q || f.state || f.role || f.ros || f.problems);
+      const hits = all.filter(match);
+      const STATE_OPT = [['', 'Zustand: alle'], ['err', 'Fehler'], ['warn', 'Warnung'], ['diverge', 'weicht ab'], ['ok', 'Ok']];
+      const ROLE_OPT = [['', 'Rolle: alle'], ['Router', 'Router'], ['Switch', 'Switch'], ['Access Point', 'Access Point'], ['Funk', 'Funk']];
+      const versions = all.map(i => D.devices[i].ros).filter((x, i, a) => a.indexOf(x) === i).sort().reverse();
+      const opt = (list) => list.map(o => ({ value: o[0], label: o[1] }));
+      const chips = [];
+      if (f.q) chips.push({ text: 'Suche: ' + f.q, aria: 'Suche entfernen', remove: () => setF('q', '') });
+      if (f.state) chips.push({ text: 'Zustand: ' + STATE_OPT.find(o => o[0] === f.state)[1], aria: 'Filter Zustand entfernen', remove: () => setF('state', '') });
+      if (f.role) chips.push({ text: 'Rolle: ' + f.role, aria: 'Filter Rolle entfernen', remove: () => setF('role', '') });
+      if (f.ros) chips.push({ text: 'RouterOS: ' + f.ros, aria: 'Filter RouterOS entfernen', remove: () => setF('ros', '') });
+      if (f.problems) chips.push({ text: 'nur mit Problemen', aria: 'Filter nur mit Problemen entfernen', remove: () => setF('problems', '') });
+      head = headOf({ type: '', name: 'Geräte', facts: [{ k: 'Geräte', v: String(all.length) }, { k: 'Sites', v: String(Object.keys(D.sites).length) }, { k: 'mit Problemen', v: String(all.filter(i => D.devices[i].st !== 'ok').length) }] });
+      cards.push(card({ title: 'Geräte', what: 'Alle Geräte nach Site und Standort, auf jeder Ebene nach Namen. Suche und Filter wählen Geräte aus; Sites und Standorte ohne ausgewähltes Gerät fallen weg. Beides steht in der URL.', source: 'NetBox, OSPF',
+        toolbar: [
+          { isSearch: true, label: 'Geräte auswählen', placeholder: 'Name, IP, MAC, Seriennummer, Board', value: f.q, onChange: (e) => setF('q', e.target.value) },
+          { isSelect: true, label: 'Zustand', value: f.state, options: opt(STATE_OPT), onChange: (e) => setF('state', e.target.value) },
+          { isSelect: true, label: 'Rolle', value: f.role, options: opt(ROLE_OPT), onChange: (e) => setF('role', e.target.value) },
+          { isSelect: true, label: 'RouterOS', value: f.ros, options: [{ value: '', label: 'RouterOS: alle' }].concat(versions.map(x => ({ value: x, label: x }))), onChange: (e) => setF('ros', e.target.value) },
+          { isSwitch: true, label: 'nur mit Problemen', checked: f.problems, onChange: (e) => setF('problems', e.target.checked ? '1' : '') },
+        ],
+        chips: chips, clearChips: () => self.setQ({}), hitText: hits.length + ' von ' + all.length + ' Geräten' }));
+      const rows = [];
+      byName(Object.keys(D.sites).map(Number), x => D.sites[x]).forEach(sid => {
+        const ids = siteDevs(sid).filter(match);
+        if (!ids.length) return;
+        rows.push([[L(D.sites[sid], '/site/' + sid + '/devices')], T(ids.length + (ids.length === 1 ? ' Gerät' : ' Geräte')), countLabels(ids).reduce((o, x, k) => o.concat(k ? [T(' '), x] : [x]), []), T(''), T('')]);
+        treeRows(sid, 1, filtered ? match : null).forEach(r => rows.push(r));
+      });
+      cards.push(card({ title: filtered ? 'Ausgewählt' : 'Nach Site und Standort', ...(rows.length ? table(['Site, Standort und Gerät', 'Rolle', 'Zustand', 'Grund', 'RouterOS'], rows) : { paras: [{ parts: [T('Kein Gerät passt zu Suche und Filtern.')] }] }) }));
+    } else if (t === 'device') {
+      const did = +id, d = D.devices[did];
+      const isPort = parts[2] === 'port';
+      const v = isPort ? null : (parts[2] || 'overview');
+      const list = [['overview', 'Übersicht'], ['ports', 'Ports', did === 9 ? '2' : ''], ['connections', 'Verbindungen'], ['nets', 'Netze']];
+      if (d.role === 'Access Point') list.push(['wifi', 'WLAN']);
+      if (d.role === 'Router') list.push(['vpn', 'Tunnel']);
+      list.push(['changes', 'Abweichung', did === 9 && !st.updated ? '1' : ''], ['software', 'Software'], ['history', 'Verlauf']);
+      head = headOf({ type: isPort ? 'Port' : 'Gerät', name: isPort ? (D.ports.find(x => x.id === +parts[3]) || D.ports[1]).name : d.name, netbox: isPort ? 'dcim/interfaces/' + parts[3] + '/' : 'dcim/devices/' + did + '/', st: isPort ? null : d.st,
+        crumbs: crumbs(devCrumbs(did).concat(isPort ? [[d.name, '/device/' + did + '/ports']] : [])),
+        primaryLabel: !isPort && did === 9 ? 'Anwenden …' : '', primaryGo: self.to('/device/9/changes'), kebab: !isPort,
+        facts: isPort ? [] : [{ k: 'Board', v: d.board }, { k: 'RouterOS', v: d.ros }, { k: 'Rolle', v: d.role }],
+        tabs: isPort ? tabsFor('/device/' + did + '/port/' + parts[3], [['overview', 'Übersicht'], ['connection', 'Verbindung']], parts[4] || 'overview') : tabsFor('/device/' + did, list, v) });
+      const neigh = did === 9 ? [dev(3), dev(1), dev(7), dev(20)] : did === 1 ? [dev(9), dev(2)] : did === 20 ? [dev(9)] : [dev(3)];
+      aside = rel([['Site', [L(D.sites[locSite(d.loc)], '/site/' + locSite(d.loc) + '/devices')]], ['Standort', [L(locLabel(d.loc), '/location/' + d.loc + '/overview')]], ['Nachbarn', neigh], ['VLANs', did === 9 ? [L('VLAN 10 lab-wlan', '/vlan/10/overview')] : [T('–')]]]);
+      if (isPort) {
+        const p = D.ports.find(x => x.id === +parts[3]) || D.ports[1];
+        const pv = parts[4] || 'overview';
+        const draft = !!(q.vlan || q.connect);
+        head.hasState = true; head.stateCls = lcls(draft ? 'draft' : p.st); head.stateText = draft ? 'Entwurf' : ST[p.st][1];
+        aside = rel([['Gerät', [dev(did)]], ['Verbindung', p.conn ? [L(D.conns[p.conn].name, '/connection/' + p.conn + '/overview')] : [T('–')]], ['Gegenstelle', p.peer ? end(p.peer) : [T('–')]]]);
+        if (pv === 'connection') {
+          cards.push(card({ title: 'Verbindung', what: 'Was an diesem Port hängt, bis zum Gerät am anderen Ende.', source: 'NetBox, Nachbarn',
+            paras: [{ parts: p.conn ? [].concat(end([9, p.name]), [T(' → '), L(D.conns[p.conn].name, '/connection/' + p.conn + '/overview'), T(' → ')], end(p.peer)) : [T('Nichts verbunden. In der Übersicht lässt sich eine Verbindung entwerfen.')] }] }));
+        } else {
+          cards.push(card({ title: 'Übersicht', what: 'Der Port, wie NetBox ihn beschreibt und das Gerät ihn meldet.', source: 'NetBox, Gerät',
+            dl: [{ k: 'Zustand', parts: V('link', [S(p.st), T(' ' + p.note)]) }, { k: 'Netz', parts: [T(p.net || '–')] }, { k: 'Gegenstelle', parts: p.peer ? end(p.peer) : [T('–')] }, { k: 'PoE', parts: V('poe', [T(p.name === 'ether3' ? 'liefert Strom an lab-sxt-a; zieht nichts' : '–')]) }] }));
+          if (p.st === 'off') {
+            cards.push(card({ title: 'Ändern', what: 'Jede Wahl wird ein Entwurf in der URL dieser View.',
+              fields: [
+                { id: 'f-vlan', label: 'Netz (untagged)', isSelect: true, value: q.vlan || '', onChange: (e) => self.setQ(e.target.value ? { vlan: e.target.value } : {}), options: [{ value: '', label: '– kein Netz –' }, { value: '301', label: 'VLAN 301 lab-kunde-301' }, { value: '302', label: 'VLAN 302 lab-kunde-302' }, { value: '10', label: 'VLAN 10 lab-wlan' }] },
+                { id: 'f-conn', label: 'Oder verbinden mit', isSelect: true, value: q.connect || '', onChange: (e) => self.setQ(e.target.value ? { connect: e.target.value } : {}), options: [{ value: '', label: '– nichts –' }, { value: '10:ether7', label: 'lab-crs226 ether7 (frei)' }, { value: '4:ether9', label: 'lab-crs125 ether9 (frei)' }], hasHint: true, hint: 'Transfernetz und Adressen beider Enden werden vorgeschlagen.' }] }));
+          }
+          if (draft) {
+            let nb, dv;
+            if (q.connect) {
+              const c = q.connect.split(':'), od = D.devices[+c[0]].name;
+              nb = 'Kabel lab-hex ' + p.name + ' – ' + od + ' ' + c[1] + '\nPrefix 192.168.101.32/31 (Transfer)\nIP .32/31 an lab-hex ' + p.name + '\nIP .33/31 an ' + od + ' ' + c[1] + '\nTag ospf an beiden Ports';
+              dv = 'lab-hex:\n  /ip/address add address=192.168.101.32/31 interface=' + p.name + '\n' + od + ':\n  /ip/address add address=192.168.101.33/31 interface=' + c[1];
+            } else {
+              const vl = D.vlans[q.vlan];
+              nb = 'Interface lab-hex ' + p.name + ': Mode access\n  Untagged VLAN ' + q.vlan + ' (' + vl.name + ')';
+              dv = 'lab-hex:\n  /interface/bridge/port add bridge=bridge interface=' + p.name + ' pvid=' + q.vlan;
+            }
+            cards.push(card({ title: 'Vorschau', isDraft: true, what: 'Der Entwurf steht nur in der URL dieser View: Neu laden und Zurück behalten ihn, ein Link gibt ihn weiter.',
+              preview: [{ title: 'In NetBox', text: nb }, { title: 'Auf den Geräten', text: dv }],
+              buttons: [btn('In NetBox schreiben', () => self.setState({ q: {}, toast: 'In NetBox geschrieben. lab-hex weicht jetzt ab; die Automatik rollt es in der nächsten Runde aus.' }), 'pf-m-primary'), btn('Verwerfen', () => self.setQ({}), 'pf-m-link')] }));
+          }
+        }
+      } else if (v === 'overview') {
+        if (did === 1) cards.push(card({ title: 'Warum nicht erreicht', alertCls: 'pf-v6-c-alert pf-m-danger pf-m-inline', alertTitle: 'lab-hex ether3 hat keinen Link seit 2 T 23 h',
+          alertParts: [T('Weg des Provisioners: '), dev(3), T(' → '), dev(9), T(' '), portL(9, 'ether3'), T(' → '), L('Kabel', '/connection/cable/22/live'), T(' → lab-sxt-a ether1. Steckt das Kabel, bekommt lab-sxt-a Strom (PoE von lab-hex)? Dahinter liegt die '), L('Funkstrecke lab-link-2', '/connection/link/2/live'), T('.')] }));
+        const own = D.findings.filter(f => f[1] === 'device' && f[2] === did);
+        if (did !== 1 && own.length) cards.push(card({ title: 'Probleme', alertCls: 'pf-v6-c-alert pf-m-' + (own.some(f => f[0] === 'err') ? 'danger' : 'warning') + ' pf-m-inline', alertTitle: own[0][3],
+          alertParts: own.slice(1).map(f => T(f[3] + '. ')) }));
+        cards.push(card({ title: 'Übersicht', what: 'Erreichbarkeit, Abweichung und die Kennzahlen des Geräts. Was aus NetBox und dem letzten Stand kommt, steht sofort da; was live gelesen wird, erscheint einzeln.', source: d.up ? 'NetBox, Gerät live' : 'NetBox, OSPF',
+          dl: d.up ? [{ k: 'Erreicht', parts: V('reach', [S('ok'), T(' über ' + d.reach)]) }, { k: 'NetBox', parts: did === 9 && !st.updated ? [S('diverge'), T(' '), L('1 Änderung', '/device/9/changes')] : [S('ok')] },
+            { k: 'Board', parts: [T(d.board)] }, { k: 'RouterOS', parts: [T(d.ros)] },
+            { k: 'Läuft seit', parts: V('up', [T(d.up)]) }, { k: 'CPU', parts: V('cpu', [T(d.cpu)]) }, { k: 'RAM frei', parts: V('ram', [T(d.ram)]) },
+            { k: 'Disk frei', parts: V('disk', did === 3 ? [S('warn'), T(' ' + d.disk)] : [T(d.disk)]) }, { k: 'Health', parts: V('health', [T(d.health)]) }]
+            : [{ k: 'Erreicht', parts: V('reach', [S('err')]) }, { k: 'Board', parts: [T(d.board)] }, { k: 'RouterOS', parts: [T(d.ros + ' (zuletzt gelesen)')] }, { k: 'Kennzahlen', parts: [S('unknown'), T(' zuletzt vor 2 T 23 h')] }] }));
+      } else if (v === 'ports') {
+        if (did === 9) {
+          cards.push(card({ title: 'Ports', what: 'Die Ports in der Reihenfolge am Gerät, mit Gegenstelle, Netz und Zustand. Ein Port öffnet seine Übersicht.', source: 'NetBox, Gerät',
+            jacks: D.ports.filter(p => p.name !== 'lo').map(p => ({ cls: 'jack ' + p.st, short: p.name.replace('ether', 'e'), aria: p.name + ': ' + ST[p.st][1], go: self.to('/device/9/port/' + p.id + '/overview') })),
+            ...table(['Port', 'Gegenstelle', 'Netz', 'Zustand'], D.ports.map(p => [L(p.name, '/device/9/port/' + p.id + '/overview'), p.peer ? end(p.peer) : T('–'), T(p.net || '–'), S(p.st)])) }));
+        } else cards.push(card({ title: 'Ports', what: 'Die Ports in der Reihenfolge am Gerät.', source: 'NetBox, Gerät', paras: [{ parts: [T('Im Prototyp nur für lab-hex ausgearbeitet: '), L('lab-hex Ports', '/device/9/ports'), T('.')] }] }));
+      } else if (v === 'connections') {
+        const keys = Object.keys(D.conns).filter(k => D.conns[k].a[0] === did || D.conns[k].b[0] === did);
+        cards.push(card({ title: 'Verbindungen', what: 'Kabel, Funkstrecken und Tunnel des Geräts, jede mit der Gegenstelle.', source: 'NetBox, Gerät',
+          ...(keys.length ? table(['Verbindung', 'Art', 'Enden', 'Zustand'], keys.map(k => { const c = D.conns[k]; return [L(c.name, '/connection/' + k + '/overview'), T(kl(c.kind)), [].concat(end(c.a), [T(' – ')], end(c.b)), S(c.st)]; })) : { paras: [{ parts: [T('Keine.')] }] }) }));
+      } else if (v === 'nets') {
+        cards.push(card({ title: 'Netze', what: 'VLANs, Adressen, DHCP und Routing auf dem Gerät.', source: 'NetBox, Gerät',
+          dl: [{ k: 'Loopback', parts: [T('192.168.100.9/32, 2a02:16a:fe00:8000::9/128')] }, { k: 'VLAN 10', parts: [L('lab-wlan', '/vlan/10/overview'), T(' · 10.10.0.1/24 · DHCP-Server')] }, { k: 'OSPF', parts: [T('Area backbone, Nachbar '), dev(3), T(' an ether1')] }] }));
+      } else if (v === 'wifi') {
+        cards.push(card({ title: 'WLAN', what: 'Radios, WLANs und Clients des Access Points.', source: 'nicht gelesen', paras: [{ parts: [S('unknown'), T(' Das Gerät antwortet nicht; zuletzt sendete es '), L('lab-wlan', '/wlan/1/overview'), T(' mit 3 Clients.')] }] }));
+      } else if (v === 'vpn') {
+        cards.push(card({ title: 'Tunnel', what: 'Tunnel, IPsec und BGP-Sitzungen des Routers.', source: 'Gerät', ...table(['Tunnel', 'Gegenstelle', 'IPsec', 'BGP', 'Zustand'], [[L('GRE lab-hex – router-nord', '/connection/tunnel/5/overview'), dev(did === 20 ? 9 : 20), T('transport, aktiv'), T('established, 3 Prefixe'), S('ok')]]),
+          paras: [{ parts: [T('Ein weiterer Tunnel entsteht an der Loopback des Hubs: '), L('lo', '/device/9/port/' + portOf('lo').id + '/overview'), T(' → „Tunnel zu …“.')] }] }));
+      } else if (v === 'changes') {
+        if (did === 9 && !st.updated) {
+          const mode = q.show || 'words';
+          const text = { words: 'Ethernet-Port ether5: Name wird ether5 (heute e05-hex).', fields: '/interface/ethernet  default-name=ether5\n  name: e05-hex → ether5', script: '/interface/ethernet set [find default-name=ether5] name=ether5', back: '/interface/ethernet set [find default-name=ether5] name=e05-hex' }[mode];
+          cards.push(card({ title: 'Abweichung', what: 'Was ein Anwenden auf dem Gerät ändern würde, und wie es zurückginge.', source: 'NetBox, Gerät',
+            toggles: [['words', 'In Worten'], ['fields', 'Felder'], ['script', 'Skript'], ['back', 'Zurück']].map(m => ({ label: m[1], on: mode === m[0], cls: 'pf-v6-c-toggle-group__button' + (mode === m[0] ? ' pf-m-selected' : ''), go: () => self.setQ(m[0] === 'words' ? {} : { show: m[0] }) })),
+            preview: [{ title: mode === 'back' ? 'Zurück' : 'Auf dem Gerät', text: text }],
+            buttons: [btn('Anwenden', () => self.setState({ toast: 'Anwenden gestartet (Prototyp): der Auftrag erscheint als Streifen unter dem Kopf.' }), 'pf-m-primary'), btn('Mit anderen Geräten zusammen …', self.to('/site/1/rollout', { apply: '9' }))],
+            note: 'Vor dem Skript sichert das Gerät die Konfiguration; geht danach etwas schief, lädt der Fallback sie zurück.' }));
+        } else cards.push(card({ title: 'Abweichung', what: 'Was ein Anwenden auf dem Gerät ändern würde.', source: 'NetBox, Gerät', paras: [{ parts: [S('ok'), T(' Nichts anzuwenden.')] }] }));
+      } else if (v === 'software') {
+        cards.push(card({ title: 'Software', what: 'RouterOS, Partitionen, Device-Mode und Firmware; Update, Neustart und Strom.', source: 'Gerät',
+          dl: [{ k: 'RouterOS', parts: [T(d.ros + ' (long-term)')] }, { k: 'Ziel', parts: d.ros === '7.24.8' ? [S('ok')] : [T('7.24.8 '), S('diverge')] }, { k: 'Device-Mode', parts: [T('advanced')] }, { k: 'Partitionen', parts: [T('eine')] }],
+          buttons: (d.ros === '7.24.8' || st.job ? [] : [btn('Auf 7.24.8 aktualisieren', () => self.startJob(), 'pf-m-primary')]).concat([btn('Neu starten', () => self.setState({ toast: 'Neustart (Prototyp).' })), btn('Strom aus und ein', () => self.setState({ toast: 'Strom aus und ein (Prototyp).' }))]),
+          note: did === 9 ? 'lab-np2 schaltet ether5 aus und ein, wenn 192.168.101.30 nicht antwortet: während des Updates wird dieser Watchdog ausgesetzt.' : '' }));
+      } else {
+        cards.push(card({ title: 'Verlauf', what: 'Aufträge und Log dieses Geräts, die neuesten zuerst.', source: 'Provisioner, Gerät',
+          ...table(['Zustand', 'Auftrag', 'Wann'], [[S('ok', 'fertig'), L('Rückgängig in NetBox', '/job/58/overview'), T('24.12. 14:30')], [S('ok', 'fertig'), L('Schreiben in NetBox', '/job/58/overview'), T('24.12. 14:29')], [S('err', 'fehlgeschlagen'), L('Anwenden, endete in „Internet prüfen“', '/job/58/journal'), T('23.12. 09:55')]]) }));
+      }
+    } else if (t === 'connection' && (!id || !parts[2])) {
+      if (id && !q.kind) q.kind = id;
+      const all = Object.keys(D.conns);
+      const hit = all.filter(k => { const c = D.conns[k]; return (!q.kind || c.kind === q.kind) && hasN(c.name, c.net, D.devices[c.a[0]].name, D.devices[c.b[0]].name) && (q.problems !== '1' || c.st !== 'ok'); });
+      head = headOf({ type: '', name: 'Verbindungen' });
+      cards.push(card(Object.assign({ title: 'Verbindungen', what: 'Kabel, Funkstrecken und Tunnel, nach Namen.', source: 'NetBox, OSPF' },
+        listBar('Name, Gerät, Transfernetz', [{ key: 'kind', label: 'Art', options: [['', 'Art: alle'], ['cable', 'Kabel'], ['link', 'Funkstrecke'], ['tunnel', 'Tunnel']] }], true, hit.length, all.length, 'Verbindungen'),
+        hit.length ? table(['Verbindung', 'Art', 'Enden', 'Zustand'], byName(hit, k => D.conns[k].name).map(k => { const c = D.conns[k]; return [L(c.name, '/connection/' + k + '/overview'), T(kl(c.kind)), [].concat(end(c.a), [T(' – ')], end(c.b)), S(c.st)]; })) : { paras: [{ parts: [T('Keine Verbindung passt.')] }] })));
+    } else if (t === 'connection') {
+      const key = id + '/' + parts[2], c = D.conns[key], v = parts[3] || 'overview';
+      head = headOf({ type: kl(c.kind), name: c.name, netbox: nbConn(c.kind) + parts[2] + '/', st: c.st, crumbs: crumbs([['Verbindungen', '/connection'], [klp(c.kind), '/connection', { kind: c.kind }]]),
+        tabs: tabsFor('/connection/' + key, [['overview', 'Übersicht'], ['live', 'Live']], v) });
+      aside = rel([['Ende A', [dev(c.a[0])]], ['Ende B', [dev(c.b[0])]]]);
+      if (v === 'live') cards.push(card({ title: 'Live', what: c.kind === 'cable' ? 'Link und Fehler an beiden Enden des Kabels.' : c.kind === 'link' ? 'Signal und Rate der Funkstrecke, von beiden Enden gelesen.' : 'Ob der Tunnel trägt: die Routen, die jedes Ende von der anderen Site weiterverteilt.', source: c.st === 'unknown' ? 'nicht gelesen' : 'beide Enden',
+        paras: [{ parts: V('live', [S(c.st), T(' ' + c.live)]) }].concat(key === 'link/2' ? [{ parts: [T('Beide Enden hängen hinter '), dev(9), T(' '), portL(9, 'ether3'), T(', das keinen Link hat. Zuerst dort nachsehen: '), L('Kabel lab-hex ether3 – lab-sxt-a ether1', '/connection/cable/22/live'), T('.')] }] : []) }));
+      else cards.push(card({ title: 'Übersicht', what: 'Beide Enden, der Weg dazwischen und das Netz darauf.', source: 'NetBox',
+        dl: [{ k: 'Ende A', parts: end(c.a) }, { k: 'Ende B', parts: end(c.b) }, { k: 'Weg', parts: [T(c.path)] }, { k: 'Netz', parts: [T(c.net)] }, { k: 'Zustand', parts: [S(c.st)] }] }));
+    } else if (t === 'vlan' && !id) {
+      head = headOf({ type: '', name: 'VLANs' });
+      const rows = [], filtered = !!(needle || q.problems === '1');
+      const okV = (x) => { const vl = D.vlans[x]; return hasN(x, vl.name, vl.prefix) && (q.problems !== '1' || vl.st !== 'ok'); };
+      const hitCount = Object.keys(D.vlans).map(Number).filter(okV).length;
+      byName(Object.keys(D.vlanGroups).map(Number), g => D.vlanGroups[g].name).forEach(gid => {
+        const vids = Object.keys(D.vlans).map(Number).filter(v => D.vlans[v].group === gid && okV(v)).sort((a, b) => a - b);
+        if (filtered && !vids.length) return;
+        rows.push([L(D.vlanGroups[gid].name, '/vlan-group/' + gid + '/vlans'), T(vids.length + ' VLANs' + (D.vlanGroups[gid].vni ? ', VXLAN ' + D.vlanGroups[gid].vni : '')), T(''), stLabels(vids.map(v => D.vlans[v].st))]);
+        vids.forEach(v => { const vl = D.vlans[v];
+          rows.push([[T(nbsp), vlanL(v)], vl.owner ? L('Familie Meier', '/tenant/1/overview') : T('–'), vl.wlans.length ? vl.wlans.map(wlanL) : T('–'), S(vl.st)]); });
+      });
+      cards.push(card(Object.assign({ title: 'VLANs', what: 'Nach VLAN-Gruppe, darin nach VID. Jedes VLAN liegt in einer Gruppe: ohne Gruppe sieht der Provisioner es nicht.', source: 'NetBox' }, listBar('VID, Name, Prefix', [], true, hitCount, Object.keys(D.vlans).length, 'VLANs'), rows.length ? table(['Gruppe und VLAN', 'Besitzer', 'WLANs', 'Zustand'], rows) : { paras: [{ parts: [T('Kein VLAN passt.')] }] })));
+    } else if (t === 'vlan') {
+      const vid = +id, vl = D.vlans[vid], v = parts[2] || 'overview';
+      head = headOf({ type: 'VLAN', name: vid + ' ' + vl.name, netbox: 'ipam/vlans/' + vid + '/', st: vl.st, crumbs: crumbs([['VLAN-Gruppe ' + D.vlanGroups[vl.group].name, '/vlan-group/' + vl.group + '/vlans']]), tabs: tabsFor('/vlan/' + vid, [['overview', 'Übersicht'], ['ports', 'Ports'], ['clients', 'Clients'], ['internet', 'Internet']], v) });
+      aside = rel([['VLAN-Gruppe', [L(D.vlanGroups[vl.group].name, '/vlan-group/' + vl.group + '/vlans')]], ['WLANs', vl.wlans.length ? vl.wlans.map(wlanL) : [T('–')]]]);
+      if (v === 'ports') cards.push(card({ title: 'Ports', what: 'Wo das VLAN anliegt.', source: 'NetBox', ...table(['Port', 'Wie'], vl.ports.map(p => [end(p), T(p[2])]).concat(vl.wlans.length ? [[L('WLAN lab-wlan', '/wlan/1/overview'), T('über die Access Points')]] : [])) }));
+      else if (v === 'clients') cards.push(card({ title: 'Clients', what: 'Leases im Netz.', source: 'DHCP-Server', ...(vid === 10 ? table(['Name', 'Adresse', 'Zuletzt'], [[T('meier-pc'), T('10.10.0.23'), T('vor 3 min')], [T('drucker'), T('10.10.0.40'), T('vor 2 T')]]) : { paras: [{ parts: [T('Kein DHCP in diesem Netz.')] }] }) }));
+      else if (v === 'internet') cards.push(card({ title: 'Internet', what: 'Der Weg zum Uplink und seine Qualität.', source: 'Ping zum Gateway', paras: [{ parts: V('inet', vid === 10 ? [S('ok'), T(' 12 ms, 0 % Verlust · Weg: '), dev(9), T(' → '), dev(3), T(' → Uplink')] : [S('err'), T(' Ohne L3-Übergang kommt das Netz nirgends hin.')]) }] }));
+      else cards.push(card({ title: 'Übersicht', what: 'Das Netz: Nummer, Adressen, Gateway, DHCP, Besitzer und die WLANs darauf.', source: 'NetBox',
+        alertCls: 'pf-v6-c-alert pf-m-' + (vl.st === 'err' ? 'danger' : 'warning') + ' pf-m-inline', alertTitle: vl.why,
+        dl: [{ k: 'VID', parts: [T(String(vid))] }, { k: 'Prefixe', parts: [T(vl.prefix)] }, { k: 'Gateway', parts: [T(vl.gw)] }, { k: 'DHCP', parts: [T(vl.dhcp)] }, { k: 'Besitzer', parts: vl.owner ? [L('Familie Meier', '/tenant/1/overview')] : [T('–')] }, { k: 'WLANs', parts: vl.wlans.length ? [L('lab-wlan', '/wlan/1/overview')] : [T('–')] }] }));
+    } else if (t === 'vlan-group') {
+      const gid = +id, g = D.vlanGroups[gid], v = parts[2] || 'vlans';
+      const vids = Object.keys(D.vlans).map(Number).filter(x => D.vlans[x].group === gid).sort((a, b) => a - b);
+      const gFindings = D.findings.filter(f => f[1] === 'vlan' && vids.includes(f[2]));
+      head = headOf({ type: 'VLAN-Gruppe', name: g.name, netbox: 'ipam/vlan-groups/' + gid + '/', crumbs: crumbs([['VLANs', '/vlan']]), tabs: tabsFor('/vlan-group/' + gid, [['vlans', 'VLANs'], tabProblems(gFindings)], v) });
+      aside = rel([['VXLAN', g.vni ? [{ isText: true, text: 'VNI ' + g.vni }].concat(g.via.map(n => dev(idOf(n)))) : [T('keins')]]]);
+      if (v === 'problems') cards.push(problemsCard(gFindings, 'Die offenen Probleme der VLANs dieser Gruppe.'));
+      else cards.push(card({ title: 'VLANs', what: 'Die VLANs der Gruppe nach VID.', source: 'NetBox', ...table(['VLAN', 'Besitzer', 'WLANs', 'Zustand'], vids.map(x => { const vl = D.vlans[x]; return [vlanL(x), vl.owner ? L('Familie Meier', '/tenant/1/overview') : T('–'), vl.wlans.length ? vl.wlans.map(wlanL) : T('–'), S(vl.st)]; })) }));
+    } else if (t === 'wlan-group') {
+      const gid = +id, g = D.wlanGroups[gid], v = parts[2] || 'wlans';
+      const wids = byName(Object.keys(D.wlans).map(Number).filter(w => D.wlans[w].group === gid), w => D.wlans[w].ssid);
+      const aps = byName(wids.map(w => D.wlans[w].aps).reduce((o, x) => o.concat(x), []).filter((x, k, a) => a.indexOf(x) === k).map(idOf), a => D.devices[a].name);
+      const gFindings = D.findings.filter(f => (f[1] === 'wlan' && wids.includes(f[2])) || (f[1] === 'device' && aps.includes(f[2])));
+      head = headOf({ type: 'WLAN-Gruppe', name: g.name, netbox: 'wireless/wireless-lan-groups/' + gid + '/', crumbs: crumbs([['WLANs', '/wlan']]), tabs: tabsFor('/wlan-group/' + gid, [['wlans', 'WLANs'], ['aps', 'Access Points'], tabProblems(gFindings)], v) });
+      aside = rel([['Controller', [dev(idOf(g.controller))]]]);
+      if (v === 'problems') cards.push(problemsCard(gFindings, 'Die offenen Probleme der WLANs und Access Points dieser Gruppe.'));
+      else if (v === 'aps') cards.push(card({ title: 'Access Points', what: 'Die Access Points der Gruppe.', source: 'NetBox, Controller', ...table(['Access Point', 'Standort', 'Zustand'], aps.map(a => [devPlain(a), T(locLabel(D.devices[a].loc)), S(D.devices[a].st)])) }));
+      else cards.push(card({ title: 'WLANs', what: 'Die WLANs der Gruppe nach SSID.', source: 'NetBox, Controller', ...table(['WLAN', 'VLAN', 'Access Points', 'Zustand'], wids.map(w => { const wl = D.wlans[w]; return [wlanL(w), vlanL(wl.vlan), T(wl.aps.length + ' Access Points'), S(wl.st)]; })) }));
+    } else if (t === 'wlan' && !id) {
+      head = headOf({ type: '', name: 'WLANs' });
+      const rows = [], filtered = !!(needle || q.problems === '1');
+      const okW = (w) => hasN(D.wlans[w].ssid) && (q.problems !== '1' || D.wlans[w].st !== 'ok');
+      const hitCount = Object.keys(D.wlans).map(Number).filter(okW).length;
+      byName(Object.keys(D.wlanGroups).map(Number), g => D.wlanGroups[g].name).forEach(gid => {
+        const g = D.wlanGroups[gid], wids = byName(Object.keys(D.wlans).map(Number).filter(w => D.wlans[w].group === gid && okW(w)), w => D.wlans[w].ssid);
+        if (filtered && !wids.length) return;
+        rows.push([L(g.name, '/wlan-group/' + gid + '/wlans'), [T('Controller '), dev(idOf(g.controller))], T(''), stLabels(wids.map(w => D.wlans[w].st))]);
+        wids.forEach(w => { const wl = D.wlans[w];
+          rows.push([[T(nbsp), wlanL(w)], vlanL(wl.vlan), T(wl.aps.length + ' Access Points'), S(wl.st)]); });
+      });
+      cards.push(card(Object.assign({ title: 'WLANs', what: 'Nach WLAN-Gruppe (Controller und seine Access Points), darin nach SSID.', source: 'NetBox, Controller' }, listBar('SSID', [], true, hitCount, Object.keys(D.wlans).length, 'WLANs'), rows.length ? table(['Gruppe und WLAN', 'VLAN', 'Access Points', 'Zustand'], rows) : { paras: [{ parts: [T('Kein WLAN passt.')] }] })));
+    } else if (t === 'wlan' && +id !== 1) {
+      const wid = +id, wl = D.wlans[wid], g = D.wlanGroups[wl.group];
+      head = headOf({ type: 'WLAN', name: wl.ssid, netbox: 'wireless/wireless-lans/' + wid + '/', st: wl.st, crumbs: crumbs([['WLAN-Gruppe ' + g.name, '/wlan-group/' + wl.group + '/wlans']]), tabs: tabsFor('/wlan/' + wid, [['overview', 'Übersicht'], ['clients', 'Clients']], parts[2] || 'overview') });
+      aside = rel([['VLAN', [vlanL(wl.vlan)]], ['WLAN-Gruppe', [L(g.name, '/wlan-group/' + wl.group + '/wlans')]]]);
+      cards.push(card({ title: 'Übersicht', what: 'Die SSID mit Sicherheit, VLAN und den Access Points, die sie senden.', source: 'NetBox, Controller',
+        alertCls: 'pf-v6-c-alert pf-m-warning pf-m-inline', alertTitle: wl.why,
+        dl: [{ k: 'VLAN', parts: [vlanL(wl.vlan)] }, { k: 'Sicherheit', parts: [T('WPA2/WPA3')] }, { k: 'Access Points', parts: byName(wl.aps.map(idOf), a => D.devices[a].name).map(a => dev(a)).reduce((o, x, k) => o.concat(k ? [T(' · '), x] : [x]), []) }] }));
+    } else if (t === 'wlan') {
+      const v = parts[2] || 'overview';
+      const ssid = q.ssid != null ? q.ssid : 'lab-wlan';
+      const draft = q.ssid != null || !!st.pw;
+      head = headOf({ type: 'WLAN', name: ssid, netbox: 'wireless/wireless-lans/1/', st: draft ? 'draft' : 'err', crumbs: crumbs([['WLAN-Gruppe lab-aps', '/wlan-group/1/wlans']]), tabs: tabsFor('/wlan/1', [['overview', 'Übersicht'], ['clients', 'Clients']], v) });
+      aside = rel([['VLAN', [L('10 lab-wlan', '/vlan/10/overview')]], ['WLAN-Gruppe', [L('lab-aps', '/wlan-group/1/wlans')]], ['Besitzer', [L('Familie Meier', '/tenant/1/overview')]]]);
+      if (v === 'clients') cards.push(card({ title: 'Clients', what: 'Wer gerade verbunden ist, an welchem Access Point, mit welchem Signal.', source: 'Controller lab-hex', paras: [{ parts: V('clients', [S('unknown'), T(' Kein Access Point sendet; zuletzt mit '), dev(6), T(' weg (vor 3 min): laptop, meier-handy.')]) }] }));
+      else {
+        cards.push(card({ title: 'Übersicht', what: 'Die SSID mit Sicherheit, VLAN und den Access Points, die sie senden.', source: 'NetBox, Controller',
+          alertCls: 'pf-v6-c-alert pf-m-danger pf-m-inline', alertTitle: 'Sendet auf keinem Access Point: beide sind nicht erreicht.',
+          dl: [{ k: 'VLAN', parts: [L('10 lab-wlan', '/vlan/10/overview')] }, { k: 'Sicherheit', parts: [T('WPA2/WPA3')] }, { k: 'Access Points', parts: [dev(6), T(' '), S('err'), T(' · '), dev(11), T(' '), S('err')] }] }));
+        cards.push(card({ title: 'Ändern', what: 'Die SSID kommt in die URL dieser View, das Passwort nie.',
+          fields: [{ id: 'f-ssid', label: 'SSID', isInput: true, type: 'text', value: ssid, onChange: (e) => self.setQ(e.target.value === 'lab-wlan' ? {} : { ssid: e.target.value }) },
+            { id: 'f-pw', label: 'Neues Passwort', isInput: true, type: 'password', value: st.pw, onChange: (e) => self.setState({ pw: e.target.value }), hasHint: true, hint: 'Steht nie in der URL: nach dem Neuladen ist dieses Feld leer, der Rest des Entwurfs bleibt.' }] }));
+        if (draft) cards.push(card({ title: 'Vorschau', isDraft: true,
+          preview: [{ title: 'In NetBox', text: 'Wireless LAN lab-wlan' + (q.ssid != null ? '\n  SSID → ' + ssid : '') + (st.pw ? '\n  Passwort → ••••••••' : '') }, { title: 'Auf den Geräten', text: 'lab-hex (Controller):' + (q.ssid != null ? '\n  /interface/wifi/configuration set ssid=' + ssid : '') + (st.pw ? '\n  /interface/wifi/security set passphrase=<geheim>' : '') }],
+          buttons: [btn('In NetBox schreiben', () => self.setState({ q: {}, pw: '', toast: 'In NetBox geschrieben. Der Controller bekommt es in der nächsten Runde.' }), 'pf-m-primary'), btn('Verwerfen', () => self.setState({ q: {}, pw: '' }), 'pf-m-link')] }));
+      }
+    } else if (t === 'tenant' && !id) {
+      head = headOf({ type: '', name: 'Anwohner' });
+      const hit = hasN('Familie Meier', locLabel(8)) && (q.problems !== '1' || true);
+      cards.push(card(Object.assign({ title: 'Anwohner', what: 'Die Haushalte mit ihrem Standort, nach Namen.', source: 'NetBox' }, listBar('Name, Standort', [], true, hit ? 1 : 0, 1, 'Anwohnern'),
+        hit ? table(['Anwohner', 'Standort', 'Zustand'], [[L('Familie Meier', '/tenant/1/overview'), T(locLabel(8)), S('err')]]) : { paras: [{ parts: [T('Kein Anwohner passt.')] }] })));
+    } else if (t === 'tenant') {
+      const v = parts[2] || 'overview';
+      head = headOf({ type: 'Anwohner', name: 'Familie Meier', netbox: 'tenancy/tenants/1/', st: 'err', crumbs: crumbs([siteCrumb, [locLabel(8), '/location/8/devices']]),
+        facts: [{ k: 'Diese Views sieht der Anwohner auch,', v: 'mit seinen Objekten' }], tabs: tabsFor('/tenant/1', [['overview', 'Übersicht'], ['sockets', 'Dosen und Geräte'], ['nets', 'Netze'], ['changes', 'Änderungen']], v) });
+      aside = rel([['Standort', [L(locLabel(8), '/location/8/devices')]], ['Netz', [L('VLAN 10 lab-wlan', '/vlan/10/overview')]]]);
+      if (v === 'sockets') cards.push(card({ title: 'Dosen und Geräte', what: 'Die Dosen der Wohnung, was daran hängt und in welchem Netz.', source: 'NetBox, Switch-Ports', ...table(['Dose', 'Gerät', 'Netz', 'Zustand'], [[T('Wohnzimmer 1'), T('meier-pc'), L('lab-wlan', '/vlan/10/overview'), [S('err'), T(' kein Link')]]]) }));
+      else if (v === 'nets') cards.push(card({ title: 'Netze', what: 'Die Netze des Haushalts und ihre WLANs. SSID und Passwort ändert man am WLAN.', source: 'NetBox', ...table(['Netz', 'WLAN', 'Zustand'], [[L('VLAN 10 lab-wlan', '/vlan/10/overview'), L('lab-wlan', '/wlan/1/overview'), S('err')]]) }));
+      else if (v === 'changes') cards.push(card({ title: 'Änderungen', what: 'Was gespeichert wurde und wie weit es ausgerollt ist.', source: 'Provisioner', paras: [{ parts: [T('Keine offenen Änderungen.')] }] }));
+      else cards.push(card({ title: 'Läuft mein Netz?', what: 'Internet, Netze und Dosen des Haushalts; Text nur, wo etwas nicht Ok ist.', source: 'OSPF, Switch-Ports',
+        dl: [{ k: 'Internet', parts: [S('ok'), T(' 12 ms, 0 % Verlust')] }, { k: 'WLAN lab-wlan', parts: [S('err'), T(' Kein Access Point sendet: '), dev(6), T(' ist nicht erreichbar.')] }, { k: 'Dose Wohnzimmer 1', parts: [S('err'), T(' kein Link seit 2 T 23 h. Steckt das Kabel an beiden Enden?')] }] }));
+    } else if (t === 'job') {
+      const v = parts[2] || 'overview';
+      const running = !!st.job;
+      head = headOf({ type: 'Auftrag', name: 'Update lab-hex auf 7.24.8', st: running ? 'rolling' : 'ok', stWord: running ? 'läuft' : 'fertig', crumbs: crumbs([['lab-hex', '/device/9/software']]), tabs: tabsFor('/job/58', [['overview', 'Übersicht'], ['journal', 'Journal']], v) });
+      aside = rel([['Gerät', [dev(9)]]]);
+      const steps = ['Pakete laden', 'Hochladen', 'Watchdogs aussetzen', 'Neustart', 'Prüfen'];
+      const cur = running ? st.job.step : 6;
+      if (v === 'journal') cards.push(card({ title: 'Journal', what: 'Das ganze Protokoll des Auftrags.', source: 'Provisioner', preview: [{ title: 'Protokoll', text: '07:32:01 routeros-7.24.8-mmips.npk geladen (11 MB)\n07:32:09 Upload 25 % … 100 %\n07:32:24 Watchdog auf lab-np2 ausgesetzt' }] }));
+      else cards.push(card({ title: 'Schritte', what: 'Die Schritte des Auftrags mit ihrem Zustand.', source: 'Provisioner', ...table(['Schritt', 'Zustand'], steps.map((s, i) => [T((i + 1) + '. ' + s), i + 1 < cur ? S('ok', 'fertig') : i + 1 === cur ? S('rolling') : S('off', 'wartet')])) }));
+    }
+
+    const seg = t || 'network';
+    const types = [['/network/problems', 'Netz', 'network'], ['/site', 'Sites', 'site'], ['/device', 'Geräte', 'device'], ['/connection', 'Verbindungen', 'connection'], ['/vlan', 'VLANs', 'vlan'], ['/wlan', 'WLANs', 'wlan'], ['/tenant', 'Anwohner', 'tenant']]
+      .map(x => ({ label: x[1], cls: 'pf-v6-c-nav__link' + (seg === x[2] || (seg === 'location' && x[2] === 'site') ? ' pf-m-current' : ''), go: self.to(x[0]) }));
+    const searchRes = (() => {
+      const needle = (st.search || '').trim().toLowerCase();
+      if (needle.length < 2) return { open: false, groups: [], first: null };
+      const pick = (path, qq) => (e) => { if (e && e.preventDefault) e.preventDefault(); self.setState(s2 => ({ hist: s2.hist.concat([{ path: s2.path, q: s2.q }]), path: path, q: qq || {}, search: '', toast: '' })); };
+      const has = (x) => x && String(x).toLowerCase().indexOf(needle) >= 0;
+      const groups = [];
+      const add = (title, items, morePath) => { if (!items.length) return; const shown = items.slice(0, 5);
+        groups.push({ title: title, items: shown, hasMore: items.length > 5, more: 'Alle ' + items.length + ' in der Liste zeigen', moreGo: morePath ? pick(morePath, { q: needle }) : null }); };
+      const devItems = byName(Object.keys(D.devices).map(Number), i => D.devices[i].name).map(i => { const d = D.devices[i];
+        const why = has(d.name) ? '' : has(d.mac) ? 'MAC ' + d.mac : has(d.serial) ? 'Seriennummer ' + d.serial : has(d.board) ? 'Board ' + d.board : null;
+        if (why === null) return null;
+        return { text: d.name, desc: [D.sites[locSite(d.loc)]].concat(locPath(d.loc).map(l => D.locations[l].name)).join(' › ') + (why ? ' · ' + why : ''), go: pick('/device/' + i + '/overview') }; }).filter(Boolean);
+      add('Geräte', devItems, '/device');
+      const addrItems = [];
+      byName(Object.keys(D.devices).map(Number), i => D.devices[i].name).forEach(i => { const d = D.devices[i];
+        d.addrs.filter(a => has(a[1]) || has(a[1].split('/')[0])).forEach(a => addrItems.push({ text: d.name + ' ' + a[0], desc: a[1] + ' · ' + [D.sites[locSite(d.loc)]].concat(locPath(d.loc).map(l => D.locations[l].name)).join(' › '),
+          go: pick(i === 9 && portOf(a[0]) ? '/device/9/port/' + portOf(a[0]).id + '/overview' : '/device/' + i + '/ports') })); });
+      add('Ports und Adressen', addrItems, '/device');
+      add('Sites', Object.keys(D.sites).map(Number).filter(k => has(D.sites[k])).map(k => ({ text: D.sites[k], desc: siteDevs(k).length + ' Geräte', go: pick('/site/' + k + '/devices') })));
+      add('Standorte', byName(Object.keys(D.locations).map(Number).filter(l => has(D.locations[l].name)), l => D.locations[l].name).map(l => ({ text: D.locations[l].name, desc: [D.sites[locSite(l)]].concat(locPath(l).slice(0, -1).map(x => D.locations[x].name)).join(' › '), go: pick('/location/' + l + '/devices') })));
+      add('Verbindungen', Object.keys(D.conns).filter(k => has(D.conns[k].name) || has(D.conns[k].net)).map(k => ({ text: D.conns[k].name, desc: kl(D.conns[k].kind) + (has(D.conns[k].net) && !has(D.conns[k].name) ? ' · Netz ' + D.conns[k].net : ''), go: pick('/connection/' + k + '/overview') })));
+      add('VLANs', Object.keys(D.vlans).map(Number).sort((a, b) => a - b).filter(v => has(String(v)) || has(D.vlans[v].name) || has(D.vlans[v].prefix)).map(v => ({ text: v + ' ' + D.vlans[v].name, desc: 'Gruppe ' + D.vlanGroups[D.vlans[v].group].name + (has(D.vlans[v].prefix) && !has(D.vlans[v].name) ? ' · Prefix ' + D.vlans[v].prefix : ''), go: pick('/vlan/' + v + '/overview') })));
+      add('WLANs', Object.keys(D.wlans).map(Number).filter(w => has(D.wlans[w].ssid)).map(w => ({ text: D.wlans[w].ssid, desc: 'Gruppe ' + D.wlanGroups[D.wlans[w].group].name, go: pick('/wlan/' + w + '/overview') })));
+      add('Anwohner', has('Familie Meier') ? [{ text: 'Familie Meier', desc: 'Lab › 1. OG › Wohnung Meier', go: pick('/tenant/1/overview') }] : []);
+      return { open: true, groups: groups, first: groups.length ? groups[0].items[0].go : null };
+    })();
+    const qkeys = Object.keys(q).filter(k => q[k] !== '' && q[k] != null);
+    const job = st.job ? { title: 'Update lab-hex auf 7.24.8 läuft', step: 'Schritt ' + st.job.step + ' von 5: ' + ['Pakete laden', 'Hochladen', 'Watchdogs aussetzen', 'Neustart', 'Prüfen'][st.job.step - 1], pct: st.job.step * 20, width: 'width: ' + (st.job.step * 20) + '%' } : { title: '', step: '', pct: 0, width: 'width: 0%' };
+    return {
+      types: types, nav: { jobs: self.to('/network/jobs'), job: self.to('/job/58/overview') },
+      jobsText: st.job ? 'Aufträge · 1 läuft' : 'Aufträge',
+      addrPath: st.path, addrQuery: qkeys.length ? '?' + qkeys.map(k => k + '=' + encodeURIComponent(q[k])).join('&') : '',
+      noBack: !st.hist.length, back: () => self.setState(s => { const h = s.hist.slice(); const last = h.pop(); return last ? { hist: h, path: last.path, q: last.q, loadStart: Date.now() } : {}; }),
+      hasHead: !!head, head: head || headOf({ type: '', name: '' }), cards: cards,
+      hasStand: cards.some(k => k.source), standSource: cards.map(k => k.source).filter((x, i, a) => x && a.indexOf(x) === i).join(' · '), hasAside: !!aside, aside: aside || [],
+      jobOn: !!st.job && (seg === 'network' || st.path.indexOf('/device/9') === 0 || seg === 'job'), job: job,
+      toastOn: !!st.toast, toast: st.toast, closeToast: () => self.setState({ toast: '' }),
+      refresh: () => self.setState({ loadStart: Date.now() }),
+      search: st.search, onSearch: (e) => self.setState({ search: e.target.value }),
+      searchOpen: searchRes.open, searchEmpty: searchRes.open && !searchRes.groups.length, searchGroups: searchRes.groups,
+      onSearchKey: (e) => { if (e.key === 'Escape') { self.setState({ search: '' }); return; } if (e.key !== 'Enter') return; if (searchRes.first) searchRes.first(); },
+    };
+  }
+
+  startJob() {
+    clearInterval(this.timer);
+    this.setState({ job: { step: 1 }, toast: 'Auftrag gestartet: Update lab-hex auf 7.24.8.' });
+    this.timer = setInterval(() => {
+      const j = this.state.job;
+      if (!j) return;
+      if (j.step >= 5) { clearInterval(this.timer); this.setState({ job: null, updated: true, toast: 'Update lab-hex abgeschlossen: 7.24.8.' }); return; }
+      this.setState({ job: { step: j.step + 1 } });
+    }, 2600);
+  }
+}
+</script>
+</body>
+</html>

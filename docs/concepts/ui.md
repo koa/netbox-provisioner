@@ -1,6 +1,7 @@
 # Konzept: Aufbau der Oberfläche nach Objekten und Views
 
-Stand: Entwurf (2026-12-30), aus der Bestandsaufnahme im Lab und den Richtlinien des Besitzers.
+Stand: festgelegt (2026-12-30), aus der Bestandsaufnahme im Lab, den Richtlinien des Besitzers und
+der Durchsicht des Prototyps; die Umsetzung ist unter „Umsetzung“ geplant.
 Aufgabe C28 in [todo.md](../todo.md). Ersetzt, wenn umgesetzt, den Aufbau in [ui.md](../ui.md).
 Vor diesem Umbau wird nichts Neues an die alte Struktur gebaut, auch nicht die Seiten aus
 [Konten und Notzugang](device-accounts.md).
@@ -8,7 +9,9 @@ Vor diesem Umbau wird nichts Neues an die alte Struktur gebaut, auch nicht die S
 Ein klickbarer Prototyp mit PatternFly 6 (Design-Canvas „Provisioner-Oberfläche“,
 https://claude.ai/artifact/6JWnHRx1tLSGroB1Vi6w11, 2026-12-30) zeigt alle Objekte und Views mit
 den Daten des Labs, Desktop und Telefon; die dunkle Leiste oben zeigt den Pfad mit dem Entwurf
-in der Query. Gebaut wird mit den Bausteinen von PatternFly und patternfly-yew; eigene
+in der Query. Eine Kopie liegt in [ui-prototype.dc.html](ui-prototype.dc.html) (eine Design
+Component wie [self-service-ui.dc.html](self-service-ui.dc.html); dargestellt mit der Runtime
+der Design-Canvas und PatternFly 6.7.0, die nicht im Repository liegen). Gebaut wird mit den Bausteinen von PatternFly und patternfly-yew; eigene
 Gestaltung nur, wo PatternFly nichts hat (die Frontansicht der Ports).
 
 ## Grundsätze
@@ -388,16 +391,100 @@ Muster wie bei den Admins, nur mit seinen Objekten.
 - Die Landkarte ist eine View von Netz und Site (`/network/geo`, `/site/<id>/geo`), kein Eintrag
   der Kopfleiste; die Kopfleiste hat nur Objekttypen.
 
-## Schritte
+## Umsetzung
 
-1. Prototyp (gebaut, siehe oben), mit dem Besitzer durchgegangen.
-2. Rahmen: Router aus dem Fork, Routen nach `/<typ>/<id>/<view>` mit Query, Kopfleiste,
-   Objektkopf, Tabs, Sprungsuche, Weiterleitung der alten Pfade.
-3. Bausteine: Zustand, Befund, Stand und Neu lesen, Wert mit Spinner, Werkzeugleiste mit Chips,
-   Baum, Referenz mit Ort, NetBox-Link, Auftrag-Streifen.
-4. Schnappschuss des Servers: der dauerhafte letzte Stand pro Gerät, die Abfragen pro View, das
-   Verzeichnis der Sprungsuche.
-5. Gerät und Port in die neuen Views (zuerst, am meisten genutzt), dann Site, Netz, Verbindung,
-   VLAN und WLAN, Standort, Gruppen.
-6. Entwürfe in der URL statt Helfer, Helfer für Helfer.
-7. Anwohner auf dieselben Muster.
+**Vorgehen.** Die neue Oberfläche wächst neben der alten: neue Pfade, neue Seiten, die alten
+bleiben erreichbar, bis ihr Ersatz steht. Die Kopfleiste schaltet um, sobald Gerät und Site neu
+sind (U5); danach leiten die alten Pfade weiter, und was übrig ist, zieht Schritt für Schritt um.
+Jeder Schritt ist ein eigener Stand auf master, mit Tests und im Lab geprüft (Playwright,
+`local/screenshots/`), und führt [ui.md](../ui.md) und dieses Konzept nach: Gebautes wandert nach
+`ui.md`, offen bleibt hier, was fehlt. Vorhandene Komponenten werden umgehängt, nicht neu
+geschrieben (die Diff-Ansicht, der Job-Streifen, die Interface-Zeilen, die Karte, die Werkbank, die
+Helfer). Andere Sitzungen am Frontend bekommen vor jedem Schritt die Liste der Dateien.
+
+Aufwand grob wie in [todo.md](../todo.md): **S** Stunden, **M** ein bis zwei Tage, **L** mehr.
+
+**U1 Router und Pfade** (M). `yew-nested-router` aus dem Fork (git, Branch `master`, im
+`Cargo.lock`). Neue `AppRoute`: `/<typ>/<id>/<view>` mit typisierten NetBox-IDs (`SiteId`,
+`LocationId`, `DeviceId`, `InterfaceId`, …), Views als Enums, Query-Parameter als Struktur pro View
+(`TargetParamSet`), `push` bei einer Wahl, `replace` beim Tippen. Weiterleitung der alten Pfade
+(`/site/<id>/device/<id>/show` → `/device/<id>/overview`, `/device/<id>`, `/network-map`,
+`/condition`, `/vpn`, `/rollout`, `/bench`, `/geo-map`, `/residents`). Prüfen, ob `yew-oauth2`
+nach dem Login die Query behält, sonst `sessionStorage`. Tests: jede Route hin und zurück
+(native, wie `network_map::test`). Abhängig: nichts.
+
+**U2 Schnappschuss des Servers** (L). Backend, ohne neue Seite:
+- dauerhafter letzter Stand pro Gerät im `state_dir` (Zustand, Grund, RouterOS, Board,
+  Kennzahlen, wann gelesen), geschrieben bei jedem Lesen (Metriken, Karte, Seiten), gelesen von
+  Listen und Köpfen ohne das Gerät zu fragen;
+- ein Befund-Modell über alles (`Problem`: Objekt-Referenz, Schwere, Satz, Ziel-View), gespeist aus
+  den Befunden in NetBox, dem heutigen „Zustand“ (`network_state::condition`), dem
+  Nachbarvergleich, den VPNs und der Abweichung, pro Objekt und gesammelt pro Site und Netz;
+- die Abfragen pro View: `deviceTree(siteId|locationId)` (Zeilen aus Topologie und letztem
+  Stand), `problems(scope)`, `vlanTree`, `wlanTree`, `connections`;
+- das Verzeichnis der Sprungsuche (Namen, Adressen aller Ports, MACs, Seriennummern, Prefixe,
+  SSIDs) als eine Abfrage, neu bei einer neuen Topologie.
+Messen vorher und nachher mit dem `operation`-Log (Befehle an Geräte pro Abfrage): Listen und
+Köpfe senden keinen. Abhängig: nichts; parallel zu U1.
+
+**U3 Bausteine** (M). Komponenten mit patternfly-yew, je mit Tests der reinen Logik:
+Zustand (Label mit festen Wörtern), Referenz mit relativem Pfad und Tooltip, NetBox-Link mit
+Symbol, Wert mit Spinner (live, einzeln), Stand mit „Neu lesen“ pro View, Werkzeugleiste mit Suche,
+Filtern, Schalter, Chips und „n von m“ (in der Query), Baum-Tabelle (Ebenen, ohne Aufklappen,
+ausgedünnt), Problem-Tabelle mit Ort, Objektkopf (Typ, Name, Zustand, Brotkrume, „In NetBox“,
+Hauptaktion, ⋮, Tabs), Bezüge am Rand, Auftrag-Streifen (der heutige Job, umgehängt).
+Abhängig: U1.
+
+**U4 Gerät und Port** (L). Die Views des Geräts: Übersicht (Probleme oben, letzter Stand sofort,
+Kennzahlen live einzeln), Ports (Frontansicht aus dem Board-Profil, Zeilen aus der heutigen
+Interface-Ansicht), Verbindungen, Netze, WLAN, Tunnel (aus der Seite „VPNs“, pro Gerät),
+Abweichung (`components::diff_view`, Anwenden, Gemeinsam), Software (RouterOS, Partitionen,
+Device-Mode, Update, Neustart, Strom), Verlauf. Der Port als eigenes Objekt (Übersicht,
+Verbindung) mit den Aktionen seiner Zeile; die Helfer laufen hier noch im heutigen Modal.
+Abhängig: U1–U3.
+
+**U5 Site, Standort, Netz; Kopfleiste schaltet um** (L). Site: Geräte (Baum), Probleme, Plan und
+Landkarte (die vorhandenen Komponenten mit Site), Ausrollen (Automatik und gemeinsames Anwenden),
+Werkbank (umgehängt), NetBox (Befunde mit „Beheben“-Link), Nachbarn. Standort: Geräte, Probleme,
+Dosen. Netz: Probleme, Plan, Landkarte, Software (die heutige Seite „Updates“ als Entwurf in der
+View), Aufträge. Die Kopfleiste mit den Objekttypen und die Weiterleitungen gehen live.
+Abhängig: U4.
+
+**U6 Listen und Sprungsuche** (M). `/site`, `/device` (Baum über alle Sites, Filter Zustand,
+Rolle, RouterOS), `/connection` (Art als Filter), `/vlan` und `/wlan` (Bäume der Gruppen),
+`/tenant`; die Sprungsuche in der Kopfleiste über das Verzeichnis aus U2, im Browser gefiltert.
+Abhängig: U2, U3.
+
+**U7 Verbindung, VLAN, WLAN, Gruppen** (M). Verbindung: Übersicht, Live (aus „Strecke prüfen“,
+`link_check`, und dem Tunnel-Zustand der Karte). VLAN: Übersicht, Ports, Clients, Internet (aus der
+Anwohneransicht). WLAN: Übersicht, Clients. VLAN-Gruppe: VLANs, Probleme. WLAN-Gruppe: WLANs, Access
+Points, Probleme. Abhängig: U3; nach U5.
+
+**U8 Entwürfe statt Helfer** (L, in Teilen). Pro Helfer: Eingaben als Felder in der View des
+Objekts, Entwurf in der Query, Vorschau darunter, „In NetBox schreiben“ mit Fingerabdruck wie
+heute; das Modal des Helfers fällt weg. Reihenfolge nach Gebrauch: Netz am Port (`port_vlan`),
+Verbindung, Kunden-Netz, PoE, Flags, Loopback, Umbenennen, Neues Gerät, Richtfunk und
+Funkbrücke, GRE-Tunnel und Tunnel-Endpunkt, Übernahmen (Kabel, Adresse, Lease), Abräumen.
+Jeder Helfer ein eigener Stand, sein Lab-Fall in `backend/tests/lab_helpers.rs` läuft weiter.
+Abhängig: U4, U7.
+
+**U9 Anwohner** (M). Dieselben Bausteine und Entwürfe pro View für `/tenant/<id>` und die
+Startseite des Anwohners; seine Entwürfe über die Tabs hinweg fallen weg. Abhängig: U8 für die
+Entwürfe an Port und WLAN.
+
+**U10 Aufräumen** (S). Alte Seiten und Komponenten entfernen, [ui.md](../ui.md) neu schreiben,
+was gebaut ist aus diesem Konzept nach `docs/` verschieben, C28 nach [done.md](../done.md).
+
+**Reihenfolge und Parallelität.** U1 und U2 zuerst und nebeneinander, dann U3; U4 und U5 sind der
+Kern (danach ist die neue Oberfläche die normale), U6 und U7 können nebeneinander laufen, U8 ist
+der längste Teil und geht Helfer für Helfer, U9 und U10 am Ende. [Konten und
+Notzugang](device-accounts.md) (C27) baut erst auf dem neuen Rahmen.
+
+**Risiken.**
+- *Leistung*: Das Ziel ist eine View in unter 1 s ohne Live-Werte (im Lab mit Playwright gemessen);
+  liegt eine View darüber, fehlt ihr etwas im Schnappschuss (U2), nicht ein schnelleres Gerät.
+- *Grösse des Umbaus*: Die Weiterleitungen halten Lesezeichen und QR-Codes; bis U5 bleibt die alte
+  Kopfleiste, die neuen Seiten sind über ihre Pfade erreichbar und so im Lab prüfbar.
+- *Parallele Sitzungen am Frontend*: vor jedem Schritt die Dateien ansagen; Komponenten, die eine
+  andere Sitzung baut (Landkarte), werden umgehängt, nicht geändert.
+
