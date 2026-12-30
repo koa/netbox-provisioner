@@ -87,8 +87,8 @@ erscheint nur, wo sie etwas zeigt (ein Switch ohne Tunnel hat keine View „Tunn
 
 **Netz** (`/network`)
 
-- `status` **Zustand:** Läuft das Netz? Die Befunde aller Objekte nach Schwere, jeder mit seinem
-  Objekt. Startseite.
+- `problems` **Probleme:** Läuft das Netz? Alle offenen Befunde aller Objekte nach Schwere,
+  jeder mit seinem Objekt; die Zahl der offenen steht im Tab. Startseite.
 - `map` **Plan:** die Karte aller Sites, Verbindungen mit ihrem Zustand.
 - `sites`, `devices`, `connections`, `vlans`, `wlans`, `tenants`: die Listen der Typen (gleich
   wie `/<typ>`).
@@ -98,11 +98,13 @@ erscheint nur, wo sie etwas zeigt (ein Switch ohne Tunnel hat keine View „Tunn
 
 **Site**
 
-- `status` **Zustand:** Zahlen (Geräte, erreicht, weichen ab, Befunde) und die Befunde der Site
-  und ihrer Objekte.
+- `devices` **Geräte:** der Baum der Standorte mit allen Geräten darin, jedes mit Zustand und
+  Grund, das Dringendste zuerst; ein Standort zeigt, wie viele Geräte darin gestört sind.
+  Startseite. Ersetzt die getrennten Views „Zustand“, „Standorte“ und die flache Gerätetabelle.
+- `problems` **Probleme:** alle offenen Befunde der Site und ihrer Objekte (Geräte,
+  Verbindungen, VLANs, WLANs) nach Schwere, dazu die Zahlen (erreicht, weichen ab, Fehler,
+  Warnungen); die Zahl der offenen steht im Tab.
 - `map` **Plan:** die Karte der Site.
-- `locations` **Standorte:** der Baum der Standorte mit ihren Geräten und Dosen.
-- `devices` **Geräte:** Tabelle (Name, Rolle, Standort, erreicht, weicht ab, Befunde).
 - `rollout` **Ausrollen:** die Automatik (Runden, gehaltene Geräte mit Grund, Vorbedingung) und
   die Abweichung jedes Geräts; hier wird gemeinsam angewendet.
 - `netbox` **NetBox:** die Befunde in den NetBox-Daten der Site (unvollständig, widersprüchlich).
@@ -259,7 +261,7 @@ eingibt, nicht das Ergebnis; das Ergebnis rechnet der Server bei jedem Laden neu
 ## Prüfstein: die Aufgaben
 
 **Diagnose — läuft das Netz, wo liegt das Problem?**
-`/network/status` zeigt die Befunde nach Schwere („lab-sxt-a nicht erreicht“). Klick auf das
+`/network/problems` zeigt die offenen Befunde nach Schwere („lab-sxt-a nicht erreicht“). Klick auf das
 Objekt öffnet dessen `status`, der den Grund nennt (über lab-hex ether3, Funkstrecke lab-link-2
 gestört) und die Verbindung verlinkt; deren `live` zeigt Signal und Rate. Der Plan (`map`) zeigt
 dasselbe räumlich. Keine Seite muss man kennen, man folgt den Objekten.
@@ -301,7 +303,7 @@ Admins, nur mit seinen Objekten.
 
 ## Schritte
 
-1. Entwürfe der wichtigsten Views als klickbarer Prototyp (Netz-Zustand, Site, Gerät mit Ports
+1. Entwürfe der wichtigsten Views als klickbarer Prototyp (Netz-Probleme, Site, Gerät mit Ports
    und Abweichung, Verbindung, VLAN und WLAN, Anwohner), Desktop und Telefon; mit dem Besitzer
    durchgehen.
 2. Rahmen: Routen nach `/<typ>/<id>/<view>`, Kopfleiste, Objektkopf, Views-Navigation, Suche,
