@@ -20,6 +20,7 @@ fn every_route_comes_back_from_its_path() {
     let mut routes = vec![
         AppRoute::sites(),
         AppRoute::site(7u32, SiteView::Devices),
+        AppRoute::site(7u32, SiteView::Problems),
         AppRoute::site(7u32, SiteView::Map),
         AppRoute::Bench,
         AppRoute::Vpn,

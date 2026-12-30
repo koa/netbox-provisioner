@@ -88,6 +88,8 @@ pub enum SiteRoute {
 pub enum SiteView {
     #[default]
     Devices,
+    /// the open problems of the site and its devices (`components::problems`)
+    Problems,
     Map,
     /// a device's page before, `/site/<site>/device/<id>/<tab>` → `/device/<id>/<view>`
     Device {

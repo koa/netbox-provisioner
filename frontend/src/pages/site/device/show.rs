@@ -17,6 +17,7 @@ use crate::{
             state_card::StateCard,
         },
         job::JobView,
+        problems::{ProblemsView, Shown},
     },
     error::{FrontendError, ServerProblem},
     graphql::{
@@ -380,8 +381,14 @@ impl Component for ShowDevice {
             // a job started before the overview is there (it reloads after each job)
             None => html! {<>{job}<Spinner size={SpinnerSize::Md}/></>},
         };
+        let id = ctx.props().id;
         html! {
             <Stack gutter=true>
+                // the overview's own problems on top (docs/concepts/ui.md), from the server's
+                // snapshot: there before the device answers
+                if ctx.props().view == DeviceView::Overview {
+                    <ProblemsView key={id} device={id} shown={Shown::Alert}/>
+                }
                 {error}
                 {content}
             </Stack>

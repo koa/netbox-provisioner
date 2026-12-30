@@ -10,6 +10,7 @@ use crate::{
     components::{
         frame::page_head::{HeadCard, HeadLabel},
         network_map::tools::MapTools,
+        problems::{ProblemsView, Shown},
         site::figures::SiteFigures,
         widgets::popup::{MenuGroup, MenuLinkItem, PopupMenu},
     },
@@ -23,13 +24,13 @@ use crate::{
     routes::{AppRoute, SiteView},
 };
 use cynic::QueryBuilder;
-use patternfly_yew::prelude::{Button, ButtonVariant, Color, Icon, MenuToggleVariant};
+use patternfly_yew::prelude::{Color, Icon, MenuToggleVariant, TabRouterItem, TabsRouter};
 use std::rc::Rc;
 use yew::{
-    Callback, Component, Context, Html, Properties, function_component, html,
-    platform::spawn_local, use_context,
+    Component, Context, Html, Properties, function_component, html, html_nested,
+    platform::spawn_local,
 };
-use yew_nested_router::{components::Link, prelude::RouterContext};
+use yew_nested_router::components::Link;
 
 /// The sites with their devices, as `PageHead` watches them; empty while read.
 pub type Sites = Rc<[Site]>;
@@ -53,73 +54,61 @@ fn switch(aria_label: String, entries: Html) -> Html {
 #[derive(Debug, Clone, PartialEq, Properties)]
 pub struct SiteHeadProps {
     pub site: u32,
-    /// the page is the site's map, not its devices
-    #[prop_or_default]
-    pub map: bool,
+    /// the view shown, one of its tabs
+    pub view: SiteView,
     pub sites: Sites,
 }
 
-/// The head of a site's pages: its name with ▾ to the other sites, and the link to its map (or
-/// back to its devices).
+/// The head of a site's pages: its name with ▾ to the other sites, its figures and its views
+/// as tabs, the problems with their number (docs/concepts/ui.md).
 #[function_component]
 pub fn SiteHead(props: &SiteHeadProps) -> Html {
     let site = props.sites.iter().find(|site| site.id as u32 == props.site);
     let name = site.map_or("", |site| site.name.as_str());
-    let (title, other, other_label) = if props.map {
-        (t::site_map(name), SiteView::Devices, t::SITE_DEVICES)
-    } else {
-        (name.to_string(), SiteView::Map, t::SITE_MAP)
-    };
+    let map = props.view == SiteView::Map;
     let entries = props.sites.iter().map(|site| {
         html! {
-            <MenuLinkItem key={site.id} to={AppRoute::site(site.id as u32, SiteView::Devices)}
+            <MenuLinkItem key={site.id} to={AppRoute::site(site.id as u32, props.view.clone())}
                 selected={site.id as u32 == props.site}>
                 {site.name.clone()}
             </MenuLinkItem>
         }
     });
-    let to = AppRoute::site(props.site, other);
-    let facts = match props.map {
+    let facts = match map {
         true => html!(<span>{map::INTRO}</span>),
         false => html!(),
     };
     // the site's figures above its devices; keyed: another site from ▾ reads anew
     let figures = site
-        .filter(|_| !props.map)
+        .filter(|_| !map)
         .map(|site| html!(<SiteFigures key={site.id} site={site.clone()}/>));
+    let id = props.site;
+    let tabs = [
+        (SiteView::Devices, html!({ t::SITE_DEVICES })),
+        (
+            SiteView::Problems,
+            html!(<ProblemsView key={id} site={id} shown={Shown::Tab}/>),
+        ),
+        (SiteView::Map, html!({ t::SITE_MAP })),
+    ]
+    .into_iter()
+    .map(|(view, title)| {
+        html_nested! {
+            <TabRouterItem<AppRoute> to={AppRoute::site(id, view)} {title}/>
+        }
+    });
     html! {
-        <HeadCard {title}
+        <HeadCard title={name.to_string()}
             switch={switch(t::OTHER_SITE.into(), html!(<MenuGroup>{for entries}</MenuGroup>))}
-            actions={html! {<>
-                <RouteButton {to} label={other_label}/>
-                if props.map {
+            actions={html! {
+                if map {
                     <MapTools/>
                 }
-            </>}}
+            }}
             {facts}>
             {figures}
+            <TabsRouter<AppRoute>>{ for tabs }</TabsRouter<AppRoute>>
         </HeadCard>
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Properties)]
-struct RouteButtonProps {
-    to: AppRoute,
-    label: &'static str,
-}
-
-/// A link button to `to` within the UI.
-#[function_component]
-fn RouteButton(props: &RouteButtonProps) -> Html {
-    let router = use_context::<RouterContext<AppRoute>>();
-    let onclick = router
-        .map(|router| {
-            let to = props.to.clone();
-            Callback::from(move |_| router.push(to.clone()))
-        })
-        .unwrap_or_default();
-    html! {
-        <Button variant={ButtonVariant::Secondary} label={props.label} {onclick}/>
     }
 }
 

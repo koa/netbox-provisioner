@@ -7,6 +7,7 @@ use super::{
 };
 use crate::components::widgets::facts::Facts;
 use crate::{
+    components::findings::external_link,
     components::{
         device_link::DeviceLink,
         findings::finding_list,
@@ -312,8 +313,7 @@ impl TableEntryRenderer<Column> for Entry {
                     } }
                 </>}
             }
-            Column::Netbox => html!(<a href={self.netbox_url()}
-                target="_blank" rel="noopener">{t::OPEN_IN_NETBOX}</a>),
+            Column::Netbox => external_link(self.netbox_url(), html!({ t::OPEN_IN_NETBOX })),
             Column::Actions => self.menu(),
         }
         .into()

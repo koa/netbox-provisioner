@@ -6,8 +6,12 @@
 use crate::{
     auth,
     components::{
-        frame::login::Login, frame::login_expired::LoginExpired, frame::masthead::AppMasthead,
-        frame::page_head::PageHead, label_printer::PrinterStatusBar,
+        frame::login::Login,
+        frame::login_expired::LoginExpired,
+        frame::masthead::AppMasthead,
+        frame::page_head::PageHead,
+        label_printer::PrinterStatusBar,
+        problems::{ProblemsView, Shown},
     },
     error::FrontendError,
     graphql::{
@@ -255,6 +259,7 @@ fn site_content(view: SiteView, site: u32) -> Html {
     match view {
         // keyed: another site or device from a ▾ loads the page anew
         SiteView::Devices => html! {<Devices key={site} {site}/>},
+        SiteView::Problems => html! {<ProblemsView key={site} site={site} shown={Shown::Table}/>},
         SiteView::Map => html! {<SiteMap key={site} {site}/>},
         // led on (`AppRoute::canonical`)
         SiteView::Device { .. } => html!(),

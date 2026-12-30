@@ -24,6 +24,9 @@ pub mod menu;
 
 pub mod pages;
 
+/// The open problems of the network, a site or a device (`components::problems`).
+pub mod problems;
+
 /// Printing labels on the Brady printer (`components::label_printer`).
 pub mod label_printer;
 

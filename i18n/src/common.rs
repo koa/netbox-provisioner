@@ -32,3 +32,6 @@ pub fn list(items: &[String]) -> String {
         items.join(", ")
     }
 }
+
+/// the tooltip of a link into NetBox: it leaves the provisioner (docs/concepts/ui.md, „Links“)
+pub const OPENS_NETBOX: &str = "Öffnet NetBox in einem neuen Tab";

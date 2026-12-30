@@ -231,7 +231,20 @@ fn status(kind: ConditionKind) -> &'static str {
 }
 
 fn view_finding(finding: &ConditionFinding) -> Html {
-    let text = match (finding.kind, &finding.link, &finding.uplink) {
+    html! {
+        <TableRow>
+            <TableData class={status(finding.kind)}>
+                {device_link(&finding.device)}
+            </TableData>
+            <TableData>{condition_text(finding)}</TableData>
+        </TableRow>
+    }
+}
+
+/// What a finding of the condition says, in a sentence (also the problems' table,
+/// `components::problems`).
+pub fn condition_text(finding: &ConditionFinding) -> String {
+    match (finding.kind, &finding.link, &finding.uplink) {
         (ConditionKind::Unreachable, ..) => t::UNREACHABLE.to_string(),
         (ConditionKind::LinkDown, Some(link), _) => t::link_down(
             link.kind == MapEdgeKind::Radio,
@@ -281,14 +294,6 @@ fn view_finding(finding: &ConditionFinding) -> Html {
                 .unwrap_or_default(),
         ),
         _ => t::UNKNOWN.to_string(),
-    };
-    html! {
-        <TableRow>
-            <TableData class={status(finding.kind)}>
-                {device_link(&finding.device)}
-            </TableData>
-            <TableData>{text}</TableData>
-        </TableRow>
     }
 }
 

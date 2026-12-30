@@ -443,7 +443,10 @@ sich mit U5. Der Plan war: Backend, ohne neue Seite:
 Messen vorher und nachher mit dem `operation`-Log (Befehle an Geräte pro Abfrage): Listen und
 Köpfe senden keinen. Abhängig: nichts; parallel zu U1.
 
-**U3 Bausteine** (M). Komponenten mit patternfly-yew, je mit Tests der reinen Logik:
+**U3 Bausteine** (M). **Begonnen 2026-12-30** mit dem, was die Probleme brauchen (siehe
+[ui.md](../ui.md#kopf-aus-der-route)): Problem-Tabelle, Zahl im Tab, Hinweis oben auf dem Gerät,
+NetBox-Link mit Symbol; die Site hat Tabs. Offen ist der Rest der Liste. Geplant waren
+Komponenten mit patternfly-yew, je mit Tests der reinen Logik:
 Zustand (Label mit festen Wörtern), Referenz mit relativem Pfad und Tooltip, NetBox-Link mit
 Symbol, Wert mit Spinner (live, einzeln), Stand mit „Neu lesen“ pro View, Werkzeugleiste mit Suche,
 Filtern, Schalter, Chips und „n von m“ (in der Query), Baum-Tabelle (Ebenen, ohne Aufklappen,

@@ -5,6 +5,7 @@
 //! whenever a job of the page ends (`refresh`). One line per entry; with `limit` only the newest,
 //! as „Zuletzt“ on the overview, with a link to the whole one.
 use crate::{
+    components::findings::external_link,
     error::FrontendError,
     graphql::{
         authenticated::{
@@ -136,7 +137,7 @@ fn entry(entry: &Entry) -> Html {
         .unwrap_or(&entry.created)
         .replace('T', " ");
     let link = html! {<>
-        {" · "}<a href={entry.url.clone()} target="_blank" rel="noopener">{h::IN_NETBOX}</a>
+        {" · "}{external_link(entry.url.clone(), html!({ h::IN_NETBOX }))}
     </>};
     if let Some(seen) = &entry.observation {
         let lefts = |list: &[JournalLeft]| list.iter().filter_map(left).collect::<Vec<_>>();

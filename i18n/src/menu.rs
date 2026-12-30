@@ -32,12 +32,8 @@ pub const OTHER_SITE: &str = "Andere Site";
 pub fn other_device(site: &str) -> String {
     format!("Anderes Gerät von {site}")
 }
-/// the site's network map, and back to its devices, from the site's head
-pub const SITE_MAP: &str = "Netzplan";
+/// the tabs of a site's head (and its ▾ on a device)
+pub const SITE_MAP: &str = "Plan";
 pub const SITE_DEVICES: &str = "Geräte";
-/// the head of a site's map
-pub fn site_map(site: &str) -> String {
-    format!("Netzplan von {site}")
-}
 /// a site or device NetBox doesn't have
 pub const UNKNOWN: &str = "unbekannt";

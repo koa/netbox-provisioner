@@ -274,7 +274,13 @@ impl Component for DeviceHead {
                     title={tab_title(view)}/>
             }
         });
-        let name = seen.map(|seen| seen.name.clone()).unwrap_or_default();
+        // NetBox's name from the sites while the device is read
+        let name = seen.map(|seen| seen.name.clone()).unwrap_or_else(|| {
+            site_of(&props.sites, props.id)
+                .and_then(|site| site.devices.iter().find(|d| d.id as u32 == props.id))
+                .map(|device| device.name.clone().into())
+                .unwrap_or_default()
+        });
         let actions = html! {<>
             <Button variant={ButtonVariant::Link} label={t::RELOAD}
                 class="page-action-wide" onclick={link.callback(|_| DeviceHeadMsg::Reload)}/>

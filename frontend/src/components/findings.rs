@@ -22,7 +22,7 @@ use crate::{
 };
 use cynic::SubscriptionBuilder;
 use patternfly_yew::prelude::{
-    Card, CardBody, CardHeader, CardTitle, Color, ExpandableSection, Label, List, ListItem,
+    Card, CardBody, CardHeader, CardTitle, Color, ExpandableSection, Icon, Label, List, ListItem,
     ListType, Spinner,
 };
 use yew::{Component, Context, Html, Properties, html, html_nested};
@@ -152,6 +152,11 @@ pub fn finding_list(netbox: &str, findings: &[Finding]) -> Html {
     }
 }
 
+/// What `kind` says, its objects linked into NetBox at `netbox` (ending in `/`).
+pub fn describe(netbox: &str, kind: &Kind) -> Html {
+    Links { netbox }.describe(kind)
+}
+
 /// How bad a finding is, as a colored label.
 pub fn severity_label(severity: Severity) -> Html {
     let (label, color) = match severity {
@@ -164,8 +169,17 @@ pub fn severity_label(severity: Severity) -> Html {
 
 /// A link to `path` in NetBox' web UI at `netbox` (ending in `/`).
 pub fn netbox_link(netbox: &str, path: &str, text: &str) -> Html {
-    let href = format!("{netbox}{path}");
-    html!(<a {href} target="_blank" rel="noopener">{text.to_string()}</a>)
+    external_link(format!("{netbox}{path}"), html!({ text.to_string() }))
+}
+
+/// A link out of the provisioner into NetBox: a new tab, the external icon after it, so it is
+/// never taken for a page of the provisioner (docs/concepts/ui.md, „Links und Referenzen“).
+pub fn external_link(href: String, content: Html) -> Html {
+    html! {
+        <a {href} target="_blank" rel="noopener" title={crate::i18n::common::OPENS_NETBOX}>
+            {content}{"\u{a0}"}{Icon::ExternalLinkAlt}
+        </a>
+    }
 }
 
 /// Links to the objects of a finding in NetBox' web UI.
