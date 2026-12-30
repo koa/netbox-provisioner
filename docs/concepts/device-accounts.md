@@ -142,9 +142,10 @@ Ohne Token oder Passphrase ist die Datei wertlos. Sie darf deshalb an mehreren O
 der App, auf dem Provisioner, auf einem USB-Stick, als QR-Code auf Papier. Dazu gehören die
 Geräteliste und pro Gerät die bestätigte Generation, beides nicht geheim.
 
-**Domain:** WebAuthn bindet einen Token-Schlüssel an die RP-ID (eine Domain). Die RP-ID ist die
-übergeordnete Domain des Provisioners, nicht sein Hostname, damit ein Umzug auf einen anderen
-Hostnamen darunter die Schlüssel nicht entwertet (Z71).
+**Domain:** WebAuthn bindet einen Token-Schlüssel an die RP-ID (eine Domain). Die RP-ID ist
+standardmässig die übergeordnete Domain des Provisioners, nicht sein Hostname, damit ein Umzug
+auf einen anderen Hostnamen darunter die Schlüssel nicht entwertet; die Konfiguration kann sie
+überschreiben (Z71).
 
 ### Die App für den Notzugang
 
@@ -262,10 +263,11 @@ Im Lab, mit Winbox (in der Sandbox gibt es keinen Client):
   Schlüssel und `<person>-local` mit dem Notfallpasswort und `address` auf die eigenen Netze.
 - **Z70** Bewohner mit eigenen Credentials bekommen persönliche Konten wie die Admins, wohl mit
   weniger Rechten; welche, ist noch auszuarbeiten.
-
-## Offen
-
-- **Z71** Die RP-ID für WebAuthn: welche übergeordnete Domain?
+- **Z71** Die RP-ID für WebAuthn ist standardmässig die übergeordnete Domain des Hostnamens,
+  unter dem der Provisioner läuft, in der Konfiguration überschreibbar. Ein späterer Wechsel auf
+  eine ganz andere Domain ist nicht fatal: Das Kommandozeilen-Werkzeug ist an keine Domain
+  gebunden, entsperrt die Schlüsseldatei weiter und verschlüsselt sie für die neue neu; die
+  Passphrase geht auch.
 
 ## Schritte
 
