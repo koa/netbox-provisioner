@@ -294,6 +294,12 @@ eingibt, nicht das Ergebnis; das Ergebnis rechnet der Server bei jedem Laden neu
     das Dringendste zuerst zeigt „Probleme“. Fragen wie „welche Geräte haben noch 7.23.8“
     beantwortet der Filter, und der Baum zeigt zugleich, wo sie stehen. Dasselbe gilt für den Baum
     unter `/site/<id>/devices`.
+- **VLANs und WLANs** zeigen ihre Gruppe als Ebene eines Baums, nicht als Spalte: `/vlan` ist
+  VLAN-Gruppe › VLAN (die Zeile der Gruppe mit der Zahl ihrer VLANs, dem VXLAN und den Zuständen,
+  ihre VLANs nach VID), `/wlan` ist WLAN-Gruppe › WLAN (die Zeile der Gruppe mit ihrem Controller,
+  ihre WLANs nach SSID). Wie bei den Geräten nichts aufklappbar, Gruppen nach Namen. Allgemein:
+  Was ein Objekt enthält (Site Standorte, Standort Geräte, Gruppe VLANs), ist eine Ebene des
+  Baums, keine Spalte.
 - **Z72** Verbindung ist ein Typ, die Art steht im Pfad: `/connection/cable/12`,
   `/connection/link/3`, `/connection/tunnel/5`.
 - **Z73** VLAN-Gruppe und WLAN-Gruppe nur zusammenfassen, wenn es einfach geht; das tut es nicht
