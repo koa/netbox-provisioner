@@ -277,6 +277,20 @@ eingibt, nicht das Ergebnis; das Ergebnis rechnet der Server bei jedem Laden neu
   Objekts, mit Link zum Auftrag; in der Kopfleiste die Zahl der laufenden.
 - **Listen:** Tabellen mit Filter und Sortierung; am Telefon eine Zeile pro Objekt mit Name und
   Zustand, Details in der View des Objekts statt im Block.
+- **Die Liste aller Geräte** (`/device`, heute 63 RouterOS-Geräte, es werden mehr) ist keine
+  flache Tabelle:
+  - Ohne Filter nach Site gruppiert, jede Site eine aufklappbare Karte mit „n Geräte“ und den
+    Zählern (Fehler, Warnungen) im Kopf und „Site öffnen“; aufgeklappt der Baum der Standorte
+    wie unter `/site/<id>/devices`. Sites mit Fehlern sind aufgeklappt, die übrigen zu.
+  - Darüber eine Werkzeugleiste (PatternFly Toolbar): Suche (Name, IP, MAC, Seriennummer),
+    Zustand, Rolle, RouterOS-Version, „nur mit Problemen“ und die Sortierung; gesetzte Filter als
+    Chips, einzeln und alle zusammen entfernbar, dazu „n von m Geräten“.
+  - Filter und Suche stehen in der URL (`/device?state=err&role=Router`), wie ein Entwurf:
+    Neu laden und ein weitergegebener Link behalten sie; die Zahlen unter „Probleme“ verlinken so
+    auf die passende Liste.
+  - Mit einem Filter wird daraus eine flache, sortierbare Liste über alle Sites mit den Spalten
+    Gerät, Site, Standort, Rolle, Zustand, Grund und RouterOS; bleibt nur eine Site übrig, fällt
+    die Spalte Site weg.
 
 ## Prüfstein: die Aufgaben
 
