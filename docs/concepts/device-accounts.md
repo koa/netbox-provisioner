@@ -38,8 +38,9 @@ Stand: Entwurf (2026-12-30). Das Verhalten von RouterOS ist auf einem CHR 7.24.6
 | Konto | Wer | Anmeldung | Herkunft (`address`) | Gruppe |
 |---|---|---|---|---|
 | `netbox-provisioner` | der Provisioner | API mit Passwort, SSH/SCP mit eigenem Schlüssel | leer | `netbox-provisioner` |
-| `<person>`, z. B. `akoenig` | ein Admin | SSH mit Schlüssel; lokal mit dem Notfallpasswort | leer | `netbox-person` |
-| `<person>-web` | ein Admin, befristet | WebFig mit Zufallspasswort | `api_networks` | `full` oder `read` |
+| `<person>`, z. B. `akoenig` | eine Person | SSH mit Schlüssel, von überall | leer | `netbox-person` |
+| `<person>-local` | dieselbe Person, im Notfall | Notfallpasswort: SSH, WebFig, Winbox aus dem eigenen Netz; MAC-Telnet, MAC-Winbox, RoMON | eigene Netze und `fe80::/10` | `netbox-person` |
+| `<person>-web` | eine Person, befristet | WebFig mit Zufallspasswort | `api_networks` | `full` oder `read` |
 | `admin` | niemand mehr | – | – | `disabled=yes` |
 
 ### `netbox-provisioner`
@@ -47,29 +48,42 @@ Stand: Entwurf (2026-12-30). Das Verhalten von RouterOS ist auf einem CHR 7.24.6
 - Passwort **pro Gerät**, abgeleitet aus einem Geheimnis der Konfiguration wie die WireGuard-
   Schlüssel (`wireguard_secret`): `HMAC(secret, Geräte-ID)`. Kein Mensch kennt es.
 - Eigener SSH-Schlüssel (ed25519, in der Konfiguration), für Update-Upload und Nachbar-Login.
-  Damit braucht der Provisioner kein Passwort mehr über SSH, und `password-authentication=no`
-  geht.
+  Damit braucht der Provisioner kein Passwort mehr über SSH und schaltet
+  `password-authentication` nicht mehr um.
 - Eigene Gruppe ohne `web`, `winbox`, `telnet` und `rest-api`: Sein Passwort taugt für WebFig
   und Winbox nichts. API, SSH und SCP gehen damit (CHR).
 
-### Persönliche Konten
+### Persönliche Konten: zwei pro Person
+
+Lokales SSH mit Passwort bleibt (Z69): Es rettete schon, wo MAC-Telnet von einem Router zum
+nächsten nicht durchkam. Ein Konto allein kann aber nicht „Schlüssel von überall, Passwort nur
+lokal“: `address` gilt auch für die Anmeldung mit Schlüssel (CHR). Darum zwei Konten:
+
+**`<person>`, mit Schlüssel**
 
 - Die Personen und ihre öffentlichen SSH-Schlüssel stehen in der Konfiguration (eine Liste pro
   Person, ed25519 oder ed25519-sk). Jedes Anwenden gleicht `/user` und `/user/ssh-keys` damit ab:
   Fehlende kommen dazu, entfernte verschwinden.
-- `address` bleibt **leer**: Es gilt auch für die Anmeldung mit Schlüssel, und SSH mit Schlüssel
-  soll von überall gehen.
-- Das Passwort ist das **Notfallpasswort** dieses Geräts (siehe unten).
-- `/ip ssh password-authentication=no`: SSH geht nur mit Schlüssel, auch über RoMON. Damit gilt
-  das Notfallpasswort nur für MAC-Telnet, MAC-Winbox, WebFig und Winbox, nie aus dem Internet,
-  denn vom Uplink kommt nur SSH durch. WebFig hört nur auf `api_networks`; Winbox ist heute in
-  allen inneren Netzen offen (`setup_services` schränkt es nicht ein) und bekäme dieselbe
-  Einschränkung wie WebFig.
-- Gruppe `netbox-person`: alles ausser `api` und `rest-api`, damit das Notfallpasswort nicht für
-  Skripte über die API taugt.
-- **Kein SSH mit Passwort, auch lokal nicht.** Das ginge nur mit einem zweiten Konto pro Person
-  ohne Schlüssel, mit `address` auf die lokalen Netze und `password-authentication=yes-if-no-key`
-  (Z69). MAC-Telnet ersetzt es und geht auch ohne IP.
+- `address` bleibt **leer**: SSH mit Schlüssel geht von überall.
+- Das Passwort ist zufällig und niemandem bekannt. Mit `password-authentication=yes-if-no-key`
+  (bleibt, wie es ist) kommt das Konto per SSH nie mit Passwort herein, weil es Schlüssel hat.
+
+**`<person>-local`, mit dem Notfallpasswort**
+
+- Kein Schlüssel, das Passwort ist das **Notfallpasswort** dieses Geräts (siehe unten).
+- `address`: die eigenen Netze (die obersten Prefixe der Organisation aus NetBox, IPv4 und IPv6)
+  und `fe80::/10`. SSH von Router zu Router geht so über eine Transfer- oder Loopback-Adresse und
+  auch über Link-Local (`/system ssh address=fe80::…%ether2`), wenn die IP-Konfiguration kaputt
+  ist (CHR). Aus dem Internet wird es abgewiesen, obwohl die Perimeter-Firewall SSH vom Uplink
+  hereinlässt.
+- MAC-Telnet, MAC-Winbox und SSH über RoMON beachten `address` nicht (CHR, MAC-Winbox noch zu
+  prüfen) und gehen damit immer, sobald man an einem Port der Liste `maintenance` hängt.
+- WebFig hört nur auf `api_networks`; Winbox ist heute in allen inneren Netzen offen
+  (`setup_services` schränkt es nicht ein) und bekäme dieselbe Einschränkung wie WebFig.
+
+Gruppe `netbox-person` für beide: alles ausser `api` und `rest-api`, damit kein Passwort einer
+Person für Skripte über die API taugt. Bewohner bekommen ihre Konten auf demselben Weg, mit
+weniger Rechten (Z70; welche, ist noch auszuarbeiten).
 
 ### Befristete WebFig-Konten
 
@@ -89,8 +103,8 @@ Für den Alltag, damit das Notfallpasswort im Notfall bleibt:
 
 ### `admin`
 
-Erst wenn auf einem Gerät `netbox-provisioner` und mindestens ein persönliches Konto mit
-Notfallpasswort bestätigt sind, wird `admin` gesperrt (`disabled=yes`, nicht entfernt: ein
+Erst wenn auf einem Gerät `netbox-provisioner` und mindestens ein `<person>-local` mit
+bestätigtem Notfallpasswort da sind, wird `admin` gesperrt (`disabled=yes`, nicht entfernt: ein
 Reset bringt es ohnehin zurück). Die Ersteinrichtung bleibt, wie sie ist: Sie setzt das Passwort
 von `admin`, das erste Anwenden legt die Konten an.
 
@@ -175,12 +189,10 @@ Reset sind beide weg (CHR). Weicht der Kommentar von der App ab, gilt das Gerät
 Pro Gerät, unabhängig von den anderen. Ein unerreichbares Gerät bleibt dirty, bis es erreichbar
 ist; bis dahin gilt sein altes Notfallpasswort weiter, aber nur lokal.
 
-1. Ein Gerät wird dirty, wenn die App sein Passwort zeigt, oder wenn der Provisioner im Log des
-   Geräts eine Anmeldung des persönlichen Kontos **nicht über SSH** findet: Mit
-   `password-authentication=no` ist jede SSH-Anmeldung eine mit Schlüssel, jede andere (`via
-   web`, `mac-telnet`, `winbox`, `by romon`) eine mit Passwort. Das Log zeigt Konto, Weg und
-   Herkunft (CHR), nicht aber Schlüssel oder Passwort; es geht beim Neustart verloren, darum
-   beides.
+1. Ein Gerät wird dirty, wenn die App sein Passwort zeigt, oder wenn der Provisioner eine
+   Anmeldung von `<person>-local` findet: Jede ist eine mit dem Notfallpasswort, denn das Konto
+   hat keinen Schlüssel. Er sieht sie an `last-logged-in` (übersteht den Neustart) und im Log
+   (Weg und Herkunft, geht beim Neustart verloren; CHR).
 2. Sobald App (mit entsperrtem K), Provisioner und Gerät verbunden sind, rechnet die App das
    Passwort der Generation n+1 und merkt sich „Austausch auf n+1 läuft“ (in der Schlüsseldatei,
    auch beim Provisioner).
@@ -190,7 +202,7 @@ ist; bis dahin gilt sein altes Notfallpasswort weiter, aber nur lokal.
 
 Der Provisioner kennt so nie ein Notfallpasswort, sondern reicht es nur durch.
 
-**Neues Gerät:** Es hat noch kein persönliches Konto. Das legt der Provisioner bei der nächsten
+**Neues Gerät:** Es hat noch kein `<person>-local`. Das legt der Provisioner bei der nächsten
 Gelegenheit mit App an (Generation 1); bis dahin bleibt `admin` aktiv.
 
 **Hauptschlüssel wechseln** (Token verloren, K kompromittiert): neuer K mit den verbliebenen
@@ -202,7 +214,9 @@ auftaucht, kommt aus NetBox heraus.
 
 - **`address` am Konto** gilt für API, SSH mit Passwort **und mit Schlüssel** und WebFig, nicht für
   MAC-Telnet und nicht für SSH über RoMON. Es nimmt IPv4- und IPv6-Netze gemischt
-  (`10.0.2.0/24,fd00::/8`).
+  (`10.0.2.0/24,fd00::/8`). Mit `192.168.77.0/30,fe80::/10` kommt ein Konto ohne Schlüssel per
+  SSH vom Nachbarn herein, über dessen Adresse am Kabel und über Link-Local
+  (`/system ssh address=fe80::…%ether2`), von anderswo nicht.
 - **`/ip ssh password-authentication`**: `yes`, `yes-if-no-key` (Standard), `no`.
   - `yes-if-no-key`: Ein Konto mit Schlüssel kommt per SSH (auch über RoMON) nicht mit Passwort
     herein; MAC-Telnet und WebFig gehen mit Passwort.
@@ -239,16 +253,18 @@ Im Lab, mit Winbox (in der Sandbox gibt es keinen Client):
 
 - Winbox und MAC-Winbox mit einem Konto mit `address`: Gilt es für Winbox, wie für WebFig, und für
   MAC-Winbox nicht, wie für MAC-Telnet?
-- RoMON über Winbox (nicht über SSH) mit `password-authentication=no`.
+- RoMON über Winbox mit einem Konto mit `address`.
 - MAC-Telnet auf echter Hardware an einem Port der Liste `maintenance`.
 
-## Offene Entscheidungen
+## Entschieden (2026-12-30)
 
-- **Z69** Lokales SSH mit dem Notfallpasswort: weglassen (MAC-Telnet statt dessen, ein Konto pro
-  Person; Empfehlung) oder ein zweites Konto pro Person ohne Schlüssel mit `address` auf die
-  lokalen Netze?
-- **Z70** Bewohner mit eigenen Credentials (Self-Service): bekommen sie persönliche Konten, oder
-  bleibt für sie der heutige Satz mit einem Passwort?
+- **Z69** Lokales SSH mit dem Notfallpasswort bleibt: zwei Konten pro Person, `<person>` mit
+  Schlüssel und `<person>-local` mit dem Notfallpasswort und `address` auf die eigenen Netze.
+- **Z70** Bewohner mit eigenen Credentials bekommen persönliche Konten wie die Admins, wohl mit
+  weniger Rechten; welche, ist noch auszuarbeiten.
+
+## Offen
+
 - **Z71** Die RP-ID für WebAuthn: welche übergeordnete Domain?
 
 ## Schritte
@@ -259,11 +275,10 @@ Jeder Schritt mit CHR-Test und im Lab, bevor der nächste kommt:
    eigener Gruppe; der Wechsel von `admin` mit dem Mechanismus von `previous_password`.
 2. **SSH-Schlüssel des Provisioners** für Update und Nachbar-Login; `allow_password_login`
    entfällt.
-3. **Persönliche Konten** mit den Schlüsseln aus der Konfiguration, Gruppe `netbox-person`, danach
-   `password-authentication=no`. Bis Schritt 5 hat das Konto ein Zufallspasswort, das niemand
-   kennt.
+3. **Persönliche Konten** `<person>` mit den Schlüsseln aus der Konfiguration, Gruppe
+   `netbox-person`, Zufallspasswort.
 4. **Befristete WebFig-Konten.**
-5. **Notzugang:** Schlüsseldatei, PRF, App (PWA), Kommentar und Generation, dirty aus App und Log,
-   Austausch.
+5. **Notzugang:** `<person>-local` mit `address`, Schlüsseldatei, PRF, App (PWA), Kommentar und
+   Generation, dirty aus App, `last-logged-in` und Log, Austausch.
 6. **Kommandozeilen-Werkzeug.**
 7. **`admin` sperren**, Gerät für Gerät, sobald die Konten bestätigt sind.
