@@ -277,53 +277,23 @@ eingibt, nicht das Ergebnis; das Ergebnis rechnet der Server bei jedem Laden neu
   Objekts, mit Link zum Auftrag; in der Kopfleiste die Zahl der laufenden.
 - **Listen:** Tabellen mit Filter und Sortierung; am Telefon eine Zeile pro Objekt mit Name und
   Zustand, Details in der View des Objekts statt im Block.
-- **Die Liste aller Geräte** (`/device`, heute 63 RouterOS-Geräte, es werden mehr) ist keine
-  flache Tabelle:
-  - Ohne Filter eine einzige Tree Table: oben je Site eine Zeile mit „n Geräte“ und den Zählern
-    (Fehler, Warnungen), aufklappbar; darunter der Baum ihrer Standorte mit den Geräten wie unter
-    `/site/<id>/devices`. Sites mit Fehlern sind aufgeklappt, die übrigen zu; „Alle aufklappen“
-    und „Alle zuklappen“. Keine Karte pro Site.
-  - Darüber eine Werkzeugleiste (PatternFly Toolbar): Suche (Name, IP, MAC, Seriennummer),
-    Zustand, Rolle, RouterOS-Version, „nur mit Problemen“ und die Sortierung; gesetzte Filter als
-    Chips, einzeln und alle zusammen entfernbar, dazu „n von m Geräten“.
-  - Filter und Suche stehen in der URL (`/device?state=err&role=Router`), wie ein Entwurf:
-    Neu laden und ein weitergegebener Link behalten sie; die Zahlen unter „Probleme“ verlinken so
-    auf die passende Liste.
-  - Mit einem Filter wird daraus eine flache, sortierbare Liste über alle Sites mit den Spalten
-    Gerät, Site, Standort, Rolle, Zustand, Grund und RouterOS; bleibt nur eine Site übrig, fällt
-    die Spalte Site weg.
-
-## Prüfstein: die Aufgaben
-
-**Diagnose — läuft das Netz, wo liegt das Problem?**
-`/network/problems` zeigt die offenen Befunde nach Schwere („lab-sxt-a nicht erreicht“). Klick auf das
-Objekt öffnet dessen `status`, der den Grund nennt (über lab-hex ether3, Funkstrecke lab-link-2
-gestört) und die Verbindung verlinkt; deren `live` zeigt Signal und Rate. Der Plan (`map`) zeigt
-dasselbe räumlich. Keine Seite muss man kennen, man folgt den Objekten.
-
-**Änderungen planen — kleine Anpassungen, NetBox ergänzen**
-Ein neues VLAN an einem Port: Port öffnen, in `overview` das Netz wählen → *Entwurf*. Eine
-fehlende Verbindung: am freien Port „Verbinden“ → Gegenstelle wählen, Transfernetz wird
-vorgeschlagen → *Entwurf*. Ein GRE-Tunnel: in `vpn` des Hubs „Tunnel zu …“. Unvollständige Daten
-(Befunde in `/site/<id>/netbox`) verlinken auf die View mit dem Feld, das fehlt. Jeder Entwurf
-zeigt seine Vorschau in seiner View, „In NetBox schreiben“ macht daraus eine Änderung.
-
-**Änderungen ausrollen — automatisch, kontrollieren, manuell**
-Automatisch: `/site/<id>/rollout` zeigt die Runden, gehaltene Geräte mit Grund, Freigeben.
-Kontrolle: der Zustand des Objekts wird *wird ausgerollt* → *Ok* oder *nicht ausgerollt*; der
-Auftrag zeigt die Schritte. Manuell: `/device/<id>/changes` „Anwenden“; mehrere Geräte zusammen
-in `/site/<id>/rollout` auswählen und gemeinsam anwenden. Updates: `/network/software` oder
-`/site/<id>/…` zeigt Ist und Ziel pro Gerät; „Update planen“ zeigt die Reihenfolge an Ort und
-Stelle, „Ausführen“ startet den Auftrag. Kein Schritt-Assistent.
-
-**Self-Service — lokale Diagnose, einfache Anpassungen**
-Der Anwohner landet auf seinem `status`: läuft mein Netz, ist mein Internet ok (der Weg zum
-Uplink und seine Qualität), was ist gestört. In `nets` öffnet er sein WLAN und ändert SSID und
-Passwort dort (*Entwurf* → Vorschau → Speichern), in `sockets` das Netz einer Dose. Dieselben Muster wie bei den
-Admins, nur mit seinen Objekten.
-
-## Entschieden (2026-12-30)
-
+- **Die Liste aller Geräte** (`/device`, heute 63 RouterOS-Geräte, es werden mehr) ist eine
+  einzige Tree Table: Site, darin die Standorte, darin die Geräte; die Zeile einer Site und eines
+  Standorts zeigt die Zahl ihrer Geräte und deren Fehler und Warnungen.
+  - **Nichts ist aufklappbar**: entweder alle Ebenen oder keine, und eine Suche oder ein Filter
+    blendet ohnehin aus, was nicht passt.
+  - **Suche und Filter wählen Geräte aus** (Suche nach Name, IP, MAC, Seriennummer; Zustand,
+    Rolle, RouterOS-Version, „nur mit Problemen“; PatternFly Toolbar mit Chips, einzeln und alle
+    zusammen entfernbar, dazu „n von m Geräten“). Sites und Standorte ohne ausgewähltes Gerät
+    fallen weg, der Baum bleibt ein Baum. Filter und Suche stehen in der URL
+    (`/device?state=err&role=Router`), wie ein Entwurf; die Zahlen unter „Probleme“ verlinken so
+    auf die passende Auswahl.
+  - **Keine wählbare Sortierung**: Die Hierarchie legt die Reihenfolge fest, und auf jeder Ebene
+    gilt der Name (Sites, Standorte, Geräte alphabetisch; NetBox kennt für Standorte keine eigene
+    Reihenfolge). Nicht nach Zustand: Zeilen sollen nicht springen, wenn sich ein Zustand ändert;
+    das Dringendste zuerst zeigt „Probleme“. Fragen wie „welche Geräte haben noch 7.23.8“
+    beantwortet der Filter, und der Baum zeigt zugleich, wo sie stehen. Dasselbe gilt für den Baum
+    unter `/site/<id>/devices`.
 - **Z72** Verbindung ist ein Typ, die Art steht im Pfad: `/connection/cable/12`,
   `/connection/link/3`, `/connection/tunnel/5`.
 - **Z73** VLAN-Gruppe und WLAN-Gruppe nur zusammenfassen, wenn es einfach geht; das tut es nicht
