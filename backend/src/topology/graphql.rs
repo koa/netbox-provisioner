@@ -97,6 +97,32 @@ impl TopologyHolder {
                 .collect(),
         })
     }
+    /// Every object the UI has a page for, with what the jump search finds it by
+    /// (`topology::directory`); from NetBox alone, asked again when the topology is new.
+    async fn directory(&self) -> Vec<crate::topology::directory::DirectoryEntry> {
+        self.current()
+            .await
+            .map(|topology| topology.directory())
+            .unwrap_or_default()
+    }
+    /// The open problems of the device `deviceId`, else of the site `siteId`, else of the whole
+    /// network, the worst first (`problems`): from NetBox's findings, the devices' last state
+    /// and the last „Zustand“ read; no device is asked.
+    async fn problems(
+        &self,
+        site_id: Option<u32>,
+        device_id: Option<u32>,
+    ) -> Vec<crate::problems::Problem> {
+        let Some(topology) = self.current().await else {
+            return Vec::new();
+        };
+        let scope = match (device_id, site_id) {
+            (Some(device), _) => crate::problems::Scope::Device(DeviceId(device)),
+            (None, Some(site)) => crate::problems::Scope::Site(SiteId(site)),
+            (None, None) => crate::problems::Scope::Network,
+        };
+        crate::problems::problems(&topology, scope)
+    }
     async fn device_by_id(&self, id: u32) -> Option<DeviceAccess> {
         self.current().await?.get_device_by_id(&DeviceId(id))
     }

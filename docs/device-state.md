@@ -192,6 +192,34 @@ GraphQL nimmt `maxAge` (Sekunden) an `access(maxAge:)`; es darf die Vorgabe des 
 verkleinern. `generateCfg`, `routeros`, `neighborsAge` und `interfaceLiveAge` geben das Alter
 (`age`). Die Werte sind ein Startpunkt und werden angepasst, wenn es damit Probleme gibt.
 
+## Letzter Stand und Befunde ohne Gerät
+
+Listen und Köpfe zeigen ein Gerät sofort, ohne es zu fragen ([Oberfläche](concepts/ui.md), U2).
+Dafür hält der Server drei Dinge, die keine Abfrage an ein Gerät brauchen:
+
+- **Letzter Stand** (`last_state`, `DeviceAccess.lastState`): jedes Lesen von Health und
+  Ressourcen (Karte, „Zustand“, `/metrics`, `device_data::read_accessible`) notiert, ob das
+  Gerät erreicht wurde, und dann RouterOS, Board, Laufzeit, CPU, Speicher und Disk. Ein nicht
+  erreichtes Gerät behält, was beim letzten Erreichen gelesen wurde. Der Stand liegt im
+  Speicher und in `state_dir/last_state.json`. Geschrieben wird höchstens jede Minute und
+  sofort, wenn ein Gerät erreicht oder verloren wird; nach einem Neustart ist er wieder da.
+  Zeiten sind Sekunden seit 1970, ins Frontend gehen nur Alter (`age`, `reachedAge`).
+- **Befunde** (`problems`, `topology.problems(siteId, deviceId)`): eine Liste über alles, die
+  schlimmsten zuerst, jeder mit den Geräten, um die es geht, der View, in der man ihn ansieht
+  (`ProblemView`), und dem Alter der Messung dahinter. Quellen: die Befunde in NetBox
+  (`topology::findings`, ohne Alter), „nicht erreicht“ aus dem letzten Stand (`NotReached`)
+  und das letzte Lesen des „Zustands“ (`network_state::condition` legt seine Befunde pro Gerät
+  im Speicher ab). Dessen „nicht erreicht“ fällt weg, weil es dieselbe Tatsache ist, seltener
+  gelesen. Noch nicht dabei: Nachbarn, VPNs, Abweichung.
+- **Verzeichnis der Sprungsuche** (`topology::directory`, `topology.directory`): jedes Objekt
+  mit einer Seite, mit den Wörtern, über die es gefunden wird (Seriennummer und primäre
+  Adressen eines Geräts, jede Adresse und MAC eines Ports, die VID eines VLANs, die SSID eines
+  WLANs). Es kommt allein aus NetBox, der Browser filtert.
+
+Gemessen im Lab mit dem `operation`-Log (2026-12-30): `lastState`, `problems` und `directory`
+senden keinen Befehl an ein Gerät; `problems` und `directory` antworten in rund 30 ms, der
+„Zustand“ über alle Router in 19 s.
+
 ## Live-Aktualisierung
 
 ### Änderungsstrom

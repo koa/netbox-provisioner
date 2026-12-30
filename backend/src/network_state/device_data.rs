@@ -13,6 +13,7 @@ use crate::{
     device::poe::{self, PoeLoad, PoePorts},
     device::ros::hw_facts::BoardProfile,
     facts::Freshness,
+    last_state::{self, Reading},
     topology::{
         DeviceId,
         access::{DeviceTarget, device::DeviceAccess},
@@ -78,7 +79,10 @@ pub async fn read_all(devices: &[DeviceAccess]) -> BTreeMap<DeviceId, DeviceMapD
 pub(crate) async fn read_one(device: &DeviceAccess) -> Option<DeviceMapData> {
     let accessible = match device.connect(DeviceTarget::default()).await {
         Ok(Some(accessible)) => accessible,
-        _ => return None,
+        _ => {
+            last_state::note(device.id(), Reading::NotReached);
+            return None;
+        }
     };
     read_accessible(&accessible, Freshness::MaxAge(DEVICE_DATA_AGE)).await
 }
@@ -89,17 +93,21 @@ fn profile_of(accessible: &AccessibleDevice) -> Option<BoardProfile> {
 }
 
 /// The reading of `device`, logged in as `accessible`, as fresh as `freshness` asks; shared
-/// with `/metrics` (`crate::metrics`).
+/// with `/metrics` (`crate::metrics`). Its outcome is the device's last state
+/// (`last_state`): logged in, it was reached, whether the tables answered or not.
 pub(crate) async fn read_accessible(
     accessible: &AccessibleDevice,
     freshness: Freshness,
 ) -> Option<DeviceMapData> {
-    read(
+    let data = read(
         &accessible.reader().at(freshness),
         profile_of(accessible).as_ref(),
     )
     .await
-    .ok()
+    .ok();
+    let resources = data.as_ref().and_then(|data| data.resources.as_ref());
+    last_state::note(accessible.device_access().id(), Reading::Reached(resources));
+    data
 }
 
 async fn read(api: &impl Reads, profile: Option<&BoardProfile>) -> Result<DeviceMapData, Error> {

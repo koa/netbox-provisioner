@@ -890,6 +890,16 @@ path's last part, `access::command_label`; per path they'd be too many series), 
 `charts/netbox-provisioner/dashboards/device-queries.json`, a ConfigMap for the Grafana
 sidecar with `grafanaDashboard.enabled`. `prometheusRule.enabled` adds a `PrometheusRule` (device down, CPU high, CPU elevated for hours; docs/device-metrics.md "Alarme").
 
+What lists and heads show without asking a device (`docs/device-state.md`, „Letzter Stand
+und Befunde ohne Gerät“): `last_state` notes each reading of health and resources
+(`device_data::read_accessible`, a failed connect in `read_one` and `/metrics`), reached or
+not, with RouterOS, board and figures as of the last reach, in `state_dir/last_state.json`
+(wall-clock seconds; written at most every minute and on a flip), `DeviceAccess.lastState`;
+`problems` (`topology.problems(siteId, deviceId)`) joins NetBox's findings, `NotReached` from
+the last state and the last condition read (`problems::note_condition`, in memory, its
+`Unreachable` left out), the worst first, each with its `ProblemView`; `topology::directory`
+is the jump search's directory from NetBox alone (ports only with an address or MAC).
+
 `operation` counts what each GraphQL operation (a query, a mutation, each answer of a
 subscription) sends to the devices: a `task_local` scope `Reader` notes each command into by
 device and path, carried into the tasks `facts::get`, `job::run` and the rollout plan spawn;

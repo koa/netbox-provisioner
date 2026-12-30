@@ -220,7 +220,10 @@ fn throttle<T>(device: &DeviceAccess, change: impl FnOnce(&mut Throttle) -> T) -
 async fn sample(device: &DeviceAccess, since: Instant) -> DeviceSample {
     let accessible = match device.connect(DeviceTarget::default()).await {
         Ok(Some(accessible)) => accessible,
-        _ => return DeviceSample::down(device),
+        _ => {
+            crate::last_state::note(device.id(), crate::last_state::Reading::NotReached);
+            return DeviceSample::down(device);
+        }
     };
     let freshness = Freshness::Since(since);
     // health and resources first: they give the CPU, which holds the costly tables back

@@ -486,6 +486,11 @@ impl DeviceAccess {
     async fn api_has_routeros(&self) -> bool {
         self.has_routeros()
     }
+    /// What was read of it last, kept over restarts (`last_state`): no device is asked, so a
+    /// list or a head shows it at once.
+    async fn last_state(&self) -> Option<crate::last_state::LastState> {
+        crate::last_state::LastState::of(self.id())
+    }
     /// `maxAge`: how old, in seconds, what the device was asked may be at most (`facts`);
     /// each field has its own otherwise, `0` asks anew.
     async fn access(

@@ -183,7 +183,7 @@ pub async fn network_condition(devices: Vec<DeviceAccess>) -> NetworkCondition {
         leases: leases.into(),
         uplinks,
     };
-    NetworkCondition {
+    let condition = NetworkCondition {
         lsdb_error,
         ..build(
             &candidates,
@@ -191,7 +191,11 @@ pub async fn network_condition(devices: Vec<DeviceAccess>) -> NetworkCondition {
             &readings,
             CONFIG.wlan_signal(),
         )
-    }
+    };
+    // kept for the problems of every view (`problems`)
+    let read = candidates.iter().map(DeviceAccess::id).collect::<Vec<_>>();
+    crate::problems::note_condition(&read, &condition.findings);
+    condition
 }
 
 /// `device`'s WLAN clients, then its leases; none where it isn't reached or didn't answer.

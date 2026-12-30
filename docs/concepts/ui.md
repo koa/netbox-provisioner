@@ -420,7 +420,16 @@ bis U9). `/bench` und `/vpn` bleiben, bis ihre Views stehen (U5, U4). Der Plan w
 nach dem Login die Query behält, sonst `sessionStorage`. Tests: jede Route hin und zurück
 (native, wie `network_map::test`). Abhängig: nichts.
 
-**U2 Schnappschuss des Servers** (L). Backend, ohne neue Seite:
+**U2 Schnappschuss des Servers** (L). **Erledigt 2026-12-30**
+([Gerätezustand](../device-state.md#letzter-stand-und-befunde-ohne-gerät)): letzter Stand pro
+Gerät (`DeviceAccess.lastState`), Befunde (`topology.problems`) aus NetBox, dem letzten Stand
+und dem letzten „Zustand“, Verzeichnis (`topology.directory`); keine dieser Abfragen fragt ein
+Gerät. Anders als geplant: kein eigenes `deviceTree`, denn die Geräte einer Site mit
+`locationPath` und `lastState` sind der Baum in einer Abfrage. `vlanTree`, `wlanTree` und
+`connections` kommen mit ihren Views (U7). Als Befunde fehlen noch Nachbarn, VPNs und
+Abweichung (mit U5). Der „Zustand“ wird nur gelesen, wenn ihn jemand öffnet, und die Befunde
+daraus sind so alt wie dieses Lesen; ob der Server ihn regelmässig selbst liest, entscheidet
+sich mit U5. Der Plan war: Backend, ohne neue Seite:
 - dauerhafter letzter Stand pro Gerät im `state_dir` (Zustand, Grund, RouterOS, Board,
   Kennzahlen, wann gelesen), geschrieben bei jedem Lesen (Metriken, Karte, Seiten), gelesen von
   Listen und Köpfen ohne das Gerät zu fragen;
