@@ -189,13 +189,17 @@ Admin dieselben unter `/tenant/<id>/…`, für den Anwohner unter seiner eigenen
   statt der Leiste, die Suche bleibt sichtbar.
 - **Sprungsuche** (Kopfleiste): führt zu einem Objekt, für „ich weiss, was ich suche“ (eine IP
   aus einem Log, eine MAC aus einer Lease, ein Gerätename). Sie sucht ab zwei Zeichen über alle
-  Typen: Geräte (Name, IP, MAC, Seriennummer, Board), Sites, Standorte, Verbindungen (Name,
-  Transfernetz), VLANs (VID, Name, Prefix), WLANs (SSID), Anwohner. Die Vorschläge stehen in einem
+  Typen: Geräte (Name, MAC, Seriennummer, Board), Ports und Adressen (jede IPv4- und
+  IPv6-Adresse jedes Ports, auch Loopback, VLAN- und Tunnel-Interfaces, mit und ohne Prefixlänge),
+  Sites, Standorte, Verbindungen (Name, Transfernetz), VLANs (VID, Name, Prefix), WLANs (SSID),
+  Anwohner. Die primäre IP eines Geräts ist eine Adresse seines Loopbacks und erscheint deshalb
+  unter „Ports und Adressen“ (`lab-hex lo · 192.168.100.9/32`), ein Treffer öffnet den Port. Die Vorschläge stehen in einem
   PatternFly-Menü unter dem Feld, nach Typ gruppiert, höchstens fünf je Typ, jeder mit seinem Ort
   (`Lab › Dach`) oder seiner Gruppe und dem Feld, das passte, wenn es nicht der Name ist
   („MAC 48:A9:8A:…“). Ein Klick oder Enter öffnet das Objekt (Enter den ersten Vorschlag), Escape
   leert das Feld; „Alle n in der Liste zeigen“ öffnet die Liste des Typs mit derselben Suche.
-- **Suche in einer Liste** (Werkzeugleiste): wählt in dieser Liste aus, für „zeig mir alle, die …“;
+- **Suche in einer Liste** (Werkzeugleiste): wählt in dieser Liste aus, für „zeig mir alle, die …“; in der
+  Geräteliste passt ein Gerät auch über die Adressen seiner Ports;
   sie dünnt den Baum aus und steht in der URL. Die beiden Suchen haben je ein Thema: die eine
   führt zu einem Objekt, die andere schränkt eine Liste ein.
 - **Objektkopf:** Symbol und Typ, Name, ein Zustand (siehe Muster), der Ort im Netz als Pfad der
