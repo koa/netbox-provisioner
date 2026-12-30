@@ -1139,6 +1139,9 @@ pub struct CircuitTermination {
     /// none where the circuit has another number of ends than two (one to a provider network)
     pub peer: Option<CircuitTerminationId>,
     pub cable: Option<CableId>,
+    /// the circuit's way on the ground (`geo_path`, latitude and longitude in millionths of a
+    /// degree, as NetBox has it, A end to Z end), empty without one
+    pub path: Box<[(i32, i32)]>,
 }
 #[derive(Debug, Clone, PartialEq, Ord, PartialOrd, Eq, Hash, Default)]
 pub struct Cable {

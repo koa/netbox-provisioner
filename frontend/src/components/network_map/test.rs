@@ -347,6 +347,7 @@ fn edge(a: i32, b: i32) -> MapEdge {
         reason: None,
         reason_device: None,
         encapsulation: None,
+        circuit_paths: Vec::new(),
     }
 }
 

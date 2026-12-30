@@ -65,6 +65,16 @@ search_weight: 0
 filter_logic: disabled
 weight: 100
 ---
+name: geo_path
+label: Geographic path
+type: json
+object_types: circuits.circuit
+description: The circuit's way on the ground (GeoJSON LineString, WGS 84, from its A end to its Z end), written by the cable-editor's sync; never edit by hand
+required: false
+search_weight: 0
+filter_logic: disabled
+weight: 100
+---
 name: controller
 label: CAPsMAN controller
 type: object

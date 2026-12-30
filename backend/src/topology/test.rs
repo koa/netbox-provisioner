@@ -180,6 +180,14 @@ pub(crate) fn example_response() -> serde_json::Value {
     if let Some(data) = raw["data"].as_object_mut() {
         data.entry("circuit_list")
             .or_insert_with(|| serde_json::json!([]));
+        // and before the circuits' custom fields were (their way, `geo_path`): none
+        for circuit in data["circuit_list"].as_array_mut().into_iter().flatten() {
+            if let Some(circuit) = circuit.as_object_mut() {
+                circuit
+                    .entry("custom_field_data")
+                    .or_insert_with(|| serde_json::json!({}));
+            }
+        }
         // and before the services were: none forwards a port
         data.entry("service_list")
             .or_insert_with(|| serde_json::json!([]));

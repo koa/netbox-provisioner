@@ -228,6 +228,7 @@ fn a_cable_path_goes_through_a_circuit() {
                 circuit: "fiber-1".into(),
                 peer: Some(peer),
                 cable: None,
+                path: Box::default(),
             },
         );
     }

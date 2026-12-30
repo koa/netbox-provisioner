@@ -31,7 +31,8 @@ Was der Provisioner ausser der Generierung tut, steht in eigenen Dateien:
 - [Gerätemetriken](device-metrics.md): WLAN-Clients, Health, PoE, System, Interfaces und Leases der Geräte an `/metrics`, statt des mikrotik-metrik-exporter.
 - [Bekannte Probleme](known-issues.md): was im Betrieb auftrat und nicht geklärt ist, mit dem, was dazu bekannt und versucht ist (heute: WebFig sendet nach dem Tausch des Zertifikats das alte, E52).
 - [VPNs](vpn.md): was die Router an Tunneln und BGP-Sitzungen haben, gelesen, nicht verändert (C22).
-- [Netz-Ansicht](network-map.md): die Karte aus der OSPF-LSDB, Zustand der Kanten und Knoten, Health, PoE-Pfeile und -Budget, Layout.
+- [Netz-Ansicht](network-map.md): die Karte aus der OSPF-LSDB, Zustand der Kanten und Knoten, Health, PoE-Pfeile und -Budget, Layout; die Landkarte der Sites.
+- [Verlauf eines Circuits](circuit-geo-path.md): das Custom Field `geo_path`, das der cable-editor für die Landkarte schreibt (Vertrag und Anleitung).
 - [Deployment](deployment.md): Binary, Image mit Nix, Helm-Chart, GitHub Actions.
 - [GraphQL](graphql.md): die Abfragen mit cynic, die drei Schemas des Frontends, die NetBox-Abfrage.
 

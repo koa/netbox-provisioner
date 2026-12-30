@@ -90,6 +90,15 @@ pub struct MapEdge {
     pub reason: Option<MapDownReason>,
     pub reason_device: Option<i32>,
     pub encapsulation: Option<String>,
+    /// the ways of the circuits the cable goes through, from `a` to `b` (the map of the sites)
+    pub circuit_paths: Vec<Vec<GeoPoint>>,
+}
+
+/// A point on the ground (WGS 84).
+#[derive(cynic::QueryFragment, Debug, Clone, Copy, PartialEq)]
+pub struct GeoPoint {
+    pub latitude: f64,
+    pub longitude: f64,
 }
 
 #[derive(cynic::QueryFragment, Debug)]

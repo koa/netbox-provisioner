@@ -414,3 +414,78 @@ fn a_tunnel_joins_no_ospf_networks() {
     networks.sort();
     assert_eq!(networks, [["hub-a", "sw-a"], ["hub-b", "sw-b"]]);
 }
+
+/// r1 `ether5` and r2 `ether5` over a circuit with a way and one without: the edge carries the
+/// circuit's way (as NetBox has it), the other none.
+#[test]
+fn a_cable_through_a_circuit_carries_its_way() {
+    use crate::topology::{CircuitTermination, CircuitTerminationId};
+    let mut builder = TopologyBuilder::default();
+    let r1 = device(&mut builder, "r1", Some("172.16.1.1/32"));
+    let r2 = device(&mut builder, "r2", Some("172.16.1.2/32"));
+    let way: Box<[(i32, i32)]> = Box::new([(47_000_000, 8_000_000), (47_100_000, 8_100_000)]);
+    let circuit = |builder: &mut TopologyBuilder, path: &[(i32, i32)]| {
+        let [a, z]: [CircuitTerminationId; 2] =
+            std::array::from_fn(|_| builder.circuit_terminations.next_id());
+        for (end, peer) in [(a, z), (z, a)] {
+            builder.circuit_terminations.insert(
+                end,
+                CircuitTermination {
+                    circuit: "fiber".into(),
+                    peer: Some(peer),
+                    cable: None,
+                    path: path.into(),
+                },
+            );
+        }
+        (a, z)
+    };
+    let with_way = circuit(&mut builder, &way);
+    let without = circuit(&mut builder, &[]);
+    for (number, (a, z)) in [(5, with_way), (6, without)] {
+        let e1 = port(&mut builder, r1, &format!("ether{number}"), None);
+        let e2 = port(&mut builder, r2, &format!("ether{number}"), None);
+        for (port, end) in [(e1, a), (e2, z)] {
+            let id = builder.cables.next_id();
+            builder.cables.insert(
+                id,
+                Cable {
+                    port_a: Box::new([CablePort::Interface(port)]),
+                    port_b: Box::new([CablePort::CircuitTermination(end)]),
+                    kind: None,
+                },
+            );
+        }
+    }
+    let topology = Arc::new(builder.build());
+    let devices = [r1, r2].map(|id| topology.get_device_by_id(&id).unwrap());
+    let mut edges = edges(&devices, &Lsdb::default());
+    edges.sort_by_key(|edge| edge.a);
+    assert_eq!(edges.len(), 2);
+    assert_eq!(&*edges[0].paths, &[way]);
+    assert!(edges[1].paths.is_empty());
+}
+
+/// What the cable-editor writes into `geo_path` (GeoJSON, longitude first) becomes the way; what
+/// isn't a `LineString` of at least two valid points none.
+#[test]
+fn a_circuit_s_way_is_read_from_geojson() {
+    use crate::topology::fetch::geo_path;
+    let line = serde_json::json!({
+        "type": "LineString",
+        "coordinates": [[8.8449, 47.4396], [8.85, 47.44]],
+    });
+    assert_eq!(
+        &*geo_path(Some(&line)),
+        &[(47_439_600, 8_844_900), (47_440_000, 8_850_000)]
+    );
+    for wrong in [
+        serde_json::json!({"type": "Point", "coordinates": [8.8, 47.4]}),
+        serde_json::json!({"type": "LineString", "coordinates": [[8.8, 47.4]]}),
+        serde_json::json!({"type": "LineString", "coordinates": [[8.8, 147.4], [8.8, 47.4]]}),
+        serde_json::json!("nonsense"),
+    ] {
+        assert!(geo_path(Some(&wrong)).is_empty(), "{wrong}");
+    }
+    assert!(geo_path(None).is_empty());
+}

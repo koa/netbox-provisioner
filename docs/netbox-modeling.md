@@ -197,6 +197,7 @@ lange aus.
 | Device              | `map_position`         | JSON                         | Position auf der Netz-Karte, von dort publiziert |
 | Device              | `watchdog_target`      | Text (mit Regex)             | was der Ping-Watchdog überwacht (leer: Parent, `none`, IPv4) |
 | Site, Device        | `auto_rollout`         | Boolean                      | Änderungen automatisch ausrollen; am Gerät `false` nimmt es aus |
+| Circuit             | `geo_path`             | JSON                         | Verlauf im Gelände, vom cable-editor geschrieben (Landkarte) |
 
 Die Namen müssen exakt stimmen. Anlegen, Werte und Wirkung im Einzelnen:
 [custom-fields.md](custom-fields.md).
@@ -938,4 +939,7 @@ reicht also nicht, sie zu setzen:
 - **Tags an Bridge-Ports**: bei Bridges zählen die Tags des Bridge-Interfaces und des
   VLAN-Interfaces, das die IP trägt, nicht die der Mitgliedsports.
 - **VLANs ohne VLAN-Gruppe**, **WLAN-Gruppen ohne Controller**.
+- **Breite und Länge einer Site** (`latitude`, `longitude`) und der Verlauf eines Circuits
+  (`geo_path`): nur für die Landkarte (`docs/network-map.md`). Eine Site ohne beide steht dort
+  in der Liste über der Karte statt auf ihr.
 - **L2VPNs**: werden nicht gelesen, VXLANs kommen aus der VLAN-Gruppe.

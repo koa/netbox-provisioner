@@ -196,6 +196,26 @@ pub struct MapEdge {
     reason_device: Option<u32>,
     /// a tunnel's NetBox `encapsulation`
     encapsulation: Option<Box<str>>,
+    /// the ways on the ground of the circuits a cable goes through, from `a` to `b`, each as
+    /// NetBox has it (`geo_path`, A end to Z end), for the map of the sites
+    circuit_paths: Vec<Vec<GeoPoint>>,
+}
+
+/// A point on the ground (WGS 84).
+#[derive(SimpleObject, Clone, Copy)]
+pub struct GeoPoint {
+    latitude: f64,
+    longitude: f64,
+}
+
+/// `path` (millionths of a degree) as points.
+fn geo_points(path: &[(i32, i32)]) -> Vec<GeoPoint> {
+    path.iter()
+        .map(|&(lat, lon)| GeoPoint {
+            latitude: f64::from(lat) / 1e6,
+            longitude: f64::from(lon) / 1e6,
+        })
+        .collect()
 }
 
 /// A PSE→PD arrow: `pse` feeds `pd` over a cable NetBox has between them.
@@ -457,6 +477,7 @@ fn build(
             reason,
             reason_device,
             encapsulation: None,
+            circuit_paths: edge.paths.iter().map(|path| geo_points(path)).collect(),
         });
     }
     for tunnel in &tunnels {
@@ -484,6 +505,7 @@ fn build(
             reason: None,
             reason_device: None,
             encapsulation: Some(tunnel.encapsulation.clone()),
+            circuit_paths: Vec::new(),
         });
     }
     let read = read_from

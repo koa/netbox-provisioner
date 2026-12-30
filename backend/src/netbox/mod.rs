@@ -128,6 +128,10 @@ pub struct JSON {
     /// On a device type: what the provisioner knows of the board, written by the provisioner
     /// (`device::ros::hw_facts::BoardProfile`, `docs/concepts/board-profiles.md`).
     pub hw_profile: Option<serde_json::Value>,
+    /// On a circuit: its way on the ground, a GeoJSON `LineString` in WGS 84 (`[longitude,
+    /// latitude]` pairs), written by the cable-editor (`docs/circuit-geo-path.md`); kept as
+    /// JSON, as a value that isn't one must not fail the whole fetch (`topology::geo_path`).
+    pub geo_path: Option<serde_json::Value>,
 }
 
 /// On a device, custom field `map_position`: where an admin published it on the network map.

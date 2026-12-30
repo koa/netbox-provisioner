@@ -27,7 +27,7 @@ use leaflet::{
     MouseEvents, Polyline, PolylineOptions, TileLayer, TileLayerOptions, Tooltip, TooltipOptions,
 };
 use std::{cell::Cell, collections::BTreeMap, rc::Rc, time::Duration};
-use summary::{Health, SiteLink, SiteSummary, summarize};
+use summary::{Health, SiteLink, SiteSummary, route_points, summarize};
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use web_sys::HtmlElement;
 use yew::{Component, Context, Html, NodeRef, Properties, classes, html, html::Scope};
@@ -212,9 +212,10 @@ impl Component for GeoMap {
         for link in &links {
             if let (Some(a), Some(b)) = (places.get(&link.a), places.get(&link.b)) {
                 let names = |id| summaries.get(&id).map(|s| s.name.as_str()).unwrap_or("");
-                let layer = link_line(link, a, b, names(link.a), names(link.b));
-                layer.add_to(&map.map);
-                map.layers.push(layer);
+                for layer in link_lines(link, a, b, names(link.a), names(link.b)) {
+                    layer.add_to(&map.map);
+                    map.layers.push(layer);
+                }
             }
         }
         for (id, place) in &places {
@@ -382,8 +383,9 @@ fn site_point(summary: &SiteSummary, place: &LatLng, on_click: impl Fn() + 'stat
 }
 
 /// The links between two sites as one line in the colour of the worst (`.geo-link`), dashed
-/// as the network map dashes radio links and tunnels; each link on hovering.
-fn link_line(link: &SiteLink, a: &LatLng, b: &LatLng, a_name: &str, b_name: &str) -> Layer {
+/// as the network map dashes radio links and tunnels, along each way of its circuits (straight
+/// without one); each link on hovering.
+fn link_lines(link: &SiteLink, a: &LatLng, b: &LatLng, a_name: &str, b_name: &str) -> Vec<Layer> {
     let options = PolylineOptions::default();
     let kind = if link.tunnel {
         " tunnel"
@@ -394,10 +396,26 @@ fn link_line(link: &SiteLink, a: &LatLng, b: &LatLng, a_name: &str, b_name: &str
     };
     options.set_class_name(format!("geo-link {}{kind}", link.health.class()));
     options.set_weight(4.0);
-    let points = Array::of2(a.as_ref(), b.as_ref());
-    let line: Layer = Polyline::new_with_options(&points, &options).unchecked_into();
-    hover_text(&line, &link_title(a_name, b_name, link));
-    line
+    let title = link_title(a_name, b_name, link);
+    let ends = ((a.lat(), a.lng()), (b.lat(), b.lng()));
+    let straight = [Vec::new()];
+    let routes = if link.routes.is_empty() {
+        &straight[..]
+    } else {
+        &link.routes[..]
+    };
+    routes
+        .iter()
+        .map(|route| {
+            let points: Array = route_points(ends.0, ends.1, route)
+                .into_iter()
+                .map(|(lat, lng)| JsValue::from(LatLng::new(lat, lng)))
+                .collect();
+            let line: Layer = Polyline::new_with_options(&points, &options).unchecked_into();
+            hover_text(&line, &title);
+            line
+        })
+        .collect()
 }
 
 /// A text following the pointer over the layer.

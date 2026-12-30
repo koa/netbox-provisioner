@@ -44,4 +44,9 @@ impl CircuitTerminationAccess {
     pub fn cable(&self) -> Option<CableAccess> {
         self.data().and_then(|d| d.cable).map(self.create_access())
     }
+    /// the circuit's way on the ground (`geo_path`, latitude and longitude in millionths of a
+    /// degree, A end to Z end), empty without one
+    pub fn path(&self) -> &[(i32, i32)] {
+        self.data().map(|d| &*d.path).unwrap_or_default()
+    }
 }

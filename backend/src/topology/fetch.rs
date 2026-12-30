@@ -148,6 +148,32 @@ fn micro_degrees(degrees: f64) -> i32 {
     (degrees * 1e6).round() as i32
 }
 
+/// The points of a GeoJSON `LineString` (`[longitude, latitude]`, WGS 84) as (latitude,
+/// longitude) in millionths of a degree; empty for anything else (no field, another geometry,
+/// a point out of range): the map then draws a straight line.
+pub(crate) fn geo_path(value: Option<&serde_json::Value>) -> Box<[(i32, i32)]> {
+    let Some(value) = value.filter(|v| v["type"] == "LineString") else {
+        return Box::default();
+    };
+    let points = value["coordinates"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|point| {
+            let lon = point.get(0)?.as_f64()?;
+            let lat = point.get(1)?.as_f64()?;
+            ((-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon))
+                .then(|| (micro_degrees(lat), micro_degrees(lon)))
+        })
+        .collect::<Option<Box<[_]>>>()
+        .unwrap_or_default();
+    if points.len() < 2 {
+        Box::default()
+    } else {
+        points
+    }
+}
+
 /// A site while its devices are gathered.
 struct SiteGathered {
     name: Box<str>,
@@ -684,8 +710,9 @@ impl Builder {
         }
     }
 
-    /// The ends of a circuit, each the other's peer where it has two.
+    /// The ends of a circuit, each the other's peer where it has two, with its way.
     fn add_circuit(&mut self, circuit: fetch_topology::Circuit) {
+        let path = geo_path(circuit.custom_field_data.geo_path.as_ref());
         let ends = circuit
             .terminations
             .iter()
@@ -702,6 +729,7 @@ impl Builder {
                     circuit: circuit.cid.as_str().into(),
                     peer,
                     cable: None,
+                    path: path.clone(),
                 },
             );
         }

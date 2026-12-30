@@ -1,6 +1,6 @@
 # Custom Fields in NetBox
 
-Der Provisioner liest zwölf Custom Fields und schreibt zwei (`provisioner_job`, `map_position`). Alle sind optional: Ein Feld, das in NetBox fehlt oder
+Der Provisioner liest dreizehn Custom Fields und schreibt zwei (`provisioner_job`, `map_position`). Alle sind optional: Ein Feld, das in NetBox fehlt oder
 leer ist, schaltet nur die jeweilige Funktion ab, die Generierung bricht deswegen nicht ab. Wo ein
 leeres Feld trotzdem zu einem Fehler führt, steht es unten beim Feld.
 
@@ -31,6 +31,7 @@ werden, beschreibt [netbox-modeling.md](netbox-modeling.md).
 | `rf_country`           | Wireless Link      | Text                            | Land einer Funkbrücke übersteuern           |
 | `rf_frequency_mode`    | Wireless Link      | Selection                       | Frequency Mode einer Funkbrücke übersteuern |
 | `hw_profile`           | Device Type        | JSON                            | Ports und Switch-Chips des Boards, vom Provisioner geschrieben |
+| `geo_path`             | Circuit            | JSON                            | Verlauf im Gelände, vom cable-editor geschrieben (Landkarte) |
 | `provisioner_job`      | Journal Entry      | JSON                            | Stand eines Jobs, vom Provisioner geschrieben |
 
 ## Anlegen
@@ -246,6 +247,17 @@ hat (`by`), der Lauf des Apply-Skripts, das er schrieb (`run`, so heissen seine 
 Gerät), und bei einer Beobachtung ohne Job deren Befund (`observation`). Von Hand nichts
 eintragen. Fehlt das Feld in NetBox, lehnt NetBox jeden
 Eintrag ab, und jeder Job meldet „Eintrag im NetBox-Journal nicht geschrieben“.
+
+### `geo_path` (Circuit, JSON)
+
+Der Verlauf eines Circuits im Gelände, als GeoJSON-`LineString` in WGS 84 (`[Länge, Breite]`,
+vom A- zum Z-Ende), etwa
+`{"type": "LineString", "coordinates": [[8.84490, 47.43960], [8.84612, 47.44031]]}`. Von Hand
+nichts eintragen: Der cable-editor schreibt ihn beim Sync aus den Trassen seiner Kabel
+([circuit-geo-path.md](circuit-geo-path.md)). Die Landkarte (`docs/network-map.md`,
+„Landkarte“) zeichnet eine Verbindung zwischen zwei Sites, deren Kabelweg durch den Circuit
+geht, entlang dieses Verlaufs statt gerade. Fehlt das Feld oder ist der Wert kein `LineString`
+aus mindestens zwei gültigen Punkten, bleibt die Linie gerade; die Generierung liest es nicht.
 
 ### `hw_profile` (Device Type, JSON)
 

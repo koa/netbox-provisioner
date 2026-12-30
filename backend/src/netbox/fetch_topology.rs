@@ -392,6 +392,8 @@ pub struct CircuitTerminationRef {
 pub struct Circuit {
     pub cid: String,
     pub terminations: Vec<CircuitTerminationRef>,
+    /// `geo_path`: where it runs, for the map of the sites
+    pub custom_field_data: JSON,
 }
 
 #[derive(cynic::QueryFragment, Serialize, Debug, Clone)]

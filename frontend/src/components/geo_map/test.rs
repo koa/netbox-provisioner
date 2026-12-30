@@ -37,6 +37,7 @@ fn edge(a: (i32, i32), b: (i32, i32), kind: MapEdgeKind, state: MapEdgeState) ->
         reason: None,
         reason_device: None,
         encapsulation: None,
+        circuit_paths: Vec::new(),
     }
 }
 
@@ -128,4 +129,52 @@ fn a_device_without_a_site_is_on_no_point() {
     assert_eq!(sites.len(), 1);
     assert_eq!(sites[&10].health, Health::Up);
     assert!(links.is_empty());
+}
+
+#[test]
+fn a_link_through_a_circuit_follows_its_way_turned_toward_the_sites() {
+    use crate::graphql::authenticated::network_map::GeoPoint;
+    let way = |points: &[(f64, f64)]| {
+        points
+            .iter()
+            .map(|&(latitude, longitude)| GeoPoint {
+                latitude,
+                longitude,
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut through = edge((2, 20), (1, 10), MapEdgeKind::Cable, MapEdgeState::Up);
+    // NetBox has the circuits from site 10's side (Z at 20), the edge runs from 20 to 10
+    through.circuit_paths = vec![
+        way(&[(1.0, 1.0), (1.5, 1.5)]),
+        way(&[(0.1, 0.1), (0.9, 0.9)]),
+    ];
+    let straight = edge((3, 20), (1, 10), MapEdgeKind::Cable, MapEdgeState::Up);
+    let (_, links) = summarize(&state(
+        vec![
+            node(1, 10, NodeState::Reached),
+            node(2, 20, NodeState::Reached),
+            node(3, 20, NodeState::Reached),
+        ],
+        vec![through, straight],
+    ));
+    let route = &links[0].routes;
+    assert_eq!(route.len(), 1, "the straight link adds no way");
+    // from site 10 (a): the way at 0.1 first, then the one at 1.0
+    assert_eq!(route[0][0][0], (0.1, 0.1));
+    let points = route_points((0.0, 0.0), (2.0, 2.0), &route[0]);
+    assert_eq!(
+        points,
+        vec![
+            (0.0, 0.0),
+            (0.1, 0.1),
+            (0.9, 0.9),
+            (1.0, 1.0),
+            (1.5, 1.5),
+            (2.0, 2.0)
+        ]
+    );
+    // a way NetBox has the other way round is turned
+    let turned = route_points((0.0, 0.0), (2.0, 2.0), &[vec![(1.5, 1.5), (1.0, 1.0)]]);
+    assert_eq!(turned, vec![(0.0, 0.0), (1.0, 1.0), (1.5, 1.5), (2.0, 2.0)]);
 }

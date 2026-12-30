@@ -378,11 +378,16 @@ beim Netzplan aller Sites (`networkState`, alle 5 s), zusammengefasst in `geo_ma
   diese und ihre Nachbarn an, für den geplanten Umbau (Karte als View von Netz und Site,
   `docs/concepts/ui.md`).
 
-**Offen: der Weg einer Leitung.** NetBox' Circuit hat nur `distance`/`distance_unit`, keinen
-geografischen Verlauf. Vorschlag: ein Custom Field `geo_path` (JSON, GeoJSON-`LineString` in
-WGS 84) am Circuit, das der cable-editor beim Sync aus den Trassen des Kabels schreibt (wie heute
-die Länge). Die Landkarte zeichnet eine Verbindung, deren Kabel über einen Circuit mit
-`geo_path` läuft, dann entlang dieses Wegs statt gerade.
+**Der Weg einer Leitung** (2026-12-30): Ein Circuit trägt seinen Verlauf im Custom Field
+`geo_path` (GeoJSON-`LineString`, WGS 84, A- zum Z-Ende), das der cable-editor beim Sync aus den
+Trassen seiner Kabel schreibt (Vertrag und Anleitung: [circuit-geo-path.md](circuit-geo-path.md)).
+Der Kabelweg einer Kante (`edges::cable_ends`, wie `connected_interfaces` über Patchpanels und
+Circuits) sammelt die Verläufe der Circuits, durch die er geht, in ihrer Reihenfolge
+(`MapEdge.circuitPaths`). Die Landkarte zeichnet eine Verbindung zwischen zwei Sites entlang
+dieser Verläufe, von der einen Site über jeden Verlauf (jeweils so gedreht, dass er am näheren
+Ende anfängt: ob das A-Ende bei der einen oder anderen Site liegt, sagt NetBox' Circuit nicht
+ohne weitere Abfrage) zur anderen Site (`summary::route_points`); verschiedene Wege derselben
+zwei Sites je als eigene Linie, ohne Verlauf gerade.
 
 ## Backend
 

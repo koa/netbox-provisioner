@@ -8,7 +8,7 @@
 use super::lsa::{Lsa, OspfVersion, RouterLink};
 use crate::topology::{
     DeviceId, InterfaceId,
-    access::{device::DeviceAccess, interface::InterfaceAccess},
+    access::{cable::CablePortAccess, device::DeviceAccess, interface::InterfaceAccess},
 };
 use ipnet::{IpNet, Ipv4Net};
 use std::{
@@ -172,7 +172,14 @@ pub struct Edge {
     pub a: InterfaceId,
     pub b: InterfaceId,
     pub state: EdgeState,
+    /// the ways on the ground of the circuits a cable path goes through, from `a` to `b`, each
+    /// as the circuit has it (A end to Z end, latitude and longitude in millionths of a
+    /// degree); those without a way are left out
+    pub paths: Box<[GeoPath]>,
 }
+
+/// A circuit's way on the ground: latitude and longitude in millionths of a degree.
+pub type GeoPath = Box<[(i32, i32)]>;
 
 /// The edges at `devices` (a site's), each once: their cables to interfaces and their
 /// wireless links, with the state the LSDB gives them.
@@ -181,12 +188,15 @@ pub fn edges(devices: &[DeviceAccess], lsdb: &Lsdb) -> Vec<Edge> {
     let mut seen = HashSet::new();
     for device in devices {
         for interface in device.interfaces().iter() {
-            let far_ends = interface
-                .connected_interfaces()
+            let far_ends = cable_ends(interface)
                 .into_iter()
-                .map(|far| (EdgeKind::Cable, far))
-                .chain(interface.wireless_peer().map(|far| (EdgeKind::Radio, far)));
-            for (kind, far) in far_ends {
+                .map(|(far, paths)| (EdgeKind::Cable, far, paths))
+                .chain(
+                    interface
+                        .wireless_peer()
+                        .map(|far| (EdgeKind::Radio, far, Box::default())),
+                );
+            for (kind, far, paths) in far_ends {
                 let key = (
                     kind,
                     interface.id().min(far.id()),
@@ -200,11 +210,34 @@ pub fn edges(devices: &[DeviceAccess], lsdb: &Lsdb) -> Vec<Edge> {
                     a: interface.id(),
                     b: far.id(),
                     state: state(interface, &far, lsdb),
+                    paths,
                 });
             }
         }
     }
     edges
+}
+
+/// The interfaces the cables from `interface` end at (`connected_interfaces`), each with the
+/// ways of the circuits on the path there ([`Edge::paths`]).
+fn cable_ends(interface: &InterfaceAccess) -> Vec<(InterfaceAccess, Box<[GeoPath]>)> {
+    let mut ends = Vec::new();
+    interface.cable_port().walk_cable(&mut |path| {
+        if let CablePortAccess::Interface(far) = path.far_port() {
+            let paths = path
+                .cable_segments
+                .iter()
+                .filter_map(|segment| match &segment.far {
+                    CablePortAccess::CircuitTermination(end) if !end.path().is_empty() => {
+                        Some(end.path().into())
+                    }
+                    _ => None,
+                })
+                .collect();
+            ends.push((far.clone(), paths));
+        }
+    });
+    ends
 }
 
 /// An end of a cable as OSPF sees it ([`ospf_end`]).

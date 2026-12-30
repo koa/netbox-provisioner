@@ -674,7 +674,10 @@ draws each site as one Leaflet circle at its NetBox latitude/longitude (`SiteDat
 millionths of a degree, `SiteAccess.latitude`/`longitude`) over swisstopo's tiles (CSP
 `img-src` lets in `wmts.geo.admin.ch`), coloured by `geo_map::summary` from the same
 `networkState`: a site as bad as its worst device or link inside, the links between two sites
-as one line as bad as the worst. `publishLayout` writes
+as one line as bad as the worst, along the ways of the circuits its cables go through (custom
+field `geo_path`, a GeoJSON `LineString` the cable-editor writes, `docs/circuit-geo-path.md`;
+`edges::cable_ends` collects them, `MapEdge.circuitPaths`, `summary::route_points` turns each
+toward the line). `publishLayout` writes
 the browser's current layout to each device's `map_position` custom field directly via
 `NetboxRest` (`NetboxWritesAllowed`, no `NetboxPlan`/job: idempotent single-field writes need
 none of that machinery); `clearLayout` removes every `map_position`, `undoLayout` writes back

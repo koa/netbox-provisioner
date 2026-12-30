@@ -143,6 +143,7 @@ fn edge(ends: [InterfaceId; 2], state: EdgeState) -> Edge {
         a: ends[0],
         b: ends[1],
         state,
+        paths: Box::default(),
     }
 }
 

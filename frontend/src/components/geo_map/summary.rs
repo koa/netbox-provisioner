@@ -70,6 +70,10 @@ pub struct SiteLink {
     pub tunnel: bool,
     /// each link, `device port – device port`, with its health
     pub links: Vec<(Health, String)>,
+    /// the ways on the ground of the links through circuits with one (`geo_path`), each the
+    /// circuits' ways in their order from `a` to `b`, each way as NetBox has it; one per
+    /// different way, none: a straight line
+    pub routes: Vec<Vec<Vec<(f64, f64)>>>,
 }
 
 /// The sites of `state`'s devices (by site id) and the links between them.
@@ -119,11 +123,24 @@ pub fn summarize(state: &State) -> (BTreeMap<i32, SiteSummary>, Vec<SiteLink>) {
             radio: true,
             tunnel: true,
             links: Vec::new(),
+            routes: Vec::new(),
         });
         link.health = link.health.max(health);
         link.radio &= edge.kind == MapEdgeKind::Radio;
         link.tunnel &= edge.kind == MapEdgeKind::Tunnel;
         link.links.push((health, edge_name(edge)));
+        let mut route: Vec<Vec<(f64, f64)>> = edge
+            .circuit_paths
+            .iter()
+            .map(|path| path.iter().map(|p| (p.latitude, p.longitude)).collect())
+            .collect();
+        // the edge runs from `b` to `a` of the link
+        if a != key.0 {
+            route.reverse();
+        }
+        if !route.is_empty() && !link.routes.contains(&route) {
+            link.routes.push(route);
+        }
     }
     for summary in sites.values_mut() {
         summary
@@ -142,4 +159,25 @@ fn edge_name(edge: &MapEdge) -> String {
         "{} {} – {} {}",
         edge.a.device.name, edge.a.name, edge.b.device.name, edge.b.name
     )
+}
+
+/// The points of a line from site `a` to site `b` along `route` ([`SiteLink::routes`]): each
+/// circuit's way turned so it starts at the end nearer to where the line is (NetBox has it from
+/// its A end, which may be either), the sites' own places at both ends.
+pub fn route_points(a: (f64, f64), b: (f64, f64), route: &[Vec<(f64, f64)>]) -> Vec<(f64, f64)> {
+    let distance = |p: (f64, f64), q: (f64, f64)| (p.0 - q.0).hypot(p.1 - q.1);
+    let mut points = vec![a];
+    for way in route {
+        let (Some(&first), Some(&last)) = (way.first(), way.last()) else {
+            continue;
+        };
+        let here = *points.last().expect("starts with a");
+        if distance(here, last) < distance(here, first) {
+            points.extend(way.iter().rev());
+        } else {
+            points.extend(way.iter());
+        }
+    }
+    points.push(b);
+    points
 }
