@@ -196,6 +196,20 @@ Admin dieselben unter `/tenant/<id>/…`, für den Anwohner unter seiner eigenen
 - **Ein Zustand pro Objekt**, mit einem Satz Wörter überall gleich: *Ok*, *Warnung*, *Fehler*,
   *unbekannt* (nicht gelesen), *aus*; dazu für Änderungen *Entwurf*, *weicht ab*, *wird
   ausgerollt*, *nicht ausgerollt*. Wie in der Anwohneransicht: Text nur, wenn etwas nicht Ok ist.
+- **Links: im Provisioner oder nach NetBox, immer erkennbar.**
+  - Ein Objektname (Gerät, Port, VLAN, Site …) führt immer zu seiner Seite im Provisioner, auch
+    in Befunden, nie nach NetBox. Heute führen die Namen in den Befunden
+    (`components::findings::netbox_link`), im Nachbarvergleich und auf der Seite „VPNs“ nach
+    NetBox und sehen aus wie die internen Links; das überrascht.
+  - Nach NetBox führt nur ein eigener Link, der es sagt und das Symbol für einen neuen Tab trägt
+    (PatternFly: Link-Button mit dem Icon `arrow-up-right-from-square` am Ende, `target="_blank"`,
+    `aria-label` „… in NetBox öffnen, neuer Tab“, die Adresse als Tooltip). Im Kopf jedes Objekts
+    mit NetBox-Gegenstück steht er immer am selben Platz („In NetBox“), nicht im ⋮.
+  - Ein Befund über NetBox-Daten nennt das Objekt (intern) und daneben, was in NetBox zu tun ist,
+    als eigenen Link auf die Seite, die es ändert („Port in NetBox ändern“, „Prefix in NetBox
+    anlegen“).
+  - Dasselbe gilt für jedes andere Ziel ausserhalb (WebFig, MikroTik-Doku): der Name des Ziels im
+    Text und das Symbol. Kein Klick auf eine Tabellenzeile öffnet etwas ausserhalb.
 - **Befunde gehören zu einem Objekt** und stehen dort; Zustand-Views (Netz, Site, Gerät) sammeln
   die ihrer Objekte und verlinken auf das Objekt mit der View, die den Grund zeigt.
 - **Aktionen am Objekt, auf das sie wirken:** an der View, die das Betroffene zeigt (Anwenden in
