@@ -120,7 +120,8 @@ spec:
           configMap:
             name: {{ include "netbox-provisioner.fullname" . }}
         - name: tmp
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: {{ .Values.tmpSizeLimit | default "64Mi" }}
         - name: state
           {{- with .Values.persistence.existingClaim }}
           persistentVolumeClaim:

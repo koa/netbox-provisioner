@@ -213,7 +213,11 @@ startupProbe:
   periodSeconds: 5
   failureThreshold: 60
 
+# e.g. `limits: {memory: 1Gi}`, after a look at what the pod takes in operation
+# (`process_resident_memory_bytes`): without a limit, a pod running out takes the node with it
 resources: {}
+# `/tmp`, which the server doesn't use: the limit only keeps it from filling the node
+tmpSizeLimit: 64Mi
 nodeSelector: {}
 tolerations: []
 affinity: {}

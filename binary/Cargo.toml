@@ -22,6 +22,9 @@ tracing-actix-web = "0.7"
 # only for its `log` feature: the spans and events of tracing-actix-web reach env_logger
 tracing = { version = "0.1", features = ["log"] }
 serde_json = "1.0.154"
+# the hashes of the page's inline scripts for its Content-Security-Policy (`security_headers`)
+sha2 = "0.11.1"
+base64 = "0.22"
 futures-util = "0.3.34"
 include_dir = "0.7.4"
 mime_guess = "2.0.5"

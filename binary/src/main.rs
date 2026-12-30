@@ -17,7 +17,7 @@ use actix_web::{
 use actix_web_prom::PrometheusMetricsBuilder;
 use actix_web_static_files::{ResourceFiles, deps::static_files::Resource};
 use async_graphql::futures_util::future::join_all;
-use async_graphql_actix_web::{GraphQLRequest, GraphQLResponse, GraphQLSubscription};
+use async_graphql_actix_web::{GraphQLResponse, GraphQLSubscription};
 use env_logger::Env;
 use include_dir::{Dir, include_dir};
 use issuer_keys::{IssuerKeys, with_issuer_keys};
@@ -29,6 +29,7 @@ use token_expiry::{Expiring, TokenExpiry};
 use tracing_actix_web::TracingLogger;
 
 mod issuer_keys;
+mod security_headers;
 mod token_expiry;
 
 use backend::{
@@ -73,35 +74,58 @@ fn walk_resources(target: &mut HashMap<&'static str, Resource>, dir: &'static Di
     }
 }
 
+/// The largest body `/graphql` reads (`PayloadConfig`); the UI's requests are a few KiB.
+const GRAPHQL_BODY_LIMIT: usize = 1 << 20;
+
 /// One request of `/graphql`: with a token its user's [`Role`] and `UserInfo` (`with_role`),
-/// without neither; the root fields' guards decide (`backend::graphql::guard`).
+/// without neither; the root fields' guards decide (`backend::graphql::guard`). The body is
+/// JSON only, read up to [`GRAPHQL_BODY_LIMIT`] (`async-graphql`'s own extractor took
+/// multipart uploads of any size into `/tmp`, before any login). Only an admin may introspect,
+/// and only a user with a role names the operation in the histogram: anyone else could add a
+/// series per name.
 async fn graphql(
     context: Data<ApplicationContext>,
     role: Option<actix_web::web::ReqData<Role>>,
     user: Option<actix_web::web::ReqData<UserInfo>>,
-    request: GraphQLRequest,
-) -> GraphQLResponse {
-    let histogram = context.graphql_request_histogram.clone();
-    let mut request = request.into_inner();
+    body: actix_web::web::Bytes,
+) -> actix_web::Either<GraphQLResponse, HttpResponse> {
+    let request = match serde_json::from_slice::<async_graphql::BatchRequest>(&body)
+        .map_err(|error| error.to_string())
+        .and_then(|request| request.into_single().map_err(|error| error.to_string()))
+    {
+        Ok(request) => request,
+        Err(error) => return actix_web::Either::Right(HttpResponse::BadRequest().body(error)),
+    };
+    let role = role.map(|role| role.into_inner());
     let user = user.map(|user| user.into_inner());
     trace!("Execute as {user:?}");
-    let timer = histogram
+    let known = matches!(role, Some(Role::Admin | Role::Resident { .. }));
+    let timer = context
+        .graphql_request_histogram
         .with_label_values(&[
-            request.operation_name.as_deref().unwrap_or_default(),
+            match known {
+                true => request.operation_name.as_deref().unwrap_or_default(),
+                false => "",
+            },
             user.as_ref()
+                .filter(|_| known)
                 .and_then(|user| user.name.as_deref())
                 .unwrap_or_default(),
         ])
         .start_timer();
+    let mut request = request;
+    if role != Some(Role::Admin) {
+        request = request.disable_introspection();
+    }
     if let Some(role) = role {
-        request = request.data(role.into_inner());
+        request = request.data(role);
     }
     if let Some(user) = user {
         request = request.data(user);
     }
     let response = backend::graphql::live::execute_once(&context.schema, request).await;
     timer.stop_and_record();
-    response.into()
+    actix_web::Either::Left(response.into())
 }
 
 /// Subscriptions over a WebSocket (`graphql-transport-ws`, `backend::graphql::live`). A
@@ -314,6 +338,14 @@ async fn main() -> Result<(), BackendError> {
         options: validation_options(),
     };
 
+    let policy = security_headers::content_security_policy(
+        &RESOURCE_FILES
+            .get_file("index.html")
+            .and_then(|file| file.contents_utf8())
+            .map(security_headers::inline_script_hashes)
+            .unwrap_or_default(),
+        CONFIG.auth_issuer(),
+    );
     let data = Data::new(ApplicationContext {
         graphql_request_histogram,
         schema,
@@ -322,6 +354,7 @@ async fn main() -> Result<(), BackendError> {
         let resources = generate();
 
         App::new()
+            .wrap(security_headers::headers(&policy))
             .wrap(prometheus.clone())
             .wrap(TracingLogger::default())
             .wrap(Logger::default())
@@ -393,12 +426,16 @@ fn graphql_with_token(
         .wrap(from_fn(unreadable_token))
         .wrap(from_fn(log_refused_token))
         .wrap(from_fn(with_issuer_keys))
+        .app_data(actix_web::web::PayloadConfig::new(GRAPHQL_BODY_LIMIT))
         .to(graphql)
 }
 
 /// `/graphql` without a token: no role, only the root fields open to anyone answer.
 fn graphql_without_token(path: &'static str) -> impl HttpServiceFactory {
-    resource(path).guard(Post()).to(graphql)
+    resource(path)
+        .guard(Post())
+        .app_data(actix_web::web::PayloadConfig::new(GRAPHQL_BODY_LIMIT))
+        .to(graphql)
 }
 
 /// Finds the user's role (`backend::role::of`) after the token is checked and hands it on to
@@ -527,6 +564,71 @@ async fn log_refused_token(
 #[cfg(test)]
 mod test {
     use super::*;
+
+    /// `/graphql` without a token as the server has it, its body as given.
+    async fn anonymous(body: &[u8], content_type: &str) -> (StatusCode, String) {
+        let histogram = HistogramVec::new(
+            histogram_opts!("graphql_request", "test"),
+            &["name", "user"],
+        )
+        .unwrap();
+        let app = actix_web::test::init_service(
+            App::new()
+                .app_data(Data::new(ApplicationContext {
+                    graphql_request_histogram: histogram,
+                    schema: create_schema(TopologyHolder::default()),
+                }))
+                .service(graphql_without_token("/graphql")),
+        )
+        .await;
+        let request = actix_web::test::TestRequest::post()
+            .uri("/graphql")
+            .insert_header(("Content-Type", content_type))
+            .set_payload(body.to_vec())
+            .to_request();
+        let response = actix_web::test::call_service(&app, request).await;
+        let status = response.status();
+        let body = actix_web::test::read_body(response).await;
+        (status, String::from_utf8_lossy(&body).into_owned())
+    }
+
+    /// The page built has its import map and trunk's start inline: without their hashes the
+    /// browser runs neither.
+    #[test]
+    fn the_page_s_inline_scripts_get_into_the_policy() {
+        let page = RESOURCE_FILES
+            .get_file("index.html")
+            .and_then(|file| file.contents_utf8())
+            .expect("frontend/dist/index.html");
+        assert!(page.contains(r#"<script type="importmap">"#));
+        assert_eq!(security_headers::inline_script_hashes(page).len(), 2);
+    }
+
+    #[actix_web::test]
+    async fn graphql_without_a_token_answers_what_is_open_and_no_more() {
+        let (status, body) = anonymous(br#"{"query":"{ me { role } }"}"#, "application/json").await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert!(body.contains("\"me\""), "{body}");
+        // no schema for anyone but an admin
+        let (_, body) = anonymous(
+            br#"{"query":"{ __schema { types { name } } }"}"#,
+            "application/json",
+        )
+        .await;
+        assert!(body.contains(r#""__schema":null"#), "{body}");
+        // no uploads, no bodies over the limit
+        let (status, _) = anonymous(
+            b"--x\r\nContent-Disposition: form-data; name=\"operations\"\r\n\r\n{}\r\n--x--\r\n",
+            "multipart/form-data; boundary=x",
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let mut big = br#"{"query":"{ me { role } }","variables":{"x":""#.to_vec();
+        big.extend(std::iter::repeat_n(b'a', GRAPHQL_BODY_LIMIT));
+        big.extend(br#""}}"#);
+        let (status, _) = anonymous(&big, "application/json").await;
+        assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
+    }
 
     /// A token with a wrong signature or broken Base64 is refused as one, keys not loaded aren't.
     #[test]

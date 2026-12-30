@@ -1,4 +1,5 @@
-//! Scope: Ending a WebSocket's operations when its token expires; nothing else.
+//! Scope: Ending a WebSocket's operations when its token expires, and introspection there for
+//! admins only (as on `/graphql`); nothing else.
 //!
 //! A WebSocket connection checks its token once, at `connection_init`, and could then go on
 //! for as long as the tab stays open: queries and mutations too, the socket carries every
@@ -16,6 +17,7 @@ use async_graphql::{
         stream::{self, BoxStream},
     },
 };
+use backend::role::Role;
 use chrono::{DateTime, Utc};
 use std::{any::TypeId, future::Future, sync::Arc};
 
@@ -52,6 +54,16 @@ impl<E: Executor> Executor for Expiring<E> {
         };
         let Ok(left) = (expiry - Utc::now()).to_std() else {
             return stream::once(async { expired() }).boxed();
+        };
+        // only an admin introspects, as on `/graphql`
+        let admin = session_data.as_deref().is_some_and(|data| {
+            data.get(&TypeId::of::<Role>())
+                .and_then(|role| role.downcast_ref::<Role>())
+                == Some(&Role::Admin)
+        });
+        let request = match admin {
+            true => request,
+            false => request.disable_introspection(),
         };
         let answers = self.0.execute_stream(request, session_data);
         let deadline = Box::pin(sleep(left));

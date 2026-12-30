@@ -106,6 +106,26 @@ CD, Secrets, Gateway) macht der Betreiber von Hand.
   für den Aussteller der Anmeldung (`actix-4-jwt-auth`, native roots).
 - Zur Laufzeit startet der Provisioner keine Programme (`Command::new` nur in Tests; SSH über
   `russh`).
+- **Öffentlich erreichbar:** Der API-Port darf ins Internet. Ohne Anmeldung gibt `/graphql` nur
+  `me` und `authentication` (alles andere prüft die Rolle, [Rechte](graphql.md#rechte)), dazu
+  die Seite selbst, `/www-ca.crt` und den signierten `/netbox-webhook`. Der Management-Port
+  (`/metrics`, `/health`) gehört nicht nach aussen: jeder Abruf von `/metrics` liest alle
+  Geräte, und die Metriken nennen Clients mit Name, IP und MAC. Gegen Missbrauch ohne
+  Anmeldung (`binary`):
+  - `/graphql` nimmt nur JSON, bis 1 MiB (`GRAPHQL_BODY_LIMIT`, sonst 413), keine Uploads:
+    der Extraktor von async-graphql schrieb Multipart-Dateien jeder Grösse nach `/tmp`, bevor
+    eine Rolle geprüft war.
+  - Das Histogramm `graphql_request` nennt Operation und Benutzer nur für Admins und Anwohner;
+    jeder andere hätte mit beliebigen Namen beliebig viele Zeitreihen angelegt.
+  - Das Schema (Introspection) bekommt nur ein Admin, über HTTP und den WebSocket.
+  - Jede Antwort hat eine Content-Security-Policy (`security_headers`): Skripte nur von der
+    Seite selbst und die beiden inline (Import-Map des Etikettendruckers, Start von trunk) per
+    Hash, den der Server beim Start aus dem eingebauten `index.html` berechnet;
+    `'wasm-unsafe-eval'` für das wasm, Styles auch inline (Yews `style`-Attribute); Verbindungen
+    nur zur Seite und zum Origin von `auth_issuer`; kein Einbetten in fremde Seiten
+    (`frame-ancestors 'none'`, `X-Frame-Options: DENY`), dazu `nosniff` und
+    `Referrer-Policy: same-origin`. Die Analytics-Abrufe des Brady-SDK (Brady, `ipify`) hält sie
+    draussen, das SDK loggt das nur. HSTS setzt das Gateway, das TLS macht.
 
 ## Image mit Nix
 
@@ -186,6 +206,10 @@ hängt bei Bedarf einen ephemeren Debug-Container an.
   `gatewayAPI.enableAlpn`, danach den Operator neu starten), zum Pod bleibt es ohne `appProtocol`
   im Service bei HTTP/1.1. So laufen die WebSockets, und h2 0.3 bleibt unerreichbar (A6 in
   [done.md](done.md)).
+- **Grenzen:** `/tmp` ist ein `emptyDir` mit `tmpSizeLimit` (Vorgabe 64 MiB; der Server
+  braucht es nicht). `resources` setzt das Chart nicht selbst: Ein Speicherlimit
+  (`limits.memory`) nach dem, was der Pod im Betrieb braucht
+  (`process_resident_memory_bytes`), hält einen Pod, dem der Speicher ausgeht, vom Node fern.
 - **Probes** auf `/health` am Management-Port. Das Backend lädt beim Start die OIDC-Discovery und
   startet ohne sie nicht ([Login](login.md)); die Startup-Probe braucht dafür Geduld.
 - **Netz nach aussen:** Der Pod muss die Geräte erreichen, direkt oder über den Management-Proxy

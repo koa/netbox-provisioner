@@ -917,7 +917,10 @@ its first answer (`live::execute_once`): a view asking once shares the document 
 types with the views subscribing (`Findings`, `InterfaceView`, `SiteDevices`, `ListSites`).
 
 The UI logs in over OIDC (`yew-oauth2` in the frontend, structure taken from the cable-editor);
-the backend checks the JWT against `auth_issuer` (`binary`, `graphql_with_token`: a request
+`binary` serves the public port with a CSP whose script hashes it takes from the embedded
+`index.html` at the start (`security_headers`), and `/graphql` as JSON only up to
+`GRAPHQL_BODY_LIMIT`, introspection for admins only, the histogram's labels only for users with
+a role (`docs/deployment.md`, „Öffentlich erreichbar“); the backend checks the JWT against `auth_issuer` (`binary`, `graphql_with_token`: a request
 without a token gets no role, `graphql_without_token`) and finds the role (`role::of`: admin
 by `auth_users` or the group `admin` in the claim `groups`); each root field's guard decides
 (`graphql::guard`, `docs/graphql.md#rechte`; a refused token gets `403`, one that can't be
