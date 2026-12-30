@@ -52,18 +52,27 @@ wichtigsten Befunde:
 | Standort | `/location/<id>/<view>` | Gebäude, Stockwerk, Wohnung, Raum, verschachtelt | NetBox Location |
 | Gerät | `/device/<id>/<view>` | ein Router, Switch, AP, eine Funkantenne | NetBox Device + das Gerät |
 | ↳ Port | `/device/<id>/port/<name>/<view>` | ein Anschluss am Gerät (auch Loopback, VLAN-Interface, Tunnel-Interface) | NetBox Interface + das Gerät |
-| Verbindung | `/connection/<id>/<view>` | Kabel (auch über Dose und Patchpanel), Funkstrecke, Tunnel | NetBox Cable, Wireless Link, Tunnel |
-| Netzgruppe | `/net-group/<id>/<view>` | eine VLAN-Gruppe mit ihrer WLAN-Gruppe (Z73) | NetBox VLAN Group + WLAN Group |
-| Netz | `/net/<id>/<view>` | ein VLAN mit seinen WLANs und Prefixen | NetBox VLAN + Wireless LAN + Prefix |
+| Verbindung | `/connection/<art>/<id>/<view>` | Kabel (auch über Dose und Patchpanel), Funkstrecke, Tunnel | NetBox Cable, Wireless Link, Tunnel |
+| VLAN-Gruppe | `/vlan-group/<id>/<view>` | eine Gruppe von Netzen, mit VXLAN (VNI) | NetBox VLAN Group |
+| VLAN | `/vlan/<id>/<view>` | ein Netz mit seinen Prefixen; seine WLANs verlinkt | NetBox VLAN + Prefix |
+| WLAN-Gruppe | `/wlan-group/<id>/<view>` | ein Controller mit seinen Access Points | NetBox Wireless LAN Group |
+| WLAN | `/wlan/<id>/<view>` | eine SSID; ihr VLAN verlinkt | NetBox Wireless LAN |
 | Anwohner | `/tenant/<id>/<view>` | ein Haushalt mit Dosen, Geräten, Netzen | NetBox Tenant |
 | Auftrag | `/job/<id>/<view>` | ein Anwenden, Update, Schreiben in NetBox | Provisioner |
 
-Die Dose ist ein Port (ein Front-Port in ihrem Standort), die Werkbank ein Standort mit
-Anschlüssen (Z74). Ein Prefix und eine IP-Adresse sind keine eigenen Objekte: Sie erscheinen beim
-Netz und beim Port, an dem sie liegen.
+Die Dose ist ein Port (ein Front-Port in ihrem Standort), die Werkbank eine View der Site (Z74).
+Ein Prefix und eine IP-Adresse sind keine eigenen Objekte: Sie erscheinen beim VLAN und beim
+Port, an dem sie liegen.
 
-**Verbindung** ist ein Typ mit drei Arten: Die ID trägt die Art (`cable-12`, `link-3`,
-`tunnel-5`), weil NetBox die drei getrennt nummeriert (Z72).
+**Verbindung** ist ein Typ mit drei Arten, die Art steht im Pfad vor der ID, weil NetBox die drei
+getrennt nummeriert: `/connection/cable/12`, `/connection/link/3`, `/connection/tunnel/5` (Z72).
+`/connection` ist die Liste aller, `/connection/cable` die der Kabel.
+
+**VLAN und WLAN bleiben getrennt** (Z73): NetBox kennt keine Beziehung zwischen VLAN-Gruppe und
+WLAN-Gruppe, und die WLANs einer WLAN-Gruppe können VLANs aus verschiedenen VLAN-Gruppen haben;
+eine Netzgruppe aus beiden wäre also nicht einfach. Verknüpft sind VLAN und WLAN: Ein WLAN hat
+sein VLAN, ein VLAN zeigt die WLANs darauf. Wo man von „Netz“ spricht (beim Anwohner, an einem
+Port), ist das VLAN gemeint, mit seinen WLANs.
 
 ## Die Views
 
@@ -75,8 +84,8 @@ erscheint nur, wo sie etwas zeigt (ein Switch ohne Tunnel hat keine View „Tunn
 - `status` **Zustand:** Läuft das Netz? Die Befunde aller Objekte nach Schwere, jeder mit seinem
   Objekt. Startseite.
 - `map` **Plan:** die Karte aller Sites, Verbindungen mit ihrem Zustand.
-- `sites`, `devices`, `connections`, `nets`, `tenants`: die Listen der Typen (gleich wie
-  `/<typ>`).
+- `sites`, `devices`, `connections`, `vlans`, `wlans`, `tenants`: die Listen der Typen (gleich
+  wie `/<typ>`).
 - `software` **Software:** RouterOS-Versionen aller Geräte, Kanal und Ziel pro Site; von hier
   werden Updates geplant (siehe Aufgaben).
 - `jobs` **Aufträge:** laufende und letzte, über alle Objekte.
@@ -92,6 +101,9 @@ erscheint nur, wo sie etwas zeigt (ein Switch ohne Tunnel hat keine View „Tunn
   die Abweichung jedes Geräts; hier wird gemeinsam angewendet.
 - `netbox` **NetBox:** die Befunde in den NetBox-Daten der Site (unvollständig, widersprüchlich).
 - `neighbors` **Nachbarn:** was die Geräte an ihren Ports sehen gegen die Kabel in NetBox.
+- `bench` **Werkbank:** die Anschlüsse der Werkbank an dieser Site, was daran hängt, und was es
+  werden soll (heute die Seite „Werkbank“). Man ist zuerst an einem Ort und bereitet dort
+  Geräte vor; die Werkbank-Ports gehören zu einem Gerät der Site, daraus folgt die Site.
 
 **Standort**
 
@@ -127,16 +139,26 @@ erscheint nur, wo sie etwas zeigt (ein Switch ohne Tunnel hat keine View „Tunn
 - `live` **Live:** Signal und Rate einer Funkstrecke, Link und Fehler eines Kabels, Zustand und
   Routen eines Tunnels (BGP, OSPF-External).
 
-**Netzgruppe**
+**VLAN-Gruppe**
 
-- `overview` **Übersicht:** Netze der Gruppe, VXLAN (VNI), Controller und APs der WLAN-Gruppe.
+- `overview` **Übersicht:** die VLANs der Gruppe, VXLAN (VNI), die Geräte, über die es läuft.
 
-**Netz**
+**VLAN**
 
-- `overview` **Übersicht:** VID, Prefixe, Gateway, DHCP, Besitzer (Anwohner), WLANs mit SSID.
-- `ports` **Ports:** wo das Netz anliegt (untagged, tagged, als WLAN).
-- `clients` **Clients:** Leases und WLAN-Clients.
+- `overview` **Übersicht:** VID, Prefixe, Gateway, DHCP, Besitzer (Anwohner), die WLANs darauf.
+- `ports` **Ports:** wo das VLAN anliegt (untagged, tagged, über ein WLAN).
+- `clients` **Clients:** Leases im Netz.
 - `internet` **Internet:** der Weg zum Uplink und seine Qualität.
+
+**WLAN-Gruppe**
+
+- `overview` **Übersicht:** Controller, Access Points mit ihrem Zustand, die WLANs der Gruppe.
+
+**WLAN**
+
+- `overview` **Übersicht:** SSID, Sicherheit, Passwort (ändern), sein VLAN, die Access Points,
+  die es senden.
+- `clients` **Clients:** wer gerade verbunden ist, an welchem Access Point, mit welchem Signal.
 
 **Anwohner**: die Views der Anwohneransicht (`status`, `sockets`, `nets`, `changes`), für einen
 Admin dieselben unter `/tenant/<id>/…`, für den Anwohner unter seiner eigenen Startseite.
@@ -148,14 +170,16 @@ Admin dieselben unter `/tenant/<id>/…`, für den Anwohner unter seiner eigenen
 
 ## Rahmen und Navigation
 
-- **Kopfleiste:** links die Objekttypen (Netz, Sites, Geräte, Verbindungen, Netze, Anwohner),
+- **Kopfleiste:** links die Objekttypen (Netz, Sites, Geräte, Verbindungen, VLANs, WLANs,
+  Anwohner),
   rechts eine Suche über alle Objekte (Name, IP, MAC, Seriennummer), die laufenden Aufträge und
   das Benutzermenü. Am Telefon ein Menü statt der Leiste, die Suche bleibt sichtbar.
 - **Objektkopf:** Symbol und Typ, Name, ein Zustand (siehe Muster), der Ort im Netz als Pfad der
   realen Zugehörigkeit (Site › Standort › Gerät › Port), jedes Glied ein Link. Ein ▾ am Namen führt
   zu den Geschwistern. Rechts höchstens eine Hauptaktion, der Rest im ⋮.
-- **Views des Objekts:** als Liste links neben dem Inhalt (Desktop), als Auswahl unter dem Kopf
-  (Telefon). Jede View mit einem Satz unter dem Titel; Erklärungen zur Technik hinter einem „?“,
+- **Views des Objekts:** als Tabs unter dem Kopf (Z75), wie heute. Am Telefon und bei vielen
+  Views (ein Router hat bis zu neun) lassen sich die Tabs seitlich wischen, die aktive bleibt
+  sichtbar. Jede View mit einem Satz unter dem Titel; Erklärungen zur Technik hinter einem „?“,
   nicht im Text.
 - **Bezüge:** Jede View zeigt am Rand die direkt verbundenen Objekte (an einem Gerät: Site,
   Standort, Nachbarn, Netze), damit man von Objekt zu Objekt geht wie im Netz.
@@ -172,11 +196,39 @@ Admin dieselben unter `/tenant/<id>/…`, für den Anwohner unter seiner eigenen
   `changes`, Update in `software`, „Nachbarn lesen“ in `neighbors`), nie als eigene Karte mit
   Erklärtext, nie zweimal.
 - **Ändern ohne Assistent:** Ein Feld ändert man dort, wo es steht (das Netz eines Ports in dessen
-  Übersicht, eine Verbindung an einem freien Port). Jede Änderung wird ein **Entwurf** am Objekt
-  (sichtbar als *Entwurf*); eine Leiste „Entwürfe“ zeigt alle offenen, mit der Vorschau (was in
-  NetBox geschrieben wird, was sich auf welchem Gerät ändert) und „In NetBox schreiben“. Die
-  heutigen Helfer werden so zu Bearbeitungsfeldern ihrer Objekte; was sie zusätzlich rechnen
-  (Adressen, Namen, VLANs), schlägt das Feld vor.
+  Übersicht, eine Verbindung an einem freien Port). Die heutigen Helfer werden so zu
+  Bearbeitungsfeldern ihrer Objekte; was sie zusätzlich rechnen (Adressen, Namen, VLANs), schlägt
+  das Feld vor. Siehe „Entwürfe“.
+
+## Entwürfe (Z76)
+
+Ein **Entwurf lebt in genau einer View**, und sein Zustand steht in den **Query-Parametern** der
+URL: `/device/12/port/ether3/overview?vlan=301&poe=auto`. Gewählt wird, was der Benutzer
+eingibt, nicht das Ergebnis; das Ergebnis rechnet der Server bei jedem Laden neu.
+
+- **Was das bringt:** Neu laden, Zurück und Vorwärts behalten den Entwurf; ein Link auf einen
+  Entwurf lässt sich weitergeben; es gibt keinen Speicher für Entwürfe, weder im Browser noch auf
+  dem Server. Wer die View verlässt, lässt den Entwurf liegen, findet ihn aber über „Zurück“
+  wieder.
+- **Vorschau und Schreiben:** Die View zeigt unter dem Entwurf die Vorschau (was in NetBox
+  geschrieben wird, was sich auf welchem Gerät ändert) und „In NetBox schreiben“. Wie heute prüft
+  das Schreiben den Fingerabdruck der Vorschau: Hat sich NetBox seither geändert, zeigt die View
+  die neue Vorschau statt zu schreiben. Danach verschwinden die Parameter aus der URL.
+- **Mehrere Objekte:** Ein Entwurf, der mehrere Objekte betrifft (eine Verbindung betrifft beide
+  Enden), lebt in der View, in der er begonnen wurde; die Vorschau zeigt alle betroffenen Objekte.
+  Eine Änderung über mehrere Views ist kein Entwurf, sondern mehrere nacheinander.
+- **Geheimnisse nie in die URL:** Ein Passwort (WLAN) würde sonst im Verlauf des Browsers und in
+  den Zugriffslogs des Servers stehen, denn die Seite wird mit ihrer Query geladen. Ein Entwurf
+  mit Passwort hält es nur in der Seite; nach dem Neuladen ist das Feld wieder leer, der Rest des
+  Entwurfs bleibt.
+- **Länge:** Ein Entwurf sind wenige Felder; einige hundert Zeichen sind weit unter dem, was
+  Browser und Ingress annehmen (einige KB).
+- **Anmelden:** Läuft die Anmeldung ab, geht `yew-oauth2` zum Provider und kommt auf die aktuelle
+  Seite zurück. Ob dabei die Query bleibt, ist beim Bau zu prüfen. Sonst merkt sich der Client
+  Pfad und Query vor dem Login (`sessionStorage`) und stellt sie danach wieder her. Die Namen der
+  Parameter dürfen nicht mit denen des Logins kollidieren (`code`, `state`).
+- **Anwohner:** Ihre Ansicht hält Entwürfe heute über die Tabs hinweg (Badges mit der Zahl). Mit
+  dem Umbau hat auch dort jede View ihren eigenen Entwurf.
 - **Daten und ihr Alter:** jede View mit „Stand hh:mm, von <Quelle>“ und „Neu lesen“ als Symbol;
   beim Laden ein Gerüst der View statt einer leeren Fläche, Teile erscheinen, sobald sie da sind.
 - **Aufträge:** Ein laufender Auftrag steht als Streifen unter dem Kopf jedes betroffenen
@@ -195,9 +247,9 @@ dasselbe räumlich. Keine Seite muss man kennen, man folgt den Objekten.
 **Änderungen planen — kleine Anpassungen, NetBox ergänzen**
 Ein neues VLAN an einem Port: Port öffnen, in `overview` das Netz wählen → *Entwurf*. Eine
 fehlende Verbindung: am freien Port „Verbinden“ → Gegenstelle wählen, Transfernetz wird
-vorgeschlagen → *Entwurf*. Ein GRE-Tunnel: an der Netz-Übersicht des Hubs oder in `vpn` „Tunnel zu …“.
-Unvollständige Daten (Befunde in `/site/<id>/netbox`) verlinken auf das Feld, das fehlt. Die
-Leiste „Entwürfe“ zeigt alles zusammen, „In NetBox schreiben“ macht daraus eine Änderung.
+vorgeschlagen → *Entwurf*. Ein GRE-Tunnel: in `vpn` des Hubs „Tunnel zu …“. Unvollständige Daten
+(Befunde in `/site/<id>/netbox`) verlinken auf die View mit dem Feld, das fehlt. Jeder Entwurf
+zeigt seine Vorschau in seiner View, „In NetBox schreiben“ macht daraus eine Änderung.
 
 **Änderungen ausrollen — automatisch, kontrollieren, manuell**
 Automatisch: `/site/<id>/rollout` zeigt die Runden, gehaltene Geräte mit Grund, Freigeben.
@@ -209,31 +261,33 @@ Stelle, „Ausführen“ startet den Auftrag. Kein Schritt-Assistent.
 
 **Self-Service — lokale Diagnose, einfache Anpassungen**
 Der Anwohner landet auf seinem `status`: läuft mein Netz, ist mein Internet ok (der Weg zum
-Uplink und seine Qualität), was ist gestört. In `nets` ändert er SSID und Passwort direkt am WLAN
-(*Entwurf* → Vorschau → Speichern), in `sockets` das Netz einer Dose. Dieselben Muster wie bei den
+Uplink und seine Qualität), was ist gestört. In `nets` öffnet er sein WLAN und ändert SSID und
+Passwort dort (*Entwurf* → Vorschau → Speichern), in `sockets` das Netz einer Dose. Dieselben Muster wie bei den
 Admins, nur mit seinen Objekten.
 
-## Offen
+## Entschieden (2026-12-30)
 
-- **Z72** Verbindung als ein Typ mit Art in der ID (`/connection/cable-12`) oder drei Typen
-  (`/cable/12`, `/link/3`, `/tunnel/5`)?
-- **Z73** Wie gehören VLAN-Gruppe und WLAN-Gruppe zusammen: gleicher Name, ein Custom Field an der
-  VLAN-Gruppe, oder über die VLANs der WLANs (wie heute der Besitz)?
-- **Z74** Werkbank: ein Standort mit Anschlüssen (ein Tag am Standort oder an den Ports), oder
-  eine View des Netzes?
-- **Z75** Views als Liste links (Desktop) oder als Tabs unter dem Kopf wie heute?
-- **Z76** Entwürfe: eine Leiste für alle offenen Entwürfe des Benutzers, auch über mehrere
-  Objekte und Sites, oder Entwürfe pro Site?
+- **Z72** Verbindung ist ein Typ, die Art steht im Pfad: `/connection/cable/12`,
+  `/connection/link/3`, `/connection/tunnel/5`.
+- **Z73** VLAN-Gruppe und WLAN-Gruppe nur zusammenfassen, wenn es einfach geht; das tut es nicht
+  (NetBox kennt keine Beziehung, eine WLAN-Gruppe kann VLANs aus mehreren Gruppen haben). Sie
+  bleiben getrennt, verknüpft sind VLAN und WLAN.
+- **Z74** Die Werkbank ist eine View der Site (`/site/<id>/bench`): Man ist zuerst an einem Ort
+  und bereitet dort Geräte vor.
+- **Z75** Die Views eines Objekts sind Tabs unter dem Kopf; offen für einen anderen Ort, wo er
+  besser passt.
+- **Z76** Ein Entwurf lebt nur in einer View, sein Zustand steht in den Query-Parametern der URL
+  (siehe „Entwürfe“); machbar, Passwörter ausgenommen.
 
 ## Schritte
 
 1. Entwürfe der wichtigsten Views als klickbarer Prototyp (Netz-Zustand, Site, Gerät mit Ports
-   und Abweichung, Verbindung, Netz, Anwohner), Desktop und Telefon; mit dem Besitzer
-   durchgehen, die offenen Fragen entscheiden.
+   und Abweichung, Verbindung, VLAN und WLAN, Anwohner), Desktop und Telefon; mit dem Besitzer
+   durchgehen.
 2. Rahmen: Routen nach `/<typ>/<id>/<view>`, Kopfleiste, Objektkopf, Views-Navigation, Suche,
    Weiterleitung der alten Pfade.
 3. Muster als Bausteine: Zustand, Befund, Stand und Neu lesen, Gerüst beim Laden, Auftrag-Streifen.
 4. Gerät und Port in die neuen Views umziehen (zuerst, weil am meisten genutzt), dann Site,
-   Netz-Wurzel, Verbindung, Netz, Standort.
-5. Entwürfe statt Helfer, Helfer für Helfer.
+   Netz-Wurzel, Verbindung, VLAN und WLAN, Standort.
+5. Entwürfe in der URL statt Helfer, Helfer für Helfer.
 6. Anwohner auf dieselben Muster.
