@@ -6,7 +6,7 @@
 
 use super::*;
 use crate::graphql::authenticated::{
-    network_map::{MapEdge, MapNode},
+    network_map::{MapEdge, MapNode, MapPosition},
     types::{DeviceRef, InterfaceRef},
 };
 use std::collections::BTreeMap;
@@ -814,4 +814,58 @@ fn the_exports_map_draws_with_few_faults() {
         (0, 0),
         "{faults:?}"
     );
+}
+
+/// Published positions from an older graph (the circles were elsewhere then): each site's
+/// circle goes with its published devices, a device of it without a position comes along, and a
+/// site without any is pushed clear of the others.
+#[test]
+fn a_site_s_circle_follows_its_published_devices() {
+    let placed = |id, site, name, x, y| MapNode {
+        position: Some(MapPosition { x, y }),
+        ..node(id, Some(site), Some(name))
+    };
+    let state = State {
+        read_from: None,
+        also_read_from: Vec::new(),
+        age: 0,
+        error: None,
+        outside: 0,
+        outside_at: vec![],
+        rollout: vec![],
+        nodes: vec![
+            placed(1, 10, "A", 2000, 2000),
+            placed(2, 10, "A", 2060, 2000),
+            node(3, Some(10), Some("A")),
+            placed(4, 20, "B", 100, 2000),
+            node(5, Some(30), Some("C")),
+            node(6, Some(30), Some("C")),
+        ],
+        edges: vec![edge(1, 2), edge(2, 3), edge(3, 4), edge(4, 5), edge(5, 6)],
+    };
+    let Clustered { positions, circles } = arranged(&state, &HashMap::new(), &HashMap::new());
+    assert_eq!(positions[&1], point(2000.0, 2000.0));
+    assert_eq!(positions[&4], point(100.0, 2000.0));
+    let site_of = |id: i32| [10, 10, 10, 20, 30, 30][id as usize - 1];
+    for (&id, &p) in &positions {
+        let circle = circles.iter().find(|c| c.site == site_of(id)).unwrap();
+        assert!(
+            distance(p, circle.center) <= circle.radius,
+            "{id} at {p:?} is outside its site's circle ({:?}, r {})",
+            circle.center,
+            circle.radius
+        );
+    }
+    for (i, a) in circles.iter().enumerate() {
+        for b in &circles[i + 1..] {
+            if a.site == 30 || b.site == 30 {
+                assert!(
+                    distance(a.center, b.center) >= a.radius + b.radius,
+                    "site {} overlaps site {}",
+                    a.site,
+                    b.site
+                );
+            }
+        }
+    }
 }

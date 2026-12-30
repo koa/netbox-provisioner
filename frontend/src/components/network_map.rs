@@ -497,7 +497,7 @@ fn arranged(
     // NetBox's published layout, overlaid by whatever the user dragged in this browser (wins
     // where both exist); fed into the layout below as pinned positions, so other nodes still
     // arrange themselves around a pinned one ([`force_layout`]'s own doc comment).
-    let mut pinned: HashMap<i32, Point> = state
+    let published: HashMap<i32, Point> = state
         .nodes
         .iter()
         .filter_map(|n| {
@@ -512,6 +512,7 @@ fn arranged(
             })
         })
         .collect();
+    let mut pinned = published.clone();
     pinned.extend(overridden.iter());
     let site_count = state
         .nodes
@@ -519,10 +520,7 @@ fn arranged(
         .filter_map(|n| n.device.site)
         .collect::<HashSet<_>>()
         .len();
-    let Clustered {
-        mut positions,
-        mut circles,
-    } = if site_count > 1 {
+    let Clustered { positions, circles } = if site_count > 1 {
         clustered_layout(state, &pinned)
     } else {
         let Graph {
@@ -560,21 +558,22 @@ fn arranged(
     if site_count > 1 {
         // clustered_layout's two-level physics can't take a pin without first inverting its
         // per-site recenter/shrink transform, which isn't known until it has already run,
-        // circular; so a drag here instead just overrides the final spot, same as the
-        // published layout would once a browser without its own override reads it back
-        for (&id, &pos) in &pinned {
-            if positions.contains_key(&id) {
-                positions.insert(id, pos);
-            }
-        }
-        // the circle itself has no device id to carry an override on, so unlike a device's it
-        // can't ride along in `pinned`/`positions` above; applied here instead, straight onto
-        // the one place its position is actually drawn from.
-        for c in &mut circles {
-            if let Some(&pos) = site_overrides.get(&c.site) {
-                c.center = pos;
-            }
-        }
+        // circular; so a pin here overrides the final spot, and the circles follow the
+        // published devices (NetBox has no position of a circle) or the browser's own drag
+        let site_of: HashMap<i32, i32> = state
+            .nodes
+            .iter()
+            .filter_map(|n| Some((n.device.id, n.device.site?)))
+            .collect();
+        let mut clustered = Clustered { positions, circles };
+        follow_pins(
+            &mut clustered,
+            &site_of,
+            &published,
+            &pinned,
+            site_overrides,
+        );
+        return clustered;
     }
     Clustered { positions, circles }
 }

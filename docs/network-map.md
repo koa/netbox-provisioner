@@ -336,6 +336,13 @@ keine Warnung. So leuchtet auch ein absichtlich nicht angeschlossenes Netzteil
 - **Eigene Änderungen im Browser:** Jeder Benutzer startet mit dem offiziellen Layout; was er
   verschiebt, bleibt in seinem Browser (`localStorage`) und lässt sich auf das offizielle
   zurücksetzen.
+- **Site-Kreise folgen ihren Geräten** (2026-12-30): `map_position` ist absolut, die Kreise
+  aber legt die Karte bei jedem Rendern neu aus. Seit die Karte Tunnel und jedes OSPF-Netz
+  zeigt, lagen die Kreise anderswo als beim Publizieren, die Geräte ausserhalb. Jetzt
+  (`follow_pins`) verschiebt sich ein Kreis um die mittlere Verschiebung seiner publizierten
+  Geräte, seine übrigen Geräte mit; ein im Browser gezogener Kreis bleibt, wohin er gezogen
+  wurde. Jeder Kreis wächst, bis er seine Geräte fasst. Ein Kreis ohne publizierte Geräte weicht
+  den anderen aus. Kreise mit publizierten Geräten überlappen, wenn die Anordnung es so will.
 
 ## Backend
 

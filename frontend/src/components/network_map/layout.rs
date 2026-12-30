@@ -1085,3 +1085,128 @@ struct SitesLaidOut {
     /// the devices of each of `circles`
     circle_members: Box<[Vec<i32>]>,
 }
+
+/// Puts the pinned devices of `clustered` (the layout over every site) where they were pinned,
+/// and each site's circle with them: NetBox's published positions are absolute, the circles are
+/// laid out anew on each render, so a changed graph (a new device, link or tunnel) moved the
+/// circles away from their published devices. A site with published devices (`published`) moves
+/// with them, its other devices too (by their mean shift); a circle dragged in this browser goes
+/// to `site_overrides`; then each circle grows to hold its devices (one dragged out too), and a
+/// circle held by none of these is pushed clear of the others (they keep their place: overlaps
+/// between them are the arrangement's own).
+pub(super) fn follow_pins(
+    clustered: &mut Clustered,
+    site_of: &HashMap<i32, i32>,
+    published: &HashMap<i32, Point>,
+    pinned: &HashMap<i32, Point>,
+    site_overrides: &HashMap<i32, Point>,
+) {
+    let Clustered { positions, circles } = clustered;
+    let mut circles_vec = std::mem::take(circles).into_vec();
+    let members_of = |site: i32| {
+        let mut ids: Vec<i32> = positions
+            .keys()
+            .copied()
+            .filter(|id| site_of.get(id) == Some(&site))
+            .collect();
+        ids.sort_unstable();
+        ids
+    };
+    let members: Vec<Vec<i32>> = circles_vec.iter().map(|c| members_of(c.site)).collect();
+    let mut held = vec![false; circles_vec.len()];
+    for (i, circle) in circles_vec.iter_mut().enumerate() {
+        let shifts: Vec<Point> = members[i]
+            .iter()
+            .filter_map(|id| {
+                let to = published.get(id)?;
+                let from = positions.get(id)?;
+                Some(Point {
+                    x: to.x - from.x,
+                    y: to.y - from.y,
+                })
+            })
+            .collect();
+        if shifts.is_empty() {
+            continue;
+        }
+        held[i] = true;
+        let n = shifts.len() as f64;
+        let (dx, dy) = shifts
+            .iter()
+            .fold((0.0, 0.0), |(x, y), s| (x + s.x / n, y + s.y / n));
+        circle.center.x += dx;
+        circle.center.y += dy;
+        for id in &members[i] {
+            if let Some(p) = positions.get_mut(id) {
+                p.x += dx;
+                p.y += dy;
+            }
+        }
+    }
+    for (&id, &pos) in pinned {
+        if let Some(p) = positions.get_mut(&id) {
+            *p = pos;
+        }
+    }
+    for (i, circle) in circles_vec.iter_mut().enumerate() {
+        if let Some(&center) = site_overrides.get(&circle.site) {
+            circle.center = center;
+            held[i] = true;
+        }
+        let reach = members[i]
+            .iter()
+            .filter_map(|id| positions.get(id))
+            .map(|p| (p.x - circle.center.x).hypot(p.y - circle.center.y) + SITE_PADDING)
+            .fold(0.0, f64::max);
+        circle.radius = circle.radius.max(reach);
+    }
+    // a free circle away from every other one, its devices with it (except a pinned one)
+    for _ in 0..200 {
+        let mut moved = false;
+        for i in 0..circles_vec.len() {
+            if held[i] {
+                continue;
+            }
+            for j in 0..circles_vec.len() {
+                if i == j {
+                    continue;
+                }
+                let (a, b) = (&circles_vec[i], &circles_vec[j]);
+                let (dx, dy) = (a.center.x - b.center.x, a.center.y - b.center.y);
+                let dist = dx.hypot(dy);
+                let min_dist = a.radius + b.radius + SITE_GAP;
+                if dist >= min_dist {
+                    continue;
+                }
+                moved = true;
+                // a free pair shares the way, a held one doesn't move
+                let push = if held[j] {
+                    min_dist - dist
+                } else {
+                    (min_dist - dist) / 2.0
+                };
+                let (ux, uy) = if dist > 0.01 {
+                    (dx / dist, dy / dist)
+                } else {
+                    (1.0, 0.0)
+                };
+                let (px, py) = (ux * push, uy * push);
+                circles_vec[i].center.x += px;
+                circles_vec[i].center.y += py;
+                for id in &members[i] {
+                    if pinned.contains_key(id) {
+                        continue;
+                    }
+                    if let Some(p) = positions.get_mut(id) {
+                        p.x += px;
+                        p.y += py;
+                    }
+                }
+            }
+        }
+        if !moved {
+            break;
+        }
+    }
+    *circles = circles_vec.into();
+}
