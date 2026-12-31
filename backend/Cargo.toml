@@ -50,6 +50,8 @@ flate2 = "1.1"
 cynic-codegen = { version = "3.14", default-features = false }
 
 [dev-dependencies]
+# the model's tables for `examples/missing_fields`
+mikrotik-model-generator = { version = "0.1.0", git = "https://github.com/koa/mikrotik-model", branch = "master" }
 tokio = { version = "1.54.1", features = ["full", "test-util"] }
 anyhow = "1.0.104"
 env_logger = "0.11.11"
