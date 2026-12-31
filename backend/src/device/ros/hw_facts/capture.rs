@@ -87,6 +87,7 @@ pub fn capture(
     if ports.is_empty() {
         return Err(CaptureError::NoPorts);
     }
+    let ports = &in_order(ports);
     let mut ethernet: Vec<EthernetRun> = Vec::new();
     for port in ports {
         let (Some(l2mtu), false) = (port.l2mtu, port.advertise.is_empty()) else {
@@ -164,6 +165,36 @@ pub fn capture(
         profile,
         unresolved,
     })
+}
+
+/// `ports` by their numbers within each kind of name, the kinds in the order the device names
+/// them first: RouterOS prints them in its own order (a D53G-5HacD2HnD gave `ether1`, `ether2`,
+/// `ether5`, `ether3`, `ether4`), a profile numbers each kind through. A name that isn't a port's
+/// stays where it is, refused by the runs.
+fn in_order(ports: &[ReadPort]) -> Vec<ReadPort> {
+    let mut kinds: Vec<&str> = Vec::new();
+    let mut keyed: Vec<((usize, usize), usize, ReadPort)> = ports
+        .iter()
+        .enumerate()
+        .map(|(index, port)| {
+            let key = match split_name(&port.default_name) {
+                Some((kind, number)) => {
+                    let place = match kinds.iter().position(|k| *k == kind) {
+                        Some(place) => place,
+                        None => {
+                            kinds.push(kind);
+                            kinds.len() - 1
+                        }
+                    };
+                    (place, number)
+                }
+                None => (usize::MAX, index),
+            };
+            (key, index, port.clone())
+        })
+        .collect();
+    keyed.sort_by_key(|(key, index, _)| (*key, *index));
+    keyed.into_iter().map(|(.., port)| port).collect()
 }
 
 /// The radios and their package, from what the device reports.

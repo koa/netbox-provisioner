@@ -786,7 +786,10 @@ ein (PoE-Gruppen mit ihren Strom-Grenzen, Antennengewinn, „läuft auch mit wir
 Switch-Chip kann, den der Code nicht kennt). Was du leer
 lässt, bleibt, wie es im Profil des Device Types steht; ein erneutes Erfassen verliert sie nicht. Das Profil muss die Ports genau so
 erzeugen, wie das Gerät sie meldet, sonst
-bricht der Helper ab, statt etwas Falsches zu schreiben. Das Feld `hw_profile` muss in NetBox
+bricht der Helper ab, statt etwas Falsches zu schreiben. Die Reihenfolge, in der RouterOS die
+Ports ausgibt, zählt dabei nicht: Er nimmt sie innerhalb jeder Art (`ether`, `sfp`, …) nach
+ihrer Nummer (`capture::in_order`; ein D53G-5HacD2HnD gab `ether1`, `ether2`, `ether5`,
+`ether3`, `ether4` aus). Das Feld `hw_profile` muss in NetBox
 angelegt sein ([Custom Fields](custom-fields.md)).
 
 ### Brückengeräte mit fester Adresse

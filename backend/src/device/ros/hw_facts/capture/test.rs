@@ -197,6 +197,29 @@ fn chips_are_told_by_the_type_the_device_reports() {
 }
 
 /// A CRS354's QSFP+ cages are numbered through, four lanes to a cage.
+/// lte-16, a D53G-5HacD2HnD: RouterOS printed its ports out of their order.
+#[test]
+fn ports_printed_out_of_order_are_taken_by_their_numbers() {
+    let ports: Vec<_> = [1, 2, 5, 3, 4]
+        .map(|n| port(&format!("ether{n}"), 1598, Some("switch1")))
+        .to_vec();
+    let captured = capture(
+        &ports,
+        &[switch("switch1", "MT7621")],
+        &ReadRadios::default(),
+    )
+    .expect("captured");
+    assert_eq!(captured.profile.ethernet.len(), 1);
+    assert_eq!(captured.profile.ethernet[0].count, 5);
+    let names: Vec<String> = captured
+        .profile
+        .ethernet_ports()
+        .iter()
+        .map(|port| port.default_name.to_string())
+        .collect();
+    assert_eq!(names, ["ether1", "ether2", "ether3", "ether4", "ether5"]);
+}
+
 #[test]
 fn qsfp_plus_lanes_are_a_run() {
     let mut ports: Vec<_> = (1..=2)
