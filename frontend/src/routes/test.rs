@@ -28,8 +28,8 @@ fn every_route_comes_back_from_its_path() {
         AppRoute::site(7u32, SiteView::Neighbors),
         AppRoute::site(7u32, SiteView::Map),
         AppRoute::Bench,
-        AppRoute::Residents,
-        AppRoute::Resident { id: 3 },
+        AppRoute::Tenant(super::TenantRoute::List),
+        AppRoute::tenant(3),
     ];
     routes.extend(
         [
@@ -105,6 +105,8 @@ fn the_paths_before_lead_to_their_new_place() {
         ("/condition", "/network/problems"),
         ("/rollout", "/network/software"),
         ("/vpn", "/network/vpn"),
+        ("/residents", "/tenant"),
+        ("/resident/3", "/tenant/3/overview"),
         ("/site/7/device/42/show", "/device/42/overview"),
         ("/site/7/device/42/interfaces", "/device/42/ports"),
         ("/site/7/device/42/routeros", "/device/42/software"),

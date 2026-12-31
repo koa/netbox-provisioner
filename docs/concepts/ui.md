@@ -503,7 +503,11 @@ Funkbrücke, GRE-Tunnel und Tunnel-Endpunkt, Übernahmen (Kabel, Adresse, Lease)
 Jeder Helfer ein eigener Stand, sein Lab-Fall in `backend/tests/lab_helpers.rs` läuft weiter.
 Abhängig: U4, U7.
 
-**U9 Anwohner** (M). Dieselben Bausteine und Entwürfe pro View für `/tenant/<id>` und die
+**U9 Anwohner** (M). **Begonnen 2026-12-31:** die Pfade `/tenant` und `/tenant/<owner>` (die alten
+leiten weiter). Offen bewusst: die Anwohneransicht auf die neuen Bausteine und Entwürfe pro
+View umzubauen; sie hat ihr eigenes, erprobtes Entwurfsmodell über die Tabs, ein Umbau wäre ein
+Neubau des Self-Service mit dem Risiko, Funktionen zu verlieren, und braucht eine Entscheidung.
+Geplant war: Dieselben Bausteine und Entwürfe pro View für `/tenant/<id>` und die
 Startseite des Anwohners; seine Entwürfe über die Tabs hinweg fallen weg. Abhängig: U8 für die
 Entwürfe an Port und WLAN.
 

@@ -22,7 +22,7 @@ use crate::{
         live::{Subscription, watch_data},
     },
     i18n::{bench, geo_map, menu as t, network_map as map, rollout},
-    routes::{AppRoute, DeviceRoute, NetworkView, SiteRoute, SiteView},
+    routes::{AppRoute, DeviceRoute, NetworkView, SiteRoute, SiteView, TenantRoute},
 };
 use cynic::SubscriptionBuilder;
 use patternfly_yew::prelude::{Card, CardBody, Color, Label, Level, Title};
@@ -102,8 +102,10 @@ impl Component for PageHead {
             AppRoute::Network {
                 view: NetworkView::Vpn,
             } => html!(<VpnHead/>),
-            AppRoute::Residents => html!(<ResidentHead/>),
-            AppRoute::Resident { id } => html!(<ResidentHead id={Some(*id)}/>),
+            AppRoute::Tenant(TenantRoute::List) => html!(<ResidentHead/>),
+            AppRoute::Tenant(TenantRoute::Object { id, .. }) => {
+                html!(<ResidentHead id={Some(*id)}/>)
+            }
             AppRoute::Site(SiteRoute::Object {
                 id,
                 view:
@@ -133,6 +135,8 @@ impl Component for PageHead {
             | AppRoute::Condition
             | AppRoute::Rollout
             | AppRoute::Vpn
+            | AppRoute::Residents
+            | AppRoute::Resident { .. }
             | AppRoute::NotFound => html!(),
             // their page has the head (`pages::objects`, `pages::location`)
             AppRoute::Location { .. }

@@ -54,8 +54,12 @@ pub enum AppRoute {
     Bench,
     /// → `/network/vpn`
     Vpn,
+    /// `/tenant` and `/tenant/<owner>`: the residents, each a NetBox owner (the admins'
+    /// support view of `pages::residents`)
+    Tenant(#[target(nested)] TenantRoute),
+    /// → `/tenant`
     Residents,
-    /// the support view of one resident (`/resident/<owner>`, a NetBox owner's id)
+    /// → `/tenant/<owner>`
     Resident {
         id: u32,
     },
@@ -109,6 +113,28 @@ pub enum SiteRoute {
         #[target(nested, default)]
         view: SiteView,
     },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Target)]
+pub enum TenantRoute {
+    /// `/tenant`: the support view with the first resident
+    #[target(index)]
+    List,
+    /// `/tenant/<owner>`
+    #[target(index)]
+    Object {
+        id: u32,
+        #[target(nested, default)]
+        view: TenantView,
+    },
+}
+
+/// The views of a resident.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Target)]
+pub enum TenantView {
+    /// its sockets, devices and networks as the resident sees them, with their drafts
+    #[default]
+    Overview,
 }
 
 /// The views of a location.
@@ -420,6 +446,13 @@ impl AppRoute {
             view,
         }
     }
+    /// The resident (NetBox owner) `id`.
+    pub fn tenant(id: u32) -> Self {
+        Self::Tenant(TenantRoute::Object {
+            id,
+            view: TenantView::Overview,
+        })
+    }
     /// The list of the VLANs.
     pub const fn vlans() -> Self {
         Self::Vlan(VlanRoute::List { q: None })
@@ -487,6 +520,8 @@ impl AppRoute {
             Self::Condition => Some(Self::network(NetworkView::Problems)),
             Self::Rollout => Some(Self::network(NetworkView::Software)),
             Self::Vpn => Some(Self::network(NetworkView::Vpn)),
+            Self::Residents => Some(Self::Tenant(TenantRoute::List)),
+            Self::Resident { id } => Some(Self::tenant(*id)),
             Self::Site(SiteRoute::Object {
                 view: SiteView::Device { id, view },
                 ..

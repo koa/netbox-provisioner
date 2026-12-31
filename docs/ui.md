@@ -35,7 +35,9 @@ ihre eigenen Variablen unsichtbar (`local.css`, `.app-page`).
 `/<typ>/<id>/<view>` mit der NetBox-ID (`ids.rs`), `/<typ>` ist die Liste. Heute: `/site`,
 `/site/<id>/devices` und `/map`, `/device/<id>/overview`, `/ports`, `/software`, `/history`
 (`/device/<id>` öffnet die Übersicht, der QR-Code der Etiketten), `/network/problems`, `/map`,
-`/geo`, `/software`. Noch ohne Objekt: `/bench`, `/vpn`, `/residents`, `/resident/<owner>`. Die
+`/geo`, `/software`. Ein Anwohner ist `/tenant/<owner>` (die
+Support-Ansicht, `/tenant` mit dem ersten). Noch als eigene Seite erreichbar: `/bench` (die
+Werkbank aller Sites). Die
 alten Pfade (`/sites`, `/site/<id>/device/<id>/show`, `/network-map`, `/geo-map`,
 `/condition`, `/rollout`) ersetzen sich durch ihren neuen (`AppRoute::canonical`); „Zurück“
 landet nicht wieder dort. Die Query einer Seite übersteht den Login (`auth::start_login`).

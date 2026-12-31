@@ -15,7 +15,7 @@ use crate::{
         www_ca::WwwCaItem,
     },
     i18n::menu as t,
-    routes::{AppRoute, NetworkView},
+    routes::{AppRoute, NetworkView, TenantRoute},
 };
 use patternfly_yew::prelude::{Icon, MenuToggleVariant, NavRouterItem};
 use yew::{Callback, Html, function_component, html, use_context, use_state};
@@ -51,7 +51,10 @@ pub fn AppMasthead() -> Html {
         matches!(route, AppRoute::Wlan(_) | AppRoute::WlanGroup { .. })
     });
     let residents = Callback::from(|route: AppRoute| {
-        matches!(route, AppRoute::Residents | AppRoute::Resident { .. })
+        matches!(
+            route,
+            AppRoute::Tenant(_) | AppRoute::Residents | AppRoute::Resident { .. }
+        )
     });
     html! {
         <header class="pf-v6-c-masthead">
@@ -87,7 +90,7 @@ pub fn AppMasthead() -> Html {
                                         <NavRouterItem<AppRoute> to={AppRoute::wlans()} predicate={wlans}>
                                             {t::WLANS}
                                         </NavRouterItem<AppRoute>>
-                                        <NavRouterItem<AppRoute> to={AppRoute::Residents} predicate={residents}>
+                                        <NavRouterItem<AppRoute> to={AppRoute::Tenant(TenantRoute::List)} predicate={residents}>
                                             {t::RESIDENTS}
                                         </NavRouterItem<AppRoute>>
                                     </ul>

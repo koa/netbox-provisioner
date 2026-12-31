@@ -58,7 +58,7 @@ impl Component for ResidentsPage {
                     && props.picked.is_none()
                     && let Some(first) = first
                 {
-                    routes::go(ctx.link(), AppRoute::Resident { id: first });
+                    routes::go(ctx.link(), AppRoute::tenant(first));
                 }
                 self.residents = Some(residents);
             }

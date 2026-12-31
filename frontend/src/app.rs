@@ -36,7 +36,7 @@ use crate::{
         sites::Sites,
         vpn::VpnPage,
     },
-    routes::{AppRoute, DeviceRoute, DeviceView, NetworkView, SiteRoute, SiteView},
+    routes::{AppRoute, DeviceRoute, DeviceView, NetworkView, SiteRoute, SiteView, TenantRoute},
 };
 use brady_web_sdk::BradyProvider;
 use cynic::QueryBuilder;
@@ -256,8 +256,10 @@ fn content(route: AppRoute) -> Html {
             html! {<DeviceListPage {q} {state} {problems}/>}
         }
         AppRoute::Bench => html! {<BenchPage site={None::<u32>}/>},
-        AppRoute::Residents => html! {<ResidentsPage support=true/>},
-        AppRoute::Resident { id } => html! {<ResidentsPage support=true picked={Some(id)}/>},
+        AppRoute::Tenant(TenantRoute::List) => html! {<ResidentsPage support=true/>},
+        AppRoute::Tenant(TenantRoute::Object { id, .. }) => {
+            html! {<ResidentsPage support=true picked={Some(id)}/>}
+        }
         // led on above (`AppRoute::canonical`)
         AppRoute::Sites
         | AppRoute::NetworkMap
@@ -265,6 +267,8 @@ fn content(route: AppRoute) -> Html {
         | AppRoute::Condition
         | AppRoute::Rollout
         | AppRoute::Vpn
+        | AppRoute::Residents
+        | AppRoute::Resident { .. }
         | AppRoute::NotFound => html! {<h1>{i18n::pages::NOT_FOUND}</h1>},
         // on a page of their own above (`ObjectPage`)
         AppRoute::Connection(_)

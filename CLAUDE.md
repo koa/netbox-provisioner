@@ -172,7 +172,7 @@ the one schema's residents' root fields (`graphql::resident`, `docs/self-service
 show only plain objects of what they have, never the admins' access types; `binary`'s
 `with_role` hands the role to the request (nobody gets `me` and nothing else). An admin gets
 every resident there (support view). The frontend asks `me { role }` first
-(`app::RoleGate`): an admin gets the router of the admins' pages (with `/residents`, the
+(`app::RoleGate`): an admin gets the router of the admins' pages (with `/tenant[/<owner>]`, the
 support view), a resident only `pages::residents` (`components::resident`, the prototype's
 tabs „Dosen und Geräte“ and „Netze“), nobody a hint; its queries are in
 `graphql::resident`. What a resident changes is a helper's plan too

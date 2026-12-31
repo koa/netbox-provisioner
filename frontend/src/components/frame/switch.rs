@@ -238,7 +238,7 @@ impl Component for ResidentHead {
             .map_or(t::RESIDENTS.to_string(), |resident| resident.name.clone());
         let entries = residents.iter().map(|resident| {
             html! {
-                <MenuLinkItem key={resident.id} to={AppRoute::Resident { id: resident.id as u32 }}>
+                <MenuLinkItem key={resident.id} to={AppRoute::tenant(resident.id as u32)}>
                     {resident.name.clone()}
                 </MenuLinkItem>
             }
