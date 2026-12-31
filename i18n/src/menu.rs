@@ -7,6 +7,9 @@ pub const SITES: &str = "Sites";
 /// the masthead's object types
 pub const NETWORK: &str = "Netz";
 pub const DEVICES: &str = "Geräte";
+pub const CONNECTIONS: &str = "Verbindungen";
+pub const VLANS: &str = "VLANs";
+pub const WLANS: &str = "WLANs";
 /// the network map of every site
 pub const ALL_SITES_MAP: &str = "Netzplan";
 /// the map of the sites at their places

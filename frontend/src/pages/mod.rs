@@ -8,6 +8,7 @@ pub mod condition;
 pub mod device_list;
 pub mod geo_map;
 pub mod network_map;
+pub mod objects;
 pub mod residents;
 pub mod rollout;
 pub mod site;

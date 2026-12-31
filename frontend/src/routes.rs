@@ -7,7 +7,8 @@
 //! move when their object's views are built. The paths before (`/sites`, `/network-map`,
 //! `/site/<id>/device/<id>/show`, …) lead on to their new place (`AppRoute::canonical`), so
 //! bookmarks and links in NetBox stay valid.
-use crate::ids::{DeviceId, SiteId};
+use crate::ids::{DeviceId, SiteId, VlanGroupId, VlanId, WlanGroupId, WlanId};
+use std::{fmt, str::FromStr};
 use yew::{Callback, Component, html::Scope};
 use yew_nested_router::{Target, prelude::RouterContext};
 
@@ -24,6 +25,25 @@ pub enum AppRoute {
     /// `/device/<id>/<view>`; `/device/<id>` is a label's QR code, which stays valid when the
     /// device is renamed or moves to another site
     Device(#[target(nested)] DeviceRoute),
+    /// `/connection` (the list) and `/connection/<kind>/<id>`: a cable, a wireless link or a
+    /// tunnel
+    Connection(#[target(nested)] ConnectionRoute),
+    /// `/vlan` (the list of the groups with their VLANs) and `/vlan/<id>/<view>`
+    Vlan(#[target(nested)] VlanRoute),
+    #[target(rename = "vlan-group")]
+    VlanGroup {
+        id: VlanGroupId,
+        #[target(nested, default)]
+        view: VlanGroupView,
+    },
+    /// `/wlan` (the list of the groups with their WLANs) and `/wlan/<id>/<view>`
+    Wlan(#[target(nested)] WlanRoute),
+    #[target(rename = "wlan-group")]
+    WlanGroup {
+        id: WlanGroupId,
+        #[target(nested, default)]
+        view: WlanGroupView,
+    },
     /// where devices are prepared for the field (`device::bench`); to be a site's view (Z74)
     Bench,
     /// → `/network/vpn`
@@ -156,6 +176,132 @@ pub enum DeviceRoute {
     },
 }
 
+/// What kind a connection is, as in its path (`/connection/cable/12`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ConnectionKind {
+    Cable,
+    Link,
+    Tunnel,
+}
+
+impl ConnectionKind {
+    pub const ALL: [ConnectionKind; 3] = [Self::Cable, Self::Link, Self::Tunnel];
+}
+
+impl fmt::Display for ConnectionKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Cable => "cable",
+            Self::Link => "link",
+            Self::Tunnel => "tunnel",
+        })
+    }
+}
+
+impl FromStr for ConnectionKind {
+    type Err = ();
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "cable" => Ok(Self::Cable),
+            "link" => Ok(Self::Link),
+            "tunnel" => Ok(Self::Tunnel),
+            _ => Err(()),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Target)]
+pub enum ConnectionRoute {
+    /// `/connection`, filtered by kind and search
+    #[target(index)]
+    List {
+        /// `cable`, `link` or `tunnel`
+        #[target(query = "kind")]
+        kind: Option<String>,
+        #[target(query = "q")]
+        q: Option<String>,
+    },
+    /// `/connection/<kind>/<id>`
+    #[target(index)]
+    Object {
+        kind: ConnectionKind,
+        id: u32,
+        #[target(nested, default)]
+        view: ConnectionView,
+    },
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Target)]
+pub enum ConnectionView {
+    /// both ends, the way, what NetBox says of it
+    #[default]
+    Overview,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Target)]
+pub enum VlanRoute {
+    /// `/vlan`: the groups with their VLANs, filtered by the search
+    #[target(index)]
+    List {
+        #[target(query = "q")]
+        q: Option<String>,
+    },
+    /// `/vlan/<id>/<view>`
+    #[target(index)]
+    Object {
+        id: VlanId,
+        #[target(nested, default)]
+        view: VlanView,
+    },
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Target)]
+pub enum VlanView {
+    /// VID, networks, gateways, WLANs on it
+    #[default]
+    Overview,
+    /// where it is, untagged or tagged
+    Ports,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Target)]
+pub enum VlanGroupView {
+    #[default]
+    Vlans,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Target)]
+pub enum WlanRoute {
+    /// `/wlan`: the groups with their WLANs, filtered by the search
+    #[target(index)]
+    List {
+        #[target(query = "q")]
+        q: Option<String>,
+    },
+    /// `/wlan/<id>/<view>`
+    #[target(index)]
+    Object {
+        id: WlanId,
+        #[target(nested, default)]
+        view: WlanView,
+    },
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Target)]
+pub enum WlanView {
+    /// SSID, its VLAN, its group and the access points sending it
+    #[default]
+    Overview,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Target)]
+pub enum WlanGroupView {
+    #[default]
+    Wlans,
+    /// the controller and the access points
+    Aps,
+}
+
 /// The views of a device, each a tab of its head (`device::head`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Target)]
 pub enum DeviceView {
@@ -215,6 +361,43 @@ impl AppRoute {
             q: None,
             state: None,
             problems: None,
+        })
+    }
+    /// The list of the VLANs.
+    pub const fn vlans() -> Self {
+        Self::Vlan(VlanRoute::List { q: None })
+    }
+    /// The VLAN `id`'s view `view`.
+    pub fn vlan(id: impl Into<VlanId>, view: VlanView) -> Self {
+        Self::Vlan(VlanRoute::Object {
+            id: id.into(),
+            view,
+        })
+    }
+    /// The list of the WLANs.
+    pub const fn wlans() -> Self {
+        Self::Wlan(WlanRoute::List { q: None })
+    }
+    /// The WLAN `id`.
+    pub fn wlan(id: impl Into<WlanId>) -> Self {
+        Self::Wlan(WlanRoute::Object {
+            id: id.into(),
+            view: WlanView::Overview,
+        })
+    }
+    /// The list of the connections.
+    pub const fn connections() -> Self {
+        Self::Connection(ConnectionRoute::List {
+            kind: None,
+            q: None,
+        })
+    }
+    /// The connection `id` of `kind`.
+    pub fn connection(kind: ConnectionKind, id: u32) -> Self {
+        Self::Connection(ConnectionRoute::Object {
+            kind,
+            id,
+            view: ConnectionView::Overview,
         })
     }
     /// The network's view `view`.

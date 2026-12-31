@@ -58,3 +58,19 @@ netbox_id!(
     /// A NetBox device's id (`/device/<id>`).
     DeviceId
 );
+netbox_id!(
+    /// A NetBox VLAN's id (`/vlan/<id>`).
+    VlanId
+);
+netbox_id!(
+    /// A NetBox VLAN group's id (`/vlan-group/<id>`).
+    VlanGroupId
+);
+netbox_id!(
+    /// A NetBox wireless LAN's id (`/wlan/<id>`).
+    WlanId
+);
+netbox_id!(
+    /// A NetBox wireless LAN group's id (`/wlan-group/<id>`).
+    WlanGroupId
+);

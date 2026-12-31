@@ -11,10 +11,15 @@ Zwei Ebenen, jede mit einer Aufgabe:
 - **Kopfleiste** (`components/frame/masthead.rs`): wählt den Objekttyp: Netz (mit den Tabs
   Probleme, Plan, Landkarte, Software, Tunnel; die Startseite), Sites, Geräte (`/device`: alle
   Geräte als Baum nach Site und Standort, Suche, Zustand und „nur mit Problemen“ in der Query,
-  `pages::device_list`), Anwohner; daneben die Sprungsuche (`components/frame/jump.rs`: das
+  `pages::device_list`), Verbindungen, VLANs, WLANs (`pages::objects`, aus `topology.connections`,
+  `vlanGroups`, `wlanGroups`: nur NetBox; Listen als Baum der Gruppen mit Suche in der Query,
+  Verbindungen nach Art filterbar; ein VLAN mit Übersicht und Ports, eine VLAN-Gruppe mit ihren
+  VLANs, ein WLAN mit Gruppe, Controller und Access Points, eine WLAN-Gruppe mit WLANs und Access
+  Points, eine Verbindung `/connection/<cable|link|tunnel>/<id>` mit beiden Enden; jedes mit
+  „In NetBox“), Anwohner; daneben die Sprungsuche (`components/frame/jump.rs`: das
   Verzeichnis aus `topology.directory` einmal gelesen und im Browser gefiltert, nach Name,
   jeder Port-Adresse, MAC, VID, SSID, Seriennummer; was eine Seite im Provisioner hat zuerst,
-  VLANs, WLANs und Prefixe öffnen NetBox in einem neuen Tab). Rechts das
+  ein Prefix öffnet NetBox in einem neuen Tab). Rechts das
   Benutzermenü mit dem Namen aus dem ID-Token, dem Download der Root-CA von WebFig (nur mit
   `www_ca`) und „Abmelden“. Sieht auf jeder Seite gleich aus.
 - **Seitenkopf**: sagt, welches Objekt man vor sich hat. Der Name mit ▾ führt zu den

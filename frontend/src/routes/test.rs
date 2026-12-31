@@ -43,6 +43,23 @@ fn every_route_comes_back_from_its_path() {
     );
     routes.extend(DeviceView::ALL.map(|view| AppRoute::device_tab(42u32, view)));
     routes.push(AppRoute::devices());
+    routes.extend([
+        AppRoute::vlans(),
+        AppRoute::vlan(5u32, super::VlanView::Overview),
+        AppRoute::vlan(5u32, super::VlanView::Ports),
+        AppRoute::VlanGroup {
+            id: 2u32.into(),
+            view: super::VlanGroupView::Vlans,
+        },
+        AppRoute::wlans(),
+        AppRoute::wlan(6u32),
+        AppRoute::WlanGroup {
+            id: 3u32.into(),
+            view: super::WlanGroupView::Aps,
+        },
+        AppRoute::connections(),
+    ]);
+    routes.extend(super::ConnectionKind::ALL.map(|kind| AppRoute::connection(kind, 12)));
     for route in routes {
         let path = render(&route);
         assert_eq!(parse(&path), Some(route), "{path}");
@@ -116,6 +133,26 @@ fn a_list_keeps_its_filters_in_the_query() {
         .collect::<Vec<(std::borrow::Cow<str>, std::borrow::Cow<str>)>>();
     assert_eq!(AppRoute::parse_path(&["device"], &query), Some(route));
     assert_eq!(parse("/device"), Some(AppRoute::devices()));
+}
+
+#[test]
+fn a_connection_has_its_kind_in_the_path() {
+    assert_eq!(
+        render(&AppRoute::connection(super::ConnectionKind::Cable, 12)),
+        "/connection/cable/12/overview"
+    );
+    assert_eq!(
+        parse("/connection/link/3"),
+        Some(AppRoute::connection(super::ConnectionKind::Link, 3))
+    );
+    assert_eq!(parse("/connection/rope/3"), None);
+    assert_eq!(
+        parse("/vlan-group/2"),
+        Some(AppRoute::VlanGroup {
+            id: 2u32.into(),
+            view: super::VlanGroupView::Vlans,
+        })
+    );
 }
 
 #[test]

@@ -134,6 +134,12 @@ impl Component for PageHead {
             | AppRoute::Rollout
             | AppRoute::Vpn
             | AppRoute::NotFound => html!(),
+            // their page has the head (`pages::objects`)
+            AppRoute::Connection(_)
+            | AppRoute::Vlan(_)
+            | AppRoute::VlanGroup { .. }
+            | AppRoute::Wlan(_)
+            | AppRoute::WlanGroup { .. } => html!(),
         };
         // the network's views as tabs under each of its heads
         let tabs = match &ctx.props().route {

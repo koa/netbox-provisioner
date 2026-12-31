@@ -24,6 +24,9 @@ pub mod menu;
 
 pub mod pages;
 
+/// The VLANs, WLANs, their groups and the connections (`pages::objects`).
+pub mod objects;
+
 /// The jump search in the masthead (`components::frame::jump`).
 pub mod jump;
 

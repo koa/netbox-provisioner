@@ -483,7 +483,9 @@ Rolle, RouterOS), `/connection` (Art als Filter), `/vlan` und `/wlan` (Bäume de
 `/tenant`; die Sprungsuche in der Kopfleiste über das Verzeichnis aus U2, im Browser gefiltert.
 Abhängig: U2, U3.
 
-**U7 Verbindung, VLAN, WLAN, Gruppen** (M). Verbindung: Übersicht, Live (aus „Strecke prüfen“,
+**U7 Verbindung, VLAN, WLAN, Gruppen** (M). **Begonnen 2026-12-31:** alle fünf als Objekte mit
+Liste, Kopf und Views aus NetBox (`topology::objects`). Offen: was live ist (Verbindung „Live“,
+VLAN „Clients“ und „Internet“, WLAN „Clients“) und die Probleme der Gruppen. Geplant war: Verbindung: Übersicht, Live (aus „Strecke prüfen“,
 `link_check`, und dem Tunnel-Zustand der Karte). VLAN: Übersicht, Ports, Clients, Internet (aus der
 Anwohneransicht). WLAN: Übersicht, Clients. VLAN-Gruppe: VLANs, Probleme. WLAN-Gruppe: WLANs, Access
 Points, Probleme. Abhängig: U3; nach U5.

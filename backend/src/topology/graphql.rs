@@ -105,6 +105,28 @@ impl TopologyHolder {
             .map(|topology| topology.directory())
             .unwrap_or_default()
     }
+    /// Every VLAN group with its VLANs (`topology::objects`), from NetBox alone.
+    async fn vlan_groups(&self) -> Vec<crate::topology::objects::VlanGroupObject> {
+        self.current()
+            .await
+            .map(|topology| topology.vlan_group_objects())
+            .unwrap_or_default()
+    }
+    /// Every WLAN group with its WLANs (`topology::objects`), from NetBox alone.
+    async fn wlan_groups(&self) -> Vec<crate::topology::objects::WlanGroupObject> {
+        self.current()
+            .await
+            .map(|topology| topology.wlan_group_objects())
+            .unwrap_or_default()
+    }
+    /// Every cable between two devices, wireless link and tunnel (`topology::objects`), from
+    /// NetBox alone.
+    async fn connections(&self) -> Vec<crate::topology::objects::ConnectionObject> {
+        self.current()
+            .await
+            .map(|topology| topology.connection_objects())
+            .unwrap_or_default()
+    }
     /// The open problems of the device `deviceId`, else of the site `siteId`, else of the whole
     /// network, the worst first (`problems`): from NetBox's findings, the devices' last state
     /// and the last „Zustand“ read; no device is asked.

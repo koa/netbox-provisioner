@@ -28,6 +28,7 @@ use crate::{
         device_list::DeviceListPage,
         geo_map::GeoMapPage,
         network_map::AllSitesMap,
+        objects::{ObjectPage, Objects},
         residents::ResidentsPage,
         rollout::Rollout,
         site::{Devices, SiteNeighbors, device::show::ShowDevice, map::SiteMap},
@@ -221,6 +222,10 @@ fn content(route: AppRoute) -> Html {
     if let Some(to) = route.canonical() {
         return html!(<LeadOn {to}/>);
     }
+    // the objects of U7 carry their head on their page: it shows what they read
+    if let Some(page) = ObjectPage::of(&route) {
+        return frame(html!(<Objects {page}/>));
+    }
     let head = html!(<PageHead route={route.clone()}/>);
     let content = match route {
         AppRoute::Network { view } => match view {
@@ -253,14 +258,26 @@ fn content(route: AppRoute) -> Html {
         | AppRoute::Rollout
         | AppRoute::Vpn
         | AppRoute::NotFound => html! {<h1>{i18n::pages::NOT_FOUND}</h1>},
+        // on a page of their own above (`ObjectPage`)
+        AppRoute::Connection(_)
+        | AppRoute::Vlan(_)
+        | AppRoute::VlanGroup { .. }
+        | AppRoute::Wlan(_)
+        | AppRoute::WlanGroup { .. } => html!(),
     };
+    frame(html! {<Stack gutter=true>{head}{content}</Stack>})
+}
+
+/// A page below the masthead in PatternFly's layout without a sidebar; the document scrolls
+/// instead of the main container (`.app-page` in `local.css`).
+fn frame(page: Html) -> Html {
     html! {
         <div class="pf-v6-c-page pf-m-no-sidebar app-page">
             <AppMasthead/>
             <div class="pf-v6-c-page__main-container">
                 <main class="pf-v6-c-page__main" id="main-content" tabindex="-1">
                     <PageSection class="pf-m-secondary">
-                        <Stack gutter=true>{head}{content}</Stack>
+                        {page}
                     </PageSection>
                 </main>
             </div>

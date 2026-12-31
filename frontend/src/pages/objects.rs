@@ -1,0 +1,852 @@
+//! Scope: The pages of the VLANs, WLANs, their groups and the connections, lists and objects;
+//! not reading them (`backend::topology::objects`).
+//!
+//! docs/concepts/ui.md (U7): each object with a head (its type, name, „In NetBox“) and its
+//! views as tabs; the lists as trees of the groups, the search in the query. Everything comes
+//! from NetBox in one query per view, no device is asked; a device or port is a link to its
+//! page in the provisioner, NetBox only behind the explicit link.
+use crate::{
+    components::{
+        findings::external_link,
+        frame::page_head::HeadCard,
+        widgets::{facts::Facts, popup::Select, table::plain_head},
+    },
+    error::FrontendError,
+    graphql::{
+        authenticated::{
+            objects::{
+                ConnectionKind as Kind, ConnectionObject, Connections, VlanGroupObject, VlanGroups,
+                VlanObject, WlanGroupObject, WlanGroups, WlanObject,
+            },
+            types::{DeviceRef, InterfaceRef},
+        },
+        request,
+    },
+    i18n::objects as t,
+    routes::{
+        AppRoute, ConnectionKind, ConnectionRoute, DeviceView, VlanGroupView, VlanRoute, VlanView,
+        WlanGroupView, WlanRoute, WlanView,
+    },
+};
+use cynic::QueryBuilder;
+use patternfly_yew::prelude::{
+    Alert, AlertType, Card, CardBody, CardHeader, CardTitle, ComposableTable, DescriptionGroup,
+    Label, Spinner, SpinnerSize, Stack, TabRouterItem, TableBody, TableData, TableGridMode,
+    TableMode, TableRow, TabsRouter, TextInput,
+};
+use std::fmt;
+use yew::{
+    Callback, Component, Context, Html, Properties, html, html_nested, platform::spawn_local,
+};
+use yew_nested_router::{components::Link, prelude::RouterContext};
+
+#[cfg(test)]
+mod test;
+
+/// Which page of the objects.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ObjectPage {
+    Vlans {
+        q: Option<String>,
+    },
+    Vlan {
+        id: u32,
+        view: VlanView,
+    },
+    VlanGroup {
+        id: u32,
+        view: VlanGroupView,
+    },
+    Wlans {
+        q: Option<String>,
+    },
+    Wlan {
+        id: u32,
+        view: WlanView,
+    },
+    WlanGroup {
+        id: u32,
+        view: WlanGroupView,
+    },
+    Connections {
+        kind: Option<String>,
+        q: Option<String>,
+    },
+    Connection {
+        kind: ConnectionKind,
+        id: u32,
+    },
+}
+
+impl ObjectPage {
+    /// The page of `route`, if it is one of these.
+    pub fn of(route: &AppRoute) -> Option<Self> {
+        Some(match route.clone() {
+            AppRoute::Vlan(VlanRoute::List { q }) => Self::Vlans { q },
+            AppRoute::Vlan(VlanRoute::Object { id, view }) => Self::Vlan { id: id.get(), view },
+            AppRoute::VlanGroup { id, view } => Self::VlanGroup { id: id.get(), view },
+            AppRoute::Wlan(WlanRoute::List { q }) => Self::Wlans { q },
+            AppRoute::Wlan(WlanRoute::Object { id, view }) => Self::Wlan { id: id.get(), view },
+            AppRoute::WlanGroup { id, view } => Self::WlanGroup { id: id.get(), view },
+            AppRoute::Connection(ConnectionRoute::List { kind, q }) => {
+                Self::Connections { kind, q }
+            }
+            AppRoute::Connection(ConnectionRoute::Object { kind, id, .. }) => {
+                Self::Connection { kind, id }
+            }
+            _ => return None,
+        })
+    }
+}
+
+/// What was read for the page.
+#[derive(Debug, Clone)]
+pub enum Data {
+    Vlans(String, Vec<VlanGroupObject>),
+    Wlans(String, Vec<WlanGroupObject>),
+    Connections(String, Vec<ConnectionObject>),
+}
+
+#[derive(Debug, Clone, PartialEq, Properties)]
+pub struct ObjectsProps {
+    pub page: ObjectPage,
+}
+
+pub struct Objects {
+    data: Option<Result<Data, FrontendError>>,
+}
+
+pub enum ObjectsMsg {
+    Data(Result<Data, FrontendError>),
+    /// a list's filter changed: typing replaces the address, a choice pushes it
+    Go(AppRoute, bool),
+}
+
+/// The query a page needs, by its kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Need {
+    Vlans,
+    Wlans,
+    Connections,
+}
+
+fn need(page: &ObjectPage) -> Need {
+    match page {
+        ObjectPage::Vlans { .. } | ObjectPage::Vlan { .. } | ObjectPage::VlanGroup { .. } => {
+            Need::Vlans
+        }
+        ObjectPage::Wlans { .. } | ObjectPage::Wlan { .. } | ObjectPage::WlanGroup { .. } => {
+            Need::Wlans
+        }
+        ObjectPage::Connections { .. } | ObjectPage::Connection { .. } => Need::Connections,
+    }
+}
+
+impl Objects {
+    fn read(ctx: &Context<Self>) {
+        let scope = ctx.link().clone();
+        let need = need(&ctx.props().page);
+        spawn_local(async move {
+            let data = match need {
+                Need::Vlans => request(scope.clone(), VlanGroups::build(()))
+                    .await
+                    .map(|d| Data::Vlans(d.topology.netbox_url, d.topology.vlan_groups)),
+                Need::Wlans => request(scope.clone(), WlanGroups::build(()))
+                    .await
+                    .map(|d| Data::Wlans(d.topology.netbox_url, d.topology.wlan_groups)),
+                Need::Connections => request(scope.clone(), Connections::build(()))
+                    .await
+                    .map(|d| Data::Connections(d.topology.netbox_url, d.topology.connections)),
+            };
+            scope.send_message(ObjectsMsg::Data(data));
+        });
+    }
+}
+
+impl Component for Objects {
+    type Message = ObjectsMsg;
+    type Properties = ObjectsProps;
+
+    fn create(ctx: &Context<Self>) -> Self {
+        Self::read(ctx);
+        Self { data: None }
+    }
+
+    fn changed(&mut self, ctx: &Context<Self>, old: &Self::Properties) -> bool {
+        // another kind of object needs another query; within one, the data stays
+        if need(&old.page) != need(&ctx.props().page) {
+            self.data = None;
+            Self::read(ctx);
+        }
+        true
+    }
+
+    fn update(&mut self, ctx: &Context<Self>, msg: Self::Message) -> bool {
+        match msg {
+            ObjectsMsg::Data(data) => {
+                self.data = Some(data);
+                true
+            }
+            ObjectsMsg::Go(route, push) => {
+                if let Some((router, _)) = ctx
+                    .link()
+                    .context::<RouterContext<AppRoute>>(Callback::noop())
+                {
+                    match push {
+                        true => router.push(route),
+                        false => router.replace(route),
+                    }
+                }
+                false
+            }
+        }
+    }
+
+    fn view(&self, ctx: &Context<Self>) -> Html {
+        let page = &ctx.props().page;
+        let data = match &self.data {
+            None => return html!(<Spinner size={SpinnerSize::Lg} aria_label={t::LOADING}/>),
+            Some(Err(error)) => return error.to_html(),
+            Some(Ok(data)) => data,
+        };
+        let link = ctx.link();
+        match (page, data) {
+            (ObjectPage::Vlans { q }, Data::Vlans(_, groups)) => {
+                let search = link.callback(|q: String| {
+                    ObjectsMsg::Go(
+                        AppRoute::Vlan(VlanRoute::List {
+                            q: Some(q).filter(|q| !q.is_empty()),
+                        }),
+                        false,
+                    )
+                });
+                vlan_list(groups, q.as_deref().unwrap_or_default(), search)
+            }
+            (ObjectPage::Vlan { id, view }, Data::Vlans(netbox, groups)) => groups
+                .iter()
+                .flat_map(|group| &group.vlans)
+                .find(|vlan| vlan.id as u32 == *id)
+                .map_or_else(not_found, |vlan| vlan_page(netbox, vlan, *view)),
+            (ObjectPage::VlanGroup { id, .. }, Data::Vlans(netbox, groups)) => groups
+                .iter()
+                .find(|group| group.id as u32 == *id)
+                .map_or_else(not_found, |group| vlan_group_page(netbox, group)),
+            (ObjectPage::Wlans { q }, Data::Wlans(_, groups)) => {
+                let search = link.callback(|q: String| {
+                    ObjectsMsg::Go(
+                        AppRoute::Wlan(WlanRoute::List {
+                            q: Some(q).filter(|q| !q.is_empty()),
+                        }),
+                        false,
+                    )
+                });
+                wlan_list(groups, q.as_deref().unwrap_or_default(), search)
+            }
+            (ObjectPage::Wlan { id, .. }, Data::Wlans(netbox, groups)) => groups
+                .iter()
+                .flat_map(|group| group.wlans.iter().map(move |wlan| (group, wlan)))
+                .find(|(_, wlan)| wlan.id as u32 == *id)
+                .map_or_else(not_found, |(group, wlan)| wlan_page(netbox, group, wlan)),
+            (ObjectPage::WlanGroup { id, view }, Data::Wlans(netbox, groups)) => groups
+                .iter()
+                .find(|group| group.id as u32 == *id)
+                .map_or_else(not_found, |group| wlan_group_page(netbox, group, *view)),
+            (ObjectPage::Connections { kind, q }, Data::Connections(_, connections)) => {
+                let filter = ConnectionFilter {
+                    kind: kind.as_deref().and_then(|kind| kind.parse().ok()),
+                    q: q.clone().unwrap_or_default(),
+                };
+                let on_kind = {
+                    let q = filter.q.clone();
+                    link.callback(move |kind: KindChoice| {
+                        ObjectsMsg::Go(connection_list_route(kind.0, &q), true)
+                    })
+                };
+                let on_search = {
+                    let kind = filter.kind;
+                    link.callback(move |q: String| {
+                        ObjectsMsg::Go(connection_list_route(kind, &q), false)
+                    })
+                };
+                connection_list(connections, &filter, on_kind, on_search)
+            }
+            (ObjectPage::Connection { kind, id }, Data::Connections(netbox, connections)) => {
+                connections
+                    .iter()
+                    .find(|c| same_kind(c.kind, *kind) && c.id as u32 == *id)
+                    .map_or_else(not_found, |c| connection_page(netbox, c))
+            }
+            // the data of the page before while the new one is read
+            _ => html!(<Spinner size={SpinnerSize::Lg} aria_label={t::LOADING}/>),
+        }
+    }
+}
+
+fn not_found() -> Html {
+    html!(<Alert inline=true r#type={AlertType::Warning} title={t::NOT_FOUND}/>)
+}
+
+fn same_kind(kind: Kind, route: ConnectionKind) -> bool {
+    matches!(
+        (kind, route),
+        (Kind::Cable, ConnectionKind::Cable)
+            | (Kind::Link, ConnectionKind::Link)
+            | (Kind::Tunnel, ConnectionKind::Tunnel)
+    )
+}
+
+fn route_kind(kind: Kind) -> Option<ConnectionKind> {
+    match kind {
+        Kind::Cable => Some(ConnectionKind::Cable),
+        Kind::Link => Some(ConnectionKind::Link),
+        Kind::Tunnel => Some(ConnectionKind::Tunnel),
+        Kind::Other => None,
+    }
+}
+
+fn kind_word(kind: Option<ConnectionKind>) -> &'static str {
+    match kind {
+        None => t::KIND_ALL,
+        Some(ConnectionKind::Cable) => t::KIND_CABLE,
+        Some(ConnectionKind::Link) => t::KIND_LINK,
+        Some(ConnectionKind::Tunnel) => t::KIND_TUNNEL,
+    }
+}
+
+/// The choice of the kind in the list's filter.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct KindChoice(Option<ConnectionKind>);
+
+impl fmt::Display for KindChoice {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(kind_word(self.0))
+    }
+}
+
+fn connection_list_route(kind: Option<ConnectionKind>, q: &str) -> AppRoute {
+    AppRoute::Connection(ConnectionRoute::List {
+        kind: kind.map(|kind| kind.to_string()),
+        q: Some(q.to_string()).filter(|q| !q.is_empty()),
+    })
+}
+
+/// A device as a link to its page.
+fn device_link(device: &DeviceRef) -> Html {
+    html! {
+        <Link<AppRoute> to={AppRoute::device(device.id as u32)}>{device.name.clone()}</Link<AppRoute>>
+    }
+}
+
+/// A port as a link to its device's ports.
+fn port_link(port: &InterfaceRef) -> Html {
+    let to = AppRoute::device_tab(port.device.id as u32, DeviceView::Ports);
+    html! {
+        <Link<AppRoute> {to}>{format!("{} {}", port.device.name, port.name)}</Link<AppRoute>>
+    }
+}
+
+/// The head of an object: its type above, its name, „In NetBox“, its views as tabs.
+fn head(kind: &'static str, name: &str, netbox: String, tabs: Html) -> Html {
+    let actions = external_link(netbox, html!({ t::IN_NETBOX }));
+    html! {<>
+        <HeadCard title={name.to_string()} {actions}
+            facts={html!(<span class="pf-v6-u-text-color-subtle">{kind}</span>)}/>
+        {tabs}
+    </>}
+}
+
+fn tabs(items: Vec<(AppRoute, &'static str)>) -> Html {
+    let items = items
+        .into_iter()
+        .map(|(to, title)| html_nested!(<TabRouterItem<AppRoute> {to} {title}/>));
+    html! {
+        <div class="page-tabs"><TabsRouter<AppRoute>>{ for items }</TabsRouter<AppRoute>></div>
+    }
+}
+
+fn card(title: &'static str, body: Html) -> Html {
+    html! {
+        <Card>
+            <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
+            <CardBody>{body}</CardBody>
+        </Card>
+    }
+}
+
+fn joined(items: Vec<Html>) -> Html {
+    if items.is_empty() {
+        return html!({ t::NONE_HERE });
+    }
+    let mut out = Vec::new();
+    for (index, item) in items.into_iter().enumerate() {
+        if index > 0 {
+            out.push(html!({ ", " }));
+        }
+        out.push(item);
+    }
+    html!({ for out })
+}
+
+/// Whether `needle` is in any of `words`, case aside; an empty one is in all.
+pub fn matches(needle: &str, words: &[&str]) -> bool {
+    let needle = needle.trim().to_lowercase();
+    needle.is_empty() || words.iter().any(|w| w.to_lowercase().contains(&needle))
+}
+
+fn vlan_matches(vlan: &VlanObject, needle: &str) -> bool {
+    let vid = vlan.vid.to_string();
+    let mut words = vec![vlan.name.as_str(), vid.as_str(), vlan.group.name.as_str()];
+    words.extend(vlan.prefixes.iter().map(String::as_str));
+    words.extend(vlan.gateways.iter().map(|d| d.name.as_str()));
+    words.extend(vlan.ports.iter().map(|p| p.interface.device.name.as_str()));
+    matches(needle, &words)
+}
+
+fn search_bar(placeholder: &'static str, value: &str, on: Callback<String>) -> Html {
+    html! {
+        <div class="row-buttons">
+            <TextInput value={value.to_string()} {placeholder} onchange={on}/>
+        </div>
+    }
+}
+
+fn vlan_list(groups: &[VlanGroupObject], q: &str, on_search: Callback<String>) -> Html {
+    let total = groups.iter().map(|g| g.vlans.len()).sum::<usize>();
+    let mut rows = Vec::new();
+    let mut shown = 0;
+    for group in groups {
+        let kept = group
+            .vlans
+            .iter()
+            .filter(|vlan| vlan_matches(vlan, q))
+            .collect::<Vec<_>>();
+        if kept.is_empty() {
+            continue;
+        }
+        shown += kept.len();
+        let to = AppRoute::VlanGroup {
+            id: (group.id as u32).into(),
+            view: VlanGroupView::Vlans,
+        };
+        rows.push(html! {
+            <TableRow key={format!("group {}", group.id)}>
+                <TableData colspan={4}>
+                    <Link<AppRoute> {to}><strong>{group.name.clone()}</strong></Link<AppRoute>>
+                </TableData>
+            </TableRow>
+        });
+        rows.extend(kept.into_iter().map(vlan_row));
+    }
+    list_card(
+        t::VLANS,
+        search_bar(t::SEARCH, q, on_search),
+        shown,
+        total,
+        &[t::VLAN, t::NETWORKS, t::GATEWAYS, t::TAB_WLANS],
+        rows,
+    )
+}
+
+fn vlan_row(vlan: &VlanObject) -> Html {
+    let to = AppRoute::vlan(vlan.id as u32, VlanView::Overview);
+    html! {
+        <TableRow key={vlan.id}>
+            <TableData data_label={t::VLAN}>
+                <Link<AppRoute> {to}>{t::vlan(vlan.vid, &vlan.name)}</Link<AppRoute>>
+            </TableData>
+            <TableData data_label={t::NETWORKS}>{vlan.prefixes.join(", ")}</TableData>
+            <TableData data_label={t::GATEWAYS}>
+                {joined(vlan.gateways.iter().map(device_link).collect())}
+            </TableData>
+            <TableData data_label={t::TAB_WLANS}>
+                {joined(vlan.wlans.iter().map(|w| html! {
+                    <Link<AppRoute> to={AppRoute::wlan(w.id as u32)}>{w.name.clone()}</Link<AppRoute>>
+                }).collect())}
+            </TableData>
+        </TableRow>
+    }
+}
+
+fn list_card(
+    title: &'static str,
+    toolbar: Html,
+    shown: usize,
+    total: usize,
+    columns: &[&'static str],
+    rows: Vec<Html>,
+) -> Html {
+    html! {<>
+        <HeadCard title={title}/>
+        <Card>
+            <CardBody>
+                {toolbar}
+                <p>{t::hits(shown, total)}</p>
+                if rows.is_empty() {
+                    <p>{t::NONE}</p>
+                } else {
+                    <ComposableTable mode={TableMode::Compact} grid={TableGridMode::Medium}>
+                        {plain_head(columns)}
+                        <TableBody>{ for rows }</TableBody>
+                    </ComposableTable>
+                }
+            </CardBody>
+        </Card>
+    </>}
+}
+
+fn vlan_page(netbox: &str, vlan: &VlanObject, view: VlanView) -> Html {
+    let id = vlan.id as u32;
+    let tabs = tabs(vec![
+        (AppRoute::vlan(id, VlanView::Overview), t::TAB_OVERVIEW),
+        (AppRoute::vlan(id, VlanView::Ports), t::TAB_PORTS),
+    ]);
+    let group = AppRoute::VlanGroup {
+        id: (vlan.group.id as u32).into(),
+        view: VlanGroupView::Vlans,
+    };
+    let body = match view {
+        VlanView::Overview => card(
+            t::TAB_OVERVIEW,
+            html! {
+                <Facts>
+                    <DescriptionGroup term={t::VID}>{vlan.vid.to_string()}</DescriptionGroup>
+                    <DescriptionGroup term={t::GROUP}>
+                        <Link<AppRoute> to={group}>{vlan.group.name.clone()}</Link<AppRoute>>
+                    </DescriptionGroup>
+                    if let Some(vni) = vlan.vni {
+                        <DescriptionGroup term={t::VNI}>{vni.to_string()}</DescriptionGroup>
+                    }
+                    <DescriptionGroup term={t::NETWORKS}>{joined(vlan.prefixes.iter().map(|p| html!({ p.clone() })).collect())}</DescriptionGroup>
+                    <DescriptionGroup term={t::GATEWAYS}>
+                        if vlan.gateways.is_empty() {
+                            {t::NO_GATEWAY}
+                        } else {
+                            {joined(vlan.gateways.iter().map(device_link).collect())}
+                        }
+                    </DescriptionGroup>
+                    <DescriptionGroup term={t::TAB_WLANS}>
+                        {joined(vlan.wlans.iter().map(|w| html! {
+                            <Link<AppRoute> to={AppRoute::wlan(w.id as u32)}>{w.name.clone()}</Link<AppRoute>>
+                        }).collect())}
+                    </DescriptionGroup>
+                </Facts>
+            },
+        ),
+        VlanView::Ports => {
+            let rows = vlan.ports.iter().map(|port| {
+                html_nested! {
+                    <TableRow>
+                        <TableData data_label={t::COL_DEVICE}>{device_link(&port.interface.device)}</TableData>
+                        <TableData data_label={t::COL_PORT}>{port_link(&port.interface)}</TableData>
+                        <TableData data_label={t::COL_MODE}>
+                            {if port.tagged { t::TAGGED } else { t::UNTAGGED }}
+                        </TableData>
+                    </TableRow>
+                }
+            });
+            card(
+                t::TAB_PORTS,
+                html! {
+                    <ComposableTable mode={TableMode::Compact} grid={TableGridMode::Medium}>
+                        {plain_head(&[t::COL_DEVICE, t::COL_PORT, t::COL_MODE])}
+                        <TableBody>{ for rows }</TableBody>
+                    </ComposableTable>
+                },
+            )
+        }
+    };
+    html! {
+        <Stack gutter=true>
+            {head(t::VLAN, &t::vlan(vlan.vid, &vlan.name), format!("{netbox}ipam/vlans/{id}/"), tabs)}
+            {body}
+        </Stack>
+    }
+}
+
+fn vlan_group_page(netbox: &str, group: &VlanGroupObject) -> Html {
+    let id = group.id as u32;
+    let tabs = tabs(vec![(
+        AppRoute::VlanGroup {
+            id: id.into(),
+            view: VlanGroupView::Vlans,
+        },
+        t::TAB_VLANS,
+    )]);
+    let rows = group.vlans.iter().map(vlan_row).collect::<Vec<_>>();
+    html! {
+        <Stack gutter=true>
+            {head(t::VLAN_GROUP, &group.name, format!("{netbox}ipam/vlan-groups/{id}/"), tabs)}
+            <Card>
+                <CardBody>
+                    <ComposableTable mode={TableMode::Compact} grid={TableGridMode::Medium}>
+                        {plain_head(&[t::VLAN, t::NETWORKS, t::GATEWAYS, t::TAB_WLANS])}
+                        <TableBody>{ for rows }</TableBody>
+                    </ComposableTable>
+                </CardBody>
+            </Card>
+        </Stack>
+    }
+}
+
+fn wlan_matches(group: &WlanGroupObject, wlan: &WlanObject, needle: &str) -> bool {
+    let mut words = vec![wlan.ssid.as_str(), group.name.as_str()];
+    words.extend(wlan.vlan.as_ref().map(|v| v.name.as_str()));
+    words.extend(group.aps.iter().map(|d| d.name.as_str()));
+    words.extend(group.controller.as_ref().map(|d| d.name.as_str()));
+    matches(needle, &words)
+}
+
+fn enabled_label(enabled: bool) -> Html {
+    match enabled {
+        true => {
+            html!(<Label compact=true color={patternfly_yew::prelude::Color::Green} label={t::ENABLED}/>)
+        }
+        false => html!(<Label compact=true label={t::DISABLED}/>),
+    }
+}
+
+fn wlan_row(wlan: &WlanObject) -> Html {
+    html! {
+        <TableRow key={wlan.id}>
+            <TableData data_label={t::SSID}>
+                <Link<AppRoute> to={AppRoute::wlan(wlan.id as u32)}>{wlan.ssid.clone()}</Link<AppRoute>>
+            </TableData>
+            <TableData data_label={t::STATE}>{enabled_label(wlan.enabled)}</TableData>
+            <TableData data_label={t::ON_VLAN}>
+                if let Some(vlan) = &wlan.vlan {
+                    <Link<AppRoute> to={AppRoute::vlan(vlan.id as u32, VlanView::Overview)}>{vlan.name.clone()}</Link<AppRoute>>
+                }
+            </TableData>
+        </TableRow>
+    }
+}
+
+fn wlan_list(groups: &[WlanGroupObject], q: &str, on_search: Callback<String>) -> Html {
+    let total = groups.iter().map(|g| g.wlans.len()).sum::<usize>();
+    let mut rows = Vec::new();
+    let mut shown = 0;
+    for group in groups {
+        let kept = group
+            .wlans
+            .iter()
+            .filter(|wlan| wlan_matches(group, wlan, q))
+            .collect::<Vec<_>>();
+        if kept.is_empty() {
+            continue;
+        }
+        shown += kept.len();
+        let to = AppRoute::WlanGroup {
+            id: (group.id as u32).into(),
+            view: WlanGroupView::Wlans,
+        };
+        rows.push(html! {
+            <TableRow key={format!("group {}", group.id)}>
+                <TableData colspan={3}>
+                    <Link<AppRoute> {to}><strong>{group.name.clone()}</strong></Link<AppRoute>>
+                </TableData>
+            </TableRow>
+        });
+        rows.extend(kept.into_iter().map(wlan_row));
+    }
+    list_card(
+        t::WLANS,
+        search_bar(t::SEARCH, q, on_search),
+        shown,
+        total,
+        &[t::SSID, t::STATE, t::ON_VLAN],
+        rows,
+    )
+}
+
+fn wlan_page(netbox: &str, group: &WlanGroupObject, wlan: &WlanObject) -> Html {
+    let id = wlan.id as u32;
+    let group_route = AppRoute::WlanGroup {
+        id: (group.id as u32).into(),
+        view: WlanGroupView::Wlans,
+    };
+    let aps = group.aps.iter().map(device_link).collect::<Vec<_>>();
+    html! {
+        <Stack gutter=true>
+            {head(t::WLAN, &wlan.ssid, format!("{netbox}wireless/wireless-lans/{id}/"), html!())}
+            {card(t::TAB_OVERVIEW, html! {
+                <Facts>
+                    <DescriptionGroup term={t::STATE}>{enabled_label(wlan.enabled)}</DescriptionGroup>
+                    <DescriptionGroup term={t::ON_VLAN}>
+                        if let Some(vlan) = &wlan.vlan {
+                            <Link<AppRoute> to={AppRoute::vlan(vlan.id as u32, VlanView::Overview)}>{vlan.name.clone()}</Link<AppRoute>>
+                        } else {
+                            {t::NONE_HERE}
+                        }
+                    </DescriptionGroup>
+                    <DescriptionGroup term={t::GROUP}>
+                        <Link<AppRoute> to={group_route}>{group.name.clone()}</Link<AppRoute>>
+                    </DescriptionGroup>
+                    <DescriptionGroup term={t::CONTROLLER}>
+                        {group.controller.as_ref().map(device_link).unwrap_or_else(|| html!({ t::NONE_HERE }))}
+                    </DescriptionGroup>
+                    <DescriptionGroup term={t::TAB_APS}>{joined(aps)}</DescriptionGroup>
+                </Facts>
+            })}
+        </Stack>
+    }
+}
+
+fn wlan_group_page(netbox: &str, group: &WlanGroupObject, view: WlanGroupView) -> Html {
+    let id = group.id as u32;
+    let route = |view| AppRoute::WlanGroup {
+        id: id.into(),
+        view,
+    };
+    let tabs = tabs(vec![
+        (route(WlanGroupView::Wlans), t::TAB_WLANS),
+        (route(WlanGroupView::Aps), t::TAB_APS),
+    ]);
+    let body = match view {
+        WlanGroupView::Wlans => html! {
+            <Card><CardBody>
+                <ComposableTable mode={TableMode::Compact} grid={TableGridMode::Medium}>
+                    {plain_head(&[t::SSID, t::STATE, t::ON_VLAN])}
+                    <TableBody>{ for group.wlans.iter().map(wlan_row) }</TableBody>
+                </ComposableTable>
+            </CardBody></Card>
+        },
+        WlanGroupView::Aps => card(
+            t::TAB_APS,
+            html! {
+                <Facts>
+                    <DescriptionGroup term={t::CONTROLLER}>
+                        {group.controller.as_ref().map(device_link).unwrap_or_else(|| html!({ t::NONE_HERE }))}
+                    </DescriptionGroup>
+                    if let Some(vlan) = &group.management_vlan {
+                        <DescriptionGroup term={t::MANAGEMENT_VLAN}>
+                            <Link<AppRoute> to={AppRoute::vlan(vlan.id as u32, VlanView::Overview)}>{vlan.name.clone()}</Link<AppRoute>>
+                        </DescriptionGroup>
+                    }
+                    <DescriptionGroup term={t::TAB_APS}>
+                        {joined(group.aps.iter().map(device_link).collect())}
+                    </DescriptionGroup>
+                </Facts>
+            },
+        ),
+    };
+    html! {
+        <Stack gutter=true>
+            {head(t::WLAN_GROUP, &group.name, format!("{netbox}wireless/wireless-lan-groups/{id}/"), tabs)}
+            {body}
+        </Stack>
+    }
+}
+
+/// What the list of the connections is filtered by.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ConnectionFilter {
+    pub kind: Option<ConnectionKind>,
+    pub q: String,
+}
+
+/// Whether `connection` passes `filter`: the kind, and the search in its name, its ends'
+/// devices and ports, its details.
+pub fn keep_connection(connection: &ConnectionObject, filter: &ConnectionFilter) -> bool {
+    let kind_ok = filter
+        .kind
+        .is_none_or(|kind| route_kind(connection.kind) == Some(kind));
+    let mut words = vec![
+        connection.a.device.name.as_str(),
+        connection.a.name.as_str(),
+    ];
+    words.extend(connection.name.as_deref());
+    words.extend(connection.detail.as_deref());
+    if let Some(b) = &connection.b {
+        words.extend([b.device.name.as_str(), b.name.as_str()]);
+    }
+    kind_ok && matches(&filter.q, &words)
+}
+
+fn connection_title(connection: &ConnectionObject) -> String {
+    let a = format!("{} {}", connection.a.device.name, connection.a.name);
+    let b = connection
+        .b
+        .as_ref()
+        .map(|b| format!("{} {}", b.device.name, b.name))
+        .unwrap_or_else(|| t::OUTSIDE.to_string());
+    match &connection.name {
+        Some(name) => format!("{name}: {a} – {b}"),
+        None => format!("{a} – {b}"),
+    }
+}
+
+fn connection_list(
+    connections: &[ConnectionObject],
+    filter: &ConnectionFilter,
+    on_kind: Callback<KindChoice>,
+    on_search: Callback<String>,
+) -> Html {
+    let kept = connections
+        .iter()
+        .filter(|c| keep_connection(c, filter))
+        .collect::<Vec<_>>();
+    let rows = kept
+        .iter()
+        .filter_map(|c| {
+            let kind = route_kind(c.kind)?;
+            let to = AppRoute::connection(kind, c.id as u32);
+            Some(html! {
+                <TableRow key={format!("{kind} {}", c.id)}>
+                    <TableData data_label={t::COL_KIND}>
+                        <Link<AppRoute> {to}>{kind_word(Some(kind))}</Link<AppRoute>>
+                    </TableData>
+                    <TableData data_label={t::COL_A}>{port_link(&c.a)}</TableData>
+                    <TableData data_label={t::COL_B}>
+                        {c.b.as_ref().map(port_link).unwrap_or_else(|| html!({ t::OUTSIDE }))}
+                    </TableData>
+                    <TableData data_label={t::COL_DETAIL}>
+                        {c.name.clone().into_iter().chain(c.detail.clone()).collect::<Vec<_>>().join(", ")}
+                    </TableData>
+                </TableRow>
+            })
+        })
+        .collect::<Vec<_>>();
+    let mut choices = vec![KindChoice(None)];
+    choices.extend(ConnectionKind::ALL.map(|kind| KindChoice(Some(kind))));
+    let toolbar = html! {
+        <div class="row-buttons">
+            <TextInput value={filter.q.clone()} placeholder={t::SEARCH} onchange={on_search}/>
+            <Select<KindChoice> entries={choices} selected={Some(KindChoice(filter.kind))}
+                onselect={on_kind}/>
+        </div>
+    };
+    list_card(
+        t::CONNECTIONS,
+        toolbar,
+        kept.len(),
+        connections.len(),
+        &[t::COL_KIND, t::COL_A, t::COL_B, t::COL_DETAIL],
+        rows,
+    )
+}
+
+fn connection_page(netbox: &str, connection: &ConnectionObject) -> Html {
+    let id = connection.id;
+    let path = match connection.kind {
+        Kind::Cable => format!("dcim/cables/{id}/"),
+        Kind::Link => format!("wireless/wireless-links/{id}/"),
+        Kind::Tunnel | Kind::Other => format!("vpn/tunnels/{id}/"),
+    };
+    let kind = route_kind(connection.kind);
+    html! {
+        <Stack gutter=true>
+            {head(kind_word(kind), &connection_title(connection), format!("{netbox}{path}"), html!())}
+            {card(t::TAB_OVERVIEW, html! {
+                <Facts>
+                    <DescriptionGroup term={t::END_A}>{port_link(&connection.a)}</DescriptionGroup>
+                    <DescriptionGroup term={t::END_B}>
+                        {connection.b.as_ref().map(port_link).unwrap_or_else(|| html!({ t::OUTSIDE }))}
+                    </DescriptionGroup>
+                    if let Some(detail) = &connection.detail {
+                        <DescriptionGroup term={t::DETAIL}>{detail.clone()}</DescriptionGroup>
+                    }
+                </Facts>
+            })}
+        </Stack>
+    }
+}

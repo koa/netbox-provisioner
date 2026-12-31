@@ -81,7 +81,14 @@ fn an_address_finds_its_port_before_the_prefixes() {
 #[test]
 fn what_has_no_page_yet_opens_in_netbox() {
     assert_eq!(
+        target(&entry(DirectoryKind::Prefix, 7, "192.168.30.0/24", &[])),
+        Some(Target::Netbox("ipam/prefixes/7/".into()))
+    );
+    assert_eq!(
         target(&entry(DirectoryKind::Vlan, 7, "lab-kunde-301", &["301"])),
-        Some(Target::Netbox("ipam/vlans/7/".into()))
+        Some(Target::Route(AppRoute::vlan(
+            7u32,
+            crate::routes::VlanView::Overview
+        )))
     );
 }

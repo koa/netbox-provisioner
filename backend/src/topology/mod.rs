@@ -33,6 +33,7 @@ pub mod interfaces;
 pub mod internal_firewall;
 pub mod management;
 pub mod natural;
+pub mod objects;
 pub mod ownership;
 #[cfg(test)]
 pub(crate) mod test;

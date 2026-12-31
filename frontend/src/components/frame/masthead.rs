@@ -39,6 +39,13 @@ pub fn AppMasthead() -> Html {
     let sites =
         Callback::from(|route: AppRoute| matches!(route, AppRoute::Site(_) | AppRoute::Bench));
     let devices = Callback::from(|route: AppRoute| matches!(route, AppRoute::Device(_)));
+    let connections = Callback::from(|route: AppRoute| matches!(route, AppRoute::Connection(_)));
+    let vlans = Callback::from(|route: AppRoute| {
+        matches!(route, AppRoute::Vlan(_) | AppRoute::VlanGroup { .. })
+    });
+    let wlans = Callback::from(|route: AppRoute| {
+        matches!(route, AppRoute::Wlan(_) | AppRoute::WlanGroup { .. })
+    });
     let residents = Callback::from(|route: AppRoute| {
         matches!(route, AppRoute::Residents | AppRoute::Resident { .. })
     });
@@ -66,6 +73,15 @@ pub fn AppMasthead() -> Html {
                                         </NavRouterItem<AppRoute>>
                                         <NavRouterItem<AppRoute> to={AppRoute::devices()} predicate={devices}>
                                             {t::DEVICES}
+                                        </NavRouterItem<AppRoute>>
+                                        <NavRouterItem<AppRoute> to={AppRoute::connections()} predicate={connections}>
+                                            {t::CONNECTIONS}
+                                        </NavRouterItem<AppRoute>>
+                                        <NavRouterItem<AppRoute> to={AppRoute::vlans()} predicate={vlans}>
+                                            {t::VLANS}
+                                        </NavRouterItem<AppRoute>>
+                                        <NavRouterItem<AppRoute> to={AppRoute::wlans()} predicate={wlans}>
+                                            {t::WLANS}
                                         </NavRouterItem<AppRoute>>
                                         <NavRouterItem<AppRoute> to={AppRoute::Residents} predicate={residents}>
                                             {t::RESIDENTS}

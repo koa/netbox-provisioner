@@ -3,8 +3,8 @@
 //!
 //! docs/concepts/ui.md („Sprungsuche“): one field over every object, by its name and what an
 //! admin types instead (an address of any port, a MAC, a VID, an SSID, a serial number). A hit
-//! with a page in the provisioner opens it; the others (VLANs, WLANs, prefixes) open in NetBox,
-//! in a new tab with the external icon, until they have pages of their own.
+//! with a page in the provisioner opens it; a prefix opens in NetBox, in a new tab with the
+//! external icon.
 use crate::{
     error::FrontendError,
     graphql::{
@@ -12,7 +12,7 @@ use crate::{
         request,
     },
     i18n::jump as t,
-    routes::{AppRoute, DeviceView, SiteView},
+    routes::{AppRoute, DeviceView, SiteView, VlanGroupView, VlanView, WlanGroupView},
 };
 use cynic::QueryBuilder;
 use patternfly_yew::prelude::{Icon, Menu, MenuAction, MenuChildVariant, MenuLink, TextInput};
@@ -46,10 +46,16 @@ pub fn target(entry: &DirectoryEntry) -> Option<Target> {
         DirectoryKind::Location => {
             Target::Route(AppRoute::site(entry.site? as u32, SiteView::Devices))
         }
-        DirectoryKind::VlanGroup => Target::Netbox(format!("ipam/vlan-groups/{id}/")),
-        DirectoryKind::Vlan => Target::Netbox(format!("ipam/vlans/{id}/")),
-        DirectoryKind::WlanGroup => Target::Netbox(format!("wireless/wireless-lan-groups/{id}/")),
-        DirectoryKind::Wlan => Target::Netbox(format!("wireless/wireless-lans/{id}/")),
+        DirectoryKind::VlanGroup => Target::Route(AppRoute::VlanGroup {
+            id: id.into(),
+            view: VlanGroupView::Vlans,
+        }),
+        DirectoryKind::Vlan => Target::Route(AppRoute::vlan(id, VlanView::Overview)),
+        DirectoryKind::WlanGroup => Target::Route(AppRoute::WlanGroup {
+            id: id.into(),
+            view: WlanGroupView::Wlans,
+        }),
+        DirectoryKind::Wlan => Target::Route(AppRoute::wlan(id)),
         DirectoryKind::Prefix => Target::Netbox(format!("ipam/prefixes/{id}/")),
         DirectoryKind::Other => return None,
     })
