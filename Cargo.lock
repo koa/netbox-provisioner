@@ -3378,7 +3378,7 @@ dependencies = [
 [[package]]
 name = "mikrotik-model"
 version = "0.1.0"
-source = "git+https://github.com/koa/mikrotik-model?branch=master#a9a5a1eb2b808264f803ecff3dceb742a22b4c51"
+source = "git+https://github.com/koa/mikrotik-model?branch=master#73e063f4da808ac77744a956b440673246e97a4b"
 dependencies = [
  "encoding_rs",
  "enum-iterator",
@@ -3400,7 +3400,7 @@ dependencies = [
 [[package]]
 name = "mikrotik-model-generator"
 version = "0.1.0"
-source = "git+https://github.com/koa/mikrotik-model?branch=master#a9a5a1eb2b808264f803ecff3dceb742a22b4c51"
+source = "git+https://github.com/koa/mikrotik-model?branch=master#73e063f4da808ac77744a956b440673246e97a4b"
 dependencies = [
  "convert_case 0.12.0",
  "darling 0.24.1",
@@ -3414,7 +3414,7 @@ dependencies = [
 [[package]]
 name = "mikrotik-model-generator-macro"
 version = "0.1.0"
-source = "git+https://github.com/koa/mikrotik-model?branch=master#a9a5a1eb2b808264f803ecff3dceb742a22b4c51"
+source = "git+https://github.com/koa/mikrotik-model?branch=master#73e063f4da808ac77744a956b440673246e97a4b"
 dependencies = [
  "mikrotik-model-generator",
 ]
