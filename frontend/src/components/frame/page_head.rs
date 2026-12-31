@@ -11,7 +11,7 @@ use crate::{
         device::head::DeviceHead,
         frame::{
             condition_head::ConditionHead,
-            switch::{ResidentHead, SiteHead, Sites},
+            switch::{NetworkTabs, ResidentHead, SiteHead, Sites},
             vpn_head::VpnHead,
         },
         network_map::tools::MapTools,
@@ -94,12 +94,14 @@ impl Component for PageHead {
             AppRoute::Bench => html! {
                 <HeadCard title={t::BENCH} facts={html!(<span>{bench::INTRO}</span>)}/>
             },
-            AppRoute::Vpn => html!(<VpnHead/>),
             AppRoute::Network {
                 view: NetworkView::Software,
             } => html! {
                 <HeadCard title={t::ROLLOUT} facts={html!(<span>{rollout::INTRO}</span>)}/>
             },
+            AppRoute::Network {
+                view: NetworkView::Vpn,
+            } => html!(<VpnHead/>),
             AppRoute::Residents => html!(<ResidentHead/>),
             AppRoute::Resident { id } => html!(<ResidentHead id={Some(*id)}/>),
             AppRoute::Site(SiteRoute::Object {
@@ -114,6 +116,9 @@ impl Component for PageHead {
                     | SiteView::Netbox
                     | SiteView::Neighbors),
             }) => html!(<SiteHead site={id.get()} view={view.clone()} {sites}/>),
+            AppRoute::Device(DeviceRoute::List { .. }) => {
+                html!(<HeadCard title={crate::i18n::device_list::TITLE}/>)
+            }
             AppRoute::Device(DeviceRoute::Object { id, .. }) => {
                 html!(<DeviceHead key={id.get()} id={id.get()} {sites}/>)
             }
@@ -127,13 +132,20 @@ impl Component for PageHead {
             | AppRoute::GeoMap
             | AppRoute::Condition
             | AppRoute::Rollout
+            | AppRoute::Vpn
             | AppRoute::NotFound => html!(),
+        };
+        // the network's views as tabs under each of its heads
+        let tabs = match &ctx.props().route {
+            AppRoute::Network { .. } => html!(<NetworkTabs/>),
+            _ => html!(),
         };
         html! {<>
             if let Some(error) = &self.error {
                 {error.to_html()}
             }
             {head}
+            {tabs}
         </>}
     }
 }

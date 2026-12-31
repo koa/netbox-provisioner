@@ -969,13 +969,14 @@ moment as app data (`binary::issuer_keys`, `with_issuer_keys`; the WebSocket ask
 `/<type>/<id>/<view>` by NetBox id (`routes.rs`, typed ids in `ids.rs`, each rendered by
 `app.rs`; docs/concepts/ui.md): `/site`, `/site/<id>/{devices,problems,map,geo,rollout,bench,netbox,neighbors}`,
 `/device/<id>/{overview,ports,vpn,changes,software,history}` (`/device/<id>`, a device label's QR code,
-opens on the overview), `/network/{problems,map,geo,software}`; the paths before (`/sites`,
+opens on the overview), `/network/{problems,map,geo,software,vpn}` (the start page is the network's problems), `/device` (every device, filters in the query: `q`, `state`, `problems`); the paths before (`/sites`,
 `/site/<id>/device/<id>/show`, `/network-map`, …) lead on by `AppRoute::canonical`, replacing
 themselves. `yew-nested-router` is koa's fork (query parameters), patched for patternfly-yew
 too in the workspace's `Cargo.toml`. The login comes back to the page without its query
 (`yew-oauth2` drops the whole query after it) and puts the query back from the session
 (`auth::start_login`, `login_options`). No sidebar, PatternFly's masthead with a horizontal nav
-of the areas (sites, network map, condition, updates, residents) and the user's menu
+of the object types (network, sites, devices, residents), the jump search
+(`components::frame::jump`, `topology.directory` filtered in the browser) and the user's menu
 (`components/frame/masthead.rs`), and above every page `PageHead` with the route alone, which
 picks the head, its title, ▾ to the siblings (`components/frame/switch.rs`) and tabs (a device's
 tabs are routes, `DeviceView`) and reads what else it shows itself; no breadcrumb (`docs/ui.md`; page layout and `PopupMenu` taken

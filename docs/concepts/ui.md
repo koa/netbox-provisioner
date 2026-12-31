@@ -465,14 +465,20 @@ Device-Mode, Update, Neustart, Strom), Verlauf. Der Port als eigenes Objekt (Üb
 Verbindung) mit den Aktionen seiner Zeile; die Helfer laufen hier noch im heutigen Modal.
 Abhängig: U1–U3.
 
-**U5 Site, Standort, Netz; Kopfleiste schaltet um** (L). Site: Geräte (Baum), Probleme, Plan und
+**U5 Site, Standort, Netz; Kopfleiste schaltet um** (L). **Weitgehend erledigt 2026-12-31:** die
+Site in ihren Views, das Netz mit Tabs (Probleme mit dem „Zustand“ darunter, Plan, Landkarte,
+Software, Tunnel: die Übersicht der VPNs bleibt so erreichbar), die Kopfleiste nach Objekttypen,
+die Startseite ist das Netz. Offen: der Standort als Objekt, „Aufträge“, „Beheben“-Links. Geplant
+war: Site: Geräte (Baum), Probleme, Plan und
 Landkarte (die vorhandenen Komponenten mit Site), Ausrollen (Automatik und gemeinsames Anwenden),
 Werkbank (umgehängt), NetBox (Befunde mit „Beheben“-Link), Nachbarn. Standort: Geräte, Probleme,
 Dosen. Netz: Probleme, Plan, Landkarte, Software (die heutige Seite „Updates“ als Entwurf in der
 View), Aufträge. Die Kopfleiste mit den Objekttypen und die Weiterleitungen gehen live.
 Abhängig: U4.
 
-**U6 Listen und Sprungsuche** (M). `/site`, `/device` (Baum über alle Sites, Filter Zustand,
+**U6 Listen und Sprungsuche** (M). **Begonnen 2026-12-31:** `/device` mit Suche, Zustand und
+„nur mit Problemen“ in der Query, die Sprungsuche in der Kopfleiste; offen `/connection`,
+`/vlan`, `/wlan`, `/tenant` (mit U7). Geplant war: `/site`, `/device` (Baum über alle Sites, Filter Zustand,
 Rolle, RouterOS), `/connection` (Art als Filter), `/vlan` und `/wlan` (Bäume der Gruppen),
 `/tenant`; die Sprungsuche in der Kopfleiste über das Verzeichnis aus U2, im Browser gefiltert.
 Abhängig: U2, U3.

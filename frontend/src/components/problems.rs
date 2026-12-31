@@ -92,7 +92,7 @@ impl Component for ProblemsView {
         match ctx.props().shown {
             Shown::Tab => self.tab(),
             Shown::Alert => self.alert(),
-            Shown::Table => self.table(),
+            Shown::Table => self.table(ctx),
         }
     }
 }
@@ -133,7 +133,7 @@ impl ProblemsView {
         }
     }
 
-    fn table(&self) -> Html {
+    fn table(&self, ctx: &Context<Self>) -> Html {
         let body = match &self.data {
             None => html!(<Spinner size={SpinnerSize::Md} aria_label={t::LOADING}/>),
             Some(Err(error)) => error.to_html(),
@@ -159,11 +159,15 @@ impl ProblemsView {
                 }
             }
         };
+        let intro = match ctx.props().site {
+            Some(_) => t::SITE_INTRO,
+            None => t::NETWORK_INTRO,
+        };
         html! {
             <Card>
                 <CardHeader><CardTitle>{t::TITLE}</CardTitle></CardHeader>
                 <CardBody>
-                    <p class="pf-v6-u-text-color-subtle">{t::SITE_INTRO}</p>
+                    <p class="pf-v6-u-text-color-subtle">{intro}</p>
                     {body}
                 </CardBody>
             </Card>

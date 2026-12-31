@@ -8,6 +8,8 @@ pub mod bench;
 pub mod condition;
 pub mod device;
 pub mod device_head;
+pub mod device_list;
+pub mod directory;
 pub mod findings;
 pub mod geo_map;
 pub mod helper;

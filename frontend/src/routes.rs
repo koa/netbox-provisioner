@@ -26,7 +26,7 @@ pub enum AppRoute {
     Device(#[target(nested)] DeviceRoute),
     /// where devices are prepared for the field (`device::bench`); to be a site's view (Z74)
     Bench,
-    /// what VPNs and BGP sessions the routers run (C22's inventory); to be a device's view
+    /// → `/network/vpn`
     Vpn,
     Residents,
     /// the support view of one resident (`/resident/<owner>`, a NetBox owner's id)
@@ -49,9 +49,9 @@ pub enum AppRoute {
 }
 
 impl Default for AppRoute {
-    /// The start page.
+    /// The start page: is the network running?
     fn default() -> Self {
-        Self::Site(SiteRoute::List)
+        Self::network(NetworkView::Problems)
     }
 }
 
@@ -67,6 +67,8 @@ pub enum NetworkView {
     Geo,
     /// RouterOS of every device against its target (today the updates across sites)
     Software,
+    /// the tunnels and BGP sessions of every router (`pages::vpn`)
+    Vpn,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Target)]
@@ -132,6 +134,19 @@ impl From<OldDeviceTab> for DeviceView {
 
 #[derive(Clone, Debug, PartialEq, Eq, Target)]
 pub enum DeviceRoute {
+    /// `/device`: every device as a tree of sites and locations, filtered by the query
+    #[target(index)]
+    List {
+        /// the search: a name, an address, a serial number
+        #[target(query = "q")]
+        q: Option<String>,
+        /// `reached`, `unreached` or `unread` (`pages::device_list::StateFilter`)
+        #[target(query = "state")]
+        state: Option<String>,
+        /// only those with problems
+        #[target(query = "problems")]
+        problems: Option<bool>,
+    },
     /// `/device/<id>/<view>`
     #[target(index)]
     Object {
@@ -194,6 +209,14 @@ impl AppRoute {
             view,
         })
     }
+    /// The list of the devices, unfiltered.
+    pub const fn devices() -> Self {
+        Self::Device(DeviceRoute::List {
+            q: None,
+            state: None,
+            problems: None,
+        })
+    }
     /// The network's view `view`.
     pub const fn network(view: NetworkView) -> Self {
         Self::Network { view }
@@ -207,6 +230,7 @@ impl AppRoute {
             Self::GeoMap => Some(Self::network(NetworkView::Geo)),
             Self::Condition => Some(Self::network(NetworkView::Problems)),
             Self::Rollout => Some(Self::network(NetworkView::Software)),
+            Self::Vpn => Some(Self::network(NetworkView::Vpn)),
             Self::Site(SiteRoute::Object {
                 view: SiteView::Device { id, view },
                 ..

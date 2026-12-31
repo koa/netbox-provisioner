@@ -28,7 +28,6 @@ fn every_route_comes_back_from_its_path() {
         AppRoute::site(7u32, SiteView::Neighbors),
         AppRoute::site(7u32, SiteView::Map),
         AppRoute::Bench,
-        AppRoute::Vpn,
         AppRoute::Residents,
         AppRoute::Resident { id: 3 },
     ];
@@ -38,10 +37,12 @@ fn every_route_comes_back_from_its_path() {
             NetworkView::Map,
             NetworkView::Geo,
             NetworkView::Software,
+            NetworkView::Vpn,
         ]
         .map(AppRoute::network),
     );
     routes.extend(DeviceView::ALL.map(|view| AppRoute::device_tab(42u32, view)));
+    routes.push(AppRoute::devices());
     for route in routes {
         let path = render(&route);
         assert_eq!(parse(&path), Some(route), "{path}");
@@ -80,6 +81,7 @@ fn the_paths_before_lead_to_their_new_place() {
         ("/geo-map", "/network/geo"),
         ("/condition", "/network/problems"),
         ("/rollout", "/network/software"),
+        ("/vpn", "/network/vpn"),
         ("/site/7/device/42/show", "/device/42/overview"),
         ("/site/7/device/42/interfaces", "/device/42/ports"),
         ("/site/7/device/42/routeros", "/device/42/software"),
@@ -93,6 +95,27 @@ fn the_paths_before_lead_to_their_new_place() {
         assert_eq!(render(&canonical), now, "{before}");
         assert_eq!(canonical.canonical(), None, "{now} is final");
     }
+}
+
+#[test]
+fn a_list_keeps_its_filters_in_the_query() {
+    let route = AppRoute::Device(super::DeviceRoute::List {
+        q: Some("lab hex".into()),
+        state: Some("unreached".into()),
+        problems: Some(true),
+    });
+    let mut url = reqwest::Url::parse("http://provisioner.example/").unwrap();
+    route.append_url(&mut url).unwrap();
+    assert_eq!(
+        url.as_str(),
+        "http://provisioner.example/device?q=lab+hex&state=unreached&problems=true"
+    );
+    let query = url
+        .query_pairs()
+        .map(|(k, v)| (k.into_owned().into(), v.into_owned().into()))
+        .collect::<Vec<(std::borrow::Cow<str>, std::borrow::Cow<str>)>>();
+    assert_eq!(AppRoute::parse_path(&["device"], &query), Some(route));
+    assert_eq!(parse("/device"), Some(AppRoute::devices()));
 }
 
 #[test]

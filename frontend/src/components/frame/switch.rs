@@ -21,7 +21,7 @@ use crate::{
         resident::residents::{Resident, Residents},
     },
     i18n::{menu as t, network_map as map, resident},
-    routes::{AppRoute, SiteView},
+    routes::{AppRoute, NetworkView, SiteView},
 };
 use cynic::QueryBuilder;
 use patternfly_yew::prelude::{Color, Icon, MenuToggleVariant, TabRouterItem, TabsRouter};
@@ -102,7 +102,7 @@ pub fn SiteHead(props: &SiteHeadProps) -> Html {
             <TabRouterItem<AppRoute> to={AppRoute::site(id, view)} {title}/>
         }
     });
-    html! {
+    html! {<>
         <HeadCard title={name.to_string()}
             switch={switch(t::OTHER_SITE.into(), html!(<MenuGroup>{for entries}</MenuGroup>))}
             actions={html! {
@@ -112,8 +112,37 @@ pub fn SiteHead(props: &SiteHeadProps) -> Html {
             }}
             {facts}>
             {figures}
-            <TabsRouter<AppRoute>>{ for tabs }</TabsRouter<AppRoute>>
         </HeadCard>
+        <div class="page-tabs">
+            <TabsRouter<AppRoute>>{ for tabs }</TabsRouter<AppRoute>>
+        </div>
+    </>}
+}
+
+/// The network's views as tabs, the problems with their number (docs/concepts/ui.md); the
+/// router marks the current one.
+#[function_component]
+pub fn NetworkTabs() -> Html {
+    let tabs = [
+        (
+            NetworkView::Problems,
+            html!(<ProblemsView shown={Shown::Tab}/>),
+        ),
+        (NetworkView::Map, html!({ t::NETWORK_MAP })),
+        (NetworkView::Geo, html!({ t::SITE_GEO })),
+        (NetworkView::Software, html!({ t::NETWORK_SOFTWARE })),
+        (NetworkView::Vpn, html!({ t::NETWORK_VPN })),
+    ]
+    .into_iter()
+    .map(|(view, title)| {
+        html_nested! {
+            <TabRouterItem<AppRoute> to={AppRoute::network(view)} {title}/>
+        }
+    });
+    html! {
+        <div class="page-tabs">
+            <TabsRouter<AppRoute>>{ for tabs }</TabsRouter<AppRoute>>
+        </div>
     }
 }
 

@@ -4,6 +4,9 @@ pub const NOT_LOADED: &str = "Nicht geladen";
 /// the areas of the masthead
 pub const AREAS: &str = "Bereiche";
 pub const SITES: &str = "Sites";
+/// the masthead's object types
+pub const NETWORK: &str = "Netz";
+pub const DEVICES: &str = "Geräte";
 /// the network map of every site
 pub const ALL_SITES_MAP: &str = "Netzplan";
 /// the map of the sites at their places
@@ -36,6 +39,10 @@ pub fn other_device(site: &str) -> String {
 pub const SITE_MAP: &str = "Plan";
 pub const SITE_DEVICES: &str = "Geräte";
 pub const SITE_GEO: &str = "Landkarte";
+/// the network's tabs
+pub const NETWORK_MAP: &str = "Plan";
+pub const NETWORK_SOFTWARE: &str = "Software";
+pub const NETWORK_VPN: &str = "Tunnel";
 pub const SITE_ROLLOUT: &str = "Ausrollen";
 pub const SITE_BENCH: &str = "Werkbank";
 pub const SITE_NETBOX: &str = "NetBox";

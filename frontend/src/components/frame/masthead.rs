@@ -4,11 +4,13 @@
 //! PatternFly 6's masthead with a horizontal nav, written as its markup: patternfly-yew's `Page`
 //! puts no nav of this kind in its masthead and its `Nav` has no horizontal variant. Below
 //! 48 rem PatternFly stacks the brand above the nav, whose list scrolls sideways, so a phone
-//! needs no sidebar. The areas: the sites (a site and its devices count as that area), the map
-//! of every site, the condition, the bench, the updates and the residents' support view.
+//! needs no sidebar. The object types (docs/concepts/ui.md): the network with its views, the
+//! sites, the devices and the residents' support view; beside them the jump search
+//! (`frame::jump`).
 use crate::{
     auth,
     components::{
+        frame::jump::JumpSearch,
         widgets::popup::{MenuActionItem, MenuGroup, PopupMenu},
         www_ca::WwwCaItem,
     },
@@ -22,9 +24,21 @@ use yew_oauth2::{components::context::Agent, context::OAuth2Context, openid::Cli
 
 #[function_component]
 pub fn AppMasthead() -> Html {
-    // a device is at a site
+    // each object type with its objects (docs/concepts/ui.md): a device is no site's any more
+    let network = Callback::from(|route: AppRoute| {
+        matches!(
+            route,
+            AppRoute::Network { .. }
+                | AppRoute::NetworkMap
+                | AppRoute::GeoMap
+                | AppRoute::Condition
+                | AppRoute::Rollout
+                | AppRoute::Vpn
+        )
+    });
     let sites =
-        Callback::from(|route: AppRoute| matches!(route, AppRoute::Site(_) | AppRoute::Device(_)));
+        Callback::from(|route: AppRoute| matches!(route, AppRoute::Site(_) | AppRoute::Bench));
+    let devices = Callback::from(|route: AppRoute| matches!(route, AppRoute::Device(_)));
     let residents = Callback::from(|route: AppRoute| {
         matches!(route, AppRoute::Residents | AppRoute::Resident { .. })
     });
@@ -32,7 +46,7 @@ pub fn AppMasthead() -> Html {
         <header class="pf-v6-c-masthead">
             <div class="pf-v6-c-masthead__main">
                 <div class="pf-v6-c-masthead__brand">
-                    <Link<AppRoute> to={AppRoute::sites()} class="pf-v6-c-masthead__logo app-brand">
+                    <Link<AppRoute> to={AppRoute::network(NetworkView::Problems)} class="pf-v6-c-masthead__logo app-brand">
                         {t::BRAND}
                     </Link<AppRoute>>
                 </div>
@@ -44,32 +58,23 @@ pub fn AppMasthead() -> Html {
                             <div class="pf-v6-c-toolbar__item pf-m-overflow-container">
                                 <nav class="pf-v6-c-nav pf-m-horizontal" aria-label={t::AREAS}>
                                     <ul class="pf-v6-c-nav__list" role="list">
+                                        <NavRouterItem<AppRoute> to={AppRoute::network(NetworkView::Problems)} predicate={network}>
+                                            {t::NETWORK}
+                                        </NavRouterItem<AppRoute>>
                                         <NavRouterItem<AppRoute> to={AppRoute::sites()} predicate={sites}>
                                             {t::SITES}
                                         </NavRouterItem<AppRoute>>
-                                        <NavRouterItem<AppRoute> to={AppRoute::network(NetworkView::Map)}>
-                                            {t::ALL_SITES_MAP}
-                                        </NavRouterItem<AppRoute>>
-                                        <NavRouterItem<AppRoute> to={AppRoute::network(NetworkView::Geo)}>
-                                            {t::GEO_MAP}
-                                        </NavRouterItem<AppRoute>>
-                                        <NavRouterItem<AppRoute> to={AppRoute::network(NetworkView::Problems)}>
-                                            {t::CONDITION}
-                                        </NavRouterItem<AppRoute>>
-                                        <NavRouterItem<AppRoute> to={AppRoute::Bench}>
-                                            {t::BENCH}
-                                        </NavRouterItem<AppRoute>>
-                                        <NavRouterItem<AppRoute> to={AppRoute::Vpn}>
-                                            {t::VPN}
-                                        </NavRouterItem<AppRoute>>
-                                        <NavRouterItem<AppRoute> to={AppRoute::network(NetworkView::Software)}>
-                                            {t::ROLLOUT}
+                                        <NavRouterItem<AppRoute> to={AppRoute::devices()} predicate={devices}>
+                                            {t::DEVICES}
                                         </NavRouterItem<AppRoute>>
                                         <NavRouterItem<AppRoute> to={AppRoute::Residents} predicate={residents}>
                                             {t::RESIDENTS}
                                         </NavRouterItem<AppRoute>>
                                     </ul>
                                 </nav>
+                            </div>
+                            <div class="pf-v6-c-toolbar__item">
+                                <JumpSearch/>
                             </div>
                             <div class="pf-v6-c-toolbar__group pf-m-align-end">
                                 <div class="pf-v6-c-toolbar__item"><UserMenu/></div>

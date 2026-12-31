@@ -25,6 +25,7 @@ use crate::{
     pages::{
         bench::BenchPage,
         condition::ConditionPage,
+        device_list::DeviceListPage,
         geo_map::GeoMapPage,
         network_map::AllSitesMap,
         residents::ResidentsPage,
@@ -223,16 +224,25 @@ fn content(route: AppRoute) -> Html {
     let head = html!(<PageHead route={route.clone()}/>);
     let content = match route {
         AppRoute::Network { view } => match view {
-            NetworkView::Problems => html! {<ConditionPage/>},
+            // the snapshot's problems at once, below the condition read live
+            NetworkView::Problems => html! {
+                <Stack gutter=true>
+                    <ProblemsView shown={Shown::Table}/>
+                    <ConditionPage/>
+                </Stack>
+            },
             NetworkView::Map => html! {<AllSitesMap/>},
             NetworkView::Geo => html! {<GeoMapPage site={None::<u32>}/>},
             NetworkView::Software => html! {<Rollout/>},
+            NetworkView::Vpn => html! {<VpnPage/>},
         },
         AppRoute::Site(SiteRoute::List) => html! {<Sites/>},
         AppRoute::Site(SiteRoute::Object { id, view }) => site_content(view, id.get()),
         AppRoute::Device(DeviceRoute::Object { id, view }) => device_content(id.get(), view),
+        AppRoute::Device(DeviceRoute::List { q, state, problems }) => {
+            html! {<DeviceListPage {q} {state} {problems}/>}
+        }
         AppRoute::Bench => html! {<BenchPage site={None::<u32>}/>},
-        AppRoute::Vpn => html! {<VpnPage/>},
         AppRoute::Residents => html! {<ResidentsPage support=true/>},
         AppRoute::Resident { id } => html! {<ResidentsPage support=true picked={Some(id)}/>},
         // led on above (`AppRoute::canonical`)
@@ -241,6 +251,7 @@ fn content(route: AppRoute) -> Html {
         | AppRoute::GeoMap
         | AppRoute::Condition
         | AppRoute::Rollout
+        | AppRoute::Vpn
         | AppRoute::NotFound => html! {<h1>{i18n::pages::NOT_FOUND}</h1>},
     };
     html! {

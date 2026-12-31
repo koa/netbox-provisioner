@@ -24,6 +24,12 @@ pub mod menu;
 
 pub mod pages;
 
+/// The jump search in the masthead (`components::frame::jump`).
+pub mod jump;
+
+/// The list of every device (`pages::device_list`).
+pub mod device_list;
+
 /// The open problems of the network, a site or a device (`components::problems`).
 pub mod problems;
 

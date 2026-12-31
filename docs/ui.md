@@ -8,8 +8,13 @@ Umgesetzt wird er Schritt für Schritt; [Stand](#stand) sagt, was schon so ist.
 
 Zwei Ebenen, jede mit einer Aufgabe:
 
-- **Kopfleiste** (`components/frame/masthead.rs`): wählt den Bereich. Sites, Netzplan,
-  Zustand, Updates, Anwohner; eine Site und ihre Geräte zählen zu „Sites“. Rechts das
+- **Kopfleiste** (`components/frame/masthead.rs`): wählt den Objekttyp: Netz (mit den Tabs
+  Probleme, Plan, Landkarte, Software, Tunnel; die Startseite), Sites, Geräte (`/device`: alle
+  Geräte als Baum nach Site und Standort, Suche, Zustand und „nur mit Problemen“ in der Query,
+  `pages::device_list`), Anwohner; daneben die Sprungsuche (`components/frame/jump.rs`: das
+  Verzeichnis aus `topology.directory` einmal gelesen und im Browser gefiltert, nach Name,
+  jeder Port-Adresse, MAC, VID, SSID, Seriennummer; was eine Seite im Provisioner hat zuerst,
+  VLANs, WLANs und Prefixe öffnen NetBox in einem neuen Tab). Rechts das
   Benutzermenü mit dem Namen aus dem ID-Token, dem Download der Root-CA von WebFig (nur mit
   `www_ca`) und „Abmelden“. Sieht auf jeder Seite gleich aus.
 - **Seitenkopf**: sagt, welches Objekt man vor sich hat. Der Name mit ▾ führt zu den
