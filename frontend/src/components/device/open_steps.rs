@@ -149,6 +149,7 @@ impl Component for OpenSteps {
         let flow = self.flow.as_ref().map(|(action, title)| {
             html! {
                 <HelperFlow
+                    inline=true
                     id={props.id}
                     target={props.target.clone()}
                     preset={action.preset.clone()}

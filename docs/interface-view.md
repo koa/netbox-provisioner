@@ -183,8 +183,8 @@ Entscheidung, was ein Vorschlag tut, im Backend.
   kein Kabel zu einem Router oder eines zu diesem Port, auch ohne RouterOS;
   `HelperPreset::RadioChoose`). Eine Wave Nano, die schon am Port hängt, deren Link aber noch
   fehlt, ist noch kein Brückengerät: Die Zeile bleibt unbekannt, „Als Richtfunk“ bietet sie an. Die andere Brücke und ihr Router
-  werden im Dialog gewählt, sie liegen auf anderen Geräten.
-- **Die Dialoge** fragen den Port, von dem sie starten, nicht: Er steht im Titel. Von der Seite
+  werden im Helfer gewählt, sie liegen auf anderen Geräten.
+- **Die Helfer** fragen den Port, von dem sie starten, nicht: Er steht im Titel. Von der Seite
   eines Brückengeräts und für VLAN am Port von einem VLAN-Interface her bleibt die Auswahl, dort
   ist kein Port gegeben (`HelperPreset::fixes_port`).
 
@@ -247,12 +247,17 @@ durch; die Richtfunkstrecke über lab-sxt-b und lab-sxt-a mit −75 und −74 dB
 
 ### Vom Vorschlag zum Gerät
 
-Eine Aktion öffnet ein `Modal` mit einem `ProgressStepper`: **Plan → Vorschau → In NetBox
-schreiben → Anwenden**. Das Modal bettet den Helfer ein (`NetboxHelper` mit `embedded` und
-`preset`), so bleiben Plan, Vorschau, Schreiben und Rückgängig an einer Stelle; seine Phase meldet
-der Helfer dem Stepper. Die Vorschau zeigt die Befunde vorher und nachher und das Skript der
-betroffenen Geräte. „Jetzt anwenden“ springt zur Karte „Änderungen“ (bei einer Strecke zu
-„Gemeinsam anwenden“), „Später“ schliesst das Modal.
+Eine Aktion öffnet den Helfer als Entwurf in der View (Z76): eine Karte über den Ports mit einem
+Stepper **Plan → Vorschau → In NetBox schreiben → Anwenden**, kein Dialog. Was geöffnet ist (Titel
+und `HelperPreset`), steht als `netbox_helper::Draft` in JSON in der Query der Route
+(`/device/<id>/ports?draft=…`): ein Neuladen oder ein Link öffnet ihn wieder, „Schliessen“ nimmt
+ihn heraus. Was im Formular getippt ist, steht noch nicht darin. Die Karte bettet den Helfer ein
+(`NetboxHelper` mit `embedded` und `preset`), so bleiben Plan, Vorschau, Schreiben und
+Rückgängig an einer Stelle; seine Phase meldet der Helfer dem Stepper. Die Vorschau zeigt die
+Befunde vorher und nachher und das Skript der betroffenen Geräte. „Jetzt anwenden“ springt zum
+Tab „Abweichung“ (bei einer Strecke zu „Gemeinsam anwenden“), „Später“ schliesst die Karte.
+„Umbenennen“ und „Board erfassen“ im Kopf und die Vorschläge von „Was fehlt noch“ öffnen ihren
+Helfer ebenso als Karte, ohne Eintrag in der Query.
 
 Nach dem Schreiben lädt die Seite die Topologie neu. Die geänderte Zeile zeigt das blaue Label mit
 „Anwenden“ und „Rückgängig“ (öffnet den Helfer wieder, der die letzte Schreibung des Geräts
@@ -273,5 +278,5 @@ die Seite neu lädt.
 - `DeviceAccess.openSteps`: die Fehler und Warnungen der Ansicht in der Reihenfolge des
   Aufbaus, für „Was fehlt noch“ auf der [Geräteseite](device-page.md).
 - Frontend: `components/device/interfaces/` (`rows.rs` das Modell, `table.rs` die Tabelle mit den
-  Spalten pro Aufgabe, `loopback.rs`, `live.rs`), `components/helper_flow.rs` (Modal und Ablauf),
+  Spalten pro Aufgabe, `loopback.rs`, `live.rs`), `components/helper_flow.rs` (Karte oder Modal und Ablauf),
   `components/netbox_helper/` (ein Modul pro Helfer mit Formular).

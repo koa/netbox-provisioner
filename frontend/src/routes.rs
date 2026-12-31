@@ -187,6 +187,10 @@ pub enum DeviceRoute {
     #[target(index)]
     Object {
         id: DeviceId,
+        /// a helper opened in the view, as `netbox_helper::Draft` in JSON (Z76): a reload or
+        /// a link keeps it open
+        #[target(query = "draft")]
+        draft: Option<String>,
         #[target(nested, default)]
         view: DeviceView,
     },
@@ -397,6 +401,7 @@ impl AppRoute {
     pub fn device_tab(device: impl Into<DeviceId>, view: DeviceView) -> Self {
         Self::Device(DeviceRoute::Object {
             id: device.into(),
+            draft: None,
             view,
         })
     }
@@ -459,6 +464,14 @@ impl AppRoute {
     /// The port `port` of the device `device`, its view `view`.
     pub fn port(device: impl Into<DeviceId>, port: u32, view: PortView) -> Self {
         Self::device_tab(device, DeviceView::Port { id: port, view })
+    }
+    /// The view `view` of a device with the helper `draft` open in it.
+    pub fn device_draft(device: impl Into<DeviceId>, view: DeviceView, draft: String) -> Self {
+        Self::Device(DeviceRoute::Object {
+            id: device.into(),
+            draft: Some(draft),
+            view,
+        })
     }
     /// The network's view `view`.
     pub const fn network(view: NetworkView) -> Self {

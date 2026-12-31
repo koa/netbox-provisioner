@@ -101,6 +101,11 @@ struct Seen {
 #[derive(Debug, Clone, PartialEq, Properties)]
 pub struct DeviceHeadProps {
     pub id: u32,
+    /// the view shown and the draft in its query, for the tabs
+    #[prop_or_default]
+    pub view: DeviceView,
+    #[prop_or_default]
+    pub draft: Option<String>,
     /// the sites with their devices (`PageHead`), for ▾ and the site among the facts
     pub sites: Sites,
 }
@@ -268,10 +273,17 @@ impl Component for DeviceHead {
             false => seen.state.label(),
         });
         let target = chosen(props.id);
+        // the current view's tab is its route with what the query holds (a draft), so it stays
+        // marked
         let tabs = DeviceView::ALL.into_iter().map(|view| {
+            let to = match &props.draft {
+                Some(draft) if props.view == view => {
+                    AppRoute::device_draft(props.id, view, draft.clone())
+                }
+                _ => AppRoute::device_tab(props.id, view),
+            };
             html_nested! {
-                <TabRouterItem<AppRoute> to={AppRoute::device_tab(props.id, view)}
-                    title={tab_title(view)}/>
+                <TabRouterItem<AppRoute> {to} title={tab_title(view)}/>
             }
         });
         // NetBox's name from the sites while the device is read
@@ -367,6 +379,7 @@ impl Component for DeviceHead {
             </div>
             if self.capturing {
                 <HelperFlow
+                    inline=true
                     id={props.id}
                     target={target.clone()}
                     preset={HelperPreset::Kind(HelperKind::BoardProfile)}
@@ -382,6 +395,7 @@ impl Component for DeviceHead {
             }
             if self.renaming {
                 <HelperFlow
+                    inline=true
                     id={props.id}
                     {target}
                     preset={HelperPreset::Kind(HelperKind::Rename)}

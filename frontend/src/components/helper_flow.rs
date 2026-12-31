@@ -1,6 +1,8 @@
-//! Scope: A helper in a modal, step by step; not the helper's own form (`netbox_helper`).
+//! Scope: A helper step by step, as a card in its view (a draft, Z76) or in a modal; not the
+//! helper's own form (`netbox_helper`).
 //!
-//! A helper in a modal, from a port's row of `components::device::interfaces` (its suggestion,
+//! A helper as a card above the ports (its draft in the route, `netbox_helper::Draft`) or below
+//! a device's head, from a port's row of `components::device::interfaces` (its suggestion,
 //! taking the link out, a task for it, its settings): a stepper Plan → Vorschau → In NetBox
 //! schreiben → Anwenden above the helper's form, plan and preview (`NetboxHelper`, embedded).
 //! „Funkbrücke“ from a free router port first asks for the bridge device to cable there (one radio,
@@ -21,7 +23,8 @@ use crate::{
 };
 use cynic::QueryBuilder;
 use patternfly_yew::prelude::{
-    Button, ButtonVariant, Form, FormGroup, ModalVariant, Spinner, SpinnerSize,
+    Button, ButtonVariant, Card, CardBody, CardFooter, CardHeader, CardTitle, Form, FormGroup,
+    ModalVariant, Spinner, SpinnerSize,
 };
 use std::fmt::{self, Display, Formatter};
 use yew::{Callback, Component, Context, Html, Properties, html, platform::spawn_local};
@@ -33,6 +36,9 @@ pub struct HelperFlowProps {
     pub preset: HelperPreset,
     pub title: String,
     pub onclose: Callback<()>,
+    /// as a card in the view (a draft, Z76) instead of a modal over it
+    #[prop_or_default]
+    pub inline: bool,
     /// NetBox was written to (or that was taken back)
     #[prop_or_default]
     pub on_written: Callback<()>,
@@ -154,9 +160,14 @@ impl Component for HelperFlow {
         let footer = if self.phase == Phase::Written {
             let apply = {
                 let (onclose, on_apply) = (props.onclose.clone(), props.on_apply.clone());
+                // inline, going to the changes leaves the view and its draft by itself; closing
+                // too would go back to the view
+                let inline = props.inline;
                 Callback::from(move |_| {
                     on_apply.emit(());
-                    onclose.emit(());
+                    if !inline {
+                        onclose.emit(());
+                    }
                 })
             };
             html! {<>
@@ -166,6 +177,33 @@ impl Component for HelperFlow {
         } else {
             html!(<Button variant={ButtonVariant::Link} label={t::CLOSE} onclick={onclose.reform(|_| ())}/>)
         };
+        let body = html! {<>
+            // written, the last step is reached and done
+            <Steps labels={STEPS} {current} {failed} done={current == STEPS.len() - 1}/>
+            if matches!(props.preset, HelperPreset::RadioChoose { .. }) {
+                {self.bridge_choice(ctx)}
+            }
+            if let Some(preset) = preset {
+                <NetboxHelper
+                    key={helper_device}
+                    id={helper_device}
+                    target={target}
+                    {preset}
+                    embedded=true
+                    on_phase={ctx.link().callback(HelperFlowMsg::Phase)}
+                    on_written={props.on_written.clone()}
+                />
+            }
+        </>};
+        if props.inline {
+            return html! {
+                <Card class="helper-draft">
+                    <CardHeader><CardTitle>{props.title.clone()}</CardTitle></CardHeader>
+                    <CardBody>{body}</CardBody>
+                    <CardFooter><div class="row-buttons">{footer}</div></CardFooter>
+                </Card>
+            };
+        }
         html! {
             <Dialog
                 title={props.title.clone()}
@@ -174,22 +212,7 @@ impl Component for HelperFlow {
                 keep_open_outside=true
                 {footer}
             >
-                // written, the last step is reached and done
-                <Steps labels={STEPS} {current} {failed} done={current == STEPS.len() - 1}/>
-                if matches!(props.preset, HelperPreset::RadioChoose { .. }) {
-                    {self.bridge_choice(ctx)}
-                }
-                if let Some(preset) = preset {
-                    <NetboxHelper
-                        key={helper_device}
-                        id={helper_device}
-                        target={target}
-                        {preset}
-                        embedded=true
-                        on_phase={ctx.link().callback(HelperFlowMsg::Phase)}
-                        on_written={props.on_written.clone()}
-                    />
-                }
+                {body}
             </Dialog>
         }
     }

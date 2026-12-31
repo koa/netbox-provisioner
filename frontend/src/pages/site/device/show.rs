@@ -18,6 +18,7 @@ use crate::{
             state_card::StateCard,
         },
         job::JobView,
+        netbox_helper::Draft,
         problems::{ProblemsView, Shown},
     },
     error::{FrontendError, ServerProblem},
@@ -145,6 +146,9 @@ pub struct ShowDeviceData {
 #[derive(Debug, Properties, Clone, PartialEq)]
 pub struct ShowDeviceProps {
     pub id: u32,
+    /// a helper open in the view (the route's `draft`, Z76)
+    #[prop_or_default]
+    pub draft: Option<String>,
     /// the tab shown (its head, `components::device::head`, is above the page)
     pub view: DeviceView,
 }
@@ -424,6 +428,7 @@ impl Component for ShowDevice {
                     on_apply={ctx.link().callback(|()| ShowDeviceMessage::ShowChanges)}
                     allow_apply={self.allow_apply}
                     device={self.data.as_ref().map(|data| data.configured_name.to_string()).unwrap_or_default()}
+                    draft={ctx.props().draft.as_deref().and_then(Draft::from_query)}
                 />
             },
             DeviceView::History => html! {

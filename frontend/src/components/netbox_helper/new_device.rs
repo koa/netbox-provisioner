@@ -36,7 +36,7 @@ pub enum NewDeviceMsg {
 }
 
 /// What the router sees at the port: a MikroTik NetBox doesn't know.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SeenPreset {
     pub identity: Box<str>,
     pub board: Box<str>,

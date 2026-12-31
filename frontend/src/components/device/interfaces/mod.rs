@@ -6,7 +6,8 @@
 //! their findings. What NetBox has comes first; the live checks (`live.rs`) follow in a query
 //! of their own and mark a row too, „Live prüfen“ asks again. Every port has its row: a bridge's
 //! ports below it, the free ones in a section that opens. A row's actions, the ones possible on
-//! that port, open a helper in a modal (`components::helper_flow`) starting from it. A row
+//! that port, open a helper starting from it: its draft goes into the view's query and shows
+//! as a card above the ports (`components::helper_flow`, Z76). A row
 //! written to stays marked until the device is applied. The filter by task and „nur mit Befund“
 //! are kept in the browser (`localStorage`, comfort only).
 pub mod live;
@@ -18,7 +19,7 @@ use crate::target::SelectedTarget;
 use crate::{
     components::{
         findings::finding_list, helper_flow::HelperFlow, neighbors::neighbor_finding_list,
-        netbox_helper::HelperPreset,
+        netbox_helper::Draft,
     },
     error::FrontendError,
     graphql::{
@@ -34,6 +35,7 @@ use crate::{
     i18n::{device::as_of, interfaces as t},
     local_storage::{store, stored},
     reading_time::{local_time, same_reading},
+    routes::{self, AppRoute, DeviceView},
 };
 use cynic::{QueryBuilder, SubscriptionBuilder};
 use live::Live;
@@ -76,6 +78,9 @@ pub struct InterfacesProps {
     /// the device's name, for the texts of „Netinstall“
     #[prop_or_default]
     pub device: String,
+    /// the helper open in the view (the route's `draft`, Z76): shown as a card above the ports
+    #[prop_or_default]
+    pub draft: Option<Draft>,
 }
 
 pub struct Interfaces {
@@ -102,9 +107,8 @@ pub struct Interfaces {
 }
 
 /// A helper in the modal: what it starts with, its title, the row and action it is for.
+/// The helper opened from a row in this page, to mark the row once written.
 struct Flow {
-    preset: HelperPreset,
-    title: String,
     row: Option<(i32, Action)>,
 }
 
@@ -190,16 +194,30 @@ impl Component for Interfaces {
                 store(ONLY_FINDINGS_KEY, if only { "true" } else { "false" });
             }
             InterfacesMsg::Open(port, action) => {
-                self.flow = Some(Flow {
+                // the draft goes into the view's query (Z76); the row is kept here to mark it
+                // once written
+                let draft = Draft {
                     title: t::flow_title(
                         action.label(),
                         port.as_ref().map(|(_, name)| name.as_str()),
                     ),
                     preset: action.preset.clone(),
+                };
+                self.flow = Some(Flow {
                     row: port.map(|(id, _)| (id, action)),
                 });
+                routes::go(
+                    ctx.link(),
+                    AppRoute::device_draft(ctx.props().id, DeviceView::Ports, draft.to_query()),
+                );
             }
-            InterfacesMsg::Close => self.flow = None,
+            InterfacesMsg::Close => {
+                self.flow = None;
+                routes::go(
+                    ctx.link(),
+                    AppRoute::device_tab(ctx.props().id, DeviceView::Ports),
+                );
+            }
             InterfacesMsg::LinkCheck(check) => self.link_check = check,
             InterfacesMsg::NetinstallPorts(ports) => {
                 self.netinstall_ports = Rc::new(
@@ -244,13 +262,15 @@ impl Component for Interfaces {
             Some(Ok(view)) => self.sections(ctx, view),
         };
         let props = ctx.props();
-        let flow = self.flow.as_ref().map(|flow| {
+        let flow = props.draft.as_ref().map(|draft| {
             html! {
                 <HelperFlow
+                    key={draft.to_query()}
+                    inline=true
                     id={props.id}
                     target={props.target.clone()}
-                    preset={flow.preset.clone()}
-                    title={flow.title.clone()}
+                    preset={draft.preset.clone()}
+                    title={draft.title.clone()}
                     onclose={ctx.link().callback(|()| InterfacesMsg::Close)}
                     on_written={ctx.link().callback(|()| InterfacesMsg::Written)}
                     on_done={ctx.link().callback(InterfacesMsg::Done)}
@@ -296,13 +316,13 @@ impl Component for Interfaces {
             />
         };
         html! {<>
+            {flow}
             <Card class="interfaces">
                 <CardHeader actions={CardHeaderActionsObject { actions: html!(<div class="row-buttons">{as_of}{check_live}</div>), has_no_offset: false, class: Default::default() }}>
                     <CardTitle>{t::TITLE}</CardTitle>
                 </CardHeader>
                 <CardBody>{body}</CardBody>
             </Card>
-            {flow}
             {link_check}
             {netinstall}
         </>}

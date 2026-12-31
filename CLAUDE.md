@@ -484,7 +484,9 @@ older write whose objects were deleted and created again since fails on their ol
 change or delete at an object the same job created (`NetboxWritten.of_created`) isn't undone:
 deleting the object takes it back. The GraphQL input `Helper` is a `@oneOf` (an enum,
 `graphql::authenticated::helper`), naming the device or the two ports;
-the device page opens them in a modal (`components::helper_flow`, a stepper over the embedded
+the device page opens them as a card in the view, a draft (`components::helper_flow`
+`inline`; from a port's row its title and preset as `netbox_helper::Draft` in the route's query
+`draft`, so a reload keeps it open; Z76), a stepper over the embedded
 (`widgets::steps`, PatternFly's horizontal stepper as its own `<ol>`: `ProgressStepper` stacks
 the steps below `md`, a third of a phone's height; `i18n::helper::finding_kind` names every `FindingKind`, test
 `every_finding_kind_has_a_short_name` checks it against the schema)

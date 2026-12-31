@@ -247,7 +247,9 @@ fn content(route: AppRoute) -> Html {
         },
         AppRoute::Site(SiteRoute::List) => html! {<Sites/>},
         AppRoute::Site(SiteRoute::Object { id, view }) => site_content(view, id.get()),
-        AppRoute::Device(DeviceRoute::Object { id, view }) => device_content(id.get(), view),
+        AppRoute::Device(DeviceRoute::Object { id, view, draft }) => {
+            device_content(id.get(), view, draft)
+        }
         // its page has the head: it shows what it reads
         AppRoute::Location { .. } => html!(),
         AppRoute::Device(DeviceRoute::List { q, state, problems }) => {
@@ -313,8 +315,8 @@ fn site_content(view: SiteView, site: u32) -> Html {
 }
 
 /// A device's page, keyed by the device only: another tab keeps its readings.
-fn device_content(id: u32, view: DeviceView) -> Html {
-    html! {<ShowDevice key={id} {id} {view}/>}
+fn device_content(id: u32, view: DeviceView, draft: Option<String>) -> Html {
+    html! {<ShowDevice key={id} {id} {view} {draft}/>}
 }
 
 #[derive(Debug, Clone, PartialEq, Properties)]

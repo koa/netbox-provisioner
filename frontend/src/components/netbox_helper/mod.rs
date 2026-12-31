@@ -23,7 +23,7 @@ mod port_vlan;
 mod radio;
 mod rename;
 
-pub use choice::{HelperKind, HelperPreset, LinkPreset, NetTarget, RadioPreset};
+pub use choice::{Draft, HelperKind, HelperPreset, LinkPreset, NetTarget, RadioPreset};
 pub use new_device::SeenPreset;
 
 use crate::{

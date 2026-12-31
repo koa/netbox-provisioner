@@ -119,9 +119,9 @@ impl Component for PageHead {
             AppRoute::Device(DeviceRoute::List { .. }) => {
                 html!(<HeadCard title={crate::i18n::device_list::TITLE}/>)
             }
-            AppRoute::Device(DeviceRoute::Object { id, .. }) => {
-                html!(<DeviceHead key={id.get()} id={id.get()} {sites}/>)
-            }
+            AppRoute::Device(DeviceRoute::Object { id, view, draft }) => html! {
+                <DeviceHead key={id.get()} id={id.get()} view={*view} draft={draft.clone()} {sites}/>
+            },
             // led on to their new place (`AppRoute::canonical`)
             AppRoute::Site(SiteRoute::Object {
                 view: SiteView::Device { .. },

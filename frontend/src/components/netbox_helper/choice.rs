@@ -10,8 +10,27 @@ use super::{
 use crate::graphql::authenticated::helper as input;
 use std::fmt::{self, Display, Formatter};
 
+/// A helper opened in a view: its title and what it starts with, kept in the view's query
+/// (`DeviceRoute::Object.draft`, Z76) as JSON, so a reload or a link keeps it open.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Draft {
+    pub title: String,
+    pub preset: HelperPreset,
+}
+
+impl Draft {
+    /// As it goes into the query.
+    pub fn to_query(&self) -> String {
+        serde_json::to_string(self).unwrap_or_default()
+    }
+    /// From the query; none for what isn't one (an old or changed link).
+    pub fn from_query(query: &str) -> Option<Self> {
+        serde_json::from_str(query).ok()
+    }
+}
+
 /// The helper to open and what it starts with.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum HelperPreset {
     /// nothing chosen yet
     Kind(HelperKind),
@@ -68,7 +87,7 @@ pub enum HelperPreset {
 }
 
 /// „Funkbrücke“ from a router port: the helper is the bridge device's, its router side set.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RadioPreset {
     pub bridge: u32,
     pub router_device: u32,
@@ -112,7 +131,7 @@ impl HelperPreset {
 }
 
 /// The ends of a link to choose at the start: the device's port and the other end.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct LinkPreset {
     pub port: u32,
     pub peer_device: u32,
@@ -221,7 +240,7 @@ pub enum HelperChoice {
 }
 
 /// Where „Kunden-Netz“ puts the network.
-#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum NetTarget {
     Interface(u32),
     Vlan(u32),
@@ -455,7 +474,7 @@ pub(crate) fn helper(choice: HelperChoice, id: u32) -> input::Helper {
 }
 
 /// Which helper the card shows.
-#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum HelperKind {
     Loopback,
     /// from the device page's head: its board read into the device type
@@ -541,5 +560,38 @@ pub struct Choice {
 impl Display for Choice {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         f.write_str(&self.text)
+    }
+}
+
+#[cfg(test)]
+mod draft_test {
+    use super::{Draft, HelperKind, HelperPreset, LinkPreset};
+
+    #[test]
+    fn a_draft_comes_back_from_the_query() {
+        for preset in [
+            HelperPreset::Kind(HelperKind::Rename),
+            HelperPreset::Link(LinkPreset {
+                port: 3,
+                peer_device: 9,
+                peer: 40,
+            }),
+            HelperPreset::PortVlan {
+                port: Some(3),
+                vlan: None,
+            },
+            HelperPreset::LeaseTakeover {
+                address: "192.168.10.20".into(),
+                mac: "4C:5E:0C:19:33:08".into(),
+                name: Some("drucker".into()),
+            },
+        ] {
+            let draft = Draft {
+                title: "Verbindung: ether5".into(),
+                preset,
+            };
+            assert_eq!(Draft::from_query(&draft.to_query()), Some(draft));
+        }
+        assert_eq!(Draft::from_query("nonsense"), None);
     }
 }

@@ -491,7 +491,11 @@ Probleme der Gruppen. Geplant war: Verbindung: Übersicht, Live (aus „Strecke 
 Anwohneransicht). WLAN: Übersicht, Clients. VLAN-Gruppe: VLANs, Probleme. WLAN-Gruppe: WLANs, Access
 Points, Probleme. Abhängig: U3; nach U5.
 
-**U8 Entwürfe statt Helfer** (L, in Teilen). Pro Helfer: Eingaben als Felder in der View des
+**U8 Entwürfe statt Helfer** (L, in Teilen). **Begonnen 2026-12-31:** jeder Helfer öffnet als
+Karte in seiner View statt im Dialog; der Helfer der Ports mit seinem Titel und `HelperPreset`
+in der Query (`draft`, [Interface-Sicht](../interface-view.md#vom-vorschlag-zum-gerät)). Offen:
+die Eingaben der Formulare in der Query, pro Helfer; die Helfer am Port-Objekt selbst statt in
+der Ports-View. Geplant war: Pro Helfer: Eingaben als Felder in der View des
 Objekts, Entwurf in der Query, Vorschau darunter, „In NetBox schreiben“ mit Fingerabdruck wie
 heute; das Modal des Helfers fällt weg. Reihenfolge nach Gebrauch: Netz am Port (`port_vlan`),
 Verbindung, Kunden-Netz, PoE, Flags, Loopback, Umbenennen, Neues Gerät, Richtfunk und
