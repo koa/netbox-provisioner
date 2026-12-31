@@ -2,10 +2,17 @@
 //!
 //! What VPNs and BGP sessions every router runs, as it reports them (`vpnInventory`, C22's
 //! inventory, `docs/vpn.md`): a card per router with a tunnel or a session, the routers without
-//! in one line, those not read with why. Read once on opening and on „Neu lesen“.
+//! in one line, those not read with why. Read once on opening and on „Neu lesen“. As a device's
+//! view it offers „WireGuard-Tunnel“ from that device, opened as a draft in the view (the
+//! route's `draft`, Z76) like the helpers of the ports.
 use crate::{
     components::widgets::table::plain_head,
-    components::{device_link::DeviceLink, findings::netbox_link},
+    components::{
+        device_link::DeviceLink,
+        findings::netbox_link,
+        helper_flow::HelperFlow,
+        netbox_helper::{Draft, HelperKind, HelperPreset},
+    },
     error::{FrontendError, ServerProblem},
     graphql::{
         authenticated::{
@@ -17,17 +24,20 @@ use crate::{
         },
         request,
     },
-    i18n::vpn as t,
+    i18n::{helper as helper_text, vpn as t},
     page_change::{self, Change, Watching},
+    routes::{self, AppRoute, DeviceView},
+    target::SelectedTarget,
 };
 use cynic::QueryBuilder;
 use patternfly_yew::prelude::{
-    Alert, AlertType, Card, CardBody, CardHeader, CardTitle, CodeBlock, CodeBlockCode, Color,
-    ComposableTable, ExpandableSection, Label, List, ListItem, ListType, Spinner, SpinnerSize,
-    Stack, TableBody, TableData, TableGridMode, TableMode, TableRow,
+    Alert, AlertType, Button, ButtonVariant, Card, CardBody, CardHeader, CardTitle, CodeBlock,
+    CodeBlockCode, Color, ComposableTable, ExpandableSection, Label, List, ListItem, ListType,
+    Spinner, SpinnerSize, Stack, TableBody, TableData, TableGridMode, TableMode, TableRow,
 };
 use yew::{
-    Component, Context, Html, html, html_nested, platform::spawn_local, virtual_dom::VChild,
+    Callback, Component, Context, Html, html, html_nested, platform::spawn_local,
+    virtual_dom::VChild,
 };
 
 pub struct VpnPage {
@@ -42,10 +52,25 @@ pub struct VpnPageProps {
     /// one device's tunnels (its view „Tunnel“); none for every router
     #[prop_or_default]
     pub device: Option<u32>,
+    /// the helper open in the device's view (the route's `draft`)
+    #[prop_or_default]
+    pub draft: Option<Draft>,
+    /// how the device is reached for the helper's preview
+    #[prop_or_default]
+    pub target: Option<SelectedTarget>,
+    /// NetBox was written to by the helper
+    #[prop_or_default]
+    pub on_written: Callback<()>,
+    /// the helper's „Anwenden“: the device's changes
+    #[prop_or_default]
+    pub on_apply: Callback<()>,
 }
 
 pub enum VpnMsg {
     Load,
+    /// the helper `kind` opened from the device as a draft, none: closed
+    Open(Option<HelperKind>),
+    Written,
     Loaded(Result<(VpnOverview, String), FrontendError>),
     Shared(Change),
 }
@@ -76,6 +101,29 @@ impl Component for VpnPage {
                 });
             }
             VpnMsg::Loaded(overview) => self.overview = Some(overview),
+            VpnMsg::Open(kind) => {
+                if let Some(device) = ctx.props().device {
+                    let route = match kind {
+                        Some(kind) => AppRoute::device_draft(
+                            device,
+                            DeviceView::Vpn,
+                            Draft {
+                                title: kind.to_string(),
+                                preset: HelperPreset::Kind(kind),
+                            }
+                            .to_query(),
+                        ),
+                        None => AppRoute::device_tab(device, DeviceView::Vpn),
+                    };
+                    routes::go(ctx.link(), route);
+                }
+                return false;
+            }
+            VpnMsg::Written => {
+                ctx.props().on_written.emit(());
+                ctx.link().send_message(VpnMsg::Load);
+                return false;
+            }
             VpnMsg::Shared(Change::ReloadVpn) => {
                 ctx.link().send_message(VpnMsg::Load);
                 return false;
@@ -85,13 +133,50 @@ impl Component for VpnPage {
         true
     }
 
-    fn view(&self, _ctx: &Context<Self>) -> Html {
+    fn view(&self, ctx: &Context<Self>) -> Html {
+        let props = ctx.props();
         let body = match &self.overview {
             None => html!(<Spinner size={SpinnerSize::Lg} aria_label={t::LOADING}/>),
             Some(Err(error)) => error.to_html(),
             Some(Ok((overview, netbox))) => view_overview(overview, netbox),
         };
-        html!(<Stack gutter=true>{body}</Stack>)
+        // a device's view: its helpers for new tunnels, one open as a card above
+        let helpers = props
+            .device
+            .zip(props.target.clone())
+            .map(|(device, target)| {
+                let flow = props.draft.as_ref().map(|draft| {
+                    html! {
+                        <HelperFlow
+                            key={draft.to_query()}
+                            inline=true
+                            id={device}
+                            {target}
+                            preset={draft.preset.clone()}
+                            title={draft.title.clone()}
+                            onclose={ctx.link().callback(|()| VpnMsg::Open(None))}
+                            on_written={ctx.link().callback(|()| VpnMsg::Written)}
+                            on_apply={props.on_apply.clone()}
+                        />
+                    }
+                });
+                html! {<>
+                    if flow.is_none() {
+                        <div class="row-buttons">
+                            <Button
+                                variant={ButtonVariant::Secondary}
+                                onclick={ctx.link().callback(|_| {
+                                    VpnMsg::Open(Some(HelperKind::WireguardTunnel))
+                                })}
+                            >
+                                {helper_text::WIREGUARD_TUNNEL}
+                            </Button>
+                        </div>
+                    }
+                    {flow}
+                </>}
+            });
+        html!(<Stack gutter=true>{helpers}{body}</Stack>)
     }
 }
 

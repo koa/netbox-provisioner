@@ -219,6 +219,9 @@ async fn create_tunnel(rest: &NetboxRest, create: &CreateTunnel, log: &Log) -> R
         "encapsulation": create.encapsulation,
         "custom_fields": { "bgp_groups": create.bgp_groups },
     });
+    if let Some(port) = create.tunnel_id {
+        body["tunnel_id"] = json!(port);
+    }
     if let Some(profile) = create.ipsec_profile_id {
         body["ipsec_profile"] = json!(profile);
     }
@@ -252,13 +255,18 @@ async fn create_tunnel_termination(
             .into(),
         ));
     }
-    let body = json!({
+    let mut body = json!({
         "tunnel": ids.netbox(create.tunnel)?,
         "role": create.role,
         "termination_type": "dcim.interface",
         "termination_id": interface,
-        "outside_ip": ids.netbox(create.outside_ip_id)?,
     });
+    if let Some(outside_ip) = create.outside_ip_id {
+        body["outside_ip"] = json!(ids.netbox(outside_ip)?);
+    }
+    if let Some(endpoint) = &create.endpoint {
+        body["custom_fields"] = json!({ "endpoint": endpoint });
+    }
     let object = rest.create("vpn/tunnel-terminations/", body).await?;
     logged_create(log, "vpn/tunnel-terminations", &object)
 }

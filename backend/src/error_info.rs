@@ -73,6 +73,14 @@ impl From<&Error> for ErrorInfo {
             Error::UnknownTunnel(id) => ("UNKNOWN_TUNNEL", vec![("id", id.to_string())]),
             Error::NoMisplacedTunnel(id) => ("NO_MISPLACED_TUNNEL", vec![("id", id.to_string())]),
             Error::TunnelExists(name) => ("TUNNEL_EXISTS", vec![("tunnel", name.to_string())]),
+            Error::WireguardPortTaken(port, device) => (
+                "WIREGUARD_PORT_TAKEN",
+                vec![("port", port.to_string()), ("device", device.to_string())],
+            ),
+            Error::WireguardUnreachable(device) => (
+                "WIREGUARD_UNREACHABLE",
+                vec![("device", device.to_string())],
+            ),
             Error::InterfaceTaken(interface) => (
                 "INTERFACE_TAKEN",
                 vec![("interface", interface.to_string())],

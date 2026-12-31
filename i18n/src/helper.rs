@@ -67,6 +67,28 @@ pub const GRE_NO_BGP_GROUPS: &str = "NetBox hat noch keine BGP-Gruppen an Prefix
 pub const GRE_MTU: &str = "MTU der Tunnel-Interfaces";
 pub const GRE_NO_ENDPOINT_POOL: &str = "Kein Prefix hat das Tag tunnel-endpoint: Ein Gerät \
     ohne Tunnel-Endpunkt bekommt keinen, der Plan schlägt dann fehl.";
+pub const WIREGUARD_TUNNEL: &str = "WireGuard-Tunnel";
+pub const WIREGUARD_TUNNEL_HINT: &str = "Legt einen WireGuard-Tunnel zum anderen Gerät an: an \
+    beiden Enden ein Interface wg-<Gegenseite> mit einem /31 aus dem Transfer-Pool (und einem \
+    /127, wo es einen IPv6-Transfer-Pool gibt), den Tunnel im Status active mit dem UDP-Port und \
+    den BGP-Gruppen und seine beiden Terminations. Das Ende, auf das gewartet wird, ist unter dem \
+    Namen erreichbar, sonst an seinem Tunnel-Endpunkt (wo er fehlt, aus dem Pool \
+    tunnel-endpoint), sonst an der globalen IPv6 an lo; das andere baut auf und darf hinter NAT \
+    sein. Die Schlüssel rechnet der Provisioner selbst aus, NetBox hält keine.";
+pub const WIREGUARD_PEER: &str = "Gegenseite";
+pub const THIS_DEVICE: &str = "Dieses Gerät";
+pub const WIREGUARD_WAITS_HERE: &str = "Dieses Gerät wartet, die Gegenseite baut auf";
+/// who waits for whom, as `vpn_hub` decides it
+pub fn wireguard_waiting(waiting: &str, connecting: &str) -> String {
+    format!("{waiting} wartet, {connecting} baut auf (vpn_hub).")
+}
+pub const WIREGUARD_ENDPOINT: &str = "Name, unter dem das wartende Ende erreichbar ist (DDNS)";
+pub const WIREGUARD_ENDPOINT_OPTIONAL: &str = "leer: Tunnel-Endpunkt oder IPv6 an lo";
+pub const WIREGUARD_ENDPOINT_NEEDED: &str = "Das wartende Ende hat keinen Tunnel-Endpunkt, \
+    seine Site keinen Pool dafür und lo keine globale IPv6: Ohne Namen weiss die Gegenseite \
+    nicht, wohin.";
+pub const WIREGUARD_PORT: &str = "UDP-Port";
+pub const WIREGUARD_MTU: &str = "MTU der Tunnel-Interfaces";
 pub const CONNECTION: &str = "Verbindung";
 pub const CONNECTION_HINT: &str = "Verbindet zwei Router direkt: Kabel, falls es fehlt, ein /31 \
     aus dem Transfer-Pool mit je einer Adresse an beiden Enden, ospf, dieselbe MTU und als \
@@ -351,15 +373,20 @@ pub fn update_port_vlan(
 pub fn delete_interface(interface: Port) -> String {
     format!("Interface {interface} löschen")
 }
-/// a new tunnel: `encapsulation` NetBox's (`gre`), `status` its (`planned`)
+/// a new tunnel: `encapsulation` NetBox's (`gre`), `status` its (`planned`), `port` a
+/// WireGuard tunnel's `tunnel_id`
 pub fn create_tunnel(
     name: &str,
     encapsulation: &str,
     status: &str,
+    port: Option<u32>,
     ipsec_profile: Option<&str>,
     bgp_groups: &[String],
 ) -> String {
     let mut text = format!("Tunnel „{name}“ anlegen ({encapsulation}, Status {status}");
+    if let Some(port) = port {
+        text.push_str(&format!(", Port {port}"));
+    }
     if let Some(profile) = ipsec_profile {
         text.push_str(&format!(", IPsec-Profil {profile}"));
     }
@@ -369,14 +396,24 @@ pub fn create_tunnel(
     text.push(')');
     text
 }
-/// a termination of the tunnel `tunnel` at `interface`, running from `outside_ip`
+/// a termination of the tunnel `tunnel` at `interface`, reached at `outside_ip` or the name
+/// `endpoint`, or neither (it connects out, or the device's own address)
 pub fn create_tunnel_termination(
     tunnel: &str,
     interface: Port,
     role: &str,
-    outside_ip: &str,
+    outside_ip: Option<&str>,
+    endpoint: Option<&str>,
 ) -> String {
-    format!("Termination von „{tunnel}“ an {interface} ({role}, outside_ip {outside_ip})")
+    let mut text = format!("Termination von „{tunnel}“ an {interface} ({role}");
+    if let Some(outside_ip) = outside_ip {
+        text.push_str(&format!(", outside_ip {outside_ip}"));
+    }
+    if let Some(endpoint) = endpoint {
+        text.push_str(&format!(", erreichbar als {endpoint}"));
+    }
+    text.push(')');
+    text
 }
 /// the termination of `tunnel` at `from` moved to `to`
 pub fn update_tunnel_termination(tunnel: &str, from: Port, to: Port) -> String {

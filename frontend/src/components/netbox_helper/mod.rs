@@ -22,6 +22,7 @@ mod poe;
 mod port_vlan;
 mod radio;
 mod rename;
+mod wireguard;
 
 pub use choice::{Draft, HelperKind, HelperPreset, LinkPreset, NetTarget, RadioPreset};
 pub use new_device::SeenPreset;
@@ -60,6 +61,7 @@ use port_vlan::{PortVlanChoice, PortVlanMsg, PortVlanOptionsData, fetch_port_vla
 use radio::{Candidate, RadioChoice, RadioMsg, fetch_radio_options};
 use rename::{RenameChoice, RenameMsg, fetch_rename_devices};
 use std::collections::BTreeMap;
+use wireguard::{WireguardChoice, WireguardMsg, fetch_wireguard_options};
 use yew::{Callback, Component, Context, Html, Properties, html, platform::spawn_local};
 
 #[derive(Clone, PartialEq, Properties)]
@@ -147,6 +149,14 @@ pub struct NetboxHelper {
     >,
     /// „GRE-Tunnel abräumen“: the tunnel's interface
     gre_remove: Option<u32>,
+    /// „WireGuard-Tunnel“: what is chosen and what to choose from
+    wireguard: WireguardChoice,
+    wireguard_options: Option<
+        Result<
+            crate::graphql::authenticated::helper_options::WireguardTunnelOptions,
+            FrontendError,
+        >,
+    >,
     /// „Tunnel-Interface“: the interface the terminations hang at by mistake
     tunnel_interface: Option<u32>,
     /// „Umbenennen“: the devices and their new names
@@ -188,6 +198,7 @@ pub enum NetboxHelperMsg {
     Rename(RenameMsg),
     BoardProfile(BoardProfileMsg),
     Gre(GreMsg),
+    Wireguard(WireguardMsg),
     RadioDisconnectLink(bool),
     Plan(HelperChoice, Result<Box<NetboxPlanQuery>, FrontendError>),
     LoadPreview,
@@ -229,7 +240,8 @@ helper_msg!(
     Lease(LeaseMsg),
     Rename(RenameMsg),
     BoardProfile(BoardProfileMsg),
-    Gre(GreMsg)
+    Gre(GreMsg),
+    Wireguard(WireguardMsg)
 );
 
 impl Component for NetboxHelper {
@@ -385,6 +397,8 @@ impl Component for NetboxHelper {
             gre: GreChoice::default(),
             gre_options: None,
             gre_remove,
+            wireguard: WireguardChoice::default(),
+            wireguard_options: None,
             tunnel_interface,
             rename: RenameChoice::new(ctx.props().id),
             rename_devices: None,
@@ -530,6 +544,7 @@ impl Component for NetboxHelper {
                             | HelperKind::BoardProfile
                             | HelperKind::TunnelEndpoint
                             | HelperKind::GreTunnel
+                            | HelperKind::WireguardTunnel
                             | HelperKind::GreTunnelRemove
                             | HelperKind::TunnelInterface
                     );
@@ -590,6 +605,7 @@ impl Component for NetboxHelper {
             NetboxHelperMsg::Rename(msg) => return self.update_rename(ctx, msg),
             NetboxHelperMsg::BoardProfile(msg) => return self.update_board_profile(ctx, msg),
             NetboxHelperMsg::Gre(msg) => return self.update_gre(ctx, msg),
+            NetboxHelperMsg::Wireguard(msg) => return self.update_wireguard(ctx, msg),
         }
         true
     }
@@ -638,6 +654,7 @@ impl Component for NetboxHelper {
             HelperKind::Rename => t::RENAME_HINT,
             HelperKind::TunnelEndpoint => t::TUNNEL_ENDPOINT_HINT,
             HelperKind::GreTunnel => t::GRE_TUNNEL_HINT,
+            HelperKind::WireguardTunnel => t::WIREGUARD_TUNNEL_HINT,
             HelperKind::GreTunnelRemove => t::GRE_TUNNEL_REMOVE_HINT,
             HelperKind::TunnelInterface => t::TUNNEL_INTERFACE_HINT,
         };
@@ -681,6 +698,9 @@ impl Component for NetboxHelper {
                     }
                     if self.kind == HelperKind::GreTunnel {
                         { self.gre_form(ctx) }
+                    }
+                    if self.kind == HelperKind::WireguardTunnel {
+                        { self.wireguard_form(ctx) }
                     }
                     if self.kind == HelperKind::RadioDisconnect {
                         <Form>
@@ -744,6 +764,9 @@ impl NetboxHelper {
         if kind == HelperKind::GreTunnel && self.gre_options.is_none() {
             fetch_gre_options(ctx.link().clone(), ctx.props().id);
         }
+        if kind == HelperKind::WireguardTunnel && self.wireguard_options.is_none() {
+            fetch_wireguard_options(ctx.link().clone(), ctx.props().id);
+        }
         if kind == HelperKind::Flags {
             if self.flag_interfaces.is_none() {
                 fetch_flag_interfaces(ctx.link().clone(), ctx.props().id);
@@ -778,6 +801,15 @@ impl NetboxHelper {
                 mtu: self.gre.mtu.trim().parse().ok(),
             }),
             HelperKind::GreTunnelRemove => Some(HelperChoice::GreTunnelRemove(self.gre_remove?)),
+            HelperKind::WireguardTunnel => Some(HelperChoice::WireguardTunnel {
+                peer: self.wireguard.peer?,
+                device_waits: self.wireguard.device_waits,
+                endpoint: Some(self.wireguard.endpoint.trim().to_string())
+                    .filter(|name| !name.is_empty()),
+                port: self.wireguard.port.trim().parse().ok(),
+                bgp_groups: self.wireguard.bgp_groups.iter().cloned().collect(),
+                mtu: self.wireguard.mtu.trim().parse().ok(),
+            }),
             HelperKind::TunnelInterface => {
                 Some(HelperChoice::TunnelInterface(self.tunnel_interface?))
             }

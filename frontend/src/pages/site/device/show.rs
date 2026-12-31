@@ -440,7 +440,16 @@ impl Component for ShowDevice {
                     {device_part}
                 </Stack>
             },
-            DeviceView::Vpn => html!(<VpnPage key={id} device={Some(id)}/>),
+            DeviceView::Vpn => html! {
+                <VpnPage
+                    key={id}
+                    device={Some(id)}
+                    target={Some(chosen(self.id))}
+                    draft={ctx.props().draft.as_deref().and_then(Draft::from_query)}
+                    on_written={ctx.link().callback(|()| ShowDeviceMessage::JobFinished)}
+                    on_apply={ctx.link().callback(|()| ShowDeviceMessage::ShowChanges)}
+                />
+            },
             DeviceView::Port { id: port, view } => html! {
                 <PortPage key={port} device={id} {port} {view}/>
             },

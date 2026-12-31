@@ -461,6 +461,8 @@ pub struct CreateTunnel {
     pub ipsec_profile: Option<Box<str>>,
     /// the custom field `bgp_groups`
     pub bgp_groups: Vec<Box<str>>,
+    /// NetBox's `tunnel_id`: a WireGuard tunnel's UDP port
+    pub tunnel_id: Option<u32>,
     #[graphql(skip)]
     pub ipsec_profile_id: Option<u32>,
     /// the profile as the topology's query has it (`fetch_topology::IpsecProfile`), for the
@@ -478,10 +480,13 @@ pub struct CreateTunnelTermination {
     pub interface: PlanInterface,
     /// `peer`, `hub`, `spoke`
     pub role: Box<str>,
-    /// with its length, `2001:db8::1/128`
-    pub outside_ip: Box<str>,
+    /// with its length, `2001:db8::1/128`; none: the device's endpoint or the other end's
+    /// way decides (`device::ros::tunnel::outside`)
+    pub outside_ip: Option<Box<str>>,
     #[graphql(skip)]
-    pub outside_ip_id: ObjectId,
+    pub outside_ip_id: Option<ObjectId>,
+    /// the custom field `endpoint`: the name the end is reached at (a DDNS name)
+    pub endpoint: Option<Box<str>>,
 }
 
 /// The termination of `tunnel` at `from` moved to `to`: NetBox must still have exactly one

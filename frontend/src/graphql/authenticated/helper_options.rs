@@ -419,3 +419,40 @@ pub struct IpsecProfileChoice {
     pub id: i32,
     pub name: String,
 }
+
+/// What „WireGuard-Tunnel“ chooses from (`DeviceAccess.wireguardTunnelOptions`).
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+#[cynic(graphql_type = "Query", variables = "DeviceVariables")]
+pub struct WireguardTunnelOptionsQuery {
+    pub topology: WireguardTunnelTopology,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+#[cynic(graphql_type = "TopologyHolder", variables = "DeviceVariables")]
+pub struct WireguardTunnelTopology {
+    #[arguments(id: $id)]
+    pub device_by_id: Option<WireguardTunnelDevice>,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+#[cynic(graphql_type = "DeviceAccess")]
+pub struct WireguardTunnelDevice {
+    pub wireguard_tunnel_options: WireguardTunnelOptions,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct WireguardTunnelOptions {
+    pub hub: Option<i32>,
+    pub reachable: bool,
+    pub peers: Vec<WireguardPeer>,
+    pub bgp_groups: Vec<String>,
+    pub default_mtu: i32,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct WireguardPeer {
+    pub device: GreTunnelPeer,
+    pub hub: Option<i32>,
+    pub reachable: bool,
+    pub free_port: i32,
+}

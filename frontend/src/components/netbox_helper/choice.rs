@@ -235,6 +235,14 @@ pub enum HelperChoice {
     },
     /// the GRE tunnel ending at this interface
     GreTunnelRemove(u32),
+    WireguardTunnel {
+        peer: u32,
+        device_waits: bool,
+        endpoint: Option<String>,
+        port: Option<u32>,
+        bgp_groups: Vec<String>,
+        mtu: Option<u16>,
+    },
     /// the terminations hanging at this interface by mistake
     TunnelInterface(u32),
 }
@@ -285,6 +293,22 @@ pub(crate) fn helper(choice: HelperChoice, id: u32) -> input::Helper {
             ipsec_profile: ipsec_profile.map(|id| id as i32),
             bgp_groups,
             mtu: mtu.map(i32::from),
+        }),
+        HelperChoice::WireguardTunnel {
+            peer,
+            device_waits,
+            endpoint,
+            port,
+            bgp_groups,
+            mtu,
+        } => Helper::WireguardTunnel(WireguardTunnelInput {
+            device,
+            peer: peer as i32,
+            bgp_groups,
+            mtu: mtu.map(i32::from),
+            port: port.map(|port| port as i32),
+            endpoint,
+            device_waits: Some(device_waits),
         }),
         HelperChoice::GreTunnelRemove(interface) => Helper::GreTunnelRemove(GreTunnelRemoveInput {
             device,
@@ -508,6 +532,8 @@ pub enum HelperKind {
     GreTunnel,
     /// only from a tunnel's row: it needs the tunnel's interface
     GreTunnelRemove,
+    /// from the device's view of its tunnels
+    WireguardTunnel,
     /// only from the row of the interface a termination hangs at by mistake
     TunnelInterface,
 }
@@ -545,6 +571,7 @@ impl Display for HelperKind {
             HelperKind::TunnelEndpoint => t::TUNNEL_ENDPOINT,
             HelperKind::GreTunnel => t::GRE_TUNNEL,
             HelperKind::GreTunnelRemove => t::GRE_TUNNEL_REMOVE,
+            HelperKind::WireguardTunnel => t::WIREGUARD_TUNNEL,
             HelperKind::TunnelInterface => t::TUNNEL_INTERFACE,
         })
     }

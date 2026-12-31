@@ -157,6 +157,7 @@ pub fn describe(step: &Step) -> String {
             &create.name,
             &create.encapsulation,
             &create.status,
+            create.tunnel_id.map(|port| port as u32),
             create.ipsec_profile.as_deref(),
             &create.bgp_groups,
         ),
@@ -164,7 +165,8 @@ pub fn describe(step: &Step) -> String {
             &create.tunnel_name,
             port(&create.interface),
             &create.role,
-            &create.outside_ip,
+            create.outside_ip.as_deref(),
+            create.endpoint.as_deref(),
         ),
         Step::UpdateTunnelTermination(update) => {
             t::update_tunnel_termination(&update.tunnel_name, port(&update.from), port(&update.to))

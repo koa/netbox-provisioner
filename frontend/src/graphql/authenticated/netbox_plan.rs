@@ -87,6 +87,7 @@ pub struct CreateTunnel {
     pub status: String,
     pub ipsec_profile: Option<String>,
     pub bgp_groups: Vec<String>,
+    pub tunnel_id: Option<i32>,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
@@ -94,7 +95,8 @@ pub struct CreateTunnelTermination {
     pub tunnel_name: String,
     pub interface: PlanInterface,
     pub role: String,
-    pub outside_ip: String,
+    pub outside_ip: Option<String>,
+    pub endpoint: Option<String>,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]

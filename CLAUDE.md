@@ -819,7 +819,13 @@ the profile read over REST for the preview, `read_ipsec_profile`; `plan_remove`:
 its terminations first, each recreated by `undo` with `Recreated` mapping tunnels too, then the
 interfaces' addresses, the interfaces, an endpoint no other tunnel of its device uses, their
 prefixes) write them; the row of a tunnel's interface offers only that, „Flags“ and the
-endpoint above. A tunnel's interface gets its MTU from the tunnel, never `setup_mtu`, and a
+endpoint above. `wireguard_tunnel` („WireGuard-Tunnel“, a draft in the device's view `vpn`,
+`pages::vpn`) plans the same towards any RouterOS device: `wg-<other>`, `/31` and `/127`, the
+tunnel `active` with its port as `tunnel_id` (`CreateTunnel.tunnel_id`, the lowest from 51820
+neither device uses), the waiting end (`vpn_hub` as `connects_out`, between equals asked, the
+other then `spoke`) reached at the name asked (`CreateTunnelTermination.endpoint`), else at its
+endpoint as `outside_ip` (`outside_ip` is optional now), else at its `lo`'s global IPv6
+(`WIREGUARD_UNREACHABLE` without). A tunnel's interface gets its MTU from the tunnel, never `setup_mtu`, and a
 `planned` one's is left out of `L2Setup` with its addresses until the tunnel is active
 (`tunnel::ends_of_generated`; before, an MTU there failed the whole config, lab). Pools skip an IPv6 prefix's first address (the
 subnet-router anycast NetBox hands out). Lab test `gre_tunnel_and_remove`. The preview writes a planned interface's id into `termination_id`

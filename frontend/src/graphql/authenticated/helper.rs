@@ -28,7 +28,19 @@ pub enum Helper {
     TunnelEndpoint(i32),
     GreTunnel(GreTunnelInput),
     GreTunnelRemove(GreTunnelRemoveInput),
+    WireguardTunnel(WireguardTunnelInput),
     TunnelInterface(TunnelInterfaceInput),
+}
+
+#[derive(cynic::InputObject, Debug, Clone)]
+pub struct WireguardTunnelInput {
+    pub device: i32,
+    pub peer: i32,
+    pub bgp_groups: Vec<String>,
+    pub mtu: Option<i32>,
+    pub port: Option<i32>,
+    pub endpoint: Option<String>,
+    pub device_waits: Option<bool>,
 }
 
 #[derive(cynic::InputObject, Debug, Clone)]

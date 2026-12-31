@@ -36,6 +36,7 @@ pub mod routes;
 pub mod sequence;
 pub mod tunnel_endpoint;
 pub mod tunnel_interface;
+pub mod wireguard_tunnel;
 pub mod wlan;
 mod write;
 
@@ -122,6 +123,8 @@ pub enum Helper {
     GreTunnel(gre_tunnel::GreTunnelInput),
     /// a GRE tunnel out of NetBox, for a device at it
     GreTunnelRemove(gre_tunnel::GreTunnelRemoveInput),
+    /// a WireGuard tunnel between two devices, for the first
+    WireguardTunnel(wireguard_tunnel::WireguardTunnelInput),
     /// the terminations at an interface a tunnel may not end at moved to its own, for the
     /// device
     TunnelInterface(tunnel_interface::TunnelInterfaceInput),
@@ -156,6 +159,7 @@ impl Helper {
             Helper::TunnelEndpoint(_) => tunnel_endpoint::plan(&self.device(topology)?).await,
             Helper::GreTunnel(input) => gre_tunnel::plan(topology, input).await,
             Helper::GreTunnelRemove(input) => gre_tunnel::plan_remove(topology, input),
+            Helper::WireguardTunnel(input) => wireguard_tunnel::plan(topology, input).await,
             Helper::TunnelInterface(input) => tunnel_interface::plan(topology, input).await,
         }
     }
@@ -167,6 +171,7 @@ impl Helper {
                 .ok_or(Error::UnknownDevice(*id)),
             Helper::GreTunnel(gre_tunnel::GreTunnelInput { device, .. })
             | Helper::GreTunnelRemove(gre_tunnel::GreTunnelRemoveInput { device, .. })
+            | Helper::WireguardTunnel(wireguard_tunnel::WireguardTunnelInput { device, .. })
             | Helper::TunnelInterface(tunnel_interface::TunnelInterfaceInput { device, .. }) => {
                 topology
                     .get_device_by_id(&DeviceId(*device))
@@ -855,7 +860,7 @@ impl NetboxPlan {
                             "name": create.name,
                             "status": create.status,
                             "encapsulation": create.encapsulation,
-                            "tunnel_id": null,
+                            "tunnel_id": create.tunnel_id,
                             "description": "",
                             "terminations": [],
                             "custom_field_data": { "bgp_groups": create.bgp_groups },
@@ -880,8 +885,10 @@ impl NetboxPlan {
                             "role": create.role,
                             "termination_type": { "app_label": "dcim", "model": "interface" },
                             "termination_id": interface,
-                            "outside_ip": { "id": target_id(create.outside_ip_id) },
-                            "custom_field_data": {},
+                            "outside_ip": create
+                                .outside_ip_id
+                                .map(|id| json!({ "id": target_id(id) })),
+                            "custom_field_data": { "endpoint": create.endpoint },
                         }));
                     }
                 }

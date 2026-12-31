@@ -109,7 +109,7 @@ pub async fn plan(topology: &Arc<Topology>, input: &GreTunnelInput) -> Result<Ne
             return Err(Error::NoRouterOs(end.name().into()));
         }
     }
-    if let Some(name) = gre_between(topology, &a, &b) {
+    if let Some(name) = tunnel_between(topology, &a, &b, "gre") {
         return Err(Error::TunnelExists(name));
     }
     for (end, other) in [(&a, &b), (&b, &a)] {
@@ -219,6 +219,7 @@ pub async fn plan(topology: &Arc<Topology>, input: &GreTunnelInput) -> Result<Ne
         status: "planned".into(),
         ipsec_profile: profile_name,
         bgp_groups: input.bgp_groups.iter().map(|g| g.as_str().into()).collect(),
+        tunnel_id: None,
         ipsec_profile_id: input.ipsec_profile,
         ipsec_profile_json: profile_json,
     }));
@@ -230,15 +231,21 @@ pub async fn plan(topology: &Arc<Topology>, input: &GreTunnelInput) -> Result<Ne
                 tunnel_name: name.clone(),
                 interface,
                 role: "peer".into(),
-                outside_ip,
-                outside_ip_id,
+                outside_ip: Some(outside_ip),
+                outside_ip_id: Some(outside_ip_id),
+                endpoint: None,
             }));
     }
     Ok(plan)
 }
 
-/// The name of a GRE tunnel NetBox has between `a` and `b`.
-fn gre_between(topology: &Arc<Topology>, a: &DeviceAccess, b: &DeviceAccess) -> Option<Box<str>> {
+/// The name of a tunnel of `encapsulation` NetBox has between `a` and `b`.
+pub(super) fn tunnel_between(
+    topology: &Arc<Topology>,
+    a: &DeviceAccess,
+    b: &DeviceAccess,
+    encapsulation: &str,
+) -> Option<Box<str>> {
     topology.tunnels().values().find_map(|tunnel| {
         let devices = tunnel
             .ends
@@ -247,8 +254,10 @@ fn gre_between(topology: &Arc<Topology>, a: &DeviceAccess, b: &DeviceAccess) -> 
             .filter_map(|interface| topology.get_interface_by_id(interface))
             .filter_map(|interface| interface.device().map(|device| device.id()))
             .collect::<Vec<_>>();
-        (&*tunnel.encapsulation == "gre" && devices.contains(&a.id()) && devices.contains(&b.id()))
-            .then(|| tunnel.name.clone())
+        (&*tunnel.encapsulation == encapsulation
+            && devices.contains(&a.id())
+            && devices.contains(&b.id()))
+        .then(|| tunnel.name.clone())
     })
 }
 
@@ -392,7 +401,23 @@ pub async fn options(device: &DeviceAccess) -> Result<GreTunnelOptions, Error> {
             })
         })
         .collect();
-    // the choice set of the custom field, and those in use (a choice taken out of the set)
+    Ok(GreTunnelOptions {
+        peers,
+        ipsec_profiles,
+        bgp_groups: bgp_group_choices(&rest, topology).await?,
+        endpoint_pool: !topology
+            .pool_prefixes(PrefixPool::TunnelEndpoint, true)
+            .is_empty(),
+        default_mtu: DEFAULT_MTU,
+    })
+}
+
+/// The BGP groups a tunnel's form offers: the choice set of the custom field `bgp_groups`, and
+/// those prefixes and tunnels have (a choice taken out of the set).
+pub(super) async fn bgp_group_choices(
+    rest: &NetboxRest,
+    topology: &Arc<Topology>,
+) -> Result<Vec<String>, Error> {
     let choices = rest
         .find(
             "extras/custom-field-choice-sets/",
@@ -421,15 +446,7 @@ pub async fn options(device: &DeviceAccess) -> Result<GreTunnelOptions, Error> {
     );
     bgp_groups.sort();
     bgp_groups.dedup();
-    Ok(GreTunnelOptions {
-        peers,
-        ipsec_profiles,
-        bgp_groups,
-        endpoint_pool: !topology
-            .pool_prefixes(PrefixPool::TunnelEndpoint, true)
-            .is_empty(),
-        default_mtu: DEFAULT_MTU,
-    })
+    Ok(bgp_groups)
 }
 
 /// The name of NetBox's IPsec profile `id` and the profile as the topology's query has it

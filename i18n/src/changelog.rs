@@ -34,6 +34,11 @@ pub enum Plan {
         a: Box<str>,
         b: Box<str>,
     },
+    /// a WireGuard tunnel between two devices
+    WireguardTunnel {
+        a: Box<str>,
+        b: Box<str>,
+    },
     /// a GRE tunnel taken out of NetBox
     GreTunnelCleared {
         tunnel: Box<str>,
@@ -143,6 +148,7 @@ pub fn plan(plan: &Plan) -> String {
         Plan::TunnelEndpoint { device } => format!("Tunnel-Endpunkt {device}"),
         Plan::GreTunnel { a, b } => format!("GRE-Tunnel {a} – {b}"),
         Plan::GreTunnelCleared { tunnel } => format!("GRE-Tunnel abräumen {tunnel}"),
+        Plan::WireguardTunnel { a, b } => format!("WireGuard-Tunnel {a} – {b}"),
         Plan::TunnelInterface { device, interface } => {
             format!("Tunnel-Interface {device} (statt {interface})")
         }

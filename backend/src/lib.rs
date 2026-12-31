@@ -88,9 +88,16 @@ pub enum Error {
     /// (`device::ros::tunnel::fits`)
     #[error("No tunnel ends by mistake at interface {0} of the device")]
     NoMisplacedTunnel(u32),
-    /// a GRE tunnel NetBox has between the two devices already, by its name
-    #[error("NetBox has the GRE tunnel {0} between them already")]
+    /// a tunnel of the kind NetBox has between the two devices already, by its name
+    #[error("NetBox has the tunnel {0} between them already")]
     TunnelExists(Box<str>),
+    /// a WireGuard port (`tunnel_id`) the device (by name) uses for another tunnel already
+    #[error("{1} uses the WireGuard port {0} already")]
+    WireguardPortTaken(u32, Box<str>),
+    /// the end of a WireGuard tunnel the other connects to (by name) can't be reached: no name
+    /// given, no tunnel endpoint nor pool for one, no global IPv6 at its `lo`
+    #[error("Nothing to reach {0} at for the WireGuard tunnel")]
+    WireguardUnreachable(Box<str>),
     /// an interface a helper would create (`device interface`) that NetBox has already
     #[error("NetBox has {0} already")]
     InterfaceTaken(Box<str>),

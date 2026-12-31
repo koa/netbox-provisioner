@@ -101,7 +101,9 @@ Ein Helfer aus der Zeile eines Ports öffnet als Karte über den Ports mit dem S
 Vorschau → In NetBox schreiben → Anwenden (`components/helper_flow.rs`, `inline`); was geöffnet
 ist, Titel und `HelperPreset`, steht als `netbox_helper::Draft` in JSON in der Query der Route
 (`/device/<id>/ports?draft=…`). Ein Neuladen oder ein Link öffnet ihn wieder, „Schliessen“ nimmt
-ihn heraus, „Jetzt anwenden“ springt zur Abweichung. „Umbenennen“, „Board erfassen“ und die
+ihn heraus, „Jetzt anwenden“ springt zur Abweichung. Die Tunnel-Sicht des Geräts
+(`/device/<id>/vpn`) bietet „WireGuard-Tunnel“ ebenso als Entwurf über den Tunneln an
+(`/device/<id>/vpn?draft=…`, `pages::vpn`). „Umbenennen“, „Board erfassen“ und die
 Vorschläge von „Was fehlt noch“ öffnen ebenso als Karte
 ([Interface-Sicht](interface-view.md#vom-vorschlag-zum-gerät)).
 

@@ -62,6 +62,7 @@ fn the_preview_has_the_tunnel_between_the_new_interfaces() {
         status: "planned".into(),
         ipsec_profile: None,
         bgp_groups: vec!["intern".into()],
+        tunnel_id: None,
         ipsec_profile_id: None,
         ipsec_profile_json: None,
     }));
@@ -73,8 +74,9 @@ fn the_preview_has_the_tunnel_between_the_new_interfaces() {
                 tunnel_name: "a – b".into(),
                 interface,
                 role: "peer".into(),
-                outside_ip,
-                outside_ip_id,
+                outside_ip: Some(outside_ip),
+                outside_ip_id: Some(outside_ip_id),
+                endpoint: None,
             }));
     }
     let after = plan.preview_topology().expect("a preview");

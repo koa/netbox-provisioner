@@ -722,6 +722,35 @@ und Proposals über REST, wie die Topologie es aus GraphQL hat. Die Vorschau set
 neuen Interfaces bitgleich als `i32` in `termination_id` (GraphQL kennt nur `Int`), die Topologie
 liest sie so zurück.
 
+### WireGuard-Tunnel
+
+In der Tunnel-Sicht des Geräts (`/device/<id>/vpn`, Knopf „WireGuard-Tunnel“, als Entwurf über
+den Tunneln; `helper::wireguard_tunnel`): ein WireGuard-Tunnel zu einem anderen RouterOS-Gerät.
+Gewählt werden die Gegenseite, der Name, unter dem das wartende Ende erreichbar ist (DDNS, Custom
+Field `endpoint` der Termination; leer: sein Tunnel-Endpunkt oder die globale IPv6 an `lo`), der
+UDP-Port (leer: der kleinste ab 51820, den keines der beiden Geräte für einen anderen
+WireGuard-Tunnel braucht), die BGP-Gruppen und die MTU (ohne 1420). Wer wartet, folgt `vpn_hub`
+wie beim Erzeugen ([VPNs](vpn.md#bgp-aus-netbox)): der stärkere Hub; zwischen gleichen wählt das
+Formular. Der Plan:
+
+1. am wartenden Ende ohne Namen dessen Tunnel-Endpunkt als `outside_ip`, aus dem Pool
+   `tunnel-endpoint` seiner Site, wo er fehlt (wie „Tunnel-Endpunkt“); ohne Pool die globale
+   IPv6 an `lo`, ohne die auch nichts (`WIREGUARD_UNREACHABLE`). Das aufbauende Ende braucht
+   nichts davon, es darf hinter NAT sitzen;
+2. an beiden ein Interface `wg-<Gegenseite>` vom Typ `virtual` mit der MTU;
+3. das nächste freie `/31` aus dem Transfer-Pool mit einer Adresse an jedem Ende, dazu ein
+   `/127`, wo ein IPv6-Transfer-Pool ist (sonst die Warnung „Keine IPv6-Adressen im Tunnel“);
+4. der Tunnel „WireGuard <a> – <b>“, `wireguard`, Status `active`, mit dem Port als `tunnel_id`
+   und den Gruppen (`CreateTunnel.tunnel_id`): Anders als „GRE-Tunnel“ nicht `planned`, so zeigt
+   die Vorschau die Konfiguration beider Enden, und das Rollout bringt sie;
+5. zwei Terminations: zwischen gleichen Hubs das aufbauende Ende `spoke`, sonst beide `peer`
+   (`vpn_hub` entscheidet, kein `HubRoleContradicts`), das wartende mit `outside_ip` oder Name.
+
+Hat NetBox zwischen den beiden schon einen WireGuard-Tunnel (`TUNNEL_EXISTS`), ein Interface des
+Namens (`INTERFACE_TAKEN`) oder braucht eines der Geräte den gewählten Port schon
+(`WIREGUARD_PORT_TAKEN`), plant er nichts. Die Schlüssel rechnet der Provisioner selbst aus
+(`wireguard_secret`), NetBox hält keine. Abräumen hat noch keinen Helfer.
+
 ### GRE-Tunnel abräumen
 
 An der Zeile eines Tunnel-Interfaces, dessen Tunnel `gre` ist (eine solche Zeile bietet sonst nur

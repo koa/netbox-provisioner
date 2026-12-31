@@ -709,6 +709,14 @@ impl DeviceAccess {
     ) -> Result<crate::helper::gre_tunnel::GreTunnelOptions, crate::error_info::ApiError> {
         Ok(crate::helper::gre_tunnel::options(self).await?)
     }
+    /// What the helper „WireGuard-Tunnel“ can choose from: the other devices with their hubs,
+    /// ports and whether they can be reached, and the BGP groups.
+    async fn wireguard_tunnel_options(
+        &self,
+    ) -> Result<crate::helper::wireguard_tunnel::WireguardTunnelOptions, crate::error_info::ApiError>
+    {
+        Ok(crate::helper::wireguard_tunnel::options(self).await?)
+    }
     /// The radio bridge devices of the network, for the helper „Funkbrücke“.
     async fn radio_bridge_candidates(
         &self,

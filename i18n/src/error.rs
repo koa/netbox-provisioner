@@ -71,8 +71,17 @@ pub fn server(problem: &impl Problem) -> String {
             p("id")
         ),
         "TUNNEL_EXISTS" => format!(
-            "Zwischen den beiden hat NetBox schon den GRE-Tunnel „{}“",
+            "Zwischen den beiden hat NetBox schon den Tunnel „{}“",
             p("tunnel")
+        ),
+        "WIREGUARD_PORT_TAKEN" => format!(
+            "{} hat den WireGuard-Port {} schon für einen anderen Tunnel",
+            p("device"),
+            p("port")
+        ),
+        "WIREGUARD_UNREACHABLE" => format!(
+            "Die Gegenstelle weiss nicht, wohin: {} hat keinen Tunnel-Endpunkt (und seine Site keinen Pool dafür) und keine globale IPv6 an lo. Einen Namen (DDNS) angeben oder zuerst „Tunnel-Endpunkt“",
+            p("device")
         ),
         "NO_MISPLACED_TUNNEL" => format!(
             "An Interface {} dieses Geräts hängt keine Termination, die dort falsch ist",
