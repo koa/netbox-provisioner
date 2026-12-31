@@ -6,12 +6,14 @@
 use crate::{
     auth,
     components::{
+        findings::FindingsList,
         frame::login::Login,
         frame::login_expired::LoginExpired,
         frame::masthead::AppMasthead,
         frame::page_head::PageHead,
         label_printer::PrinterStatusBar,
         problems::{ProblemsView, Shown},
+        site::{auto_rollout::AutoRollout, site_diff::SiteDiff},
     },
     error::FrontendError,
     graphql::{
@@ -27,7 +29,7 @@ use crate::{
         network_map::AllSitesMap,
         residents::ResidentsPage,
         rollout::Rollout,
-        site::{Devices, device::show::ShowDevice, map::SiteMap},
+        site::{Devices, SiteNeighbors, device::show::ShowDevice, map::SiteMap},
         sites::Sites,
         vpn::VpnPage,
     },
@@ -223,13 +225,13 @@ fn content(route: AppRoute) -> Html {
         AppRoute::Network { view } => match view {
             NetworkView::Problems => html! {<ConditionPage/>},
             NetworkView::Map => html! {<AllSitesMap/>},
-            NetworkView::Geo => html! {<GeoMapPage/>},
+            NetworkView::Geo => html! {<GeoMapPage site={None::<u32>}/>},
             NetworkView::Software => html! {<Rollout/>},
         },
         AppRoute::Site(SiteRoute::List) => html! {<Sites/>},
         AppRoute::Site(SiteRoute::Object { id, view }) => site_content(view, id.get()),
         AppRoute::Device(DeviceRoute::Object { id, view }) => device_content(id.get(), view),
-        AppRoute::Bench => html! {<BenchPage/>},
+        AppRoute::Bench => html! {<BenchPage site={None::<u32>}/>},
         AppRoute::Vpn => html! {<VpnPage/>},
         AppRoute::Residents => html! {<ResidentsPage support=true/>},
         AppRoute::Resident { id } => html! {<ResidentsPage support=true picked={Some(id)}/>},
@@ -261,6 +263,16 @@ fn site_content(view: SiteView, site: u32) -> Html {
         SiteView::Devices => html! {<Devices key={site} {site}/>},
         SiteView::Problems => html! {<ProblemsView key={site} site={site} shown={Shown::Table}/>},
         SiteView::Map => html! {<SiteMap key={site} {site}/>},
+        SiteView::Geo => html! {<GeoMapPage key={site} site={Some(site)}/>},
+        SiteView::Rollout => html! {
+            <Stack gutter=true>
+                <AutoRollout key={site} {site}/>
+                <SiteDiff key={site} {site}/>
+            </Stack>
+        },
+        SiteView::Bench => html! {<BenchPage key={site} site={Some(site)}/>},
+        SiteView::Netbox => html! {<FindingsList key={site} site={Some(site)}/>},
+        SiteView::Neighbors => html! {<SiteNeighbors key={site} {site}/>},
         // led on (`AppRoute::canonical`)
         SiteView::Device { .. } => html!(),
     }

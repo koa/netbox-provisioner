@@ -73,6 +73,7 @@ pub const SITE: &str = "Site";
 /// the tabs below the head
 pub const TAB_OVERVIEW: &str = "Übersicht";
 pub const TAB_PORTS: &str = "Ports";
+pub const TAB_VPN: &str = "Tunnel";
 pub const TAB_CHANGES: &str = "Abweichung";
 pub const TAB_SOFTWARE: &str = "Software";
 pub const TAB_HISTORY: &str = "Verlauf";

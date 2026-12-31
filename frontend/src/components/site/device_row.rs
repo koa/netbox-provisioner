@@ -21,6 +21,8 @@ use yew::{Component, Context, Html, Properties, html, platform::spawn_local};
 #[derive(Debug, Clone, PartialEq)]
 pub struct DeviceRow {
     pub site: u32,
+    /// its NetBox location and the ones it is in, the outermost first
+    pub location: Box<[String]>,
     pub id: u32,
     pub name: Box<str>,
     pub address: Option<IpAddr>,

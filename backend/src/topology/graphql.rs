@@ -175,9 +175,18 @@ impl TopologyHolder {
         crate::network_state::condition::network_condition(self.map_devices(site_id).await).await
     }
     /// What VPNs and BGP sessions the RouterOS devices of `site_id`, or of every site, run, as
-    /// they report them (C22's inventory): each read at once, tables up to 30 s old.
-    async fn vpn_inventory(&self, site_id: Option<u32>) -> crate::device::vpn::VpnOverview {
-        crate::device::vpn::read_all(self.map_devices(site_id).await).await
+    /// they report them (C22's inventory): each read at once, tables up to 30 s old. With
+    /// `device_id` that device's alone (its view „Tunnel“).
+    async fn vpn_inventory(
+        &self,
+        site_id: Option<u32>,
+        device_id: Option<u32>,
+    ) -> crate::device::vpn::VpnOverview {
+        let mut devices = self.map_devices(site_id).await;
+        if let Some(device) = device_id {
+            devices.retain(|d| d.id() == DeviceId(device));
+        }
+        crate::device::vpn::read_all(devices).await
     }
 }
 

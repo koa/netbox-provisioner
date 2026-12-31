@@ -90,7 +90,18 @@ pub enum SiteView {
     Devices,
     /// the open problems of the site and its devices (`components::problems`)
     Problems,
+    /// the map of its devices with OSPF (`components::network_map`)
     Map,
+    /// the site at its place, with its links to other sites (`components::geo_map`)
+    Geo,
+    /// the automatic rollout and what an apply of each device would change
+    Rollout,
+    /// the bench's ports at the site (`components::bench`, Z74)
+    Bench,
+    /// the findings in NetBox's data of the site (`components::findings`)
+    Netbox,
+    /// what the devices see at their ports against NetBox's cables
+    Neighbors,
     /// a device's page before, `/site/<site>/device/<id>/<tab>` → `/device/<id>/<view>`
     Device {
         id: DeviceId,
@@ -138,6 +149,8 @@ pub enum DeviceView {
     Overview,
     /// its interfaces
     Ports,
+    /// its tunnels and BGP sessions as it reports them (`pages::vpn` for this device)
+    Vpn,
     /// what an apply would change, with „Anwenden“ (`components::device::changes`)
     Changes,
     /// RouterOS, its device mode and partitions, with update and reboot
@@ -148,9 +161,10 @@ pub enum DeviceView {
 
 impl DeviceView {
     /// The tabs in their order.
-    pub const ALL: [DeviceView; 5] = [
+    pub const ALL: [DeviceView; 6] = [
         DeviceView::Overview,
         DeviceView::Ports,
+        DeviceView::Vpn,
         DeviceView::Changes,
         DeviceView::Software,
         DeviceView::History,

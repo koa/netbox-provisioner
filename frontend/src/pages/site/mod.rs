@@ -1,11 +1,10 @@
-//! Scope: The page of a site with its devices; not its cards (`components::site`).
+//! Scope: The views of a site that list its devices: the devices as a tree of their locations
+//! and the neighbors check; not the other views (`components::site`, `components::problems`).
 use crate::{
     components::{
-        findings::{self, FindingsList},
-        site::auto_rollout::AutoRollout,
+        findings,
         site::device_row::{DeviceEntryRow, DeviceRow},
         site::neighbor_check::NeighborCheck,
-        site::site_diff::SiteDiff,
         widgets::table::plain_head,
     },
     error::FrontendError,
@@ -17,18 +16,22 @@ use crate::{
 };
 use cynic::SubscriptionBuilder;
 use patternfly_yew::prelude::{
-    Card, CardBody, CardHeader, CardTitle, ComposableTable, Spinner, Stack, TableBody,
-    TableGridMode, TableMode,
+    Card, CardBody, CardHeader, CardTitle, ComposableTable, Spinner, TableBody, TableData,
+    TableGridMode, TableMode, TableRow,
 };
 use std::{net::IpAddr, str::FromStr};
-use yew::{Component, Context, Html, Properties, html};
+use yew::{Component, Context, Html, Properties, function_component, html};
 pub mod device;
 pub mod map;
 #[derive(Debug, Clone, PartialEq, Properties)]
 pub struct DevicesProps {
     pub site: u32,
+    /// the neighbors check of its devices instead of the devices
+    #[prop_or_default]
+    pub neighbors: bool,
 }
-/// The devices of a site
+/// The devices of a site, each under its location (docs/concepts/ui.md: one tree, nothing to
+/// open or close, NetBox's order).
 pub struct Devices {
     state: DeviceState,
     error_state: Option<FrontendError>,
@@ -62,6 +65,7 @@ impl Component for Devices {
                         .into_iter()
                         .map(|device| DeviceRow {
                             site,
+                            location: device.location_path.into(),
                             id: device.id as u32,
                             name: device.name.into_boxed_str(),
                             address: device
@@ -98,42 +102,65 @@ impl Component for Devices {
     }
 
     fn view(&self, ctx: &Context<Self>) -> Html {
-        let site = ctx.props().site;
-        let check = match &self.state {
-            DeviceState::Data(rows) if !rows.is_empty() => {
-                let devices = rows
-                    .iter()
-                    .map(|row| (row.id, row.name.clone()))
-                    .collect::<Box<[_]>>();
-                html!(<NeighborCheck {devices}/>)
-            }
-            _ => Html::default(),
-        };
         let error_msg = self.error_state.as_ref().map(FrontendError::to_html);
-        let data = match &self.state {
-            DeviceState::Loading => html! {<Spinner/>},
-            DeviceState::Data(rows) => html! {
-                <ComposableTable mode={TableMode::Compact} grid={TableGridMode::Medium}>
-                    {plain_head(&[t::NAME, t::ADDRESS, t::REACHED, t::BOARD, t::SERIAL, t::FINDINGS])}
-                    <TableBody>
-                        { for rows.iter().map(|row| html! {
-                            <DeviceEntryRow key={row.id} device={row.clone()}/>
-                        }) }
-                    </TableBody>
-                </ComposableTable>
-            },
+        let DeviceState::Data(rows) = &self.state else {
+            return html! {<>{error_msg}<Spinner/></>};
         };
+        if ctx.props().neighbors {
+            let devices = rows
+                .iter()
+                .map(|row| (row.id, row.name.clone()))
+                .collect::<Box<[_]>>();
+            return html! {<>{error_msg}<NeighborCheck {devices}/></>};
+        }
         html! {
-            <Stack gutter=true>
-                <FindingsList site={Some(site)}/>
-                <Card class="device-list">
-                    <CardHeader><CardTitle>{t::TITLE}</CardTitle></CardHeader>
-                    <CardBody>{error_msg}{data}</CardBody>
-                </Card>
-                <AutoRollout {site}/>
-                <SiteDiff {site}/>
-                {check}
-            </Stack>
+            <Card class="device-list">
+                <CardHeader><CardTitle>{t::TITLE}</CardTitle></CardHeader>
+                <CardBody>
+                    {error_msg}
+                    <ComposableTable mode={TableMode::Compact} grid={TableGridMode::Medium}>
+                        {plain_head(&[t::NAME, t::ADDRESS, t::REACHED, t::BOARD, t::SERIAL, t::FINDINGS])}
+                        <TableBody>{tree(rows)}</TableBody>
+                    </ComposableTable>
+                </CardBody>
+            </Card>
         }
     }
+}
+
+/// The rows under their locations: a location's row before its first device, the devices in
+/// NetBox's order within (sorted by location, a stable sort).
+fn tree(rows: &[DeviceRow]) -> Html {
+    let mut sorted = rows.iter().collect::<Vec<_>>();
+    sorted.sort_by(|a, b| a.location.cmp(&b.location));
+    let mut out = Vec::new();
+    let mut last: Option<&[String]> = None;
+    for row in sorted {
+        if last != Some(&row.location[..]) {
+            let place = match row.location.is_empty() {
+                true => t::NO_LOCATION.to_string(),
+                false => row.location.join(" › "),
+            };
+            let key = format!("location {place}");
+            out.push(html! {
+                <TableRow {key}>
+                    <TableData colspan={6}><strong>{place}</strong></TableData>
+                </TableRow>
+            });
+            last = Some(&row.location[..]);
+        }
+        out.push(html!(<DeviceEntryRow key={row.id} device={row.clone()}/>));
+    }
+    html!({ for out })
+}
+
+#[derive(Debug, Clone, PartialEq, Properties)]
+pub struct SiteNeighborsProps {
+    pub site: u32,
+}
+
+/// What the devices of a site see at their ports against NetBox's cables.
+#[function_component]
+pub fn SiteNeighbors(props: &SiteNeighborsProps) -> Html {
+    html!(<Devices site={props.site} neighbors=true/>)
 }

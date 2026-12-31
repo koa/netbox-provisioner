@@ -67,6 +67,7 @@ pub struct SiteWithDevices {
 pub struct DeviceRow {
     pub id: i32,
     pub name: String,
+    pub location_path: Vec<String>,
     pub management_address: Option<ManagementAddress>,
     pub serial: Option<String>,
     pub findings: Vec<FindingSeverity>,

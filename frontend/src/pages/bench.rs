@@ -32,6 +32,12 @@ pub struct BenchPage {
     _every: Interval,
 }
 
+#[derive(Debug, Clone, PartialEq, yew::Properties)]
+pub struct BenchPageProps {
+    /// the site whose bench is shown (the bench device's site); none for every bench
+    pub site: Option<u32>,
+}
+
 pub enum BenchPageMsg {
     Read,
     Loaded(Result<BenchQuery, FrontendError>),
@@ -41,7 +47,7 @@ pub enum BenchPageMsg {
 
 impl Component for BenchPage {
     type Message = BenchPageMsg;
-    type Properties = ();
+    type Properties = BenchPageProps;
 
     fn create(ctx: &Context<Self>) -> Self {
         ctx.link().send_message(BenchPageMsg::Read);
@@ -104,6 +110,11 @@ impl Component for BenchPage {
         let Some(ports) = &self.ports else {
             return html! {<>{error}<Spinner size={SpinnerSize::Lg}/></>};
         };
+        let site = ctx.props().site;
+        let ports = ports
+            .iter()
+            .filter(|port| site.is_none_or(|site| port.bench.site == Some(site as i32)))
+            .collect::<Vec<_>>();
         html! {
             <Stack gutter=true>
                 {error}
@@ -113,7 +124,7 @@ impl Component for BenchPage {
                 { for ports.iter().map(|port| html! {
                     <BenchPortCard
                         key={port.interface.id}
-                        port={port.clone()}
+                        port={(*port).clone()}
                         seen={self.seen.get(&port.interface.id).cloned()}
                         targets={self.targets.clone()}
                         allow_apply={self.allow_apply}

@@ -5,15 +5,21 @@
 use super::types::{DeviceRef, ErrorInfo, WideInt};
 use crate::graphql::schema::schema;
 
+#[derive(cynic::QueryVariables, Debug)]
+pub struct VpnsVariables {
+    pub device: Option<i32>,
+}
+
 #[derive(cynic::QueryFragment, Debug)]
-#[cynic(graphql_type = "Query")]
+#[cynic(graphql_type = "Query", variables = "VpnsVariables")]
 pub struct Vpns {
     pub topology: VpnTopology,
 }
 
 #[derive(cynic::QueryFragment, Debug)]
-#[cynic(graphql_type = "TopologyHolder")]
+#[cynic(graphql_type = "TopologyHolder", variables = "VpnsVariables")]
 pub struct VpnTopology {
+    #[arguments(deviceId: $device)]
     pub vpn_inventory: VpnOverview,
     /// NetBox' web UI, ending in `/`
     pub netbox_url: String,

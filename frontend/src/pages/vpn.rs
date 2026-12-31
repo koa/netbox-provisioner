@@ -12,7 +12,7 @@ use crate::{
             types::DeviceRef,
             vpn::{
                 BgpSessionSeen, DeviceVpn, OutsidePeer, TunnelInNetbox, TunnelKind, TunnelSeen,
-                TunnelState, VpnInventory, VpnOverview, Vpns, WireguardPeerSeen,
+                TunnelState, VpnInventory, VpnOverview, Vpns, VpnsVariables, WireguardPeerSeen,
             },
         },
         request,
@@ -37,6 +37,13 @@ pub struct VpnPage {
     _watching: Watching,
 }
 
+#[derive(Debug, Clone, PartialEq, yew::Properties)]
+pub struct VpnPageProps {
+    /// one device's tunnels (its view „Tunnel“); none for every router
+    #[prop_or_default]
+    pub device: Option<u32>,
+}
+
 pub enum VpnMsg {
     Load,
     Loaded(Result<(VpnOverview, String), FrontendError>),
@@ -45,7 +52,7 @@ pub enum VpnMsg {
 
 impl Component for VpnPage {
     type Message = VpnMsg;
-    type Properties = ();
+    type Properties = VpnPageProps;
 
     fn create(ctx: &Context<Self>) -> Self {
         ctx.link().send_message(VpnMsg::Load);
@@ -60,8 +67,9 @@ impl Component for VpnPage {
             VpnMsg::Load => {
                 self.overview = None;
                 let scope = ctx.link().clone();
+                let device = ctx.props().device.map(|device| device as i32);
                 spawn_local(async move {
-                    let data = request(scope.clone(), Vpns::build(())).await;
+                    let data = request(scope.clone(), Vpns::build(VpnsVariables { device })).await;
                     scope.send_message(VpnMsg::Loaded(
                         data.map(|data| (data.topology.vpn_inventory, data.topology.netbox_url)),
                     ));

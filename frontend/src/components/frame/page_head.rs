@@ -104,7 +104,15 @@ impl Component for PageHead {
             AppRoute::Resident { id } => html!(<ResidentHead id={Some(*id)}/>),
             AppRoute::Site(SiteRoute::Object {
                 id,
-                view: view @ (SiteView::Devices | SiteView::Problems | SiteView::Map),
+                view:
+                    view @ (SiteView::Devices
+                    | SiteView::Problems
+                    | SiteView::Map
+                    | SiteView::Geo
+                    | SiteView::Rollout
+                    | SiteView::Bench
+                    | SiteView::Netbox
+                    | SiteView::Neighbors),
             }) => html!(<SiteHead site={id.get()} view={view.clone()} {sites}/>),
             AppRoute::Device(DeviceRoute::Object { id, .. }) => {
                 html!(<DeviceHead key={id.get()} id={id.get()} {sites}/>)

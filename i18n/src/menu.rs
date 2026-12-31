@@ -35,5 +35,10 @@ pub fn other_device(site: &str) -> String {
 /// the tabs of a site's head (and its ▾ on a device)
 pub const SITE_MAP: &str = "Plan";
 pub const SITE_DEVICES: &str = "Geräte";
+pub const SITE_GEO: &str = "Landkarte";
+pub const SITE_ROLLOUT: &str = "Ausrollen";
+pub const SITE_BENCH: &str = "Werkbank";
+pub const SITE_NETBOX: &str = "NetBox";
+pub const SITE_NEIGHBORS: &str = "Nachbarn";
 /// a site or device NetBox doesn't have
 pub const UNKNOWN: &str = "unbekannt";

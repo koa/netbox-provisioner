@@ -90,6 +90,11 @@ pub fn SiteHead(props: &SiteHeadProps) -> Html {
             html!(<ProblemsView key={id} site={id} shown={Shown::Tab}/>),
         ),
         (SiteView::Map, html!({ t::SITE_MAP })),
+        (SiteView::Geo, html!({ t::SITE_GEO })),
+        (SiteView::Rollout, html!({ t::SITE_ROLLOUT })),
+        (SiteView::Bench, html!({ t::SITE_BENCH })),
+        (SiteView::Netbox, html!({ t::SITE_NETBOX })),
+        (SiteView::Neighbors, html!({ t::SITE_NEIGHBORS })),
     ]
     .into_iter()
     .map(|(view, title)| {

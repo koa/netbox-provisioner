@@ -11,6 +11,8 @@ pub const DEVICES: &str = "Geräte";
 pub const SITE: &str = "Site";
 /// the table's title
 pub const TITLE: &str = "Geräte";
+/// the row of the devices without a NetBox location
+pub const NO_LOCATION: &str = "Ohne Standort";
 pub const SITES_TITLE: &str = "Sites";
 
 /// it answered the ping, in `time`

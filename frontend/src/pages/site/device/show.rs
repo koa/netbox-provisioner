@@ -40,6 +40,7 @@ use crate::{
     },
     i18n::{self, device as t},
     page_change::{self, Change, Watching},
+    pages::vpn::VpnPage,
     reading_time::{read_at, same_reading},
     routes::{self, AppRoute, DeviceView},
     target::{SelectedTarget, choose, chosen},
@@ -427,6 +428,7 @@ impl Component for ShowDevice {
                     {device_part}
                 </Stack>
             },
+            DeviceView::Vpn => html!(<VpnPage key={id} device={Some(id)}/>),
             DeviceView::Changes | DeviceView::Software => device_part,
         };
         html! {
@@ -613,8 +615,8 @@ impl ShowDevice {
                 </Stack>
             },
             DeviceView::History => html!(<DeviceLog log={data.log.clone()}/>),
-            // the interfaces read on their own
-            DeviceView::Ports => html!(),
+            // they read on their own
+            DeviceView::Ports | DeviceView::Vpn => html!(),
         }
     }
     /// The form for another address or other credentials.
