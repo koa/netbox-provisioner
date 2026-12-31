@@ -4,7 +4,7 @@ Die Seite eines Geräts (`frontend/src/pages/site/device/show.rs`) trennt, was m
 was man tun kann (Aktionen) und was gerade passiert (Job): ein Kopf mit Zustand und Aktionen,
 darunter der Job und sechs Tabs, jeder eine Route (`…/overview`, `…/ports`, `…/vpn`, `…/changes`,
 `…/software`, `…/history`; [Oberfläche](ui.md)). Der Kopf liest das Gerät selbst, nur aus der
-Route ([Kopf aus der Route](ui.md#kopf-aus-der-route)). Jeder Tab wartet nur auf das, was er
+Route ([Rahmen](ui.md#rahmen)). Jeder Tab wartet nur auf das, was er
 vom Gerät braucht: oben in der Übersicht stehen sofort die eigenen Probleme
 (`components::problems`) und der **letzte Stand** (`components::device::last_state`, aus
 `DeviceAccess.lastState`: erreicht und wann, RouterOS, Board, Laufzeit, CPU, RAM, Disk, wie alt),

@@ -194,7 +194,7 @@ verkleinern. `generateCfg`, `routeros`, `neighborsAge` und `interfaceLiveAge` ge
 
 ## Letzter Stand und Befunde ohne Gerät
 
-Listen und Köpfe zeigen ein Gerät sofort, ohne es zu fragen ([Oberfläche](concepts/ui.md), U2).
+Listen und Köpfe zeigen ein Gerät sofort, ohne es zu fragen ([Oberfläche](ui.md)).
 Dafür hält der Server drei Dinge, die keine Abfrage an ein Gerät brauchen:
 
 - **Letzter Stand** (`last_state`, `DeviceAccess.lastState`): jedes Lesen von Health und
