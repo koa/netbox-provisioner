@@ -200,7 +200,7 @@ impl Component for JumpSearch {
                 <Menu><MenuAction disabled=true onclick={Callback::noop()}>{t::LOADING}</MenuAction></Menu>
             },
             (Some(Err(error)), false) => html! {
-                <Menu><MenuAction disabled=true onclick={Callback::noop()}>{error.to_string()}</MenuAction></Menu>
+                <Menu><MenuAction disabled=true onclick={Callback::noop()}>{error.message()}</MenuAction></Menu>
             },
             (Some(Ok((netbox, entries))), false) => {
                 let hits = hits(entries, &self.text);

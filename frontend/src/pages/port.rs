@@ -10,11 +10,15 @@ use crate::{
     },
     error::FrontendError,
     graphql::{
-        authenticated::objects::{ConnectionKind as Kind, PortObject, PortQuery, PortVariables},
+        authenticated::{
+            objects::{InterfaceKind, PortObject, PortQuery, PortVariables},
+            types::PoeMode,
+        },
         request,
     },
     i18n::objects as t,
-    routes::{AppRoute, ConnectionKind, DeviceView, PortView, VlanView},
+    pages::objects::{connection_detail, joined, kind_word, port_link, route_kind, vlan_link},
+    routes::{AppRoute, DeviceView, PortView},
     target::chosen,
 };
 use cynic::QueryBuilder;
@@ -145,30 +149,21 @@ impl PortPage {
             _ if connection.a.id as u32 != props.port => Some(&connection.a),
             _ => None,
         };
-        let kind = match connection.kind {
-            Kind::Cable => Some(ConnectionKind::Cable),
-            Kind::Link => Some(ConnectionKind::Link),
-            Kind::Tunnel => Some(ConnectionKind::Tunnel),
-            Kind::Other => None,
-        };
+        let kind = route_kind(connection.kind);
         html! {<>
             <Facts>
                 if let Some(kind) = kind {
                     <DescriptionGroup term={t::COL_KIND}>
                         <Link<AppRoute> to={AppRoute::connection(kind, connection.id as u32)}>
-                            {match kind {
-                                ConnectionKind::Cable => t::KIND_CABLE,
-                                ConnectionKind::Link => t::KIND_LINK,
-                                ConnectionKind::Tunnel => t::KIND_TUNNEL,
-                            }}
+                            {kind_word(Some(kind))}
                         </Link<AppRoute>>
                     </DescriptionGroup>
                 }
                 <DescriptionGroup term={t::END_B}>
                     {far.map(port_link).unwrap_or_else(|| html!({ t::OUTSIDE }))}
                 </DescriptionGroup>
-                if let Some(detail) = &connection.detail {
-                    <DescriptionGroup term={t::DETAIL}>{detail.clone()}</DescriptionGroup>
+                if let Some(detail) = connection_detail(connection) {
+                    <DescriptionGroup term={t::DETAIL}>{detail}</DescriptionGroup>
                 }
             </Facts>
             <div class="row-buttons">
@@ -179,28 +174,22 @@ impl PortPage {
     }
 }
 
-fn port_link(port: &crate::graphql::authenticated::types::InterfaceRef) -> Html {
-    let to = AppRoute::port(port.device.id as u32, port.id as u32, PortView::Overview);
-    html! {
-        <Link<AppRoute> {to}>{t::port_title(&port.device.name, &port.name)}</Link<AppRoute>>
+fn port_kind(kind: InterfaceKind) -> &'static str {
+    match kind {
+        InterfaceKind::Ethernet => t::KIND_ETHERNET,
+        InterfaceKind::Wireless => t::KIND_WIRELESS,
+        InterfaceKind::Loopback => t::KIND_LOOPBACK,
+        InterfaceKind::Bridge => t::KIND_BRIDGE,
+        InterfaceKind::Virtual | InterfaceKind::Other => t::KIND_VIRTUAL,
     }
 }
 
-fn vlan_link(vlan: &crate::graphql::authenticated::objects::ObjectRef) -> Html {
-    html! {
-        <Link<AppRoute> to={AppRoute::vlan(vlan.id as u32, VlanView::Overview)}>{vlan.name.clone()}</Link<AppRoute>>
+fn poe_word(poe: &PoeMode) -> &'static str {
+    match poe {
+        PoeMode::Pse => t::POE_PSE,
+        PoeMode::Pd => t::POE_PD,
+        PoeMode::Other(_) => t::UNKNOWN_VALUE,
     }
-}
-
-fn joined(items: Vec<Html>) -> Html {
-    let mut out = Vec::new();
-    for (index, item) in items.into_iter().enumerate() {
-        if index > 0 {
-            out.push(html!({ ", " }));
-        }
-        out.push(item);
-    }
-    html!({ for out })
 }
 
 fn overview(port: &PortObject) -> Html {
@@ -210,9 +199,7 @@ fn overview(port: &PortObject) -> Html {
             if !port.label.is_empty() {
                 <DescriptionGroup term={t::LABEL}>{port.label.clone()}</DescriptionGroup>
             }
-            if let Some(kind) = &port.kind {
-                <DescriptionGroup term={t::PORT_KIND}>{kind.clone()}</DescriptionGroup>
-            }
+            <DescriptionGroup term={t::PORT_KIND}>{port_kind(port.kind)}</DescriptionGroup>
             if let Some(vlan) = &port.vlan {
                 <DescriptionGroup term={t::UNTAGGED_VLAN}>{vlan_link(vlan)}</DescriptionGroup>
             }
@@ -228,7 +215,7 @@ fn overview(port: &PortObject) -> Html {
                 <DescriptionGroup term={t::MTU}>{mtu.to_string()}</DescriptionGroup>
             }
             if let Some(poe) = &port.poe {
-                <DescriptionGroup term={t::POE}>{poe.clone()}</DescriptionGroup>
+                <DescriptionGroup term={t::POE}>{poe_word(poe)}</DescriptionGroup>
             }
             if let Some(bridge) = &port.bridge {
                 <DescriptionGroup term={t::BRIDGE}>{port_link(bridge)}</DescriptionGroup>

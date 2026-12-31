@@ -7,7 +7,7 @@
 //! gateways, its WLANs; a WLAN group's controller, access points and WLANs; a connection's ends.
 use super::{
     DeviceId, InterfaceId, Topology,
-    findings::{DeviceRef, InterfaceRef, device_ref, interface_ref},
+    findings::{DeviceRef, InterfaceRef, VlanRef, device_ref, interface_ref},
     natural::{naturalize, naturalize_interface},
 };
 use async_graphql::{Enum, SimpleObject};
@@ -21,6 +21,17 @@ mod test;
 pub struct ObjectRef {
     pub id: u32,
     pub name: String,
+}
+
+/// What a port is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Enum)]
+pub enum InterfaceKind {
+    Ethernet,
+    Wireless,
+    Loopback,
+    Bridge,
+    /// none of those: a VLAN interface, a tunnel, a VXLAN
+    Virtual,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
@@ -65,7 +76,7 @@ pub struct WlanGroupObject {
     /// the access points, by name
     pub aps: Vec<DeviceRef>,
     /// the VLAN CAPsMAN uses
-    pub management_vlan: Option<ObjectRef>,
+    pub management_vlan: Option<VlanRef>,
     /// by SSID
     pub wlans: Vec<WlanObject>,
 }
@@ -76,7 +87,7 @@ pub struct WlanObject {
     pub ssid: String,
     /// not switched off in NetBox: its access points send it
     pub enabled: bool,
-    pub vlan: Option<ObjectRef>,
+    pub vlan: Option<VlanRef>,
     pub group: ObjectRef,
 }
 
@@ -94,16 +105,14 @@ pub struct LocationObject {
 pub struct PortObject {
     pub interface: InterfaceRef,
     pub label: String,
-    /// `ethernet`, `wireless`, `loopback`, `bridge`; none for a virtual one
-    pub kind: Option<String>,
+    pub kind: InterfaceKind,
     /// its untagged VLAN (or the VLAN of a VLAN interface)
-    pub vlan: Option<ObjectRef>,
-    pub tagged_vlans: Vec<ObjectRef>,
+    pub vlan: Option<VlanRef>,
+    pub tagged_vlans: Vec<VlanRef>,
     /// with their length (`192.168.10.1/24`)
     pub addresses: Vec<String>,
     pub mtu: Option<u16>,
-    /// `pse` or `pd`
-    pub poe: Option<String>,
+    pub poe: Option<super::PoeMode>,
     /// the bridge it is a port of
     pub bridge: Option<InterfaceRef>,
     /// its ports, for a bridge
@@ -135,8 +144,11 @@ pub struct ConnectionObject {
     pub a: InterfaceRef,
     /// none for a tunnel whose other end is outside NetBox
     pub b: Option<InterfaceRef>,
-    /// a cable's type, a tunnel's encapsulation and status
-    pub detail: Option<String>,
+    /// a cable's NetBox `type` (`cat6`, `smf-os2`)
+    pub cable_type: Option<String>,
+    /// a tunnel's NetBox `encapsulation` (`wireguard`, `gre`) and `status` (`active`, `planned`)
+    pub encapsulation: Option<String>,
+    pub status: Option<String>,
 }
 
 fn device_order(device: &DeviceRef) -> String {
@@ -196,15 +208,13 @@ impl Topology {
         Some(PortObject {
             interface: reference,
             label: interface.label.to_string(),
-            kind: interface.port_type.map(|kind| {
-                match kind {
-                    super::PortType::Ethernet => "ethernet",
-                    super::PortType::Wireless => "wireless",
-                    super::PortType::Loopback => "loopback",
-                    super::PortType::Bridge => "bridge",
-                }
-                .to_string()
-            }),
+            kind: match interface.port_type {
+                Some(super::PortType::Ethernet) => InterfaceKind::Ethernet,
+                Some(super::PortType::Wireless) => InterfaceKind::Wireless,
+                Some(super::PortType::Loopback) => InterfaceKind::Loopback,
+                Some(super::PortType::Bridge) => InterfaceKind::Bridge,
+                None => InterfaceKind::Virtual,
+            },
             vlan: interface.vlan.and_then(|vlan| self.vlan_ref(vlan)),
             tagged_vlans: interface
                 .tagged_vlans
@@ -213,13 +223,7 @@ impl Topology {
                 .collect(),
             addresses,
             mtu: interface.mtu,
-            poe: interface.poe.map(|poe| {
-                match poe {
-                    super::PoeMode::Pse => "pse",
-                    super::PoeMode::Pd => "pd",
-                }
-                .to_string()
-            }),
+            poe: interface.poe,
             bridge: interface
                 .bridge
                 .and_then(|bridge| self.interface_ref_of(bridge)),
@@ -384,11 +388,12 @@ impl Topology {
         groups
     }
 
-    fn vlan_ref(&self, id: super::VlanId) -> Option<ObjectRef> {
+    fn vlan_ref(&self, id: super::VlanId) -> Option<VlanRef> {
         let vlan = self.vlans.get(&id)?;
-        Some(ObjectRef {
+        Some(VlanRef {
             id: id.0,
-            name: format!("{} ({})", vlan.vlan_id, vlan.name),
+            vid: vlan.vlan_id,
+            name: vlan.name.clone(),
         })
     }
 
@@ -414,7 +419,9 @@ impl Topology {
                         name: None,
                         a: interface_ref(&access),
                         b: Some(interface_ref(far)),
-                        detail: kind.map(|kind| kind.to_string()),
+                        cable_type: kind.map(|kind| kind.to_string()),
+                        encapsulation: None,
+                        status: None,
                     });
                 }
             }
@@ -427,7 +434,9 @@ impl Topology {
                     name: None,
                     a: interface_ref(&access),
                     b: link.peer.and_then(|peer| self.interface_ref_of(peer)),
-                    detail: None,
+                    cable_type: None,
+                    encapsulation: None,
+                    status: None,
                 });
             }
         }
@@ -445,8 +454,21 @@ impl Topology {
                 name: Some(tunnel.name.to_string()),
                 a,
                 b: ends.next(),
-                detail: Some(format!("{}, {}", tunnel.encapsulation, tunnel.status)),
+                cable_type: None,
+                encapsulation: Some(tunnel.encapsulation.to_string()),
+                status: Some(tunnel.status.to_string()),
             });
+        }
+        // the ends in a fixed order, whichever the interfaces were met in: the first by device
+        // and port is A
+        for connection in &mut connections {
+            if let Some(b) = connection.b.take() {
+                if port_order(&b) < port_order(&connection.a) {
+                    connection.b = Some(std::mem::replace(&mut connection.a, b));
+                } else {
+                    connection.b = Some(b);
+                }
+            }
         }
         connections.sort_by_cached_key(|c| (c.kind, port_order(&c.a), c.id));
         connections

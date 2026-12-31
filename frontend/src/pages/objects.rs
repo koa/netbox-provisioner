@@ -20,7 +20,7 @@ use crate::{
                 ConnectionKind as Kind, ConnectionObject, Connections, VlanGroupObject, VlanGroups,
                 VlanObject, WlanGroupObject, WlanGroups, WlanObject,
             },
-            types::{DeviceRef, InterfaceRef},
+            types::{DeviceRef, InterfaceRef, VlanRef},
         },
         request,
     },
@@ -132,7 +132,8 @@ pub struct Objects {
 }
 
 pub enum ObjectsMsg {
-    Data(Result<Data, FrontendError>),
+    /// what was read for the page that needed it; one for another kind of page came late
+    Data(Need, Result<Data, FrontendError>),
     /// „Strecke prüfen“ from this end, or closed
     LinkCheck(Option<InterfaceRef>),
     /// a list's filter changed: typing replaces the address, a choice pushes it
@@ -141,7 +142,7 @@ pub enum ObjectsMsg {
 
 /// The query a page needs, by its kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Need {
+pub enum Need {
     Vlans,
     Wlans,
     Connections,
@@ -179,7 +180,7 @@ impl Objects {
                     .await
                     .map(|d| Data::Connections(d.topology.netbox_url, d.topology.connections)),
             };
-            scope.send_message(ObjectsMsg::Data(data));
+            scope.send_message(ObjectsMsg::Data(need, data));
         });
     }
 }
@@ -197,6 +198,10 @@ impl Component for Objects {
     }
 
     fn changed(&mut self, ctx: &Context<Self>, old: &Self::Properties) -> bool {
+        // „Strecke prüfen“ belongs to the page it was opened on
+        if old.page != ctx.props().page {
+            self.link_check = None;
+        }
         // another kind of object needs another query; within one, the data stays
         if need(&old.page) != need(&ctx.props().page) {
             self.data = None;
@@ -211,7 +216,9 @@ impl Component for Objects {
                 self.link_check = end;
                 true
             }
-            ObjectsMsg::Data(data) => {
+            // an answer for the page before: the read for this one is on its way
+            ObjectsMsg::Data(read_for, _) if read_for != need(&ctx.props().page) => false,
+            ObjectsMsg::Data(_, data) => {
                 self.data = Some(data);
                 true
             }
@@ -345,7 +352,7 @@ fn same_kind(kind: Kind, route: ConnectionKind) -> bool {
     )
 }
 
-fn route_kind(kind: Kind) -> Option<ConnectionKind> {
+pub(crate) fn route_kind(kind: Kind) -> Option<ConnectionKind> {
     match kind {
         Kind::Cable => Some(ConnectionKind::Cable),
         Kind::Link => Some(ConnectionKind::Link),
@@ -354,7 +361,7 @@ fn route_kind(kind: Kind) -> Option<ConnectionKind> {
     }
 }
 
-fn kind_word(kind: Option<ConnectionKind>) -> &'static str {
+pub(crate) fn kind_word(kind: Option<ConnectionKind>) -> &'static str {
     match kind {
         None => t::KIND_ALL,
         Some(ConnectionKind::Cable) => t::KIND_CABLE,
@@ -380,6 +387,26 @@ fn connection_list_route(kind: Option<ConnectionKind>, q: &str) -> AppRoute {
     })
 }
 
+/// A VLAN as a link to its page, by VID and name.
+pub(crate) fn vlan_link(vlan: &VlanRef) -> Html {
+    let to = AppRoute::vlan(vlan.id as u32, VlanView::Overview);
+    html!(<Link<AppRoute> {to}>{t::vlan(vlan.vid, &vlan.name)}</Link<AppRoute>>)
+}
+
+/// What NetBox says of a connection besides its ends: a cable's type, a tunnel's name,
+/// encapsulation and status.
+pub(crate) fn connection_detail(connection: &ConnectionObject) -> Option<String> {
+    let parts = connection
+        .name
+        .iter()
+        .chain(&connection.cable_type)
+        .chain(&connection.encapsulation)
+        .chain(&connection.status)
+        .cloned()
+        .collect::<Vec<_>>();
+    (!parts.is_empty()).then(|| parts.join(", "))
+}
+
 /// A device as a link to its page.
 fn device_link(device: &DeviceRef) -> Html {
     html! {
@@ -388,7 +415,7 @@ fn device_link(device: &DeviceRef) -> Html {
 }
 
 /// A port as a link to its page.
-fn port_link(port: &InterfaceRef) -> Html {
+pub(crate) fn port_link(port: &InterfaceRef) -> Html {
     let to = AppRoute::port(port.device.id as u32, port.id as u32, PortView::Overview);
     html! {
         <Link<AppRoute> {to}>{format!("{} {}", port.device.name, port.name)}</Link<AppRoute>>
@@ -423,7 +450,7 @@ fn card(title: &'static str, body: Html) -> Html {
     }
 }
 
-fn joined(items: Vec<Html>) -> Html {
+pub(crate) fn joined(items: Vec<Html>) -> Html {
     if items.is_empty() {
         return html!({ t::NONE_HERE });
     }
@@ -644,8 +671,10 @@ fn vlan_group_page(netbox: &str, group: &VlanGroupObject) -> Html {
 }
 
 fn wlan_matches(group: &WlanGroupObject, wlan: &WlanObject, needle: &str) -> bool {
+    let vid = wlan.vlan.as_ref().map(|v| v.vid.to_string());
     let mut words = vec![wlan.ssid.as_str(), group.name.as_str()];
     words.extend(wlan.vlan.as_ref().map(|v| v.name.as_str()));
+    words.extend(vid.as_deref());
     words.extend(group.aps.iter().map(|d| d.name.as_str()));
     words.extend(group.controller.as_ref().map(|d| d.name.as_str()));
     matches(needle, &words)
@@ -669,7 +698,7 @@ fn wlan_row(wlan: &WlanObject) -> Html {
             <TableData data_label={t::STATE}>{enabled_label(wlan.enabled)}</TableData>
             <TableData data_label={t::ON_VLAN}>
                 if let Some(vlan) = &wlan.vlan {
-                    <Link<AppRoute> to={AppRoute::vlan(vlan.id as u32, VlanView::Overview)}>{vlan.name.clone()}</Link<AppRoute>>
+                    {vlan_link(vlan)}
                 }
             </TableData>
         </TableRow>
@@ -732,7 +761,7 @@ fn wlan_page(netbox: &str, group: &WlanGroupObject, wlan: &WlanObject, view: Wla
                     <DescriptionGroup term={t::STATE}>{enabled_label(wlan.enabled)}</DescriptionGroup>
                     <DescriptionGroup term={t::ON_VLAN}>
                         if let Some(vlan) = &wlan.vlan {
-                            <Link<AppRoute> to={AppRoute::vlan(vlan.id as u32, VlanView::Overview)}>{vlan.name.clone()}</Link<AppRoute>>
+                            {vlan_link(vlan)}
                         } else {
                             {t::NONE_HERE}
                         }
@@ -795,7 +824,7 @@ fn wlan_group_page(netbox: &str, group: &WlanGroupObject, view: WlanGroupView) -
                     </DescriptionGroup>
                     if let Some(vlan) = &group.management_vlan {
                         <DescriptionGroup term={t::MANAGEMENT_VLAN}>
-                            <Link<AppRoute> to={AppRoute::vlan(vlan.id as u32, VlanView::Overview)}>{vlan.name.clone()}</Link<AppRoute>>
+                            {vlan_link(vlan)}
                         </DescriptionGroup>
                     }
                     <DescriptionGroup term={t::TAB_APS}>
@@ -831,7 +860,9 @@ pub fn keep_connection(connection: &ConnectionObject, filter: &ConnectionFilter)
         connection.a.name.as_str(),
     ];
     words.extend(connection.name.as_deref());
-    words.extend(connection.detail.as_deref());
+    words.extend(connection.cable_type.as_deref());
+    words.extend(connection.encapsulation.as_deref());
+    words.extend(connection.status.as_deref());
     if let Some(b) = &connection.b {
         words.extend([b.device.name.as_str(), b.name.as_str()]);
     }
@@ -876,7 +907,7 @@ fn connection_list(
                         {c.b.as_ref().map(port_link).unwrap_or_else(|| html!({ t::OUTSIDE }))}
                     </TableData>
                     <TableData data_label={t::COL_DETAIL}>
-                        {c.name.clone().into_iter().chain(c.detail.clone()).collect::<Vec<_>>().join(", ")}
+                        {connection_detail(c).unwrap_or_default()}
                     </TableData>
                 </TableRow>
             })
@@ -932,8 +963,8 @@ fn connection_page(
                     <DescriptionGroup term={t::END_B}>
                         {connection.b.as_ref().map(port_link).unwrap_or_else(|| html!({ t::OUTSIDE }))}
                     </DescriptionGroup>
-                    if let Some(detail) = &connection.detail {
-                        <DescriptionGroup term={t::DETAIL}>{detail.clone()}</DescriptionGroup>
+                    if let Some(detail) = connection_detail(connection) {
+                        <DescriptionGroup term={t::DETAIL}>{detail}</DescriptionGroup>
                     }
                 </Facts>
             })}
@@ -965,7 +996,7 @@ fn device_connections(connections: &[ConnectionObject], device: u32) -> Html {
                         {there.map(port_link).unwrap_or_else(|| html!({ t::OUTSIDE }))}
                     </TableData>
                     <TableData data_label={t::COL_DETAIL}>
-                        {c.name.clone().into_iter().chain(c.detail.clone()).collect::<Vec<_>>().join(", ")}
+                        {connection_detail(c).unwrap_or_default()}
                     </TableData>
                 </TableRow>
             })

@@ -81,7 +81,8 @@ pub struct ShowDevice {
     live: Option<Subscription>,
     /// writing to devices is allowed (`allow_apply`); else the buttons that write are disabled
     allow_apply: bool,
-    /// „Änderungen“ is to be scrolled into view once the overview's tab is rendered
+    /// the server answered whether writing is allowed: the hint that it's locked waits for it
+    allow_apply_known: bool,
     /// another target chosen (`target::choose`), in the head or on this page
     _watching: Watching,
 }
@@ -216,6 +217,7 @@ impl Component for ShowDevice {
             applied: 0,
             live: None,
             allow_apply: false,
+            allow_apply_known: false,
             _watching: page_change::watch(ctx.link().callback(ShowDeviceMessage::Changed)),
         }
     }
@@ -255,6 +257,7 @@ impl Component for ShowDevice {
             ShowDeviceMessage::Changed(_) => false,
             ShowDeviceMessage::AllowApply(Ok(allow)) => {
                 self.allow_apply = allow;
+                self.allow_apply_known = true;
                 true
             }
             ShowDeviceMessage::AllowApply(Err(error)) => {
@@ -388,7 +391,7 @@ impl Component for ShowDevice {
             };
         }
         let job = self.job_view(ctx);
-        let locked = (!self.allow_apply).then(|| {
+        let locked = (self.allow_apply_known && !self.allow_apply).then(|| {
             html! {
                 <Alert inline=true title={t::LOCKED} r#type={AlertType::Info}>
                     <p>{t::LOCKED_BEFORE}<code>{"allow_apply: true"}</code>{t::LOCKED_AFTER}</p>

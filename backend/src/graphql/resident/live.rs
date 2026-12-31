@@ -1,6 +1,7 @@
 //! Scope: What a resident's view reads from the devices: the devices in one of its networks, by
-//! the leases of its DHCP servers and the clients of its WLANs; not what NetBox says
-//! (`graphql::resident`), nor how a device's tables are read (`device::metrics`).
+//! the leases of its DHCP servers and the clients of its WLANs (also the admins' „Clients“ of a
+//! VLAN or WLAN, `devices_in`, the same reading); not what NetBox says (`graphql::resident`),
+//! nor how a device's tables are read (`device::metrics`).
 //!
 //! The concept's `leases(vlan)` and `wlanClients(wlan)` in one: a device in the network is a
 //! bound lease in one of its IPv4 networks, at a router with a DHCP server there (`dhcp`), and a

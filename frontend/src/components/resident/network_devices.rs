@@ -1,14 +1,13 @@
-//! Scope: The devices in one of a resident's networks, read from the devices on a click: their
+//! Scope: The devices in one of a resident's networks (or, for an admin, any VLAN's: its
+//! „Clients“), read from the devices on a click: their
 //! names, addresses and WLAN; not the network card around it (`components::resident`).
 use super::network_device::NetworkDeviceTable;
 use crate::{
     error::FrontendError,
     graphql::{
+        authenticated::objects::{VlanClientsQuery, VlanClientsVariables},
         request,
-        resident::live::{
-            NetworkDevices, NetworkDevicesQuery, NetworkDevicesVariables, VlanClientsQuery,
-            VlanClientsVariables,
-        },
+        resident::live::{NetworkDevices, NetworkDevicesQuery, NetworkDevicesVariables},
     },
     i18n::resident as t,
 };

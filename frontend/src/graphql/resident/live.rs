@@ -18,26 +18,6 @@ pub struct NetworkDevicesQuery {
     pub network_devices: NetworkDevices,
 }
 
-#[derive(cynic::QueryVariables, Debug)]
-pub struct VlanClientsVariables {
-    pub vlan: i32,
-}
-
-/// The same for an admin, any VLAN (`TopologyHolder.vlanClients`, the VLAN's and WLAN's
-/// „Clients“).
-#[derive(cynic::QueryFragment, Debug)]
-#[cynic(graphql_type = "Query", variables = "VlanClientsVariables")]
-pub struct VlanClientsQuery {
-    pub topology: VlanClientsTopology,
-}
-
-#[derive(cynic::QueryFragment, Debug)]
-#[cynic(graphql_type = "TopologyHolder", variables = "VlanClientsVariables")]
-pub struct VlanClientsTopology {
-    #[arguments(vlanId: $vlan)]
-    pub vlan_clients: NetworkDevices,
-}
-
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
 pub struct NetworkDevices {
     pub devices: Vec<NetworkDevice>,

@@ -141,10 +141,8 @@ fn a_vlan_knows_its_ports_networks_gateways_and_wlans() {
         "router"
     );
     assert_eq!(wlan_groups[0].aps[0].name.as_ref(), "switch");
-    assert_eq!(
-        wlan_groups[0].wlans[0].vlan.as_ref().unwrap().name,
-        "301 (kunde-301)"
-    );
+    let vlan = wlan_groups[0].wlans[0].vlan.as_ref().unwrap();
+    assert_eq!((vlan.vid, vlan.name.as_ref()), (301, "kunde-301"));
 }
 
 #[test]
@@ -173,7 +171,7 @@ fn a_cable_is_one_connection_from_either_end() {
     assert_eq!(connection.id, cable.0);
     assert_eq!(connection.a.device.name.as_ref(), "a");
     assert_eq!(connection.b.as_ref().unwrap().device.name.as_ref(), "b");
-    assert_eq!(connection.detail.as_deref(), Some("cat6"));
+    assert_eq!(connection.cable_type.as_deref(), Some("cat6"));
     let port = topology.port_object(pb).expect("port");
     assert_eq!(port.interface.name.as_ref(), "ether2");
     let far = port.connection.expect("its cable");

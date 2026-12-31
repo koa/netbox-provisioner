@@ -27,7 +27,9 @@ fn connection(kind: Kind, a: &str, b: Option<&str>) -> ConnectionObject {
         name: None,
         a: port(a, "ether1"),
         b: b.map(|b| port(b, "ether2")),
-        detail: Some("cat6".into()),
+        cable_type: Some("cat6".into()),
+        encapsulation: None,
+        status: None,
     }
 }
 

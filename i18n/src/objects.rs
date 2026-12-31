@@ -87,3 +87,11 @@ pub const TO_PORTS: &str = "Zu den Ports";
 pub fn port_title(device: &str, port: &str) -> String {
     format!("{device} {port}")
 }
+pub const KIND_ETHERNET: &str = "Ethernet";
+pub const KIND_WIRELESS: &str = "Funk";
+pub const KIND_LOOPBACK: &str = "Loopback";
+pub const KIND_BRIDGE: &str = "Bridge";
+pub const KIND_VIRTUAL: &str = "virtuell (VLAN, Tunnel, VXLAN)";
+pub const POE_PSE: &str = "speist (PSE)";
+pub const POE_PD: &str = "wird gespeist (PD)";
+pub const UNKNOWN_VALUE: &str = "unbekannt";

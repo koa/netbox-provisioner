@@ -2,7 +2,7 @@
 //!
 //! `TopologyHolder.vlanGroups`, `wlanGroups`, `connections` (`backend::topology::objects`):
 //! from NetBox alone, each view asks the list and shows its object.
-use super::types::{DeviceRef, InterfaceRef};
+use super::types::{DeviceRef, InterfaceRef, PoeMode, VlanRef};
 use crate::graphql::schema::schema;
 
 #[derive(cynic::QueryFragment, Debug)]
@@ -44,6 +44,18 @@ pub struct VlanPort {
     pub tagged: bool,
 }
 
+/// What a port is (`InterfaceKind`).
+#[derive(cynic::Enum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InterfaceKind {
+    Ethernet,
+    Wireless,
+    Loopback,
+    Bridge,
+    Virtual,
+    #[cynic(fallback)]
+    Other,
+}
+
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
 pub struct ObjectRef {
     pub id: i32,
@@ -69,7 +81,7 @@ pub struct WlanGroupObject {
     pub name: String,
     pub controller: Option<DeviceRef>,
     pub aps: Vec<DeviceRef>,
-    pub management_vlan: Option<ObjectRef>,
+    pub management_vlan: Option<VlanRef>,
     pub wlans: Vec<WlanObject>,
 }
 
@@ -78,7 +90,7 @@ pub struct WlanObject {
     pub id: i32,
     pub ssid: String,
     pub enabled: bool,
-    pub vlan: Option<ObjectRef>,
+    pub vlan: Option<VlanRef>,
     pub group: ObjectRef,
 }
 
@@ -102,7 +114,9 @@ pub struct ConnectionObject {
     pub name: Option<String>,
     pub a: InterfaceRef,
     pub b: Option<InterfaceRef>,
-    pub detail: Option<String>,
+    pub cable_type: Option<String>,
+    pub encapsulation: Option<String>,
+    pub status: Option<String>,
 }
 
 #[derive(cynic::Enum, Clone, Copy, Debug, PartialEq, Eq)]
@@ -137,14 +151,34 @@ pub struct PortTopology {
 pub struct PortObject {
     pub interface: InterfaceRef,
     pub label: String,
-    pub kind: Option<String>,
-    pub vlan: Option<ObjectRef>,
-    pub tagged_vlans: Vec<ObjectRef>,
+    pub kind: InterfaceKind,
+    pub vlan: Option<VlanRef>,
+    pub tagged_vlans: Vec<VlanRef>,
     pub addresses: Vec<String>,
     pub mtu: Option<i32>,
-    pub poe: Option<String>,
+    pub poe: Option<PoeMode>,
     pub bridge: Option<InterfaceRef>,
     pub bridge_ports: Vec<InterfaceRef>,
     pub connection: Option<ConnectionObject>,
     pub tags: Vec<String>,
+}
+
+#[derive(cynic::QueryVariables, Debug)]
+pub struct VlanClientsVariables {
+    pub vlan: i32,
+}
+
+/// The same for an admin, any VLAN (`TopologyHolder.vlanClients`, the VLAN's and WLAN's
+/// „Clients“).
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "Query", variables = "VlanClientsVariables")]
+pub struct VlanClientsQuery {
+    pub topology: VlanClientsTopology,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "TopologyHolder", variables = "VlanClientsVariables")]
+pub struct VlanClientsTopology {
+    #[arguments(vlanId: $vlan)]
+    pub vlan_clients: crate::graphql::resident::live::NetworkDevices,
 }
