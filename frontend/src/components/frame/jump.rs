@@ -12,9 +12,7 @@ use crate::{
         request,
     },
     i18n::jump as t,
-    routes::{
-        AppRoute, DeviceView, LocationView, SiteView, VlanGroupView, VlanView, WlanGroupView,
-    },
+    routes::{AppRoute, LocationView, PortView, SiteView, VlanGroupView, VlanView, WlanGroupView},
 };
 use cynic::QueryBuilder;
 use patternfly_yew::prelude::{Icon, Menu, MenuAction, MenuChildVariant, MenuLink, TextInput};
@@ -40,10 +38,9 @@ pub fn target(entry: &DirectoryEntry) -> Option<Target> {
     let id = entry.id as u32;
     Some(match entry.kind {
         DirectoryKind::Device => Target::Route(AppRoute::device(id)),
-        DirectoryKind::Port => Target::Route(AppRoute::device_tab(
-            entry.device? as u32,
-            DeviceView::Ports,
-        )),
+        DirectoryKind::Port => {
+            Target::Route(AppRoute::port(entry.device? as u32, id, PortView::Overview))
+        }
         DirectoryKind::Site => Target::Route(AppRoute::site(id, SiteView::Devices)),
         DirectoryKind::Location => Target::Route(AppRoute::location(id, LocationView::Devices)),
         DirectoryKind::VlanGroup => Target::Route(AppRoute::VlanGroup {

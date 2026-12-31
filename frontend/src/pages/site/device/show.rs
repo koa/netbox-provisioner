@@ -42,6 +42,7 @@ use crate::{
     page_change::{self, Change, Watching},
     pages::{
         objects::{ObjectPage, Objects},
+        port::PortPage,
         vpn::VpnPage,
     },
     reading_time::{read_at, same_reading},
@@ -432,6 +433,9 @@ impl Component for ShowDevice {
                 </Stack>
             },
             DeviceView::Vpn => html!(<VpnPage key={id} device={Some(id)}/>),
+            DeviceView::Port { id: port, view } => html! {
+                <PortPage key={port} device={id} {port} {view}/>
+            },
             // from NetBox, at once
             DeviceView::Connections => html! {
                 <Objects page={ObjectPage::DeviceConnections { device: id }}/>
@@ -626,6 +630,7 @@ impl ShowDevice {
             DeviceView::History => html!(<DeviceLog log={data.log.clone()}/>),
             // they read on their own
             DeviceView::Ports
+            | DeviceView::Port { .. }
             | DeviceView::Vpn
             | DeviceView::Connections
             | DeviceView::Nets

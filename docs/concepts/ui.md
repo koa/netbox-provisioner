@@ -484,8 +484,9 @@ Rolle, RouterOS), `/connection` (Art als Filter), `/vlan` und `/wlan` (Bäume de
 Abhängig: U2, U3.
 
 **U7 Verbindung, VLAN, WLAN, Gruppen** (M). **Begonnen 2026-12-31:** alle fünf als Objekte mit
-Liste, Kopf und Views aus NetBox (`topology::objects`). Offen: was live ist (Verbindung „Live“,
-VLAN „Clients“ und „Internet“, WLAN „Clients“) und die Probleme der Gruppen. Geplant war: Verbindung: Übersicht, Live (aus „Strecke prüfen“,
+Liste, Kopf und Views aus NetBox (`topology::objects`). Dazu „Strecke prüfen“ an Kabel und
+Funkstrecke, „Clients“ an VLAN und WLAN. Offen: VLAN „Internet“, ob ein Tunnel trägt, die
+Probleme der Gruppen. Geplant war: Verbindung: Übersicht, Live (aus „Strecke prüfen“,
 `link_check`, und dem Tunnel-Zustand der Karte). VLAN: Übersicht, Ports, Clients, Internet (aus der
 Anwohneransicht). WLAN: Übersicht, Clients. VLAN-Gruppe: VLANs, Probleme. WLAN-Gruppe: WLANs, Access
 Points, Probleme. Abhängig: U3; nach U5.

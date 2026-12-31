@@ -10,6 +10,8 @@ pub const WLAN: &str = "WLAN";
 pub const WLAN_GROUP: &str = "WLAN-Gruppe";
 pub const CONNECTION: &str = "Verbindung";
 pub const IN_NETBOX: &str = "In NetBox";
+/// a cable's or link's ends read live (`device::link_check`)
+pub const CHECK_LINK: &str = "Strecke prüfen";
 pub const LOADING: &str = "Wird aus NetBox gelesen";
 pub const NOT_FOUND: &str = "Nicht in NetBox";
 pub const SEARCH: &str = "Name, VID, SSID, Gerät";
@@ -19,6 +21,9 @@ pub const TAB_PORTS: &str = "Ports";
 pub const TAB_VLANS: &str = "VLANs";
 pub const TAB_WLANS: &str = "WLANs";
 pub const TAB_APS: &str = "Access Points";
+pub const TAB_CLIENTS: &str = "Clients";
+/// a WLAN without VLAN: its clients reach nothing, the provisioner finds none
+pub const NO_VLAN_NO_CLIENTS: &str = "Ohne VLAN in NetBox: keine Clients zu lesen.";
 pub const VID: &str = "VID";
 pub const VNI: &str = "VXLAN-VNI";
 pub const GROUP: &str = "Gruppe";
@@ -59,4 +64,26 @@ pub fn hits(shown: usize, total: usize) -> String {
 /// a VLAN as a list names it
 pub fn vlan(vid: i32, name: &str) -> String {
     format!("{vid} {name}")
+}
+pub const PORT: &str = "Port";
+pub const TAB_CONNECTION: &str = "Verbindung";
+pub const LABEL: &str = "Label";
+pub const PORT_KIND: &str = "Art";
+pub const UNTAGGED_VLAN: &str = "VLAN untagged";
+pub const TAGGED_VLANS: &str = "VLANs tagged";
+pub const ADDRESSES: &str = "Adressen";
+pub const MTU: &str = "MTU";
+pub const POE: &str = "PoE";
+pub const BRIDGE: &str = "Bridge";
+pub const BRIDGE_PORTS: &str = "Ports der Bridge";
+pub const TAGS: &str = "Tags";
+pub const NOTHING_CONNECTED: &str =
+    "Kein Kabel und keine Funkstrecke zu einem anderen Gerät in NetBox.";
+pub const ACTIONS: &str = "Aktionen";
+pub const ACTIONS_AT_PORTS: &str =
+    "Helfer und Live-Prüfung stehen in der Zeile des Ports unter „Ports“.";
+pub const TO_PORTS: &str = "Zu den Ports";
+/// the head of a port: its device and name
+pub fn port_title(device: &str, port: &str) -> String {
+    format!("{device} {port}")
 }

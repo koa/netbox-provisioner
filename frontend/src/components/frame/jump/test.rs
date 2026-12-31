@@ -2,7 +2,7 @@
 use super::{SHOWN, Target, hits, target};
 use crate::{
     graphql::authenticated::directory::{DirectoryEntry, DirectoryKind},
-    routes::{AppRoute, DeviceView},
+    routes::{AppRoute, PortView},
 };
 
 fn entry(kind: DirectoryKind, id: i32, name: &str, terms: &[&str]) -> DirectoryEntry {
@@ -33,7 +33,7 @@ fn a_port_is_found_by_any_of_its_addresses() {
     assert_eq!(found[0].term, Some("2a02:16a:fe00::5"));
     assert_eq!(
         target(found[0].entry),
-        Some(Target::Route(AppRoute::device_tab(3u32, DeviceView::Ports)))
+        Some(Target::Route(AppRoute::port(3u32, 40, PortView::Overview)))
     );
 }
 

@@ -5,7 +5,10 @@ use crate::{
     error::FrontendError,
     graphql::{
         request,
-        resident::live::{NetworkDevices, NetworkDevicesQuery, NetworkDevicesVariables},
+        resident::live::{
+            NetworkDevices, NetworkDevicesQuery, NetworkDevicesVariables, VlanClientsQuery,
+            VlanClientsVariables,
+        },
     },
     i18n::resident as t,
 };
@@ -17,9 +20,13 @@ use yew::{Component, Context, Html, Properties, html, platform::spawn_local};
 
 #[derive(Debug, Clone, PartialEq, Properties)]
 pub struct NetworkDevicesProps {
-    pub resident: i32,
+    /// the resident whose network it is; none for an admin's view of any VLAN
+    pub resident: Option<i32>,
     /// the network (VLAN)
     pub vlan: i32,
+    /// only the clients of this WLAN (the WLAN's „Clients“)
+    #[prop_or_default]
+    pub ssid: Option<String>,
 }
 
 pub enum NetworkDevicesView {
@@ -47,14 +54,33 @@ impl Component for NetworkDevicesView {
         *self = match msg {
             NetworkDevicesMsg::Read => {
                 let scope = ctx.link().clone();
-                let variables = NetworkDevicesVariables {
-                    resident: ctx.props().resident,
-                    vlan: ctx.props().vlan,
-                };
+                let props = ctx.props().clone();
                 spawn_local(async move {
-                    let answer = request(scope.clone(), NetworkDevicesQuery::build(variables))
-                        .await
-                        .map(|data| data.network_devices);
+                    let answer = match props.resident {
+                        Some(resident) => {
+                            let variables = NetworkDevicesVariables {
+                                resident,
+                                vlan: props.vlan,
+                            };
+                            request(scope.clone(), NetworkDevicesQuery::build(variables))
+                                .await
+                                .map(|data| data.network_devices)
+                        }
+                        None => {
+                            let variables = VlanClientsVariables { vlan: props.vlan };
+                            request(scope.clone(), VlanClientsQuery::build(variables))
+                                .await
+                                .map(|data| data.topology.vlan_clients)
+                        }
+                    };
+                    let answer = answer.map(|mut devices| {
+                        if let Some(ssid) = &props.ssid {
+                            devices
+                                .devices
+                                .retain(|d| d.wlan.as_ref().is_some_and(|w| &w.ssid == ssid));
+                        }
+                        devices
+                    });
                     scope.send_message(NetworkDevicesMsg::Answer(answer));
                 });
                 NetworkDevicesView::Reading

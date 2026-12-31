@@ -174,4 +174,8 @@ fn a_cable_is_one_connection_from_either_end() {
     assert_eq!(connection.a.device.name.as_ref(), "a");
     assert_eq!(connection.b.as_ref().unwrap().device.name.as_ref(), "b");
     assert_eq!(connection.detail.as_deref(), Some("cat6"));
+    let port = topology.port_object(pb).expect("port");
+    assert_eq!(port.interface.name.as_ref(), "ether2");
+    let far = port.connection.expect("its cable");
+    assert_eq!(far.id, cable.0);
 }

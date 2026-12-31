@@ -47,6 +47,8 @@ fn every_route_comes_back_from_its_path() {
         AppRoute::vlans(),
         AppRoute::vlan(5u32, super::VlanView::Overview),
         AppRoute::vlan(5u32, super::VlanView::Ports),
+        AppRoute::vlan(5u32, super::VlanView::Clients),
+        AppRoute::wlan_view(6u32, super::WlanView::Clients),
         AppRoute::VlanGroup {
             id: 2u32.into(),
             view: super::VlanGroupView::Vlans,
@@ -58,6 +60,8 @@ fn every_route_comes_back_from_its_path() {
             view: super::WlanGroupView::Aps,
         },
         AppRoute::connections(),
+        AppRoute::port(42u32, 1202, super::PortView::Overview),
+        AppRoute::port(42u32, 1202, super::PortView::Connection),
         AppRoute::location(8u32, super::LocationView::Devices),
         AppRoute::location(8u32, super::LocationView::Problems),
     ]);

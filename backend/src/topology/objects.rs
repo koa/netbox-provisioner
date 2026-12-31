@@ -89,6 +89,31 @@ pub struct LocationObject {
     pub site: Option<ObjectRef>,
 }
 
+/// A port of a device (an interface in NetBox) as its page shows it.
+#[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+pub struct PortObject {
+    pub interface: InterfaceRef,
+    pub label: String,
+    /// `ethernet`, `wireless`, `loopback`, `bridge`; none for a virtual one
+    pub kind: Option<String>,
+    /// its untagged VLAN (or the VLAN of a VLAN interface)
+    pub vlan: Option<ObjectRef>,
+    pub tagged_vlans: Vec<ObjectRef>,
+    /// with their length (`192.168.10.1/24`)
+    pub addresses: Vec<String>,
+    pub mtu: Option<u16>,
+    /// `pse` or `pd`
+    pub poe: Option<String>,
+    /// the bridge it is a port of
+    pub bridge: Option<InterfaceRef>,
+    /// its ports, for a bridge
+    pub bridge_ports: Vec<InterfaceRef>,
+    /// its cable or wireless link to another device's port
+    pub connection: Option<ConnectionObject>,
+    /// the OSPF and DHCP tags it has
+    pub tags: Vec<String>,
+}
+
 /// What kind of connection, as in its path (`/connection/<kind>/<id>`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Enum)]
 pub enum ConnectionKind {
@@ -131,6 +156,77 @@ impl Topology {
     }
     fn interface_ref_of(self: &Arc<Self>, id: InterfaceId) -> Option<InterfaceRef> {
         self.get_interface_by_id(id).map(|i| interface_ref(&i))
+    }
+
+    /// The port `id` with what NetBox says of it and its connection.
+    pub fn port_object(self: &Arc<Self>, id: InterfaceId) -> Option<PortObject> {
+        let interface = self.interfaces.get(&id)?;
+        let reference = self.interface_ref_of(id)?;
+        let addresses = interface
+            .ips
+            .iter()
+            .filter_map(|a| self.ip_addresses.get(a))
+            .map(|a| a.ip.to_string())
+            .collect();
+        let mut bridge_ports = self
+            .interfaces
+            .iter()
+            .filter(|(_, other)| other.bridge == Some(id))
+            .filter_map(|(other, _)| self.interface_ref_of(*other))
+            .collect::<Vec<_>>();
+        bridge_ports.sort_by_cached_key(port_order);
+        let connection = self
+            .connection_objects()
+            .into_iter()
+            .filter(|c| c.kind != ConnectionKind::Tunnel)
+            .find(|c| c.a.id == id.0 || c.b.as_ref().is_some_and(|b| b.id == id.0));
+        let mut tags = Vec::new();
+        for (on, tag) in [
+            (interface.use_ospf, "ospf"),
+            (interface.enable_dhcp_server, "dhcp"),
+            (interface.enable_dhcp_client, "dhcp-client"),
+            (interface.nat, "nat"),
+            (interface.internet, "internet"),
+            (interface.bench, "bench"),
+        ] {
+            if on {
+                tags.push(tag.to_string());
+            }
+        }
+        Some(PortObject {
+            interface: reference,
+            label: interface.label.to_string(),
+            kind: interface.port_type.map(|kind| {
+                match kind {
+                    super::PortType::Ethernet => "ethernet",
+                    super::PortType::Wireless => "wireless",
+                    super::PortType::Loopback => "loopback",
+                    super::PortType::Bridge => "bridge",
+                }
+                .to_string()
+            }),
+            vlan: interface.vlan.and_then(|vlan| self.vlan_ref(vlan)),
+            tagged_vlans: interface
+                .tagged_vlans
+                .iter()
+                .filter_map(|vlan| self.vlan_ref(*vlan))
+                .collect(),
+            addresses,
+            mtu: interface.mtu,
+            poe: interface.poe.map(|poe| {
+                match poe {
+                    super::PoeMode::Pse => "pse",
+                    super::PoeMode::Pd => "pd",
+                }
+                .to_string()
+            }),
+            bridge: interface
+                .bridge
+                .and_then(|bridge| self.interface_ref_of(bridge)),
+            bridge_ports,
+            connection,
+            tags,
+        })
     }
 
     /// Every location with its site, by site and path.

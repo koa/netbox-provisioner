@@ -113,3 +113,38 @@ pub enum ConnectionKind {
     #[cynic(fallback)]
     Other,
 }
+
+#[derive(cynic::QueryVariables, Debug)]
+pub struct PortVariables {
+    pub id: i32,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "Query", variables = "PortVariables")]
+pub struct PortQuery {
+    pub topology: PortTopology,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "TopologyHolder", variables = "PortVariables")]
+pub struct PortTopology {
+    pub netbox_url: String,
+    #[arguments(id: $id)]
+    pub port_by_id: Option<PortObject>,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct PortObject {
+    pub interface: InterfaceRef,
+    pub label: String,
+    pub kind: Option<String>,
+    pub vlan: Option<ObjectRef>,
+    pub tagged_vlans: Vec<ObjectRef>,
+    pub addresses: Vec<String>,
+    pub mtu: Option<i32>,
+    pub poe: Option<String>,
+    pub bridge: Option<InterfaceRef>,
+    pub bridge_ports: Vec<InterfaceRef>,
+    pub connection: Option<ConnectionObject>,
+    pub tags: Vec<String>,
+}

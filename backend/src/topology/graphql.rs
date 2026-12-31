@@ -105,6 +105,26 @@ impl TopologyHolder {
             .map(|topology| topology.directory())
             .unwrap_or_default()
     }
+    /// Who is in the VLAN `vlanId` now: the leases of its DHCP routers and the WLAN clients of
+    /// its WLANs at their controllers, read live (`graphql::resident::live::devices_in`, as the
+    /// residents' view reads it).
+    async fn vlan_clients(
+        &self,
+        vlan_id: u32,
+    ) -> Result<crate::graphql::resident::live::NetworkDevices, ApiError> {
+        let topology = self.current().await.ok_or(crate::Error::NoTopology)?;
+        Ok(
+            crate::graphql::resident::live::devices_in(&topology, crate::topology::VlanId(vlan_id))
+                .await?,
+        )
+    }
+    /// The port (NetBox interface) `id` with its connection (`topology::objects`), from NetBox
+    /// alone.
+    async fn port_by_id(&self, id: u32) -> Option<crate::topology::objects::PortObject> {
+        self.current()
+            .await
+            .and_then(|topology| topology.port_object(crate::topology::InterfaceId(id)))
+    }
     /// Every location with its site (`topology::objects`), from NetBox alone.
     async fn locations(&self) -> Vec<crate::topology::objects::LocationObject> {
         self.current()

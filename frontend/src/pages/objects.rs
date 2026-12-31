@@ -7,8 +7,10 @@
 //! page in the provisioner, NetBox only behind the explicit link.
 use crate::{
     components::{
+        device::link_check::LinkCheckModal,
         findings::external_link,
         frame::page_head::HeadCard,
+        resident::network_devices::NetworkDevicesView,
         widgets::{facts::Facts, popup::Select, table::plain_head},
     },
     error::FrontendError,
@@ -24,15 +26,16 @@ use crate::{
     },
     i18n::objects as t,
     routes::{
-        AppRoute, ConnectionKind, ConnectionRoute, DeviceView, VlanGroupView, VlanRoute, VlanView,
+        AppRoute, ConnectionKind, ConnectionRoute, PortView, VlanGroupView, VlanRoute, VlanView,
         WlanGroupView, WlanRoute, WlanView,
     },
+    target::chosen,
 };
 use cynic::QueryBuilder;
 use patternfly_yew::prelude::{
-    Alert, AlertType, Card, CardBody, CardHeader, CardTitle, ComposableTable, DescriptionGroup,
-    Label, Spinner, SpinnerSize, Stack, TabRouterItem, TableBody, TableData, TableGridMode,
-    TableMode, TableRow, TabsRouter, TextInput,
+    Alert, AlertType, Button, ButtonVariant, Card, CardBody, CardHeader, CardTitle,
+    ComposableTable, DescriptionGroup, Label, Spinner, SpinnerSize, Stack, TabRouterItem,
+    TableBody, TableData, TableGridMode, TableMode, TableRow, TabsRouter, TextInput,
 };
 use std::fmt;
 use yew::{
@@ -124,10 +127,14 @@ pub struct ObjectsProps {
 
 pub struct Objects {
     data: Option<Result<Data, FrontendError>>,
+    /// „Strecke prüfen“ open for this end of a connection
+    link_check: Option<InterfaceRef>,
 }
 
 pub enum ObjectsMsg {
     Data(Result<Data, FrontendError>),
+    /// „Strecke prüfen“ from this end, or closed
+    LinkCheck(Option<InterfaceRef>),
     /// a list's filter changed: typing replaces the address, a choice pushes it
     Go(AppRoute, bool),
 }
@@ -183,7 +190,10 @@ impl Component for Objects {
 
     fn create(ctx: &Context<Self>) -> Self {
         Self::read(ctx);
-        Self { data: None }
+        Self {
+            data: None,
+            link_check: None,
+        }
     }
 
     fn changed(&mut self, ctx: &Context<Self>, old: &Self::Properties) -> bool {
@@ -197,6 +207,10 @@ impl Component for Objects {
 
     fn update(&mut self, ctx: &Context<Self>, msg: Self::Message) -> bool {
         match msg {
+            ObjectsMsg::LinkCheck(end) => {
+                self.link_check = end;
+                true
+            }
             ObjectsMsg::Data(data) => {
                 self.data = Some(data);
                 true
@@ -256,11 +270,13 @@ impl Component for Objects {
                 });
                 wlan_list(groups, q.as_deref().unwrap_or_default(), search)
             }
-            (ObjectPage::Wlan { id, .. }, Data::Wlans(netbox, groups)) => groups
+            (ObjectPage::Wlan { id, view }, Data::Wlans(netbox, groups)) => groups
                 .iter()
                 .flat_map(|group| group.wlans.iter().map(move |wlan| (group, wlan)))
                 .find(|(_, wlan)| wlan.id as u32 == *id)
-                .map_or_else(not_found, |(group, wlan)| wlan_page(netbox, group, wlan)),
+                .map_or_else(not_found, |(group, wlan)| {
+                    wlan_page(netbox, group, wlan, *view)
+                }),
             (ObjectPage::WlanGroup { id, view }, Data::Wlans(netbox, groups)) => groups
                 .iter()
                 .find(|group| group.id as u32 == *id)
@@ -288,7 +304,18 @@ impl Component for Objects {
                 connections
                     .iter()
                     .find(|c| same_kind(c.kind, *kind) && c.id as u32 == *id)
-                    .map_or_else(not_found, |c| connection_page(netbox, c))
+                    .map_or_else(not_found, |c| {
+                        let check = link.callback(|end| ObjectsMsg::LinkCheck(Some(end)));
+                        let modal = self.link_check.as_ref().map(|end| {
+                            let device = end.device.id as u32;
+                            html! {
+                                <LinkCheckModal id={device} target={chosen(device)}
+                                    interface={end.id as u32} name={end.name.clone()}
+                                    onclose={link.callback(|()| ObjectsMsg::LinkCheck(None))}/>
+                            }
+                        });
+                        html!(<>{connection_page(netbox, c, check)}{modal}</>)
+                    })
             }
             (ObjectPage::DeviceConnections { device }, Data::Connections(_, connections)) => {
                 device_connections(connections, *device)
@@ -360,9 +387,9 @@ fn device_link(device: &DeviceRef) -> Html {
     }
 }
 
-/// A port as a link to its device's ports.
+/// A port as a link to its page.
 fn port_link(port: &InterfaceRef) -> Html {
-    let to = AppRoute::device_tab(port.device.id as u32, DeviceView::Ports);
+    let to = AppRoute::port(port.device.id as u32, port.id as u32, PortView::Overview);
     html! {
         <Link<AppRoute> {to}>{format!("{} {}", port.device.name, port.name)}</Link<AppRoute>>
     }
@@ -522,6 +549,7 @@ fn vlan_page(netbox: &str, vlan: &VlanObject, view: VlanView) -> Html {
     let tabs = tabs(vec![
         (AppRoute::vlan(id, VlanView::Overview), t::TAB_OVERVIEW),
         (AppRoute::vlan(id, VlanView::Ports), t::TAB_PORTS),
+        (AppRoute::vlan(id, VlanView::Clients), t::TAB_CLIENTS),
     ]);
     let group = AppRoute::VlanGroup {
         id: (vlan.group.id as u32).into(),
@@ -554,6 +582,10 @@ fn vlan_page(netbox: &str, vlan: &VlanObject, view: VlanView) -> Html {
                     </DescriptionGroup>
                 </Facts>
             },
+        ),
+        VlanView::Clients => card(
+            t::TAB_CLIENTS,
+            html!(<NetworkDevicesView key={id} resident={None::<i32>} vlan={id as i32}/>),
         ),
         VlanView::Ports => {
             let rows = vlan.ports.iter().map(|port| {
@@ -681,17 +713,21 @@ fn wlan_list(groups: &[WlanGroupObject], q: &str, on_search: Callback<String>) -
     )
 }
 
-fn wlan_page(netbox: &str, group: &WlanGroupObject, wlan: &WlanObject) -> Html {
+fn wlan_page(netbox: &str, group: &WlanGroupObject, wlan: &WlanObject, view: WlanView) -> Html {
     let id = wlan.id as u32;
     let group_route = AppRoute::WlanGroup {
         id: (group.id as u32).into(),
         view: WlanGroupView::Wlans,
     };
+    let tabs = tabs(vec![
+        (AppRoute::wlan_view(id, WlanView::Overview), t::TAB_OVERVIEW),
+        (AppRoute::wlan_view(id, WlanView::Clients), t::TAB_CLIENTS),
+    ]);
     let aps = group.aps.iter().map(device_link).collect::<Vec<_>>();
-    html! {
-        <Stack gutter=true>
-            {head(t::WLAN, &wlan.ssid, format!("{netbox}wireless/wireless-lans/{id}/"), html!())}
-            {card(t::TAB_OVERVIEW, html! {
+    let body = match view {
+        WlanView::Overview => card(
+            t::TAB_OVERVIEW,
+            html! {
                 <Facts>
                     <DescriptionGroup term={t::STATE}>{enabled_label(wlan.enabled)}</DescriptionGroup>
                     <DescriptionGroup term={t::ON_VLAN}>
@@ -709,7 +745,24 @@ fn wlan_page(netbox: &str, group: &WlanGroupObject, wlan: &WlanObject) -> Html {
                     </DescriptionGroup>
                     <DescriptionGroup term={t::TAB_APS}>{joined(aps)}</DescriptionGroup>
                 </Facts>
-            })}
+            },
+        ),
+        // the clients are read through its VLAN, those of this SSID
+        WlanView::Clients => card(
+            t::TAB_CLIENTS,
+            match &wlan.vlan {
+                Some(vlan) => html! {
+                    <NetworkDevicesView key={id} resident={None::<i32>} vlan={vlan.id}
+                        ssid={Some(wlan.ssid.clone())}/>
+                },
+                None => html!(<p>{t::NO_VLAN_NO_CLIENTS}</p>),
+            },
+        ),
+    };
+    html! {
+        <Stack gutter=true>
+            {head(t::WLAN, &wlan.ssid, format!("{netbox}wireless/wireless-lans/{id}/"), tabs)}
+            {body}
         </Stack>
     }
 }
@@ -848,7 +901,11 @@ fn connection_list(
     )
 }
 
-fn connection_page(netbox: &str, connection: &ConnectionObject) -> Html {
+fn connection_page(
+    netbox: &str,
+    connection: &ConnectionObject,
+    on_check: Callback<InterfaceRef>,
+) -> Html {
     let id = connection.id;
     let path = match connection.kind {
         Kind::Cable => format!("dcim/cables/{id}/"),
@@ -859,6 +916,16 @@ fn connection_page(netbox: &str, connection: &ConnectionObject) -> Html {
     html! {
         <Stack gutter=true>
             {head(kind_word(kind), &connection_title(connection), format!("{netbox}{path}"), html!())}
+            // a cable or radio link read live from its first end (`device::link_check`)
+            if matches!(connection.kind, Kind::Cable | Kind::Link) {
+                <div class="row-buttons">
+                    <Button variant={ButtonVariant::Secondary} label={t::CHECK_LINK}
+                        onclick={
+                            let a = connection.a.clone();
+                            Callback::from(move |_| on_check.emit(a.clone()))
+                        }/>
+                </div>
+            }
             {card(t::TAB_OVERVIEW, html! {
                 <Facts>
                     <DescriptionGroup term={t::END_A}>{port_link(&connection.a)}</DescriptionGroup>

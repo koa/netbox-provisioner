@@ -92,7 +92,7 @@ pub fn networks(
                             {wlans}
                             {cabled(resident, network)}
                         </div>
-                        <NetworkDevicesView resident={resident.id} vlan={network.id}/>
+                        <NetworkDevicesView resident={Some(resident.id)} vlan={network.id}/>
                     </Stack>
                 </CardBody>
             </Card>

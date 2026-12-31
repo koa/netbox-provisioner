@@ -969,7 +969,7 @@ moment as app data (`binary::issuer_keys`, `with_issuer_keys`; the WebSocket ask
 `/<type>/<id>/<view>` by NetBox id (`routes.rs`, typed ids in `ids.rs`, each rendered by
 `app.rs`; docs/concepts/ui.md): `/site`, `/site/<id>/{devices,problems,map,geo,rollout,bench,netbox,neighbors}`,
 `/device/<id>/{overview,ports,connections,nets,wifi,vpn,changes,software,history}`, `/location/<id>/{devices,problems}` (`/device/<id>`, a device label's QR code,
-opens on the overview), `/network/{problems,map,geo,software,vpn}` (the start page is the network's problems), `/device` (every device, filters in the query: `q`, `state`, `problems`), `/connection[/<cable|link|tunnel>/<id>]`, `/vlan[/<id>/{overview,ports}]`, `/vlan-group/<id>`, `/wlan[/<id>]`, `/wlan-group/<id>/{wlans,aps}` (`pages::objects` from `topology::objects`, NetBox alone); the paths before (`/sites`,
+opens on the overview), `/network/{problems,map,geo,software,vpn}` (the start page is the network's problems), `/device` (every device, filters in the query: `q`, `state`, `problems`), `/connection[/<cable|link|tunnel>/<id>]`, `/vlan[/<id>/{overview,ports,clients}]`, `/vlan-group/<id>`, `/wlan[/<id>/{overview,clients}]`, `/device/<id>/port/<interface-id>/{overview,connection}` (`topology.portById`), `/wlan-group/<id>/{wlans,aps}` (`pages::objects` from `topology::objects`, NetBox alone); the paths before (`/sites`,
 `/site/<id>/device/<id>/show`, `/network-map`, …) lead on by `AppRoute::canonical`, replacing
 themselves. `yew-nested-router` is koa's fork (query parameters), patched for patternfly-yew
 too in the workspace's `Cargo.toml`. The login comes back to the page without its query

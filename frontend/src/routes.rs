@@ -278,6 +278,8 @@ pub enum VlanView {
     Overview,
     /// where it is, untagged or tagged
     Ports,
+    /// who is in it now: leases and WLAN clients, read live
+    Clients,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Target)]
@@ -308,6 +310,8 @@ pub enum WlanView {
     /// SSID, its VLAN, its group and the access points sending it
     #[default]
     Overview,
+    /// who is connected now, at which access point, with which signal
+    Clients,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Target)]
@@ -340,6 +344,22 @@ pub enum DeviceView {
     Software,
     /// the device's history in NetBox and its log
     History,
+    /// one of its ports as an object of its own (`/device/<id>/port/<interface-id>/<view>`)
+    Port {
+        id: u32,
+        #[target(nested, default)]
+        view: PortView,
+    },
+}
+
+/// The views of a port.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Target)]
+pub enum PortView {
+    /// what NetBox says of it: kind, VLANs, addresses, MTU, PoE, bridge, tags
+    #[default]
+    Overview,
+    /// what hangs at it, to the device at the other end, with „Strecke prüfen“
+    Connection,
 }
 
 impl DeviceView {
@@ -412,9 +432,13 @@ impl AppRoute {
     }
     /// The WLAN `id`.
     pub fn wlan(id: impl Into<WlanId>) -> Self {
+        Self::wlan_view(id, WlanView::Overview)
+    }
+    /// The WLAN `id`'s view `view`.
+    pub fn wlan_view(id: impl Into<WlanId>, view: WlanView) -> Self {
         Self::Wlan(WlanRoute::Object {
             id: id.into(),
-            view: WlanView::Overview,
+            view,
         })
     }
     /// The list of the connections.
@@ -431,6 +455,10 @@ impl AppRoute {
             id,
             view: ConnectionView::Overview,
         })
+    }
+    /// The port `port` of the device `device`, its view `view`.
+    pub fn port(device: impl Into<DeviceId>, port: u32, view: PortView) -> Self {
+        Self::device_tab(device, DeviceView::Port { id: port, view })
     }
     /// The network's view `view`.
     pub const fn network(view: NetworkView) -> Self {

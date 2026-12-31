@@ -466,6 +466,8 @@ fn tab_title(view: DeviceView) -> &'static str {
         DeviceView::Changes => t::TAB_CHANGES,
         DeviceView::Software => t::TAB_SOFTWARE,
         DeviceView::History => t::TAB_HISTORY,
+        // no tab: reached from the ports and connections
+        DeviceView::Port { .. } => t::TAB_PORTS,
     }
 }
 

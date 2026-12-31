@@ -73,6 +73,14 @@ ihren Verbindungen), „Ausrollen“ (Automatik und Abweichung von NetBox), „W
 der Werkbank-Geräte dieser Site), „NetBox“ (die Befunde in NetBox) und „Nachbarn“ (`SiteView`);
 der Tab „Probleme“ trägt die Zahl der offenen Probleme.
 
+Ein **Port** (`/device/<id>/port/<interface-id>/{overview,connection}`, `pages/port.rs`, aus
+`topology.portById`) steht unter dem Kopf seines Geräts: Übersicht (Art, VLANs, Adressen, MTU,
+PoE, Bridge und ihre Ports, Tags) und Verbindung (das andere Ende, „Strecke prüfen“); seine
+Helfer bleiben in seiner Zeile unter „Ports“. Jeder Port-Link führt dorthin, auch die
+Sprungsuche. Eine Verbindung (Kabel, Funkstrecke) hat „Strecke prüfen“ vom ersten Ende; ein VLAN
+und ein WLAN haben „Clients“ (`topology.vlanClients`, dieselbe Lesung wie die Netze der Anwohner,
+`resident::live::devices_in`; beim WLAN die Clients seiner SSID).
+
 Ein **Standort** (`/location/<id>`, `pages/location.rs`) hat die Tabs „Geräte“ (der Baum der
 Site ab hier, mit den Standorten darin) und „Probleme“ (`problems(locationId)`); im Baum der Site
 ist jede Standortzeile ein Link dorthin.

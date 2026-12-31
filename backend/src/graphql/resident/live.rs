@@ -330,72 +330,7 @@ impl QueryLive {
             }
             .into());
         }
-        let vlan = topology
-            .list_vlans()
-            .find(|other| other.id == VlanId(vlan))
-            .ok_or(Error::UnknownVlan(vlan))?;
-        let servers = dhcp_servers(&vlan);
-        let wlans = vlan
-            .all_wlans()
-            .filter_map(|wlan| {
-                Some(WlanAt {
-                    ssid: wlan.ssid()?.into(),
-                    controller: wlan.wlan_group()?.controller()?,
-                })
-            })
-            .collect::<Vec<_>>();
-        let mut asked = BTreeMap::<DeviceId, DeviceAccess>::new();
-        for device in servers
-            .values()
-            .map(|server| server.device.clone())
-            .chain(wlans.iter().map(|wlan| wlan.controller.clone()))
-        {
-            asked.entry(device.id()).or_insert(device);
-        }
-        let read = join_all(asked.values().map(|device| {
-            let wanted = Wanted {
-                leases: servers.contains_key(&device.id()),
-                clients: wlans.iter().any(|wlan| wlan.controller.id() == device.id()),
-                hosts: false,
-            };
-            async move { (device.clone(), read(device, &wanted).await) }
-        }))
-        .await;
-        let mut unreachable = Vec::new();
-        let mut leases = Vec::<Lease>::new();
-        let mut clients = Vec::<WlanClient>::new();
-        for (device, answer) in read {
-            match answer {
-                Ok(Tables {
-                    leases: device_leases,
-                    clients: device_clients,
-                    ..
-                }) => {
-                    let networks = servers
-                        .get(&device.id())
-                        .map(|server| server.networks.as_slice())
-                        .unwrap_or_default();
-                    leases.extend(
-                        device_leases.into_iter().filter(|lease| {
-                            networks.iter().any(|net| net.contains(&lease.address))
-                        }),
-                    );
-                    clients.extend(device_clients.into_iter().filter(|client| {
-                        wlans.iter().any(|wlan| {
-                            wlan.controller.id() == device.id() && wlan.ssid == client.ssid
-                        })
-                    }));
-                }
-                Err(_) => unreachable.push(Named {
-                    id: device.id().0,
-                    name: device.name().into(),
-                }),
-            }
-        }
-        Ok(NetworkDevices {
-            devices: joined(&leases, &clients),
-            unreachable: unreachable.into(),
-        })
+        Ok(devices_in(&topology, VlanId(vlan)).await?)
     }
     /// The devices behind `resident`'s ports in one of its networks: each switch and router read
     /// once, all at once.
@@ -1138,3 +1073,78 @@ fn joined(leases: &[Lease], clients: &[WlanClient]) -> Box<[NetworkDevice]> {
 
 #[cfg(test)]
 mod test;
+
+/// The devices in the network (VLAN) `vlan`: the leases of its DHCP routers and the WLAN clients
+/// of its WLANs at their controllers, each router read once, all at once; also the admins' VLAN
+/// view („Clients“, `TopologyHolder.vlanClients`).
+pub(crate) async fn devices_in(
+    topology: &std::sync::Arc<crate::topology::Topology>,
+    vlan: VlanId,
+) -> Result<NetworkDevices, Error> {
+    let vlan = topology
+        .list_vlans()
+        .find(|other| other.id == vlan)
+        .ok_or(Error::UnknownVlan(vlan.0))?;
+    let servers = dhcp_servers(&vlan);
+    let wlans = vlan
+        .all_wlans()
+        .filter_map(|wlan| {
+            Some(WlanAt {
+                ssid: wlan.ssid()?.into(),
+                controller: wlan.wlan_group()?.controller()?,
+            })
+        })
+        .collect::<Vec<_>>();
+    let mut asked = BTreeMap::<DeviceId, DeviceAccess>::new();
+    for device in servers
+        .values()
+        .map(|server| server.device.clone())
+        .chain(wlans.iter().map(|wlan| wlan.controller.clone()))
+    {
+        asked.entry(device.id()).or_insert(device);
+    }
+    let read = join_all(asked.values().map(|device| {
+        let wanted = Wanted {
+            leases: servers.contains_key(&device.id()),
+            clients: wlans.iter().any(|wlan| wlan.controller.id() == device.id()),
+            hosts: false,
+        };
+        async move { (device.clone(), read(device, &wanted).await) }
+    }))
+    .await;
+    let mut unreachable = Vec::new();
+    let mut leases = Vec::<Lease>::new();
+    let mut clients = Vec::<WlanClient>::new();
+    for (device, answer) in read {
+        match answer {
+            Ok(Tables {
+                leases: device_leases,
+                clients: device_clients,
+                ..
+            }) => {
+                let networks = servers
+                    .get(&device.id())
+                    .map(|server| server.networks.as_slice())
+                    .unwrap_or_default();
+                leases.extend(
+                    device_leases
+                        .into_iter()
+                        .filter(|lease| networks.iter().any(|net| net.contains(&lease.address))),
+                );
+                clients.extend(device_clients.into_iter().filter(|client| {
+                    wlans
+                        .iter()
+                        .any(|wlan| wlan.controller.id() == device.id() && wlan.ssid == client.ssid)
+                }));
+            }
+            Err(_) => unreachable.push(Named {
+                id: device.id().0,
+                name: device.name().into(),
+            }),
+        }
+    }
+    Ok(NetworkDevices {
+        devices: joined(&leases, &clients),
+        unreachable: unreachable.into(),
+    })
+}

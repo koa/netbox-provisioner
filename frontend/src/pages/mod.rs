@@ -10,6 +10,7 @@ pub mod geo_map;
 pub mod location;
 pub mod network_map;
 pub mod objects;
+pub mod port;
 pub mod residents;
 pub mod rollout;
 pub mod site;

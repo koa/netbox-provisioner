@@ -36,7 +36,7 @@ use yew::{
 mod changes;
 mod drafts;
 mod network_device;
-mod network_devices;
+pub mod network_devices;
 mod networks;
 mod port_name;
 mod ports;
