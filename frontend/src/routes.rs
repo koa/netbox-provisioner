@@ -7,7 +7,7 @@
 //! move when their object's views are built. The paths before (`/sites`, `/network-map`,
 //! `/site/<id>/device/<id>/show`, …) lead on to their new place (`AppRoute::canonical`), so
 //! bookmarks and links in NetBox stay valid.
-use crate::ids::{DeviceId, SiteId, VlanGroupId, VlanId, WlanGroupId, WlanId};
+use crate::ids::{DeviceId, LocationId, SiteId, VlanGroupId, VlanId, WlanGroupId, WlanId};
 use std::{fmt, str::FromStr};
 use yew::{Callback, Component, html::Scope};
 use yew_nested_router::{Target, prelude::RouterContext};
@@ -22,6 +22,12 @@ pub enum AppRoute {
     },
     /// `/site` (the list) and `/site/<id>/<view>`
     Site(#[target(nested)] SiteRoute),
+    /// `/location/<id>/<view>`: a room, a flat, a floor with the devices in it
+    Location {
+        id: LocationId,
+        #[target(nested, default)]
+        view: LocationView,
+    },
     /// `/device/<id>/<view>`; `/device/<id>` is a label's QR code, which stays valid when the
     /// device is renamed or moves to another site
     Device(#[target(nested)] DeviceRoute),
@@ -103,6 +109,16 @@ pub enum SiteRoute {
         #[target(nested, default)]
         view: SiteView,
     },
+}
+
+/// The views of a location.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Target)]
+pub enum LocationView {
+    /// the tree of the devices from here down
+    #[default]
+    Devices,
+    /// the open problems of those devices
+    Problems,
 }
 
 /// The views of a site.
@@ -310,6 +326,12 @@ pub enum DeviceView {
     Overview,
     /// its interfaces
     Ports,
+    /// its cables, wireless links and tunnels (`pages::objects`)
+    Connections,
+    /// its VLANs, at which ports, as gateway with which networks
+    Nets,
+    /// the WLAN groups it is controller or access point of
+    Wifi,
     /// its tunnels and BGP sessions as it reports them (`pages::vpn` for this device)
     Vpn,
     /// what an apply would change, with „Anwenden“ (`components::device::changes`)
@@ -322,9 +344,12 @@ pub enum DeviceView {
 
 impl DeviceView {
     /// The tabs in their order.
-    pub const ALL: [DeviceView; 6] = [
+    pub const ALL: [DeviceView; 9] = [
         DeviceView::Overview,
         DeviceView::Ports,
+        DeviceView::Connections,
+        DeviceView::Nets,
+        DeviceView::Wifi,
         DeviceView::Vpn,
         DeviceView::Changes,
         DeviceView::Software,
@@ -362,6 +387,13 @@ impl AppRoute {
             state: None,
             problems: None,
         })
+    }
+    /// The location `id`'s view `view`.
+    pub fn location(id: impl Into<LocationId>, view: LocationView) -> Self {
+        Self::Location {
+            id: id.into(),
+            view,
+        }
     }
     /// The list of the VLANs.
     pub const fn vlans() -> Self {

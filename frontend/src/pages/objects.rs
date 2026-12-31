@@ -76,6 +76,16 @@ pub enum ObjectPage {
         kind: ConnectionKind,
         id: u32,
     },
+    /// a device's views of the same data: its connections, its VLANs, its WLAN groups
+    DeviceConnections {
+        device: u32,
+    },
+    DeviceNets {
+        device: u32,
+    },
+    DeviceWifi {
+        device: u32,
+    },
 }
 
 impl ObjectPage {
@@ -132,13 +142,17 @@ enum Need {
 
 fn need(page: &ObjectPage) -> Need {
     match page {
-        ObjectPage::Vlans { .. } | ObjectPage::Vlan { .. } | ObjectPage::VlanGroup { .. } => {
-            Need::Vlans
-        }
-        ObjectPage::Wlans { .. } | ObjectPage::Wlan { .. } | ObjectPage::WlanGroup { .. } => {
-            Need::Wlans
-        }
-        ObjectPage::Connections { .. } | ObjectPage::Connection { .. } => Need::Connections,
+        ObjectPage::Vlans { .. }
+        | ObjectPage::Vlan { .. }
+        | ObjectPage::VlanGroup { .. }
+        | ObjectPage::DeviceNets { .. } => Need::Vlans,
+        ObjectPage::Wlans { .. }
+        | ObjectPage::Wlan { .. }
+        | ObjectPage::WlanGroup { .. }
+        | ObjectPage::DeviceWifi { .. } => Need::Wlans,
+        ObjectPage::Connections { .. }
+        | ObjectPage::Connection { .. }
+        | ObjectPage::DeviceConnections { .. } => Need::Connections,
     }
 }
 
@@ -275,6 +289,15 @@ impl Component for Objects {
                     .iter()
                     .find(|c| same_kind(c.kind, *kind) && c.id as u32 == *id)
                     .map_or_else(not_found, |c| connection_page(netbox, c))
+            }
+            (ObjectPage::DeviceConnections { device }, Data::Connections(_, connections)) => {
+                device_connections(connections, *device)
+            }
+            (ObjectPage::DeviceNets { device }, Data::Vlans(_, groups)) => {
+                device_nets(groups, *device)
+            }
+            (ObjectPage::DeviceWifi { device }, Data::Wlans(_, groups)) => {
+                device_wifi(groups, *device)
             }
             // the data of the page before while the new one is read
             _ => html!(<Spinner size={SpinnerSize::Lg} aria_label={t::LOADING}/>),
@@ -849,4 +872,133 @@ fn connection_page(netbox: &str, connection: &ConnectionObject) -> Html {
             })}
         </Stack>
     }
+}
+
+/// A device's connections: each with its kind, its port here and the other end.
+fn device_connections(connections: &[ConnectionObject], device: u32) -> Html {
+    let rows = connections
+        .iter()
+        .filter_map(|c| {
+            let kind = route_kind(c.kind)?;
+            let (here, there) = if c.a.device.id as u32 == device {
+                (&c.a, c.b.as_ref())
+            } else if c.b.as_ref().is_some_and(|b| b.device.id as u32 == device) {
+                (c.b.as_ref()?, Some(&c.a))
+            } else {
+                return None;
+            };
+            let to = AppRoute::connection(kind, c.id as u32);
+            Some(html! {
+                <TableRow key={format!("{kind} {}", c.id)}>
+                    <TableData data_label={t::COL_PORT}>{here.name.clone()}</TableData>
+                    <TableData data_label={t::COL_KIND}>
+                        <Link<AppRoute> {to}>{kind_word(Some(kind))}</Link<AppRoute>>
+                    </TableData>
+                    <TableData data_label={t::COL_B}>
+                        {there.map(port_link).unwrap_or_else(|| html!({ t::OUTSIDE }))}
+                    </TableData>
+                    <TableData data_label={t::COL_DETAIL}>
+                        {c.name.clone().into_iter().chain(c.detail.clone()).collect::<Vec<_>>().join(", ")}
+                    </TableData>
+                </TableRow>
+            })
+        })
+        .collect::<Vec<_>>();
+    device_table(
+        t::CONNECTIONS,
+        &[t::COL_PORT, t::COL_KIND, t::COL_B, t::COL_DETAIL],
+        rows,
+    )
+}
+
+/// A device's VLANs: each with its ports here, untagged or tagged, and the networks where it
+/// is their gateway.
+fn device_nets(groups: &[VlanGroupObject], device: u32) -> Html {
+    let rows = groups
+        .iter()
+        .flat_map(|group| &group.vlans)
+        .filter_map(|vlan| {
+            let ports = vlan
+                .ports
+                .iter()
+                .filter(|p| p.interface.device.id as u32 == device)
+                .map(|p| match p.tagged {
+                    true => format!("{} ({})", p.interface.name, t::TAGGED),
+                    false => p.interface.name.clone(),
+                })
+                .collect::<Vec<_>>();
+            if ports.is_empty() {
+                return None;
+            }
+            let gateway = vlan.gateways.iter().any(|g| g.id as u32 == device);
+            let to = AppRoute::vlan(vlan.id as u32, VlanView::Overview);
+            Some(html! {
+                <TableRow key={vlan.id}>
+                    <TableData data_label={t::VLAN}>
+                        <Link<AppRoute> {to}>{t::vlan(vlan.vid, &vlan.name)}</Link<AppRoute>>
+                    </TableData>
+                    <TableData data_label={t::COL_PORT}>{ports.join(", ")}</TableData>
+                    <TableData data_label={t::NETWORKS}>
+                        if gateway {
+                            {vlan.prefixes.join(", ")}
+                        }
+                    </TableData>
+                </TableRow>
+            })
+        })
+        .collect::<Vec<_>>();
+    device_table(t::VLANS, &[t::VLAN, t::COL_PORT, t::NETWORKS], rows)
+}
+
+/// The WLAN groups the device is controller or access point of, with their WLANs.
+fn device_wifi(groups: &[WlanGroupObject], device: u32) -> Html {
+    let rows = groups
+        .iter()
+        .filter_map(|group| {
+            let controller = group.controller.as_ref().is_some_and(|c| c.id as u32 == device);
+            let ap = group.aps.iter().any(|a| a.id as u32 == device);
+            if !controller && !ap {
+                return None;
+            }
+            let to = AppRoute::WlanGroup {
+                id: (group.id as u32).into(),
+                view: WlanGroupView::Wlans,
+            };
+            let role = match (controller, ap) {
+                (true, true) => format!("{}, {}", t::CONTROLLER, t::ACCESS_POINT),
+                (true, false) => t::CONTROLLER.to_string(),
+                _ => t::ACCESS_POINT.to_string(),
+            };
+            Some(html! {
+                <TableRow key={group.id}>
+                    <TableData data_label={t::WLAN_GROUP}>
+                        <Link<AppRoute> {to}>{group.name.clone()}</Link<AppRoute>>
+                    </TableData>
+                    <TableData data_label={t::ROLE}>{role}</TableData>
+                    <TableData data_label={t::TAB_WLANS}>
+                        {joined(group.wlans.iter().map(|w| html! {
+                            <Link<AppRoute> to={AppRoute::wlan(w.id as u32)}>{w.ssid.clone()}</Link<AppRoute>>
+                        }).collect())}
+                    </TableData>
+                </TableRow>
+            })
+        })
+        .collect::<Vec<_>>();
+    device_table(t::WLANS, &[t::WLAN_GROUP, t::ROLE, t::TAB_WLANS], rows)
+}
+
+fn device_table(title: &'static str, columns: &[&'static str], rows: Vec<Html>) -> Html {
+    card(
+        title,
+        html! {
+            if rows.is_empty() {
+                <p>{t::NONE_HERE}</p>
+            } else {
+                <ComposableTable mode={TableMode::Compact} grid={TableGridMode::Medium}>
+                    {plain_head(columns)}
+                    <TableBody>{ for rows }</TableBody>
+                </ComposableTable>
+            }
+        },
+    )
 }

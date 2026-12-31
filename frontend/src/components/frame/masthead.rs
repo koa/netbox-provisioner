@@ -36,8 +36,12 @@ pub fn AppMasthead() -> Html {
                 | AppRoute::Vpn
         )
     });
-    let sites =
-        Callback::from(|route: AppRoute| matches!(route, AppRoute::Site(_) | AppRoute::Bench));
+    let sites = Callback::from(|route: AppRoute| {
+        matches!(
+            route,
+            AppRoute::Site(_) | AppRoute::Location { .. } | AppRoute::Bench
+        )
+    });
     let devices = Callback::from(|route: AppRoute| matches!(route, AppRoute::Device(_)));
     let connections = Callback::from(|route: AppRoute| matches!(route, AppRoute::Connection(_)));
     let vlans = Callback::from(|route: AppRoute| {

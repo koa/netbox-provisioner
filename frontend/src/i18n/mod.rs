@@ -8,9 +8,9 @@
 
 pub use ::i18n::{
     auto_rollout, batch, bench, common, condition, device, device_list, diff_view, error, geo_map,
-    helper, helper_flow, job, journal, jump, label_printer, link_check, login, menu, netinstall,
-    network_map, objects, open_steps, pages, problems, resident, rollout, saved_jobs, site_devices,
-    site_diff, vpn,
+    helper, helper_flow, job, journal, jump, label_printer, link_check, location, login, menu,
+    netinstall, network_map, objects, open_steps, pages, problems, resident, rollout, saved_jobs,
+    site_devices, site_diff, vpn,
 };
 
 /// What NetBox lacks or what doesn't fit together (`components::findings`). The objects come in

@@ -9,6 +9,9 @@ pub const SITE_INTRO: &str = "Alle offenen Probleme der Site und ihrer Geräte, 
 /// what the network's view shows
 pub const NETWORK_INTRO: &str = "Alle offenen Probleme aller Sites und Geräte, das Dringendste \
     zuerst, aus dem letzten Lesen; darunter liest „Zustand“ die Router neu.";
+/// what a location's view shows
+pub const LOCATION_INTRO: &str = "Die offenen Probleme der Geräte an diesem Standort und an denen \
+    darin, das Dringendste zuerst.";
 pub const NONE: &str = "Keine offenen Probleme.";
 pub const LOADING: &str = "Probleme werden gelesen";
 pub const COL_STATE: &str = "Zustand";

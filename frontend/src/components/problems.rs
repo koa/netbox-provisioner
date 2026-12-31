@@ -47,6 +47,9 @@ pub struct ProblemsProps {
     pub device: Option<u32>,
     #[prop_or_default]
     pub site: Option<u32>,
+    /// a location's problems, with those of the locations in it
+    #[prop_or_default]
+    pub location: Option<u32>,
     pub shown: Shown,
 }
 
@@ -68,6 +71,7 @@ impl Component for ProblemsView {
         let props = ctx.props();
         let variables = ProblemsVariables {
             site: props.site.map(|site| site as i32),
+            location: props.location.map(|location| location as i32),
             device: props.device.map(|device| device as i32),
         };
         let scope = ctx.link().clone();
@@ -159,9 +163,11 @@ impl ProblemsView {
                 }
             }
         };
-        let intro = match ctx.props().site {
-            Some(_) => t::SITE_INTRO,
-            None => t::NETWORK_INTRO,
+        let props = ctx.props();
+        let intro = match (props.location, props.site) {
+            (Some(_), _) => t::LOCATION_INTRO,
+            (None, Some(_)) => t::SITE_INTRO,
+            (None, None) => t::NETWORK_INTRO,
         };
         html! {
             <Card>

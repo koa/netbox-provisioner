@@ -13,6 +13,8 @@ pub const SITE: &str = "Site";
 pub const TITLE: &str = "Geräte";
 /// the row of the devices without a NetBox location
 pub const NO_LOCATION: &str = "Ohne Standort";
+/// a site or location without a device the provisioner configures (RouterOS)
+pub const NO_DEVICES: &str = "Keine RouterOS-Geräte hier.";
 pub const SITES_TITLE: &str = "Sites";
 
 /// it answered the ping, in `time`

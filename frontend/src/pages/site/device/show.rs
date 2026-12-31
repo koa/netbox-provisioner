@@ -40,7 +40,10 @@ use crate::{
     },
     i18n::{self, device as t},
     page_change::{self, Change, Watching},
-    pages::vpn::VpnPage,
+    pages::{
+        objects::{ObjectPage, Objects},
+        vpn::VpnPage,
+    },
     reading_time::{read_at, same_reading},
     routes::{self, AppRoute, DeviceView},
     target::{SelectedTarget, choose, chosen},
@@ -429,6 +432,12 @@ impl Component for ShowDevice {
                 </Stack>
             },
             DeviceView::Vpn => html!(<VpnPage key={id} device={Some(id)}/>),
+            // from NetBox, at once
+            DeviceView::Connections => html! {
+                <Objects page={ObjectPage::DeviceConnections { device: id }}/>
+            },
+            DeviceView::Nets => html!(<Objects page={ObjectPage::DeviceNets { device: id }}/>),
+            DeviceView::Wifi => html!(<Objects page={ObjectPage::DeviceWifi { device: id }}/>),
             DeviceView::Changes | DeviceView::Software => device_part,
         };
         html! {
@@ -616,7 +625,11 @@ impl ShowDevice {
             },
             DeviceView::History => html!(<DeviceLog log={data.log.clone()}/>),
             // they read on their own
-            DeviceView::Ports | DeviceView::Vpn => html!(),
+            DeviceView::Ports
+            | DeviceView::Vpn
+            | DeviceView::Connections
+            | DeviceView::Nets
+            | DeviceView::Wifi => html!(),
         }
     }
     /// The form for another address or other credentials.

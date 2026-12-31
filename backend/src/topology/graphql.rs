@@ -105,6 +105,13 @@ impl TopologyHolder {
             .map(|topology| topology.directory())
             .unwrap_or_default()
     }
+    /// Every location with its site (`topology::objects`), from NetBox alone.
+    async fn locations(&self) -> Vec<crate::topology::objects::LocationObject> {
+        self.current()
+            .await
+            .map(|topology| topology.location_objects())
+            .unwrap_or_default()
+    }
     /// Every VLAN group with its VLANs (`topology::objects`), from NetBox alone.
     async fn vlan_groups(&self) -> Vec<crate::topology::objects::VlanGroupObject> {
         self.current()
@@ -127,21 +134,25 @@ impl TopologyHolder {
             .map(|topology| topology.connection_objects())
             .unwrap_or_default()
     }
-    /// The open problems of the device `deviceId`, else of the site `siteId`, else of the whole
-    /// network, the worst first (`problems`): from NetBox's findings, the devices' last state
+    /// The open problems of the device `deviceId`, else of the location `locationId` and those
+    /// in it, else of the site `siteId`, else of the whole network, the worst first (`problems`): from NetBox's findings, the devices' last state
     /// and the last „Zustand“ read; no device is asked.
     async fn problems(
         &self,
         site_id: Option<u32>,
+        location_id: Option<u32>,
         device_id: Option<u32>,
     ) -> Vec<crate::problems::Problem> {
         let Some(topology) = self.current().await else {
             return Vec::new();
         };
-        let scope = match (device_id, site_id) {
-            (Some(device), _) => crate::problems::Scope::Device(DeviceId(device)),
-            (None, Some(site)) => crate::problems::Scope::Site(SiteId(site)),
-            (None, None) => crate::problems::Scope::Network,
+        let scope = match (device_id, location_id, site_id) {
+            (Some(device), ..) => crate::problems::Scope::Device(DeviceId(device)),
+            (None, Some(location), _) => {
+                crate::problems::Scope::Location(crate::topology::LocationId(location))
+            }
+            (None, None, Some(site)) => crate::problems::Scope::Site(SiteId(site)),
+            (None, None, None) => crate::problems::Scope::Network,
         };
         crate::problems::problems(&topology, scope)
     }

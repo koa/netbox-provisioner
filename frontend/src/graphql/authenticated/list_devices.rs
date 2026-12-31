@@ -68,6 +68,7 @@ pub struct DeviceRow {
     pub id: i32,
     pub name: String,
     pub location_path: Vec<String>,
+    pub location_id: Option<i32>,
     pub management_address: Option<ManagementAddress>,
     pub serial: Option<String>,
     pub findings: Vec<FindingSeverity>,

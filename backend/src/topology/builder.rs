@@ -42,6 +42,8 @@ pub struct TopologyBuilder {
     pub management_proxy: Option<Box<str>>,
     /// `Topology::aggregates`
     pub aggregates: Box<[ipnet::IpNet]>,
+    /// `Topology::locations`
+    pub locations: std::collections::BTreeMap<super::LocationId, super::LocationData>,
 }
 
 #[derive(Clone)]
@@ -284,7 +286,7 @@ impl TopologyBuilder {
             tunnels: self.tunnels.into(),
             aggregates: self.aggregates,
             owners: self.owners.into(),
-            locations: Default::default(),
+            locations: self.locations,
             regions: Default::default(),
             site_groups: Default::default(),
             findings: Box::default(),

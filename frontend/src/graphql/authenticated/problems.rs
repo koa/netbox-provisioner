@@ -12,6 +12,7 @@ use crate::graphql::schema::schema;
 #[derive(cynic::QueryVariables, Debug)]
 pub struct ProblemsVariables {
     pub site: Option<i32>,
+    pub location: Option<i32>,
     pub device: Option<i32>,
 }
 
@@ -25,7 +26,7 @@ pub struct Problems {
 #[cynic(graphql_type = "TopologyHolder", variables = "ProblemsVariables")]
 pub struct ProblemsTopology {
     pub netbox_url: String,
-    #[arguments(siteId: $site, deviceId: $device)]
+    #[arguments(siteId: $site, locationId: $location, deviceId: $device)]
     pub problems: Vec<Problem>,
 }
 

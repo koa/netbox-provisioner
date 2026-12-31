@@ -23,6 +23,7 @@ pub struct DeviceRow {
     pub site: u32,
     /// its NetBox location and the ones it is in, the outermost first
     pub location: Box<[String]>,
+    pub location_id: Option<u32>,
     pub id: u32,
     pub name: Box<str>,
     pub address: Option<IpAddr>,

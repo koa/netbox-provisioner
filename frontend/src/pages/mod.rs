@@ -7,6 +7,7 @@ pub mod bench;
 pub mod condition;
 pub mod device_list;
 pub mod geo_map;
+pub mod location;
 pub mod network_map;
 pub mod objects;
 pub mod residents;

@@ -24,6 +24,9 @@ pub mod menu;
 
 pub mod pages;
 
+/// A location's page (`pages::location`).
+pub mod location;
+
 /// The VLANs, WLANs, their groups and the connections (`pages::objects`).
 pub mod objects;
 

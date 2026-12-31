@@ -477,6 +477,11 @@ impl DeviceAccess {
     async fn api_location_path(&self) -> Vec<String> {
         self.location().iter().map(ToString::to_string).collect()
     }
+    /// The NetBox id of its location; none without one.
+    #[graphql(name = "locationId")]
+    async fn api_location_id(&self) -> Option<u32> {
+        self.location_id().map(|id| id.0)
+    }
     #[graphql(name = "serial")]
     async fn api_serial(&self) -> Option<String> {
         self.serial().map(ToString::to_string)

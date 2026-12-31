@@ -459,6 +459,9 @@ fn tab_title(view: DeviceView) -> &'static str {
     match view {
         DeviceView::Overview => t::TAB_OVERVIEW,
         DeviceView::Ports => t::TAB_PORTS,
+        DeviceView::Connections => t::TAB_CONNECTIONS,
+        DeviceView::Nets => t::TAB_NETS,
+        DeviceView::Wifi => t::TAB_WIFI,
         DeviceView::Vpn => t::TAB_VPN,
         DeviceView::Changes => t::TAB_CHANGES,
         DeviceView::Software => t::TAB_SOFTWARE,

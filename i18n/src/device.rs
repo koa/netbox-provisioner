@@ -73,6 +73,9 @@ pub const SITE: &str = "Site";
 /// the tabs below the head
 pub const TAB_OVERVIEW: &str = "Übersicht";
 pub const TAB_PORTS: &str = "Ports";
+pub const TAB_CONNECTIONS: &str = "Verbindungen";
+pub const TAB_NETS: &str = "Netze";
+pub const TAB_WIFI: &str = "WLAN";
 pub const TAB_VPN: &str = "Tunnel";
 pub const TAB_CHANGES: &str = "Abweichung";
 pub const TAB_SOFTWARE: &str = "Software";

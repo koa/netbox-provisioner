@@ -58,6 +58,8 @@ fn every_route_comes_back_from_its_path() {
             view: super::WlanGroupView::Aps,
         },
         AppRoute::connections(),
+        AppRoute::location(8u32, super::LocationView::Devices),
+        AppRoute::location(8u32, super::LocationView::Problems),
     ]);
     routes.extend(super::ConnectionKind::ALL.map(|kind| AppRoute::connection(kind, 12)));
     for route in routes {

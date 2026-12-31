@@ -21,6 +21,7 @@ pub mod job;
 pub mod last_state;
 pub mod link_check;
 pub mod list_devices;
+pub mod locations;
 pub mod neighbor_findings;
 pub mod netbox_plan;
 pub mod netinstall;

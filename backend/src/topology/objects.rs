@@ -80,6 +80,15 @@ pub struct WlanObject {
     pub group: ObjectRef,
 }
 
+/// A NetBox location: a room, a flat, a floor.
+#[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+pub struct LocationObject {
+    pub id: u32,
+    /// its name and those of the ones it is in, the outermost first
+    pub path: Vec<String>,
+    pub site: Option<ObjectRef>,
+}
+
 /// What kind of connection, as in its path (`/connection/<kind>/<id>`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Enum)]
 pub enum ConnectionKind {
@@ -122,6 +131,29 @@ impl Topology {
     }
     fn interface_ref_of(self: &Arc<Self>, id: InterfaceId) -> Option<InterfaceRef> {
         self.get_interface_by_id(id).map(|i| interface_ref(&i))
+    }
+
+    /// Every location with its site, by site and path.
+    pub fn location_objects(self: &Arc<Self>) -> Vec<LocationObject> {
+        let mut locations = self
+            .locations
+            .iter()
+            .map(|(id, location)| LocationObject {
+                id: id.0,
+                path: location.path.iter().map(ToString::to_string).collect(),
+                site: location.site.and_then(|site| {
+                    Some(ObjectRef {
+                        id: site.0,
+                        name: self.sites.get(&site)?.name.to_string(),
+                    })
+                }),
+            })
+            .collect::<Vec<_>>();
+        locations.sort_by(|a, b| {
+            let site = |l: &LocationObject| l.site.as_ref().map(|s| naturalize(&s.name));
+            site(a).cmp(&site(b)).then_with(|| a.path.cmp(&b.path))
+        });
+        locations
     }
 
     /// Every VLAN group with its VLANs, by name.

@@ -14,7 +14,7 @@ use crate::{
     lock::LockAnyway,
     network_state::condition::{ConditionFinding, ConditionKind},
     topology::{
-        DeviceId, SiteId, Topology,
+        DeviceId, LocationId, SiteId, Topology,
         access::{AccessTopology, device::DeviceAccess},
         findings::{DeviceRef, Finding, Severity, device_ref},
     },
@@ -34,6 +34,8 @@ mod test;
 pub enum Scope {
     Network,
     Site(SiteId),
+    /// the devices at the location and at those in it
+    Location(LocationId),
     Device(DeviceId),
 }
 
@@ -163,8 +165,31 @@ fn scoped_devices(topology: &Arc<Topology>, scope: Scope) -> Vec<DeviceAccess> {
             .list_devices()
             .filter(|device| device.data().and_then(|data| data.site) == Some(site))
             .collect(),
+        Scope::Location(location) => topology
+            .list_devices()
+            .filter(|device| in_location(topology, device, location))
+            .collect(),
         Scope::Device(id) => topology.get_device_by_id(&id).into_iter().collect(),
     }
+}
+
+/// Whether `device` is at `location` or at one in it: at the same site, its location's path
+/// starting with that location's.
+pub(crate) fn in_location(
+    topology: &Arc<Topology>,
+    device: &DeviceAccess,
+    location: LocationId,
+) -> bool {
+    let Some(wanted) = topology.locations().get(&location) else {
+        return false;
+    };
+    let Some(own) = device
+        .location_id()
+        .and_then(|id| topology.locations().get(&id))
+    else {
+        return false;
+    };
+    own.site == wanted.site && own.path.starts_with(&wanted.path)
 }
 
 /// The pure part of [`problems`]: testable with a hand-built topology and readings.

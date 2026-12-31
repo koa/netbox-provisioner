@@ -27,6 +27,7 @@ use crate::{
         condition::ConditionPage,
         device_list::DeviceListPage,
         geo_map::GeoMapPage,
+        location::LocationPage,
         network_map::AllSitesMap,
         objects::{ObjectPage, Objects},
         residents::ResidentsPage,
@@ -226,6 +227,9 @@ fn content(route: AppRoute) -> Html {
     if let Some(page) = ObjectPage::of(&route) {
         return frame(html!(<Objects {page}/>));
     }
+    if let AppRoute::Location { id, view } = &route {
+        return frame(html!(<LocationPage key={id.get()} id={id.get()} view={*view}/>));
+    }
     let head = html!(<PageHead route={route.clone()}/>);
     let content = match route {
         AppRoute::Network { view } => match view {
@@ -244,6 +248,8 @@ fn content(route: AppRoute) -> Html {
         AppRoute::Site(SiteRoute::List) => html! {<Sites/>},
         AppRoute::Site(SiteRoute::Object { id, view }) => site_content(view, id.get()),
         AppRoute::Device(DeviceRoute::Object { id, view }) => device_content(id.get(), view),
+        // its page has the head: it shows what it reads
+        AppRoute::Location { .. } => html!(),
         AppRoute::Device(DeviceRoute::List { q, state, problems }) => {
             html! {<DeviceListPage {q} {state} {problems}/>}
         }

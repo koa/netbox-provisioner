@@ -13,6 +13,7 @@ use crate::{
         live::{Subscription, watch_data},
     },
     i18n::site_devices as t,
+    routes::{AppRoute, LocationView},
 };
 use cynic::SubscriptionBuilder;
 use patternfly_yew::prelude::{
@@ -21,6 +22,7 @@ use patternfly_yew::prelude::{
 };
 use std::{net::IpAddr, str::FromStr};
 use yew::{Component, Context, Html, Properties, function_component, html};
+use yew_nested_router::components::Link;
 pub mod device;
 pub mod map;
 #[derive(Debug, Clone, PartialEq, Properties)]
@@ -29,6 +31,9 @@ pub struct DevicesProps {
     /// the neighbors check of its devices instead of the devices
     #[prop_or_default]
     pub neighbors: bool,
+    /// only the devices at the location with this path and at those in it
+    #[prop_or_default]
+    pub under: Option<Box<[String]>>,
 }
 /// The devices of a site, each under its location (docs/concepts/ui.md: one tree, nothing to
 /// open or close, NetBox's order).
@@ -66,6 +71,7 @@ impl Component for Devices {
                         .map(|device| DeviceRow {
                             site,
                             location: device.location_path.into(),
+                            location_id: device.location_id.map(|id| id as u32),
                             id: device.id as u32,
                             name: device.name.into_boxed_str(),
                             address: device
@@ -113,15 +119,23 @@ impl Component for Devices {
                 .collect::<Box<[_]>>();
             return html! {<>{error_msg}<NeighborCheck {devices}/></>};
         }
+        let under = ctx.props().under.as_deref();
+        let any = rows
+            .iter()
+            .any(|row| under.is_none_or(|path| row.location.starts_with(path)));
         html! {
             <Card class="device-list">
                 <CardHeader><CardTitle>{t::TITLE}</CardTitle></CardHeader>
                 <CardBody>
                     {error_msg}
-                    <ComposableTable mode={TableMode::Compact} grid={TableGridMode::Medium}>
-                        {plain_head(&[t::NAME, t::ADDRESS, t::REACHED, t::BOARD, t::SERIAL, t::FINDINGS])}
-                        <TableBody>{tree(rows)}</TableBody>
-                    </ComposableTable>
+                    if any {
+                        <ComposableTable mode={TableMode::Compact} grid={TableGridMode::Medium}>
+                            {plain_head(&[t::NAME, t::ADDRESS, t::REACHED, t::BOARD, t::SERIAL, t::FINDINGS])}
+                            <TableBody>{tree(rows, under)}</TableBody>
+                        </ComposableTable>
+                    } else {
+                        <p>{t::NO_DEVICES}</p>
+                    }
                 </CardBody>
             </Card>
         }
@@ -130,8 +144,11 @@ impl Component for Devices {
 
 /// The rows under their locations: a location's row before its first device, the devices in
 /// NetBox's order within (sorted by location, a stable sort).
-fn tree(rows: &[DeviceRow]) -> Html {
-    let mut sorted = rows.iter().collect::<Vec<_>>();
+fn tree(rows: &[DeviceRow], under: Option<&[String]>) -> Html {
+    let mut sorted = rows
+        .iter()
+        .filter(|row| under.is_none_or(|path| row.location.starts_with(path)))
+        .collect::<Vec<_>>();
     sorted.sort_by(|a, b| a.location.cmp(&b.location));
     let mut out = Vec::new();
     let mut last: Option<&[String]> = None;
@@ -142,9 +159,17 @@ fn tree(rows: &[DeviceRow]) -> Html {
                 false => row.location.join(" › "),
             };
             let key = format!("location {place}");
+            let place = match row.location_id {
+                Some(id) => html! {
+                    <Link<AppRoute> to={AppRoute::location(id, LocationView::Devices)}>
+                        <strong>{place}</strong>
+                    </Link<AppRoute>>
+                },
+                None => html!(<strong>{place}</strong>),
+            };
             out.push(html! {
                 <TableRow {key}>
-                    <TableData colspan={6}><strong>{place}</strong></TableData>
+                    <TableData colspan={6}>{place}</TableData>
                 </TableRow>
             });
             last = Some(&row.location[..]);

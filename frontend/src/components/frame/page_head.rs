@@ -134,8 +134,9 @@ impl Component for PageHead {
             | AppRoute::Rollout
             | AppRoute::Vpn
             | AppRoute::NotFound => html!(),
-            // their page has the head (`pages::objects`)
-            AppRoute::Connection(_)
+            // their page has the head (`pages::objects`, `pages::location`)
+            AppRoute::Location { .. }
+            | AppRoute::Connection(_)
             | AppRoute::Vlan(_)
             | AppRoute::VlanGroup { .. }
             | AppRoute::Wlan(_)

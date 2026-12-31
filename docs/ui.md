@@ -61,7 +61,9 @@ Schreiben erlaubt ist, fragt jede Komponente mit `graphql::ask_allow_apply`. Die
 ihren Geräten beobachtet `PageHead` einmal und gibt sie dem Kopf einer Site und dem ▾ und den
 Eckdaten eines Geräts weiter. Jeder Kopf ist eine `HeadCard`: Titel mit ▾, Label, Aktionen,
 Eckdaten und darunter, was er braucht (Warnungen, das Formular für den Zugang). Die Tabs eines
-Geräts sind Routen (`DeviceView`: `overview`, `ports`, `vpn` „Tunnel“ (die Seite „VPNs“ für dieses
+Geräts sind Routen (`DeviceView`: `overview`, `ports`, `connections`, `nets` (seine VLANs, an
+welchen Ports, als Gateway mit welchen Netzen), `wifi` (die WLAN-Gruppen, deren Controller oder
+Access Point es ist), `vpn` „Tunnel“ (die Seite „VPNs“ für dieses
 Gerät, `vpnInventory(deviceId)`), `changes`, `software`, `history`, in `routes.rs`),
 gerendert mit patternfly-yews `TabsRouter`; ein anderer Tab behält die Seite (sie ist nach dem Gerät
 geschlüsselt). Der Name im Gerätekopf kommt sofort aus den Sites, bis das Gerät antwortet. Eine
@@ -70,6 +72,10 @@ nichts auf- oder zuzuklappen), „Probleme“, „Plan“, „Landkarte“ (die 
 ihren Verbindungen), „Ausrollen“ (Automatik und Abweichung von NetBox), „Werkbank“ (die Ports
 der Werkbank-Geräte dieser Site), „NetBox“ (die Befunde in NetBox) und „Nachbarn“ (`SiteView`);
 der Tab „Probleme“ trägt die Zahl der offenen Probleme.
+
+Ein **Standort** (`/location/<id>`, `pages/location.rs`) hat die Tabs „Geräte“ (der Baum der
+Site ab hier, mit den Standorten darin) und „Probleme“ (`problems(locationId)`); im Baum der Site
+ist jede Standortzeile ein Link dorthin.
 
 **Probleme** (`components/problems.rs`, aus `topology.problems`, live): die Tabelle der Site
 (Zustand, Objekt als Link zur View mit dem Grund, Grund, Stand: wie alt die Messung ist oder

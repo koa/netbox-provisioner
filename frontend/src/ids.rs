@@ -74,3 +74,7 @@ netbox_id!(
     /// A NetBox wireless LAN group's id (`/wlan-group/<id>`).
     WlanGroupId
 );
+netbox_id!(
+    /// A NetBox location's id (`/location/<id>`).
+    LocationId
+);

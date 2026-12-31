@@ -212,3 +212,65 @@ fn the_worst_comes_first() {
     assert_eq!(severities, sorted);
     assert!(severities.len() >= 2);
 }
+
+#[test]
+fn a_location_holds_its_devices_and_those_in_the_ones_in_it() {
+    use crate::topology::{LocationData, LocationId, SiteId};
+    let mut builder = TopologyBuilder::default();
+    let site = Some(SiteId(1));
+    builder.locations.insert(
+        LocationId(10),
+        LocationData {
+            path: ["Haus".into()].into(),
+            site,
+        },
+    );
+    builder.locations.insert(
+        LocationId(11),
+        LocationData {
+            path: ["Haus".into(), "Keller".into()].into(),
+            site,
+        },
+    );
+    builder.locations.insert(
+        LocationId(20),
+        LocationData {
+            path: ["Stall".into()].into(),
+            site,
+        },
+    );
+    let mut place = |name: &str, location: u32| {
+        let id = builder.devices.next_id();
+        builder.devices.insert(
+            id,
+            Device {
+                name: name.into(),
+                site,
+                location_id: Some(LocationId(location)),
+                ..Device::default()
+            },
+        );
+        id
+    };
+    let haus = place("haus", 10);
+    let keller = place("keller", 11);
+    let stall = place("stall", 20);
+    let topology = Arc::new(builder.build());
+    let device = |id| topology.get_device_by_id(&id).unwrap();
+    assert!(super::in_location(&topology, &device(haus), LocationId(10)));
+    assert!(super::in_location(
+        &topology,
+        &device(keller),
+        LocationId(10)
+    ));
+    assert!(!super::in_location(
+        &topology,
+        &device(stall),
+        LocationId(10)
+    ));
+    assert!(!super::in_location(
+        &topology,
+        &device(haus),
+        LocationId(11)
+    ));
+}
