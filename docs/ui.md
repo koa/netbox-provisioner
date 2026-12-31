@@ -51,7 +51,7 @@ Schreiben erlaubt ist, fragt jede Komponente mit `graphql::ask_allow_apply`. Die
 ihren Geräten beobachtet `PageHead` einmal und gibt sie dem Kopf einer Site und dem ▾ und den
 Eckdaten eines Geräts weiter. Jeder Kopf ist eine `HeadCard`: Titel mit ▾, Label, Aktionen,
 Eckdaten und darunter, was er braucht (Warnungen, das Formular für den Zugang). Die Tabs eines
-Geräts sind Routen (`DeviceView`: `overview`, `ports`, `software`, `history`, in `routes.rs`),
+Geräts sind Routen (`DeviceView`: `overview`, `ports`, `changes`, `software`, `history`, in `routes.rs`),
 gerendert mit patternfly-yews `TabsRouter`; ein anderer Tab behält die Seite (sie ist nach dem Gerät
 geschlüsselt). Der Name im Gerätekopf kommt sofort aus den Sites, bis das Gerät antwortet. Eine
 Site hat die Tabs „Geräte“, „Probleme“ und „Plan“ (`SiteView`); der Tab „Probleme“ trägt die

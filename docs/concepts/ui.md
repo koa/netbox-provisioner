@@ -454,7 +454,10 @@ ausgedünnt), Problem-Tabelle mit Ort, Objektkopf (Typ, Name, Zustand, Brotkrume
 Hauptaktion, ⋮, Tabs), Bezüge am Rand, Auftrag-Streifen (der heutige Job, umgehängt).
 Abhängig: U1.
 
-**U4 Gerät und Port** (L). Die Views des Geräts: Übersicht (Probleme oben, letzter Stand sofort,
+**U4 Gerät und Port** (L). **Begonnen 2026-12-31** ([Geräteseite](../device-page.md)): Tabs
+Übersicht, Ports, Abweichung, Software, Verlauf; jeder wartet nur auf seinen Teil, die Übersicht
+zeigt sofort Probleme und letzten Stand. Offen: Kennzahlen live einzeln, Frontansicht,
+Verbindungen, Netze, WLAN, Tunnel, der Port als Objekt. Geplant war: Die Views des Geräts: Übersicht (Probleme oben, letzter Stand sofort,
 Kennzahlen live einzeln), Ports (Frontansicht aus dem Board-Profil, Zeilen aus der heutigen
 Interface-Ansicht), Verbindungen, Netze, WLAN, Tunnel (aus der Seite „VPNs“, pro Gerät),
 Abweichung (`components::diff_view`, Anwenden, Gemeinsam), Software (RouterOS, Partitionen,

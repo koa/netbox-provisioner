@@ -9,6 +9,7 @@ pub mod device_mode;
 pub mod head;
 pub mod history;
 pub mod interfaces;
+pub mod last_state;
 pub mod leftovers;
 pub mod link_check;
 pub mod log;

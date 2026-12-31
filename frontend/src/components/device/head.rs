@@ -200,8 +200,8 @@ impl Component for DeviceHead {
                         .map(|_| ());
                     scope.send_message(DeviceHeadMsg::Started(started));
                 });
-                // the page shows the job on its overview
-                self.go(ctx, DeviceView::Overview);
+                // the page shows the job with the changes it applies
+                self.go(ctx, DeviceView::Changes);
             }
             DeviceHeadMsg::Started(Ok(())) => return false,
             DeviceHeadMsg::Started(Err(error)) => {
@@ -373,7 +373,7 @@ impl Component for DeviceHead {
                     title={helper::BOARD_PROFILE.to_string()}
                     onclose={link.callback(|()| DeviceHeadMsg::Capture(false))}
                     on_written={link.callback(|()| DeviceHeadMsg::Capture(false))}
-                    on_apply={link.callback(|()| DeviceHeadMsg::Go(DeviceView::Overview))}
+                    on_apply={link.callback(|()| DeviceHeadMsg::Go(DeviceView::Changes))}
                 />
             }
             if self.printing {
@@ -388,7 +388,7 @@ impl Component for DeviceHead {
                     title={helper::RENAME.to_string()}
                     onclose={link.callback(|()| DeviceHeadMsg::Rename(false))}
                     on_written={link.callback(|()| DeviceHeadMsg::Rename(false))}
-                    on_apply={link.callback(|()| DeviceHeadMsg::Go(DeviceView::Overview))}
+                    on_apply={link.callback(|()| DeviceHeadMsg::Go(DeviceView::Changes))}
                 />
             }
             </>
@@ -458,8 +458,9 @@ fn warnings(seen: Option<&Seen>) -> Html {
 fn tab_title(view: DeviceView) -> &'static str {
     match view {
         DeviceView::Overview => t::TAB_OVERVIEW,
-        DeviceView::Ports => t::TAB_INTERFACES,
-        DeviceView::Software => t::TAB_ROUTEROS,
+        DeviceView::Ports => t::TAB_PORTS,
+        DeviceView::Changes => t::TAB_CHANGES,
+        DeviceView::Software => t::TAB_SOFTWARE,
         DeviceView::History => t::TAB_HISTORY,
     }
 }

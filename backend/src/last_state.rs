@@ -11,8 +11,11 @@
 //! Times are wall-clock seconds since the epoch, as they outlive the process; only ages go to
 //! the frontend.
 use crate::{
-    graphql::scalars::ScalarDuration, lock::LockAnyway, network_state::device_data::Resources,
-    saved_job::state_file, topology::DeviceId,
+    graphql::scalars::{ScalarDuration, ScalarU64},
+    lock::LockAnyway,
+    network_state::device_data::Resources,
+    saved_job::state_file,
+    topology::DeviceId,
 };
 use async_graphql::SimpleObject;
 use log::warn;
@@ -188,10 +191,10 @@ pub struct LastState {
     /// the uptime then
     uptime: Option<ScalarDuration>,
     cpu_load: Option<u32>,
-    free_memory: Option<u64>,
-    total_memory: Option<u64>,
-    free_hdd_space: Option<u64>,
-    total_hdd_space: Option<u64>,
+    free_memory: Option<ScalarU64>,
+    total_memory: Option<ScalarU64>,
+    free_hdd_space: Option<ScalarU64>,
+    total_hdd_space: Option<ScalarU64>,
 }
 
 impl LastState {
@@ -207,10 +210,10 @@ impl LastState {
             board: resources.map(|r| r.board.to_string()),
             uptime: resources.map(|r| Duration::from_secs(r.uptime).into()),
             cpu_load: resources.map(|r| r.cpu_load),
-            free_memory: resources.map(|r| r.free_memory),
-            total_memory: resources.map(|r| r.total_memory),
-            free_hdd_space: resources.map(|r| r.free_hdd_space),
-            total_hdd_space: resources.map(|r| r.total_hdd_space),
+            free_memory: resources.map(|r| r.free_memory.into()),
+            total_memory: resources.map(|r| r.total_memory.into()),
+            free_hdd_space: resources.map(|r| r.free_hdd_space.into()),
+            total_hdd_space: resources.map(|r| r.total_hdd_space.into()),
         }
     }
 

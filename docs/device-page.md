@@ -2,9 +2,14 @@
 
 Die Seite eines Geräts (`frontend/src/pages/site/device/show.rs`) trennt, was man liest (Zustand),
 was man tun kann (Aktionen) und was gerade passiert (Job): ein Kopf mit Zustand und Aktionen,
-darunter der Job und vier Tabs, jeder eine Route (`…/show`, `…/interfaces`, `…/routeros`,
-`…/history`; [Oberfläche](ui.md)). Der Kopf liest das Gerät selbst, nur aus der Route
-([Kopf aus der Route](ui.md#kopf-aus-der-route)). In der Übersicht steht „Zuletzt“ auf breiten
+darunter der Job und fünf Tabs, jeder eine Route (`…/overview`, `…/ports`, `…/changes`,
+`…/software`, `…/history`; [Oberfläche](ui.md)). Der Kopf liest das Gerät selbst, nur aus der
+Route ([Kopf aus der Route](ui.md#kopf-aus-der-route)). Jeder Tab wartet nur auf das, was er
+vom Gerät braucht: oben in der Übersicht stehen sofort die eigenen Probleme
+(`components::problems`) und der **letzte Stand** (`components::device::last_state`, aus
+`DeviceAccess.lastState`: erreicht und wann, RouterOS, Board, Laufzeit, CPU, RAM, Disk, wie alt),
+„Zuletzt“ und „Ports“ lesen für sich, und wo das Gerät gebraucht wird, steht ein Spinner, bis
+es antwortet. In der Übersicht steht „Zuletzt“ auf breiten
 Bildschirmen neben den Karten, auf dem Telefon darunter. Lange Werte (Pakete, OSPF-Nachbarn)
 brechen um; ein Skript scrollt in seiner Box waagrecht, die Seite selbst nie. Die Helfer öffnen auf
 dem Telefon über die ganze Breite, ihre Schritte stehen auch dort in einer Zeile (senkrecht nahmen
@@ -13,9 +18,10 @@ in der Breite des Dialogs (im Lab bei 390 px geprüft).
 
 ## Aufbau
 
-Von oben nach unten (die Punkte 3 bis 8 sind die Tabs: 3 und 4 mit „Änderungen“ aus 7 und
-„Zuletzt“ in **Übersicht**, 6 in **Interfaces**, „Gerät“ aus 7 in **RouterOS**, der Verlauf und 8 in
-**Verlauf & Log**):
+Von oben nach unten (die Punkte 3 bis 8 sind die Tabs: 3 und 4 mit „Zuletzt“ in **Übersicht**,
+6 in **Ports**, „Änderungen“ aus 7 in **Abweichung** (bei einem nicht erreichten Gerät, mit
+Grund, Ersteinrichtung und Zugang, auch in der Übersicht), „Gerät“ aus 7 in **Software**, der
+Verlauf und 8 in **Verlauf**):
 
 1. **Sperre:** Ist Schreiben auf Geräte gesperrt (`allow_apply`), sagt ein Hinweis, wo es
    freigegeben wird.

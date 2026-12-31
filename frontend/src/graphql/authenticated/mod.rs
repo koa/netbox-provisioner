@@ -16,6 +16,7 @@ pub mod history;
 pub mod interface_live;
 pub mod interfaces;
 pub mod job;
+pub mod last_state;
 pub mod link_check;
 pub mod list_devices;
 pub mod neighbor_findings;

@@ -968,7 +968,7 @@ moment as app data (`binary::issuer_keys`, `with_issuer_keys`; the WebSocket ask
 `IssuerKeys::for_token`): `actix-4-jwt-auth` keeps the keys it got. The UI's routes are
 `/<type>/<id>/<view>` by NetBox id (`routes.rs`, typed ids in `ids.rs`, each rendered by
 `app.rs`; docs/concepts/ui.md): `/site`, `/site/<id>/{devices,map}`,
-`/device/<id>/{overview,ports,software,history}` (`/device/<id>`, a device label's QR code,
+`/device/<id>/{overview,ports,changes,software,history}` (`/device/<id>`, a device label's QR code,
 opens on the overview), `/network/{problems,map,geo,software}`; the paths before (`/sites`,
 `/site/<id>/device/<id>/show`, `/network-map`, …) lead on by `AppRoute::canonical`, replacing
 themselves. `yew-nested-router` is koa's fork (query parameters), patched for patternfly-yew

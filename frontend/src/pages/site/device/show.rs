@@ -1,6 +1,7 @@
 //! Scope: The device page; not its cards (`components::device`).
 use crate::{
     components::{
+        device::last_state::LastStateCard,
         device::{
             adjust_target::AdjustTarget,
             batch_apply::{BatchJob, BatchJobs},
@@ -75,7 +76,6 @@ pub struct ShowDevice {
     /// writing to devices is allowed (`allow_apply`); else the buttons that write are disabled
     allow_apply: bool,
     /// „Änderungen“ is to be scrolled into view once the overview's tab is rendered
-    scroll_to_changes: bool,
     /// another target chosen (`target::choose`), in the head or on this page
     _watching: Watching,
 }
@@ -207,7 +207,6 @@ impl Component for ShowDevice {
             applied: 0,
             live: None,
             allow_apply: false,
-            scroll_to_changes: false,
             _watching: page_change::watch(ctx.link().callback(ShowDeviceMessage::Changed)),
         }
     }
@@ -352,8 +351,7 @@ impl Component for ShowDevice {
                 true
             }
             ShowDeviceMessage::ShowChanges => {
-                self.go(ctx, DeviceView::Overview);
-                self.scroll_to_changes = true;
+                self.go(ctx, DeviceView::Changes);
                 true
             }
             ShowDeviceMessage::Candidates(candidates) => {
@@ -375,35 +373,73 @@ impl Component for ShowDevice {
 
     fn view(&self, ctx: &Context<Self>) -> Html {
         let error = self.error.as_ref().map(|e| e.to_html());
+        if self.data.as_ref().is_some_and(|data| data.missing) {
+            return html! {
+                <Alert inline=true r#type={AlertType::Warning} title={i18n::pages::DEVICE_NOT_FOUND}/>
+            };
+        }
         let job = self.job_view(ctx);
-        let content = match &self.data {
-            Some(data) => self.data_view(ctx, data, job),
-            // a job started before the overview is there (it reloads after each job)
-            None => html! {<>{job}<Spinner size={SpinnerSize::Md}/></>},
+        let locked = (!self.allow_apply).then(|| {
+            html! {
+                <Alert inline=true title={t::LOCKED} r#type={AlertType::Info}>
+                    <p>{t::LOCKED_BEFORE}<code>{"allow_apply: true"}</code>{t::LOCKED_AFTER}</p>
+                </Alert>
+            }
+        });
+        // only what needs the device waits for it (docs/concepts/ui.md)
+        let device_part = match &self.data {
+            Some(data) => self.data_view(ctx, data),
+            None => html!(<Spinner size={SpinnerSize::Md} aria_label={t::READING_DEVICE}/>),
         };
         let id = ctx.props().id;
+        let go = |view: DeviceView| ctx.link().callback(move |()| ShowDeviceMessage::Go(view));
+        let content = match ctx.props().view {
+            DeviceView::Overview => html! {
+                <div class="device-overview-tab">
+                    <Stack gutter=true>
+                        // its own problems and the last state on top, from the server's
+                        // snapshot: there before the device answers
+                        <ProblemsView key={id} device={id} shown={Shown::Alert}/>
+                        <LastStateCard key={id} {id}/>
+                        {device_part}
+                    </Stack>
+                    <div>
+                        <History {id} refresh={self.jobs_finished} limit={3}
+                            on_more={go(DeviceView::History)}/>
+                    </div>
+                </div>
+            },
+            DeviceView::Ports => html! {
+                <Interfaces
+                    {id}
+                    refresh={self.jobs_finished}
+                    applied={self.applied}
+                    target={chosen(self.id)}
+                    on_written={ctx.link().callback(|()| ShowDeviceMessage::JobFinished)}
+                    on_apply={ctx.link().callback(|()| ShowDeviceMessage::ShowChanges)}
+                    allow_apply={self.allow_apply}
+                    device={self.data.as_ref().map(|data| data.configured_name.to_string()).unwrap_or_default()}
+                />
+            },
+            DeviceView::History => html! {
+                <Stack gutter=true>
+                    <History {id} refresh={self.jobs_finished}/>
+                    {device_part}
+                </Stack>
+            },
+            DeviceView::Changes | DeviceView::Software => device_part,
+        };
         html! {
             <Stack gutter=true>
-                // the overview's own problems on top (docs/concepts/ui.md), from the server's
-                // snapshot: there before the device answers
-                if ctx.props().view == DeviceView::Overview {
-                    <ProblemsView key={id} device={id} shown={Shown::Alert}/>
-                }
                 {error}
+                {locked}
+                {job}
                 {content}
             </Stack>
         }
     }
 
     fn rendered(&mut self, ctx: &Context<Self>, first_render: bool) {
-        if std::mem::take(&mut self.scroll_to_changes) {
-            let card = web_sys::window()
-                .and_then(|window| window.document())
-                .and_then(|document| document.query_selector(".device-cfg").ok().flatten());
-            if let Some(card) = card {
-                card.scroll_into_view();
-            }
-        }
         if first_render {
             self.start_live(ctx);
             ask_allow_apply(ctx.link(), ShowDeviceMessage::AllowApply);
@@ -476,22 +512,10 @@ impl ShowDevice {
             />
         })
     }
-    /// The page once the overview is there, `job` below the head.
-    fn data_view(&self, ctx: &Context<Self>, data: &ShowDeviceData, job: Option<Html>) -> Html {
-        if data.missing {
-            return html! {
-                <Alert inline=true r#type={AlertType::Warning} title={i18n::pages::DEVICE_NOT_FOUND}/>
-            };
-        }
+    /// The part of the view that needs the device, once it answered.
+    fn data_view(&self, ctx: &Context<Self>, data: &ShowDeviceData) -> Html {
         // a job runs, or writing is locked
         let running = self.job_running || !self.allow_apply;
-        let locked = (!self.allow_apply).then(|| {
-            html! {
-                <Alert inline=true title={t::LOCKED} r#type={AlertType::Info}>
-                    <p>{t::LOCKED_BEFORE}<code>{"allow_apply: true"}</code>{t::LOCKED_AFTER}</p>
-                </Alert>
-            }
-        });
         let routeros = data.routeros.as_ref().map(|routeros| {
             html! {
                 <Routeros
@@ -531,7 +555,6 @@ impl ShowDevice {
             }
         });
         let reachable = data.access.is_some();
-        let go = |view: DeviceView| ctx.link().callback(move |()| ShowDeviceMessage::Go(view));
         let changes = html! {
             <Changes
                 id={self.id}
@@ -557,48 +580,30 @@ impl ShowDevice {
                 {self.target_form(ctx)}
             </Changes>
         };
-        let content = match ctx.props().view {
-            DeviceView::Overview => html! {
-                <div class="device-overview-tab">
-                    <Stack gutter=true>
-                        if let Some(left) = &data.leftovers {
-                            <Leftovers
-                                left={left.clone()}
-                                disabled={running}
-                                on_clear={ctx.link().callback(ShowDeviceMessage::ClearLeftover)}
-                            />
-                        }
-                        {changes}
-                        <OpenSteps
-                            id={self.id}
-                            refresh={self.jobs_finished}
-                            target={chosen(self.id)}
-                            {reachable}
-                            applied={applied(data)}
-                            on_written={ctx.link().callback(|()| ShowDeviceMessage::JobFinished)}
-                            on_changes={ctx.link().callback(|()| ShowDeviceMessage::ShowChanges)}
-                        />
-                    </Stack>
-                    <div>
-                        <History id={self.id} refresh={self.jobs_finished} limit={3}
-                            on_more={go(DeviceView::History)}/>
-                    </div>
-                </div>
-            },
-            DeviceView::Ports => html! {
-                <Stack gutter=true>
-                    <Interfaces
-                        id={self.id}
-                        refresh={self.jobs_finished}
-                        applied={self.applied}
-                        target={chosen(self.id)}
-                        on_written={ctx.link().callback(|()| ShowDeviceMessage::JobFinished)}
-                        on_apply={ctx.link().callback(|()| ShowDeviceMessage::ShowChanges)}
-                        allow_apply={self.allow_apply}
-                        device={data.configured_name.to_string()}
+        match ctx.props().view {
+            DeviceView::Overview => html! {<>
+                // why it isn't reached, the setup and another way in stay on the overview
+                if !reachable {
+                    {changes}
+                }
+                if let Some(left) = &data.leftovers {
+                    <Leftovers
+                        left={left.clone()}
+                        disabled={running}
+                        on_clear={ctx.link().callback(ShowDeviceMessage::ClearLeftover)}
                     />
-                </Stack>
-            },
+                }
+                <OpenSteps
+                    id={self.id}
+                    refresh={self.jobs_finished}
+                    target={chosen(self.id)}
+                    {reachable}
+                    applied={applied(data)}
+                    on_written={ctx.link().callback(|()| ShowDeviceMessage::JobFinished)}
+                    on_changes={ctx.link().callback(|()| ShowDeviceMessage::ShowChanges)}
+                />
+            </>},
+            DeviceView::Changes => changes,
             DeviceView::Software => html! {
                 <Stack gutter=true>
                     { for data.side_problems.iter().map(|problem| html! {
@@ -607,18 +612,10 @@ impl ShowDevice {
                     <StateCard {routeros} {device_mode} {partitions}/>
                 </Stack>
             },
-            DeviceView::History => html! {
-                <Stack gutter=true>
-                    <History id={self.id} refresh={self.jobs_finished}/>
-                    <DeviceLog log={data.log.clone()}/>
-                </Stack>
-            },
-        };
-        html! {<>
-            {locked}
-            {job}
-            {content}
-        </>}
+            DeviceView::History => html!(<DeviceLog log={data.log.clone()}/>),
+            // the interfaces read on their own
+            DeviceView::Ports => html!(),
+        }
     }
     /// The form for another address or other credentials.
     fn target_form(&self, ctx: &Context<Self>) -> Html {

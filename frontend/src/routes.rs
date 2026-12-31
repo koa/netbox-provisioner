@@ -138,6 +138,8 @@ pub enum DeviceView {
     Overview,
     /// its interfaces
     Ports,
+    /// what an apply would change, with „Anwenden“ (`components::device::changes`)
+    Changes,
     /// RouterOS, its device mode and partitions, with update and reboot
     Software,
     /// the device's history in NetBox and its log
@@ -146,9 +148,10 @@ pub enum DeviceView {
 
 impl DeviceView {
     /// The tabs in their order.
-    pub const ALL: [DeviceView; 4] = [
+    pub const ALL: [DeviceView; 5] = [
         DeviceView::Overview,
         DeviceView::Ports,
+        DeviceView::Changes,
         DeviceView::Software,
         DeviceView::History,
     ];

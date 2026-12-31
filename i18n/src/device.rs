@@ -72,9 +72,40 @@ pub const ROUTEROS_ACTIONS: &str = "Update, Neustart …";
 pub const SITE: &str = "Site";
 /// the tabs below the head
 pub const TAB_OVERVIEW: &str = "Übersicht";
-pub const TAB_INTERFACES: &str = "Interfaces";
-pub const TAB_ROUTEROS: &str = "RouterOS";
-pub const TAB_HISTORY: &str = "Verlauf & Log";
+pub const TAB_PORTS: &str = "Ports";
+pub const TAB_CHANGES: &str = "Abweichung";
+pub const TAB_SOFTWARE: &str = "Software";
+pub const TAB_HISTORY: &str = "Verlauf";
+
+/// The card of the last state on the overview (`components::device::last_state`), from the
+/// server's snapshot: there at once, with its age.
+pub const LAST_STATE: &str = "Letzter Stand";
+pub const LAST_STATE_NONE: &str = "Noch nie gelesen: der Provisioner liest ein Gerät für die \
+    Karte, den Zustand und die Metriken.";
+pub const LAST_REACHED: &str = "Erreicht";
+pub const LAST_ROUTEROS: &str = "RouterOS";
+pub const LAST_BOARD: &str = "Board";
+pub const LAST_UPTIME: &str = "Läuft seit";
+pub const LAST_CPU: &str = "CPU";
+pub const LAST_MEMORY: &str = "RAM frei";
+pub const LAST_DISK: &str = "Disk frei";
+/// reached when read `ago` (`vor 2 min`)
+pub fn last_reached(ago: &str) -> String {
+    format!("ja, {ago}")
+}
+/// not reached when read `ago`, last reached `reached_ago` if ever
+pub fn last_not_reached(ago: &str, reached_ago: Option<&str>) -> String {
+    match reached_ago {
+        Some(reached) => format!("nein ({ago}), zuletzt erreicht {reached}"),
+        None => format!("nein ({ago}), bisher nie"),
+    }
+}
+/// the figures are as of the last reach, `ago`
+pub fn as_of_reach(ago: &str) -> String {
+    format!("Werte von {ago}")
+}
+/// while the part of a view that needs the device is read
+pub const READING_DEVICE: &str = "Gerät wird gelesen";
 /// when the device was read for what the page shows (`generateCfg.age`, as the local time)
 pub fn as_of(time: &str) -> String {
     format!("Stand {time}")
