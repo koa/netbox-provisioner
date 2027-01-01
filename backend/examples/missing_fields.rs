@@ -5,7 +5,7 @@
 //!
 //!     cargo run -p backend --example missing_fields -- <address> <credentials>
 //!
-//! A field is required where the model has it without `o`, `mu` and `default=`. A required
+//! A field is required where the model has it without `o`, `mu`, `default=` and `monitor-only`. A required
 //! read-only field fails the reads with the state only, the others every read. A table the device
 //! hasn't (a package missing) is only counted.
 use backend::{
@@ -48,7 +48,12 @@ async fn main() -> anyhow::Result<()> {
         let path = format!("/{}", entity.path.join("/"));
         let required = tables.entry(path).or_default();
         for field in &entity.fields {
-            if !field.is_optional && !field.is_multiple && field.default.is_none() {
+            // a field only `monitor` gives (`monitor-only`, a PoE port's `poe-out-status`)
+            // isn't in the print
+            let monitor_only =
+                field.monitor == mikrotik_model_generator::model::MonitorVariant::Exclusive;
+            if !field.is_optional && !field.is_multiple && field.default.is_none() && !monitor_only
+            {
                 required.insert(field.name.to_string(), field.is_read_only);
             }
         }
