@@ -60,7 +60,7 @@ pub mod warning;
 pub mod watchdog;
 pub mod wireguard;
 
-pub(crate) use dhcp::dhcp_pool_v4;
+pub(crate) use dhcp::dhcp_serves_v4;
 pub(crate) use mtu::DEFAULT_MTU;
 use mtu::{l2mtu_for, port_mtu};
 pub use radio::needed_radio_package;

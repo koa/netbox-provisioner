@@ -374,7 +374,7 @@ async fn mac_telnet_setup_takes_the_address_from_a_dhcp_client() {
     network.gateway = ["192.168.77.1".parse().unwrap()].into();
     add(&entry_api, &network).await.expect("dhcp network");
     let server = IpDhcpServerCfg::new(
-        "one".into(),
+        mikrotik_model::value::DhcpAddressPool::Pool("one".into()),
         IpDhcpServerBootpLeaseTime::Forever,
         IpDhcpServerBootpSupport::Static,
         false,

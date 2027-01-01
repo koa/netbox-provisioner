@@ -130,7 +130,7 @@ pub fn address_without_prefix(interface: Html, address: Html, dhcp: bool) -> Htm
 pub fn dhcp_pool_empty(interface: Html, address: Html, prefix: Option<Html>) -> Html {
     match prefix {
         Some(prefix) => {
-            html!(<>{interface}{" hat das Tag „dhcp“, aber im Prefix "}{prefix}{" von "}{address}{" ist keine Adresse für einen Pool frei: Der DHCP-Server dort entsteht nicht."}</>)
+            html!(<>{interface}{" hat das Tag „dhcp“, aber im Prefix "}{prefix}{" von "}{address}{" ist weder eine Adresse für einen Pool frei noch einem Gerät (mit MAC) fest zugewiesen: Der DHCP-Server dort entsteht nicht."}</>)
         }
         None => {
             html!(<>{interface}{" hat das Tag „dhcp“, aber "}{address}{" ist eine einzelne Adresse ohne Netz für Clients: Der DHCP-Server dort entsteht nicht."}</>)

@@ -284,7 +284,7 @@ async fn the_default_route_of_an_internet_uplink_goes_out_over_ospf() {
     network.gateway = ["100.64.0.1".parse().unwrap()].into();
     add(&internet_api, &network).await.expect("dhcp network");
     let server = IpDhcpServerCfg::new(
-        "isp".into(),
+        mikrotik_model::value::DhcpAddressPool::Pool("isp".into()),
         IpDhcpServerBootpLeaseTime::Forever,
         IpDhcpServerBootpSupport::Static,
         false,

@@ -12,8 +12,8 @@ use std::{
 };
 
 /// The ranges a DHCP server on `net` (of `prefix`) hands out: the prefix' IP ranges marked
-/// DHCP, else every address of it no address, IP range or child prefix takes. Empty, there is
-/// no DHCP server (finding `DhcpPoolEmpty`), as on a /32 without prefix.
+/// DHCP, else every address of it no address, IP range or child prefix takes. Empty, the server
+/// hands out its static leases only, if any ([`dhcp_serves_v4`]).
 pub(crate) fn dhcp_pool_v4(prefix: &IpPrefixAccess, net: Ipv4Net) -> Vec<Range<Ipv4Addr>> {
     let mut explicit = Vec::new();
     let mut gap_finder = GapFinder::new();
@@ -39,6 +39,13 @@ pub(crate) fn dhcp_pool_v4(prefix: &IpPrefixAccess, net: Ipv4Net) -> Vec<Range<I
         }
     }
     gap_finder.find_gaps_ipv4(net).collect()
+}
+
+/// Whether a DHCP server on `net` (of `prefix`) has anything to hand out: a free address
+/// ([`dhcp_pool_v4`]) or a static lease ([`static_leases`], then `address-pool=static-only`).
+/// Without, there is no DHCP server (finding `DhcpPoolEmpty`).
+pub(crate) fn dhcp_serves_v4(prefix: &IpPrefixAccess, net: Ipv4Net) -> bool {
+    !dhcp_pool_v4(prefix, net).is_empty() || !static_leases(prefix).is_empty()
 }
 
 /// A static lease of a DHCP server: a NetBox device that isn't a RouterOS one, with an

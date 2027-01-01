@@ -528,7 +528,8 @@ tragen.
   Rolle z.B. „Client“) mit einem Interface, das eine **primäre MAC-Adresse** und eine IPv4 im
   Prefix eines `dhcp`-Interfaces hat, ist ein statischer Lease dieses Servers: Adresse und MAC
   aus NetBox, der Gerätename als Kommentar, sonst RouterOS' Vorgaben. Die Adresse fällt aus dem
-  automatischen Pool. Der Provisioner verwaltet die statischen Leases ganz: einer, den NetBox
+  automatischen Pool; bleibt keiner übrig (ein /30 mit einem Client), vergibt der Server nur die
+  Leases (`address-pool=static-only`). Der Provisioner verwaltet die statischen Leases ganz: einer, den NetBox
   nicht kennt, wird beim Anwenden entfernt; dynamische bleiben. Die Live-Prüfung der Interfaces
   zeigt solche vorher, mit „Lease übernehmen“ ([Config-Helper](config-helper.md#lease-übernehmen)).
   Eine MAC, die dem Interface nur zugeordnet ist, genügt nicht: NetBox macht sie nicht von

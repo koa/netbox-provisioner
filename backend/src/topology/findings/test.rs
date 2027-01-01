@@ -347,6 +347,36 @@ fn a_network_without_room_next_to_a_served_one_is_no_finding() {
     );
 }
 
+/// A /30 whose one client address is a static lease (a device without RouterOS, with its MAC)
+/// has no free address, but the generator serves it with a `static-only` server: no finding.
+/// Without the MAC there is no lease, and no server.
+#[test]
+fn a_network_of_static_leases_only_is_no_finding() {
+    fn pool_empty(mac: Option<&str>) -> bool {
+        let mut net = Net::new();
+        let r1 = net.r1;
+        let customer = port(&mut net.builder, r1, "ether2", "10.200.1.5/30");
+        net.interface(customer).enable_dhcp_server = true;
+        net.interface(customer).use_ospf = false;
+        let client = net.builder.devices.next_id();
+        net.builder.devices.insert(
+            client,
+            Device {
+                name: "kunde".into(),
+                ..Device::default()
+            },
+        );
+        let eth0 = port(&mut net.builder, client, "eth0", "10.200.1.6/30");
+        net.interface(eth0).use_ospf = false;
+        net.interface(eth0).mac = mac.map(Box::from);
+        net.findings().iter().any(|f| {
+            matches!(&f.kind, FindingKind::DhcpPoolEmpty(d) if &*d.address.address == "10.200.1.5/30")
+        })
+    }
+    assert!(!pool_empty(Some("AA:BB:CC:DD:EE:06")));
+    assert!(pool_empty(None));
+}
+
 /// A /32 with the tag `dhcp` (router-stall-burri's loopback) has no address for a client
 /// and no prefix of its own: the generator makes no DHCP server there.
 #[test]

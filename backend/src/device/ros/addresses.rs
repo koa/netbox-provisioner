@@ -256,7 +256,9 @@ impl BaseDeviceDataTarget {
                             continue;
                         };
                         let dhcp_ranges = dhcp_pool_v4(&prefix, net);
-                        if dhcp_ranges.is_empty() {
+                        let leases = static_leases(&prefix);
+                        // no free address and no static lease: nothing to hand out
+                        if dhcp_ranges.is_empty() && leases.is_empty() {
                             continue;
                         }
                         let server_name: AsciiString = match &port_server {
@@ -285,7 +287,12 @@ impl BaseDeviceDataTarget {
                             .or_default()
                             .0;
                         server.interface = if_name.clone();
-                        server.address_pool = server_name.clone();
+                        // a network whose every client address is a static lease has no pool:
+                        // the server hands out its leases only (`static-only`, the default),
+                        // unless another network of the port brings one
+                        if !dhcp_ranges.is_empty() {
+                            server.address_pool = value::DhcpAddressPool::Pool(server_name.clone());
+                        }
                         if let Some(lease_time) = prefix.dhcp_lease_time() {
                             let shortest =
                                 port_lease_time.map_or(lease_time, |t| t.min(lease_time));
@@ -302,7 +309,7 @@ impl BaseDeviceDataTarget {
                                 .chain([v4.addr()])
                                 .collect();
                         }
-                        for lease in static_leases(&prefix) {
+                        for lease in leases {
                             self.dhcp_v_4_lease.insert(
                                 (Some(IpAddr::V4(lease.address)),),
                                 IpDhcpServerLeaseCfg {
@@ -330,12 +337,14 @@ impl BaseDeviceDataTarget {
                                 },
                             );
                         }
-                        self.ipv_4_pool
-                            .entry(server_name)
-                            .or_default()
-                            .0
-                            .ranges
-                            .extend(dhcp_ranges.iter().map(|r| pool_range(r).into()));
+                        if !dhcp_ranges.is_empty() {
+                            self.ipv_4_pool
+                                .entry(server_name)
+                                .or_default()
+                                .0
+                                .ranges
+                                .extend(dhcp_ranges.iter().map(|r| pool_range(r).into()));
+                        }
                     }
                 }
             }

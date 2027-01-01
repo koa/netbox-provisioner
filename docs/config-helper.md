@@ -56,9 +56,12 @@ ist eine Prüfung:
   Befund, wo `watchdog_target` sagt, was es überwacht; ein unlesbarer Wert dort ist
   `WatchdogTargetInvalid` (Fehler).
 - Adresse ohne Prefix gleicher Länge (`AddressWithoutPrefix`); `dhcp` an einem Interface, in dessen
-  Prefix keine Adresse für einen Pool frei ist (`DhcpPoolEmpty`, ein /30 mit beiden Hosts belegt,
-  ein /31): Der Generator setzt dort keinen DHCP-Server auf, ohne Fehler, und der Befund rechnet
-  den Pool wie er (`dhcp_pool_v4`). Hat das Interface ein anderes Netz mit Pool, ist es kein
+  Prefix keine Adresse für einen Pool frei und keine einem Gerät fest zugewiesen ist
+  (`DhcpPoolEmpty`, ein /30 mit beiden Hosts an Routern belegt, ein /31): Der Generator setzt
+  dort keinen DHCP-Server auf, ohne Fehler, und der Befund rechnet wie er (`dhcp_serves_v4`). Ist
+  die Client-Adresse einem Gerät ohne RouterOS mit MAC zugewiesen (statischer Lease), entsteht
+  ein Server mit `address-pool=static-only`, der nur die Leases vergibt: kein Befund. Hat das
+  Interface ein anderes Netz mit Pool, ist es kein
   Befund: Sein einer DHCP-Server bedient das, und das Netz ohne Platz braucht keine Clients (das
   /31 neben dem DHCP-Netz einer Funkbrücke ohne RouterOS).
 - Ein Client im Netz eines DHCP-Servers, dessen Interface MACs hat, aber keine primäre

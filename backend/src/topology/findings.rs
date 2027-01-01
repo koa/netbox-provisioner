@@ -9,7 +9,7 @@ use crate::graphql::scalars::ScalarU64;
 use crate::topology::interfaces::RowOf;
 use crate::{
     device::ros::{
-        DEFAULT_MTU, dhcp_pool_v4,
+        DEFAULT_MTU, dhcp_serves_v4,
         hw_facts::{SwitchChips, device_type_has_ports, wifi_only_device},
         wireguard::connects_out,
     },
@@ -1329,12 +1329,12 @@ fn device_findings(device: &DeviceAccess, findings: &mut Vec<Finding>) {
     let mut interfaces = interfaces.into_vec();
     interfaces.sort_by(|a, b| a.name().cmp(b.name()));
     for interface in &interfaces {
-        // the interface's one DHCP server serves the networks with a pool, a network without
-        // one (the `/31` to the router at the other end of a radio bridge without RouterOS)
-        // only needs no clients
+        // the interface's one DHCP server serves the networks with a pool or a static lease
+        // (`static-only`), a network without (the `/31` to the router at the other end of a
+        // radio bridge without RouterOS) only needs no clients
         let serves = interface.ips().iter().any(|address| {
             address.prefix().is_some_and(|prefix| {
-                matches!(prefix.prefix(), Some(IpNet::V4(net)) if !dhcp_pool_v4(&prefix, net).is_empty())
+                matches!(prefix.prefix(), Some(IpNet::V4(net)) if dhcp_serves_v4(&prefix, net))
             })
         });
         for address in interface.ips() {
@@ -1362,9 +1362,7 @@ fn device_findings(device: &DeviceAccess, findings: &mut Vec<Finding>) {
             {
                 let empty = match address.prefix() {
                     Some(prefix) => match prefix.prefix() {
-                        Some(IpNet::V4(prefix_net))
-                            if dhcp_pool_v4(&prefix, prefix_net).is_empty() =>
-                        {
+                        Some(IpNet::V4(prefix_net)) if !dhcp_serves_v4(&prefix, prefix_net) => {
                             Some(Some(PrefixRef {
                                 id: prefix.id().0,
                                 prefix: prefix_net.to_string().into(),

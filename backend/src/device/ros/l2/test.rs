@@ -2303,6 +2303,92 @@ async fn a_client_with_a_mac_is_a_static_lease() {
     );
 }
 
+/// A /30 to one client whose address is its static lease (lkw-switch-20's ether14: the
+/// router 10.220.2.5, the client 10.220.2.6 with its MAC) has no free address for a pool: the
+/// port still gets its DHCP server, handing out the lease only (`address-pool=static-only`),
+/// without a pool, and the apply waits for none.
+#[tokio::test]
+async fn a_network_of_static_leases_only_gets_a_static_only_server() {
+    let mut builder = TopologyBuilder::default();
+    let router = builder.devices.next_id();
+    let gateway = add_ip(&mut builder, [10, 220, 2, 5], 30);
+    let port = builder.interfaces.next_id();
+    builder.interfaces.insert(
+        port,
+        Interface {
+            name: "ether14".into(),
+            device: router,
+            external: Some(PhysicalPortId::Ethernet(14)),
+            ips: Box::new([gateway]),
+            enable_dhcp_server: true,
+            ..Default::default()
+        },
+    );
+    builder.devices.insert(
+        router,
+        Device {
+            name: "router".into(),
+            has_routeros: true,
+            ..Default::default()
+        },
+    );
+    let client = builder.devices.next_id();
+    builder.devices.insert(
+        client,
+        Device {
+            name: "kunde".into(),
+            ..Default::default()
+        },
+    );
+    let ip = add_ip(&mut builder, [10, 220, 2, 6], 30);
+    let interface = builder.interfaces.next_id();
+    builder.interfaces.insert(
+        interface,
+        Interface {
+            name: "eth0".into(),
+            device: client,
+            ips: Box::new([ip]),
+            mac: Some("AA:BB:CC:DD:EE:06".into()),
+            ..Default::default()
+        },
+    );
+    let device = Into::<TopologyHolder>::into(builder)
+        .devices_by_id(router)
+        .await
+        .expect("device not found");
+    let (mut target, current) = setup_testdata(b"CRS326-24G-2S+").unwrap();
+    target.generate_from(&device, KeepNameGenerator).unwrap();
+    dump_mutations(&target, &current).unwrap();
+    let server = &target.dhcp_v_4_server[&AsciiString::from("dhcp-ether14")].0;
+    assert_eq!(
+        server.address_pool,
+        mikrotik_model::value::DhcpAddressPool::StaticOnly
+    );
+    assert!(target.ipv_4_pool.is_empty(), "{:?}", target.ipv_4_pool);
+    assert_eq!(
+        target
+            .dhcp_v_4_server_network
+            .keys()
+            .map(|net| net.to_string())
+            .collect::<Vec<_>>(),
+        ["10.220.2.4/30"]
+    );
+    assert_eq!(
+        target
+            .dhcp_v_4_lease
+            .values()
+            .map(|lease| (
+                lease.address.map(|a| a.to_string()),
+                lease.server.as_ref().map(|s| s.to_string())
+            ))
+            .collect::<Vec<_>>(),
+        [(
+            Some("10.220.2.6".to_string()),
+            Some("dhcp-ether14".to_string())
+        )]
+    );
+}
+
 /// Ports renamed in the same apply (a label that moved: `e12-buero-neben-tuere` became
 /// `e11-buero-neben-tuere`) stay in their bridge ports: RouterOS' port follows the rename.
 /// Paired by the names from before, every port looked like another and one was set onto an
