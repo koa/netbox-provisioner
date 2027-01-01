@@ -124,14 +124,26 @@ impl DeviceAccess {
             .and_then(|d| d.primary_ip_v6)
             .map(self.create_access())
     }
+    /// Logs in to the device the way the session running chose for it (`session_access`, the
+    /// device page's „Zugang“), outside a session the way NetBox gives: every access to a
+    /// device goes through here. `None` without address or credentials.
+    pub async fn connect(&self) -> Result<Option<AccessibleDevice>, Error> {
+        self.connect_as(crate::session_access::target_for(self.id()))
+            .await
+    }
     /// Logs in to the device: at `target` or else its primary IP, with the named or the ad-hoc
-    /// credentials or else those of its tenant. `None` without address or credentials.
+    /// credentials or else those of its tenant. `None` without address or credentials. Only for
+    /// a job resumed after a restart, which brings the credentials its session chose (`saved_job`);
+    /// everything else calls [`Self::connect`].
     ///
     /// Without `target`, a device that doesn't answer at its primary IP is tried at the address
     /// its [initial setup](bootstrap) gives it, through a tunnel to a neighbor on the cable
     /// (every one of [`bootstrap::plans`] in turn): before its first apply that is all it has,
     /// and no route back, and a device whose OSPF is cut off is still reached like that.
-    pub async fn connect(&self, target: DeviceTarget) -> Result<Option<AccessibleDevice>, Error> {
+    pub(crate) async fn connect_as(
+        &self,
+        target: DeviceTarget,
+    ) -> Result<Option<AccessibleDevice>, Error> {
         let DeviceTarget {
             address,
             credential_name,
@@ -501,13 +513,12 @@ impl DeviceAccess {
     async fn access(
         &self,
         ctx: &async_graphql::Context<'_>,
-        target: Option<DeviceTarget>,
         max_age: Option<u32>,
     ) -> Option<AccessibleDevice> {
         // the page shows why next to "unreachable" (an error at this path, which a returned
         // error would put on the whole device); `None` also without credentials or an address
         let result = self
-            .connect(target.unwrap_or_default())
+            .connect()
             .await
             .inspect_err(|error| error!("Cannot access device {}: {}", self.name(), error));
         let max_age = max_age.map(|seconds| Duration::from_secs(seconds.into()));
@@ -633,10 +644,7 @@ impl DeviceAccess {
                 let powered = if *supplier { powered.as_slice() } else { &[] };
                 async move {
                     let read = async {
-                        let link = device
-                            .connect(DeviceTarget::default())
-                            .await?
-                            .ok_or(Error::MissingCredentials)?;
+                        let link = device.connect().await?.ok_or(Error::MissingCredentials)?;
                         watchdog::read(&link.connect_again().await?, powered).await
                     };
                     let (watching, problem) = match read.await {

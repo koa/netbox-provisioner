@@ -6,7 +6,7 @@
 use super::cfg::{CertificateSeen, DeviceCfg, DeviceStats, GeneratedCfg, render_script};
 use crate::facts::{self, FactKey, FactKind, Freshness};
 use crate::topology::DeviceId;
-use crate::topology::access::{DeviceTarget, device::DeviceAccess};
+use crate::topology::access::device::DeviceAccess;
 use crate::{
     Error,
     config::CONFIG,
@@ -376,7 +376,7 @@ impl AccessibleDevice {
 /// read it: those that can't be reached are left out, so their segments stay.
 async fn ospf_of(devices: &[DeviceAccess]) -> Vec<crate::device::ospf_auth::MemberRead> {
     let reads = join_all(devices.iter().map(|device| async move {
-        let link = device.connect(DeviceTarget::default()).await.ok()??;
+        let link = device.connect().await.ok()??;
         let reader = link.reading(CONFIG_AGE);
         let mut cfg = DeviceCfg::fetch(&reader, device).await.ok()?;
         cfg.generate_for(device).ok()?;

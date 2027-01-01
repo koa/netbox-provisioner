@@ -142,6 +142,20 @@ anderes Passwort hat (für einen Passwortwechsel siehe `previous_password` in
 erreichbares Gerät, im Kopf über ⋮ „Zugang ändern“. Der Kopf zeigt immer, welcher Zugang gilt, damit niemand
 vergisst, dass er nicht über NetBox zugreift.
 
+**Einheitlich in der Sitzung, ohne Ausnahme** (2027-01-01, `session_access`): Der gewählte Zugang
+gilt für jeden Zugriff auf das Gerät aus dieser Sitzung, nicht nur für die Geräteseite: die
+Live-Prüfungen, die Helfer beim Planen („Board erfassen“ liest das Board) und in der Vorschau,
+„Strecke prüfen“, der Netzplan, die Abweichung einer Site und die Jobs, die die Sitzung startet
+(Anwenden, Update, Neustart, auch „Gemeinsam anwenden“). Das Frontend schickt die Wahl jedes Geräts
+mit jeder Anfrage mit, als GraphQL-Extension `deviceAccess` (auch über den WebSocket);
+`DeviceAccess::connect` liest sie aus dem Rahmen der Anfrage, kein Feld nimmt mehr ein eigenes
+`target`. Vorher nahm „Board erfassen“ den Weg aus NetBox und lief gegen die Primary IP, während
+die Seite das Gerät über die eingetragene Adresse erreichte. Die Wahl liegt nur im Speicher des
+Browsers, Passwörter ad hoc eingeschlossen; der Server hält nichts davon. Was ohne Sitzung läuft
+(Metriken, automatischer Rollout, Watchdogs, ein nach einem Neustart wieder aufgenommener Job mit
+seinen gespeicherten Zugangsdaten), nimmt den Weg aus NetBox. Nur die Wahl eines Admins gilt: eine
+Adresse eines Anwohners liesse den Provisioner sich dort mit den Zugangsdaten des Geräts anmelden.
+
 Geht die Anmeldung an einer eingetragenen Adresse, die NetBox für das Gerät nicht hat, merkt sich
 der Provisioner sie (`device::manual_address`, `state_dir/manual_addresses.json`): Jeder Zugriff
 ohne eigene Adresse probiert sie dann neben der Primary IP (die Netz-Ansicht, die Metriken, der

@@ -57,7 +57,7 @@ use crate::{
     netbox::WlanStatus,
     topology::{
         DeviceId, Topology, VlanId, VxlanId,
-        access::{AccessTopology, DeviceTarget, device::DeviceAccess, interface::InterfaceAccess},
+        access::{AccessTopology, device::DeviceAccess, interface::InterfaceAccess},
         findings::{DeviceRef, InterfaceRef, IpVersion},
     },
 };
@@ -301,17 +301,16 @@ impl NetboxPlan {
     }
     /// The device as NetBox has it after the plan: its findings, and over `access` the script
     /// applying would bring then. Its management address may be a new one the device doesn't
-    /// have yet: `access(target: { address })` with the address it has now reaches it.
+    /// have yet: the address it has now, chosen as the session's „Zugang“, reaches it.
     async fn preview(&self) -> Result<DeviceAccess, crate::error_info::ApiError> {
         Ok(self.preview_device(self.device.id())?)
     }
-    /// The device reached as now (`target`, credentials as for `DeviceAccess.access`), with its
+    /// The device reached as now (the way the session chose, `session_access`), with its
     /// config generated from NetBox after the plan: `generateCfg` is what applying would do
     /// then. `device` is another device of NetBox than the plan's (the lab test of the helpers
     /// compares each one's with what the rollout applies).
     async fn preview_access(
         &self,
-        target: Option<DeviceTarget>,
         device: Option<u32>,
     ) -> Result<Option<AccessibleDevice>, crate::error_info::ApiError> {
         let id = device.map_or(self.device.id(), DeviceId);
@@ -322,7 +321,7 @@ impl NetboxPlan {
             .ok_or(Error::UnknownDevice(id.0))?;
         let preview = self.preview_device(id)?;
         Ok(now
-            .connect(target.unwrap_or_default())
+            .connect()
             .await?
             .map(|access| access.generating_for(preview)))
     }

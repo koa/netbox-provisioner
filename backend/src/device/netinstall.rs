@@ -44,7 +44,7 @@ use crate::{
     job::Log,
     lock::LockAnyway,
     topology::{
-        access::{DeviceTarget, device::DeviceAccess, interface::InterfaceAccess},
+        access::{device::DeviceAccess, interface::InterfaceAccess},
         findings::InterfaceRef,
     },
 };
@@ -385,7 +385,7 @@ pub async fn run(
         .first()
         .and_then(InterfaceAccess::device)
         .filter(DeviceAccess::has_routeros);
-    let link = connect_for_job(&neighbor, DeviceTarget::default(), &log).await?;
+    let link = connect_for_job(&neighbor, &log).await?;
     let session = link.api().await?;
     let version = log
         .unless_cancelled(version_to_install(input.channel, &log))
@@ -508,7 +508,7 @@ async fn tear_down(
     let mut fresh = None;
     if outcome.is_err() {
         // the session may be gone after a long install: once more on a new one
-        match connect_for_job(neighbor, DeviceTarget::default(), log).await {
+        match connect_for_job(neighbor, log).await {
             Ok(link) => match link.api().await {
                 Ok(new) => {
                     outcome = neighbor::run_take_away(&new, &script).await;
@@ -914,7 +914,7 @@ async fn wait_for_device(device: &DeviceAccess, log: &Log) -> Result<(), Error> 
         let tried = log
             .unless_cancelled(tokio::time::timeout(
                 Duration::from_secs(30),
-                device.connect(DeviceTarget::default()),
+                device.connect(),
             ))
             .await?;
         if let Ok(Ok(Some(link))) = tried {

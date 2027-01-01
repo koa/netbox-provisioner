@@ -171,12 +171,10 @@ impl Component for Interfaces {
                 self.live = Live::Pending;
                 let props = ctx.props();
                 let to = ctx.link().clone();
-                self.live_subscription = Some(live::subscribe_live(
-                    ctx.link(),
-                    props.id,
-                    props.target.clone(),
-                    move |live| to.send_message(InterfacesMsg::Live(live)),
-                ));
+                self.live_subscription =
+                    Some(live::subscribe_live(ctx.link(), props.id, move |live| {
+                        to.send_message(InterfacesMsg::Live(live))
+                    }));
             }
             InterfacesMsg::CheckLive => {
                 self.live = Live::Pending;

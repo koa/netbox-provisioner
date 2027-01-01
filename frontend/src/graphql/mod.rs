@@ -93,7 +93,9 @@ pub async fn request_response<O: Sendable, S: Component>(
     operation: O,
 ) -> Result<Response<O::Data>, FrontendError> {
     let client = authenticated_client(&scope)?;
-    post(&client, GRAPHQL_URL.as_str(), &operation).await
+    // the session's choice of access goes with every request (`target::extension`)
+    let body = crate::target::with_extension(serde_json::to_value(&operation)?);
+    post(&client, GRAPHQL_URL.as_str(), &body).await
 }
 
 /// A client sending the user's token.

@@ -6,10 +6,7 @@
 //! types and roles.
 use super::{
     helper::InterfaceTag,
-    types::{
-        DeviceRef, DeviceTarget, DeviceVariablesFields, InterfaceRef, PoeMode, PortRef, RadioRole,
-        VlanRef,
-    },
+    types::{DeviceRef, DeviceVariablesFields, InterfaceRef, PoeMode, PortRef, RadioRole, VlanRef},
 };
 use crate::graphql::schema::schema;
 
@@ -138,7 +135,6 @@ pub struct PoePort {
 #[derive(cynic::QueryVariables, Debug)]
 pub struct PoeObservedVariables {
     pub id: i32,
-    pub target: DeviceTarget,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
@@ -157,9 +153,6 @@ pub struct PoeObservedTopology {
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
 #[cynic(graphql_type = "DeviceAccess", variables = "PoeObservedVariables")]
 pub struct PoeObservedDevice {
-    #[arguments(
-        target: $target,
-    )]
     pub access: Option<PoeObservedAccess>,
 }
 

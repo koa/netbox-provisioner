@@ -246,8 +246,8 @@ sonst gegenseitig zum Neufragen bringen.
 die Auswahl, die sie sonst abfragt, und die Resolver darunter sind dieselben:
 
 ```graphql
-subscription DeviceOverview($id: Int!, $target: String, ...) {
-    topology { deviceById(id: $id) { name jobs { id state } access(target: $target) { ... } } }
+subscription DeviceOverview($id: Int!, ...) {
+    topology { deviceById(id: $id) { name jobs { id state } access { ... } } }
 }
 ```
 

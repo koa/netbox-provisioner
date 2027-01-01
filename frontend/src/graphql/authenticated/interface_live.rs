@@ -6,7 +6,7 @@
 use super::{
     interfaces::RowAction,
     neighbor_findings::{NeighborFinding, SeenNeighbor},
-    types::{DeviceRef, DeviceTarget, InterfaceRef, PoeOutStatus, PoeProblem, Severity},
+    types::{DeviceRef, InterfaceRef, PoeOutStatus, PoeProblem, Severity},
 };
 use crate::graphql::schema::schema;
 
@@ -26,7 +26,6 @@ pub struct RefreshInterfaceLive {
 #[derive(cynic::QueryVariables, Debug)]
 pub struct InterfaceLiveVariables {
     pub id: i32,
-    pub target: DeviceTarget,
 }
 
 #[derive(cynic::QueryFragment, Debug)]
@@ -45,9 +44,6 @@ pub struct LiveTopology {
 #[derive(cynic::QueryFragment, Debug)]
 #[cynic(graphql_type = "DeviceAccess", variables = "InterfaceLiveVariables")]
 pub struct LiveDevice {
-    #[arguments(
-        target: $target,
-    )]
     pub access: Option<LiveAccess>,
 }
 

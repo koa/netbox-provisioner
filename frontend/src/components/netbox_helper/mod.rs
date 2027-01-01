@@ -447,12 +447,7 @@ impl Component for NetboxHelper {
                 let Some(choice) = self.planned.clone() else {
                     return false;
                 };
-                fetch_preview(
-                    ctx.link().clone(),
-                    ctx.props().id,
-                    choice,
-                    ctx.props().target.clone(),
-                );
+                fetch_preview(ctx.link().clone(), ctx.props().id, choice);
             }
             NetboxHelperMsg::Preview(preview) => {
                 self.preview_loading = false;

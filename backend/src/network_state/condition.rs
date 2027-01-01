@@ -30,7 +30,7 @@ use crate::{
     graphql::scalars::ScalarDuration,
     topology::{
         DeviceId,
-        access::{DeviceTarget, device::DeviceAccess},
+        access::device::DeviceAccess,
         findings::{DeviceRef, InterfaceRef, device_ref, interface_ref},
     },
 };
@@ -200,7 +200,7 @@ pub async fn network_condition(devices: Vec<DeviceAccess>) -> NetworkCondition {
 
 /// `device`'s WLAN clients, then its leases; none where it isn't reached or didn't answer.
 async fn wlan(device: &DeviceAccess) -> Option<Wlan> {
-    let accessible = device.connect(DeviceTarget::default()).await.ok()??;
+    let accessible = device.connect().await.ok()??;
     let freshness = Freshness::MaxAge(DEVICE_DATA_AGE);
     let clients = accessible.wlan_clients(freshness).await.ok()?;
     let leases = accessible.leases(freshness).await.ok()?;
@@ -218,7 +218,7 @@ fn signal_kind(signal: i16, thresholds: SignalThresholds) -> Option<ConditionKin
 
 /// The reading of `device`'s uplink; none where it isn't reached or didn't answer.
 async fn ping(device: &DeviceAccess) -> Option<UplinkReading> {
-    let accessible = device.connect(DeviceTarget::default()).await.ok()??;
+    let accessible = device.connect().await.ok()??;
     let reader = accessible.reader().at(Freshness::MaxAge(DEVICE_DATA_AGE));
     uplink::ping(&reader).await.ok()
 }

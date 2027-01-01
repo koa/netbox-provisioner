@@ -7,7 +7,6 @@
 //! `neighborFindings`, so `components::neighbors` words them.
 use super::rows::{self, Action};
 use crate::components::widgets::facts::Facts;
-use crate::target::SelectedTarget;
 use crate::{
     components::neighbors::{neighbor_finding_list, seen_list},
     error::FrontendError,
@@ -264,13 +263,9 @@ pub fn device_only_lease_list(
 pub fn subscribe_live<C: Component>(
     scope: &Scope<C>,
     id: u32,
-    target: SelectedTarget,
     deliver: impl Fn(Live) + 'static,
 ) -> Subscription {
-    let variables = InterfaceLiveVariables {
-        id: id as i32,
-        target: target.input(),
-    };
+    let variables = InterfaceLiveVariables { id: id as i32 };
     watch(
         scope,
         InterfaceLiveSubscription::build(variables),

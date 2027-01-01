@@ -4,9 +4,8 @@
 //! what the provisioner would change, its RouterOS, partitions, device mode, leftovers and log),
 //! and the jobs it starts (apply, setup, update, downgrade, reboot, power cycle, …).
 use super::types::{
-    ApplyWarning, Channel, DeviceModeChange, DeviceModeName, DeviceRef, DeviceTarget,
-    DeviceVariablesFields, ErrorInfo, JobId, JobKind, JobState, LeftoverAction, Mac, Partition,
-    Watching,
+    ApplyWarning, Channel, DeviceModeChange, DeviceModeName, DeviceRef, DeviceVariablesFields,
+    ErrorInfo, JobId, JobKind, JobState, LeftoverAction, Mac, Partition, Watching,
 };
 use crate::graphql::schema::schema;
 
@@ -28,7 +27,6 @@ pub struct RefreshDevice {
 #[derive(cynic::QueryVariables, Debug)]
 pub struct TargetVariables {
     pub id: i32,
-    pub target: DeviceTarget,
 }
 
 #[derive(cynic::QueryFragment, Debug)]
@@ -54,9 +52,6 @@ pub struct OverviewDevice {
     pub update_neighbors: Vec<String>,
     pub power_supply: Option<PowerSupply>,
     pub watchdogs: Vec<Watchdog>,
-    #[arguments(
-        target: $target,
-    )]
     pub access: Option<OverviewAccess>,
 }
 
@@ -241,7 +236,6 @@ pub struct ChannelUpdate {
 pub struct ApplyDeviceCfg {
     #[arguments(
         id: $id,
-        target: $target,
     )]
     #[expect(dead_code, reason = "selected because a mutation needs a field")]
     pub apply_cfg: JobId,
@@ -267,7 +261,6 @@ pub struct ConfirmDeviceIdentity {
 pub struct RebootDevice {
     #[arguments(
         id: $id,
-        target: $target,
     )]
     pub reboot_device: JobId,
 }
@@ -277,7 +270,6 @@ pub struct RebootDevice {
 pub struct ChangeDeviceMode {
     #[arguments(
         id: $id,
-        target: $target,
     )]
     pub change_device_mode: JobId,
 }
@@ -287,7 +279,6 @@ pub struct ChangeDeviceMode {
 pub struct RepartitionDevice {
     #[arguments(
         id: $id,
-        target: $target,
     )]
     pub repartition_device: JobId,
 }
@@ -351,7 +342,6 @@ pub struct BootstrapDevice {
 pub struct UpdateVariables {
     pub id: i32,
     pub channel: Option<Channel>,
-    pub target: DeviceTarget,
     pub suspend_watchdogs: Option<bool>,
     pub without_fallback: Option<bool>,
 }
@@ -362,7 +352,6 @@ pub struct UpdateRouteros {
     #[arguments(
         id: $id,
         channel: $channel,
-        target: $target,
         suspendWatchdogs: $suspend_watchdogs,
         withoutFallback: $without_fallback,
     )]
@@ -373,7 +362,6 @@ pub struct UpdateRouteros {
 pub struct DowngradeVariables {
     pub id: i32,
     pub version: String,
-    pub target: DeviceTarget,
     pub suspend_watchdogs: Option<bool>,
     pub without_fallback: Option<bool>,
 }
@@ -384,7 +372,6 @@ pub struct DowngradeRouteros {
     #[arguments(
         id: $id,
         version: $version,
-        target: $target,
         suspendWatchdogs: $suspend_watchdogs,
         withoutFallback: $without_fallback,
     )]
@@ -395,7 +382,6 @@ pub struct DowngradeRouteros {
 pub struct ClearLeftoverVariables {
     pub id: i32,
     pub action: LeftoverAction,
-    pub target: DeviceTarget,
 }
 
 #[derive(cynic::QueryFragment, Debug)]
@@ -404,7 +390,6 @@ pub struct ClearLeftover {
     #[arguments(
         id: $id,
         action: $action,
-        target: $target,
     )]
     pub clear_leftover: JobId,
 }
@@ -413,7 +398,6 @@ pub struct ClearLeftover {
 pub struct BootPartitionVariables {
     pub id: i32,
     pub partition: String,
-    pub target: DeviceTarget,
 }
 
 #[derive(cynic::QueryFragment, Debug)]
@@ -422,7 +406,6 @@ pub struct BootPartition {
     #[arguments(
         id: $id,
         partition: $partition,
-        target: $target,
     )]
     pub boot_partition: JobId,
 }

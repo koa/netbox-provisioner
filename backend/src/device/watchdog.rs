@@ -36,11 +36,7 @@ use crate::{
     error_info::ErrorInfo,
     graphql::scalars::ScalarDuration,
     job::Log,
-    topology::{
-        WatchdogTarget,
-        access::{DeviceTarget, device::DeviceAccess},
-        management::ManagementTree,
-    },
+    topology::{WatchdogTarget, access::device::DeviceAccess, management::ManagementTree},
 };
 use async_graphql::SimpleObject;
 use mikrotik_model::{
@@ -697,7 +693,7 @@ impl Watchers {
         }
         let mut links = Vec::new();
         for Watcher { device, supplier } in self.watchers {
-            let link = connect_for_job(&device, DeviceTarget::default(), log).await;
+            let link = connect_for_job(&device, log).await;
             if matches!(link, Err(Error::Cancelled)) {
                 return Err(Error::Cancelled);
             }

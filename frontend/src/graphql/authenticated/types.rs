@@ -168,17 +168,19 @@ pub struct PortRef {
     pub interface: Option<InterfaceRef>,
 }
 
-/// How to reach a device (`DeviceTarget`): at `address`, else its primary IP; with the
-/// credentials named `credentialName` or the ad-hoc ones, else those of its tenant.
-#[derive(cynic::InputObject, Debug, Clone, Default)]
+/// How to reach a device: at `address`, else its primary IP; with the credentials named
+/// `credentialName` or the ad-hoc ones, else those of its tenant. A request's extension
+/// `deviceAccess` (`target::extension`), never a field's argument.
+#[derive(serde::Serialize, Debug, Clone, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct DeviceTarget {
     pub address: Option<String>,
     pub credential_name: Option<String>,
     pub adhoc_credentials: Option<AdhocCredentials>,
 }
 
-/// A login typed in for one connection (`AdhocCredentials`).
-#[derive(cynic::InputObject, Debug, Clone)]
+/// A login typed in for this session.
+#[derive(serde::Serialize, Debug, Clone)]
 pub struct AdhocCredentials {
     pub username: Option<String>,
     pub password: Option<String>,

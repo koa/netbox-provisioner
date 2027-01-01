@@ -99,17 +99,28 @@ impl Topology {
     }
 }
 
-#[derive(InputObject, Clone)]
+#[derive(InputObject, Clone, serde::Deserialize)]
 pub struct AdhocCredentials {
     username: Option<Box<str>>,
     #[graphql(secret)]
     password: Option<Box<str>>,
 }
 
+/// Without the password: a session's choice may go into a log.
+impl std::fmt::Debug for AdhocCredentials {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AdhocCredentials")
+            .field("username", &self.username)
+            .field("password", &self.password.as_ref().map(|_| "<secret>"))
+            .finish()
+    }
+}
+
 /// How to reach a device (`DeviceAccess::connect`): at `address`, else its primary IP; with
 /// the credentials named `credentialName` or the ad-hoc ones, else those of its tenant. Empty,
-/// the way NetBox gives.
-#[derive(InputObject, Default, Clone)]
+/// the way NetBox gives. A session's choice (`session_access`), never a field's argument.
+#[derive(InputObject, Default, Clone, Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DeviceTarget {
     address: Option<String>,
     credential_name: Option<Box<str>>,

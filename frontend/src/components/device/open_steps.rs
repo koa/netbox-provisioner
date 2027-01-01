@@ -203,12 +203,9 @@ impl OpenSteps {
         ));
         self.live = Live::Pending;
         let to = ctx.link().clone();
-        self.live_subscription = Some(live::subscribe_live(
-            ctx.link(),
-            props.id,
-            props.target.clone(),
-            move |live| to.send_message(OpenStepsMsg::Live(live)),
-        ));
+        self.live_subscription = Some(live::subscribe_live(ctx.link(), props.id, move |live| {
+            to.send_message(OpenStepsMsg::Live(live))
+        }));
     }
 
     fn stages(&self, ctx: &Context<Self>, steps: &Steps) -> Html {

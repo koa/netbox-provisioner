@@ -194,10 +194,7 @@ impl Component for DeviceHead {
             DeviceHeadMsg::Apply => {
                 self.starting = true;
                 self.error = None;
-                let variables = TargetVariables {
-                    id: id as i32,
-                    target: chosen(id).input(),
-                };
+                let variables = TargetVariables { id: id as i32 };
                 let scope = ctx.link().clone();
                 spawn_local(async move {
                     let started = request(scope.clone(), ApplyDeviceCfg::build(variables))
@@ -413,10 +410,7 @@ impl Component for DeviceHead {
 impl DeviceHead {
     fn start_live(&mut self, ctx: &Context<Self>) {
         let id = ctx.props().id;
-        let variables = TargetVariables {
-            id: id as i32,
-            target: chosen(id).input(),
-        };
+        let variables = TargetVariables { id: id as i32 };
         let scope = ctx.link().clone();
         self.live = None;
         self.live = Some(watch(

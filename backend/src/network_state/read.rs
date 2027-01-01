@@ -10,10 +10,7 @@ use crate::{
     Error,
     config::CONFIG,
     facts::Freshness,
-    topology::{
-        DeviceId,
-        access::{DeviceTarget, device::DeviceAccess},
-    },
+    topology::{DeviceId, access::device::DeviceAccess},
 };
 use mikrotik_model::{model::RoutingOspfLsaState, resource::collect_resource};
 use std::time::Duration;
@@ -118,7 +115,7 @@ pub async fn read(
 async fn read_one(
     device: &DeviceAccess,
 ) -> Result<Option<(Vec<Lsa>, tokio::time::Instant)>, Error> {
-    let Some(accessible) = device.connect(DeviceTarget::default()).await? else {
+    let Some(accessible) = device.connect().await? else {
         return Ok(None);
     };
     let reader = accessible.reader().at(Freshness::MaxAge(LSDB_AGE));

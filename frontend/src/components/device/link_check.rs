@@ -58,7 +58,6 @@ impl Component for LinkCheckModal {
                 let props = ctx.props();
                 let variables = LinkCheckVariables {
                     id: props.id as i32,
-                    target: props.target.input(),
                     interface: props.interface as i32,
                 };
                 let scope = ctx.link().clone();

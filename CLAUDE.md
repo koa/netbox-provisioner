@@ -1291,6 +1291,15 @@ the identity isn't the NetBox name, so the operator sees what an apply would lan
 device couldn't be reached is an error at `topology/deviceById/access` (`nullable`: a returned
 error would null the whole `deviceById`), which the page shows in its "unreachable" warning
 instead of the banner.
+Every access to a device from a user's session goes the way that session chose on the device
+page („Zugang“), no exceptions (`session_access`): the frontend sends every device's choice with
+each request as the GraphQL extension `deviceAccess` (`target::extension`, HTTP and WebSocket),
+`SessionAccessExtension` puts it into a task-local scope (an admin's only: an address of a
+resident's would have the provisioner log in there), and `DeviceAccess::connect` (no argument)
+takes it from there; tasks spawned for the operation carry it (`facts::get`, `job::run`, the
+rollout's and the site diff's reads), as do the jobs the session starts (`job::spawn`). No field
+takes a `target`. Outside a session (metrics, auto rollout, watchdogs) the way is NetBox's; a job
+resumed after a restart passes its saved credentials to `connect_as`, the one other way in.
 A typed-in address (`DeviceTarget.address`) NetBox hasn't on the device that logs in is kept
 (`device::manual_address`, `state_dir/manual_addresses.json`): `find_way` adds it to the ways of
 every access without its own address, the one that went lately first; while it is taken the

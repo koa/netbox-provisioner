@@ -266,28 +266,22 @@ impl Component for ShowDevice {
             }
             ShowDeviceMessage::Update(request) => {
                 self.job_running = true;
-                update(ctx.link().clone(), self.id, request, &chosen(self.id));
+                update(ctx.link().clone(), self.id, request);
                 true
             }
             ShowDeviceMessage::ClearLeftover(leftover) => {
                 self.job_running = true;
-                clear(ctx.link().clone(), self.id, leftover, &chosen(self.id));
+                clear(ctx.link().clone(), self.id, leftover);
                 true
             }
             ShowDeviceMessage::Downgrade(version, request) => {
                 self.job_running = true;
-                downgrade(
-                    ctx.link().clone(),
-                    self.id,
-                    version,
-                    request,
-                    &chosen(self.id),
-                );
+                downgrade(ctx.link().clone(), self.id, version, request);
                 true
             }
             ShowDeviceMessage::Reboot => {
                 self.job_running = true;
-                reboot(ctx.link().clone(), self.id, &chosen(self.id));
+                reboot(ctx.link().clone(), self.id);
                 true
             }
             ShowDeviceMessage::PowerCycle => {
@@ -303,17 +297,17 @@ impl Component for ShowDevice {
             }
             ShowDeviceMessage::ChangeDeviceMode => {
                 self.job_running = true;
-                change_mode(ctx.link().clone(), self.id, &chosen(self.id));
+                change_mode(ctx.link().clone(), self.id);
                 true
             }
             ShowDeviceMessage::Repartition => {
                 self.job_running = true;
-                repartition(ctx.link().clone(), self.id, &chosen(self.id));
+                repartition(ctx.link().clone(), self.id);
                 true
             }
             ShowDeviceMessage::BootPartition(partition) => {
                 self.job_running = true;
-                boot_from(ctx.link().clone(), self.id, partition, &chosen(self.id));
+                boot_from(ctx.link().clone(), self.id, partition);
                 true
             }
             ShowDeviceMessage::JobThrough(id, device) => {
@@ -668,7 +662,7 @@ impl ShowDevice {
     /// Subscribes to the overview with the target chosen, ending the subscription before.
     fn start_live(&mut self, ctx: &Context<Self>) {
         let (id, scope) = (self.id, ctx.link().clone());
-        let variables = target_variables(id, &chosen(self.id));
+        let variables = target_variables(id);
         self.live = None;
         let overview = DeviceOverview::build(variables);
         self.live = Some(watch(ctx.link(), overview, move |response| {
@@ -704,11 +698,8 @@ fn applied(data: &ShowDeviceData) -> Applied {
 }
 
 /// The variables of an operation on device `id` reached through `target`.
-fn target_variables(id: u32, target: &SelectedTarget) -> TargetVariables {
-    TargetVariables {
-        id: id as i32,
-        target: target.input(),
-    }
+fn target_variables(id: u32) -> TargetVariables {
+    TargetVariables { id: id as i32 }
 }
 
 /// What an answer of the overview shows.
@@ -871,12 +862,11 @@ fn bootstrap(scope: Scope<ShowDevice>, id: u32, mac: String) {
 
 /// Updates to the newest release of the request's channel, or without one only adjusts the
 /// packages.
-fn update(scope: Scope<ShowDevice>, id: u32, asked: UpdateRequest, target: &SelectedTarget) {
-    let (id, target) = (id as i32, target.input());
+fn update(scope: Scope<ShowDevice>, id: u32, asked: UpdateRequest) {
+    let id = id as i32;
     let update = UpdateRouteros::build(UpdateVariables {
         id,
         channel: asked.channel,
-        target,
         suspend_watchdogs: asked.suspend_watchdogs.then_some(true),
         without_fallback: asked.without_fallback.then_some(true),
     });
@@ -890,18 +880,11 @@ fn update(scope: Scope<ShowDevice>, id: u32, asked: UpdateRequest, target: &Sele
 
 /// Takes RouterOS back to the older `version`, with the choices `asked` as for
 /// [`update`].
-fn downgrade(
-    scope: Scope<ShowDevice>,
-    id: u32,
-    version: String,
-    asked: UpdateRequest,
-    target: &SelectedTarget,
-) {
-    let (id, target) = (id as i32, target.input());
+fn downgrade(scope: Scope<ShowDevice>, id: u32, version: String, asked: UpdateRequest) {
+    let id = id as i32;
     let downgrade = DowngradeRouteros::build(DowngradeVariables {
         id,
         version,
-        target,
         suspend_watchdogs: asked.suspend_watchdogs.then_some(true),
         without_fallback: asked.without_fallback.then_some(true),
     });
@@ -914,7 +897,7 @@ fn downgrade(
 }
 
 /// Takes care of something a job left on the device.
-fn clear(scope: Scope<ShowDevice>, id: u32, leftover: Leftover, target: &SelectedTarget) {
+fn clear(scope: Scope<ShowDevice>, id: u32, leftover: Leftover) {
     use LeftoverAction as A;
     let action = match leftover {
         Leftover::StopApplyFallback => A::StopApplyFallback,
@@ -924,8 +907,8 @@ fn clear(scope: Scope<ShowDevice>, id: u32, leftover: Leftover, target: &Selecte
         Leftover::RemovePackages => A::RemovePackages,
         Leftover::TakeAwayNetinstall => A::TakeAwayNetinstall,
     };
-    let (id, target) = (id as i32, target.input());
-    let clear = ClearLeftover::build(ClearLeftoverVariables { id, action, target });
+    let id = id as i32;
+    let clear = ClearLeftover::build(ClearLeftoverVariables { id, action });
     spawn_local(async move {
         let result = request(scope.clone(), clear)
             .await
@@ -935,8 +918,8 @@ fn clear(scope: Scope<ShowDevice>, id: u32, leftover: Leftover, target: &Selecte
 }
 
 /// Reboots the device and waits until it is back.
-fn reboot(scope: Scope<ShowDevice>, id: u32, target: &SelectedTarget) {
-    let reboot = RebootDevice::build(target_variables(id, target));
+fn reboot(scope: Scope<ShowDevice>, id: u32) {
+    let reboot = RebootDevice::build(target_variables(id));
     spawn_local(async move {
         let result = request(scope.clone(), reboot)
             .await
@@ -972,8 +955,8 @@ fn cut_power(scope: Scope<ShowDevice>, id: u32) {
 
 /// Turns on the features of the device mode the provisioner needs; the device then waits for
 /// the confirmation at the device.
-fn change_mode(scope: Scope<ShowDevice>, id: u32, target: &SelectedTarget) {
-    let change = ChangeDeviceMode::build(target_variables(id, target));
+fn change_mode(scope: Scope<ShowDevice>, id: u32) {
+    let change = ChangeDeviceMode::build(target_variables(id));
     spawn_local(async move {
         let result = request(scope.clone(), change)
             .await
@@ -983,8 +966,8 @@ fn change_mode(scope: Scope<ShowDevice>, id: u32, target: &SelectedTarget) {
 }
 
 /// Splits the flash in two partitions; the device reformats it and reboots.
-fn repartition(scope: Scope<ShowDevice>, id: u32, target: &SelectedTarget) {
-    let split = RepartitionDevice::build(target_variables(id, target));
+fn repartition(scope: Scope<ShowDevice>, id: u32) {
+    let split = RepartitionDevice::build(target_variables(id));
     spawn_local(async move {
         let result = request(scope.clone(), split)
             .await
@@ -994,13 +977,9 @@ fn repartition(scope: Scope<ShowDevice>, id: u32, target: &SelectedTarget) {
 }
 
 /// Boots the device from `partition`.
-fn boot_from(scope: Scope<ShowDevice>, id: u32, partition: String, target: &SelectedTarget) {
-    let (id, target) = (id as i32, target.input());
-    let boot = BootPartition::build(BootPartitionVariables {
-        id,
-        partition,
-        target,
-    });
+fn boot_from(scope: Scope<ShowDevice>, id: u32, partition: String) {
+    let id = id as i32;
+    let boot = BootPartition::build(BootPartitionVariables { id, partition });
     spawn_local(async move {
         let result = request(scope.clone(), boot)
             .await

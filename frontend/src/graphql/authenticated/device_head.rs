@@ -32,7 +32,6 @@ pub struct HeadDevice {
     pub primary_ipv6: Option<HeadAddress>,
     pub jobs: Vec<HeadJob>,
     pub internal_firewall: Vec<GatewayFirewall>,
-    #[arguments(target: $target)]
     pub access: Option<HeadAccess>,
 }
 

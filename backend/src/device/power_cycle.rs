@@ -18,7 +18,7 @@ use crate::{
     device_state::PowerCycleState,
     job::Log,
     topology::{
-        access::{AccessTopology, DeviceTarget, device::DeviceAccess},
+        access::{AccessTopology, device::DeviceAccess},
         findings::DeviceRef,
     },
 };
@@ -130,10 +130,7 @@ pub async fn wait_for_fed(device: &DeviceAccess, log: &Log) -> Result<(), Error>
     loop {
         // a cancel doesn't wait for the try to end
         let tried = log
-            .unless_cancelled(timeout(
-                Duration::from_secs(30),
-                device.connect(DeviceTarget::default()),
-            ))
+            .unless_cancelled(timeout(Duration::from_secs(30), device.connect()))
             .await?;
         if let Ok(Ok(Some(link))) = tried {
             log.emit(link.connected_device());

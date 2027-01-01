@@ -13,7 +13,7 @@ use crate::graphql::{
     },
     request,
 };
-use crate::{components::diff_view::DiffView, i18n::plan_step, target::SelectedTarget};
+use crate::{components::diff_view::DiffView, i18n::plan_step};
 use cynic::QueryBuilder;
 use patternfly_yew::prelude::{Alert, AlertType, Button, ButtonVariant, Spinner, SpinnerSize};
 use yew::{Context, Html, html, html::Scope, platform::spawn_local};
@@ -107,17 +107,11 @@ pub(super) fn fetch_plan(scope: Scope<NetboxHelper>, id: u32, choice: HelperChoi
     });
 }
 
-pub(super) fn fetch_preview(
-    scope: Scope<NetboxHelper>,
-    id: u32,
-    choice: HelperChoice,
-    target: SelectedTarget,
-) {
+pub(super) fn fetch_preview(scope: Scope<NetboxHelper>, id: u32, choice: HelperChoice) {
     spawn_local(async move {
         let query = NetboxPlanPreview::build(NetboxPlanPreviewVariables {
             id: id as i32,
             helper: helper(choice, id),
-            target: target.input(),
         });
         let preview = request(scope.clone(), query).await.map(|data| {
             let kinds = |device: FindingKinds| {

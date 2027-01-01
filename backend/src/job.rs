@@ -754,6 +754,8 @@ fn spawn<F>(job: Arc<Job>, work: F)
 where
     F: Future<Output = Result<(), Error>> + Send + 'static,
 {
+    // the session that started it reaches its devices the way it chose (`session_access`)
+    let work = crate::session_access::within(crate::session_access::current(), work);
     RUNTIME.spawn(async move {
         let result = run(work).await;
         job.log.ended();
@@ -766,6 +768,7 @@ fn spawn_for<F>(job: Arc<Job>, device: DeviceAccess, work: F)
 where
     F: Future<Output = Result<(), Error>> + Send + 'static,
 {
+    let work = crate::session_access::within(crate::session_access::current(), work);
     RUNTIME.spawn(async move {
         let result = run(work).await;
         job.log.ended();
@@ -852,6 +855,7 @@ where
         .for_each(|(index, job)| write_journal(job, &started(index)));
     let running = jobs.clone();
     let devices = devices.to_vec();
+    let work = crate::session_access::within(crate::session_access::current(), work);
     RUNTIME.spawn(async move {
         let result = run(async move { Ok(work.await) }).await;
         running.iter().for_each(|job| job.log.ended());
@@ -962,8 +966,10 @@ fn add(
 pub(crate) async fn run<T: Send + 'static>(
     work: impl Future<Output = Result<T, Error>> + Send + 'static,
 ) -> Result<T, Error> {
-    // what it sends counts for the operation running, if any (`operation`)
+    // what it sends counts for the operation running, if any (`operation`), and it reaches the
+    // devices the way the session chose (`session_access`)
     let work = crate::operation::within(crate::operation::current(), work);
+    let work = crate::session_access::within(crate::session_access::current(), work);
     tokio::spawn(work).await.unwrap_or_else(|join| {
         if !join.is_panic() {
             return Err(Error::Cancelled);

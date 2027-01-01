@@ -26,6 +26,7 @@ pub mod operation;
 pub mod problems;
 pub mod role;
 pub mod saved_job;
+pub mod session_access;
 pub mod topology;
 
 #[derive(Error, Debug)]

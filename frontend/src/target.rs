@@ -68,3 +68,34 @@ pub fn choose(device: u32, target: SelectedTarget) {
         page_change::tell(Change::Target(device));
     }
 }
+
+/// Every device's choice, as the requests carry it (the GraphQL extension `deviceAccess`,
+/// `backend::session_access`): every access to a device from this session goes that way, not
+/// only the device page's. None while nothing is chosen.
+pub fn extension() -> Option<serde_json::Value> {
+    let chosen = TARGETS.with_borrow(|targets| {
+        targets
+            .iter()
+            .filter(|(_, target)| **target != SelectedTarget::default())
+            .map(|(device, target)| {
+                let mut entry = serde_json::to_value(target.input()).unwrap_or_default();
+                entry["device"] = serde_json::json!(device);
+                entry
+            })
+            .collect::<Vec<_>>()
+    });
+    (!chosen.is_empty()).then(|| serde_json::json!(chosen))
+}
+
+/// `body` (a GraphQL request as JSON) with the session's choice of access ([`extension`]).
+pub fn with_extension(mut body: serde_json::Value) -> serde_json::Value {
+    if let Some(chosen) = extension()
+        && let Some(object) = body.as_object_mut()
+    {
+        object.insert(
+            "extensions".into(),
+            serde_json::json!({ "deviceAccess": chosen }),
+        );
+    }
+    body
+}

@@ -9,8 +9,7 @@ use super::{
     findings::Finding,
     helper::{Helper, InterfaceTag},
     types::{
-        DeviceRef, DeviceTarget, InterfaceRef, IpVersion, JobId, JobKind, JobState, PoeMode,
-        RadioRole, VlanRef,
+        DeviceRef, InterfaceRef, IpVersion, JobId, JobKind, JobState, PoeMode, RadioRole, VlanRef,
     },
 };
 use crate::graphql::schema::schema;
@@ -289,7 +288,6 @@ pub struct UndocumentedAddress {
 pub struct NetboxPlanPreviewVariables {
     pub id: i32,
     pub helper: Helper,
-    pub target: DeviceTarget,
 }
 
 #[derive(cynic::QueryFragment, Debug)]
@@ -314,9 +312,6 @@ pub struct PreviewTopology {
 #[cynic(graphql_type = "NetboxPlan", variables = "NetboxPlanPreviewVariables")]
 pub struct PlanPreview {
     pub preview: FindingKinds,
-    #[arguments(
-        target: $target,
-    )]
     pub preview_access: Option<PreviewAccess>,
 }
 

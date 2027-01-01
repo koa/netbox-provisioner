@@ -20,7 +20,7 @@ use crate::{
     graphql::scalars::ScalarU64,
     job::Log,
     topology::{
-        access::{AccessTopology, DeviceTarget, device::DeviceAccess, site::SiteAccess},
+        access::{AccessTopology, device::DeviceAccess, site::SiteAccess},
         natural::naturalize,
     },
 };
@@ -137,11 +137,15 @@ pub async fn plan(sites: &[SiteAccess], channel: Channel) -> Result<RolloutPlan,
         let (permits, target) = (permits.clone(), target.clone());
         // what it reads counts for the operation planning (`operation`)
         let operation = crate::operation::current();
-        reads.spawn(crate::operation::within(operation, async move {
-            let _permit = permits.acquire_owned().await;
-            let read = crate::job::run(read(device.clone(), target)).await;
-            (index, read)
-        }));
+        let access = crate::session_access::current();
+        reads.spawn(crate::session_access::within(
+            access,
+            crate::operation::within(operation, async move {
+                let _permit = permits.acquire_owned().await;
+                let read = crate::job::run(read(device.clone(), target)).await;
+                (index, read)
+            }),
+        ));
     }
     let mut read = BTreeMap::new();
     while let Some(done) = reads.join_next().await {
@@ -317,10 +321,7 @@ struct Read {
 }
 
 async fn read(device: DeviceAccess, target: Version) -> Result<Read, Error> {
-    let link = device
-        .connect(DeviceTarget::default())
-        .await?
-        .ok_or(Error::MissingCredentials)?;
+    let link = device.connect().await?.ok_or(Error::MissingCredentials)?;
     // each table asked once for the plan, the parts below read it from the facts
     // (`/system/resource` for the state and the free space, `/file` for the root and the
     // leftover packages)

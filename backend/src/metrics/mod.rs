@@ -32,10 +32,7 @@ use crate::{
         edges::{self, EdgeKind, EdgeState},
         read,
     },
-    topology::{
-        TopologyHolder,
-        access::{DeviceTarget, device::DeviceAccess},
-    },
+    topology::{TopologyHolder, access::device::DeviceAccess},
 };
 use async_graphql::futures_util::future::join_all;
 use prometheus::{Encoder, Registry, TextEncoder};
@@ -218,7 +215,7 @@ fn throttle<T>(device: &DeviceAccess, change: impl FnOnce(&mut Throttle) -> T) -
 /// What `device` answers, over one login; down where it can't be reached or doesn't answer
 /// the reading.
 async fn sample(device: &DeviceAccess, since: Instant) -> DeviceSample {
-    let accessible = match device.connect(DeviceTarget::default()).await {
+    let accessible = match device.connect().await {
         Ok(Some(accessible)) => accessible,
         _ => {
             crate::last_state::note(device.id(), crate::last_state::Reading::NotReached);

@@ -50,7 +50,9 @@ pub fn watch<T: DeserializeOwned + 'static, V: Serialize, S: Component>(
 ) -> Subscription {
     start(
         scope,
-        serde_json::to_value(subscription).unwrap_or_default(),
+        // the session's choice of access as it is now (`target::extension`): a page whose device
+        // gets another one subscribes anew
+        crate::target::with_extension(serde_json::to_value(subscription).unwrap_or_default()),
         deliver,
     )
 }

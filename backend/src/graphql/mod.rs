@@ -26,7 +26,7 @@ use crate::{
     saved_job,
     topology::{
         DeviceId, SiteId, TopologyHolder,
-        access::{DeviceTarget, device::DeviceAccess, site::SiteAccess},
+        access::{device::DeviceAccess, site::SiteAccess},
     },
 };
 use async_graphql::{
@@ -84,6 +84,7 @@ pub fn create_schema(topology: TopologyHolder) -> GraphqlSchema {
     )
     .extension(live::LiveExtension)
     .extension(crate::operation::OperationExtension)
+    .extension(crate::session_access::SessionAccessExtension)
     .finish()
 }
 
@@ -258,14 +259,13 @@ impl MutationAdmin {
 }
 
 /// Starts a job of `kind` on `device` for the user of `ctx`: it enters `state` (where its kind
-/// begins with one), connects through `target` (`connect_for_job`) and does `work` with the
+/// begins with one), connects the way the session chose (`connect_for_job`) and does `work` with the
 /// connection, the device, its PoE chain and the log.
 fn start_device_job<F, W>(
     ctx: &Context<'_>,
     device: DeviceAccess,
     kind: JobKind,
     state: Option<JobPhase>,
-    target: Option<DeviceTarget>,
     work: W,
 ) -> Result<Arc<Job>, ApiError>
 where
@@ -273,9 +273,7 @@ where
     F: Future<Output = Result<(), Error>> + Send + 'static,
 {
     let started = Started::By(user_label(ctx));
-    Ok(start_device_job_as(
-        started, device, kind, state, target, work,
-    )?)
+    Ok(start_device_job_as(started, device, kind, state, work)?)
 }
 
 /// [`start_device_job`] for whoever `started` names (a rollout's user).
@@ -284,7 +282,6 @@ fn start_device_job_as<F, W>(
     device: DeviceAccess,
     kind: JobKind,
     state: Option<JobPhase>,
-    target: Option<DeviceTarget>,
     work: W,
 ) -> Result<Arc<Job>, Error>
 where
@@ -296,7 +293,7 @@ where
             log.enter(state);
         }
         let power = PowerChain::of(&device).await;
-        let link = connect_for_job(&device, target.unwrap_or_default(), &log).await?;
+        let link = connect_for_job(&device, &log).await?;
         work(link, device, power, log).await
     })
 }
@@ -306,7 +303,6 @@ fn start_update(
     started: Started,
     device: DeviceAccess,
     channel: Option<update::Channel>,
-    target: Option<DeviceTarget>,
     suspend_watchdogs: bool,
     without_fallback: bool,
 ) -> Result<Arc<Job>, Error> {
@@ -317,7 +313,6 @@ fn start_update(
         device,
         JobKind::Update,
         Some(UpdateState::Reading.into()),
-        target,
         move |device, access, power, log| async move {
             let api = device.api().await?;
             let wanted = device.wanted_packages(&api).await?;
@@ -541,8 +536,7 @@ impl MutationAdmin {
     }
     /// Starts updating RouterOS (and the RouterBOARD firmware) to the newest release of
     /// `channel`, with the packages the device needs (`allow_apply` must be set); without
-    /// `channel` it only brings the packages in line, at the version the device runs. Target
-    /// and credentials as for `DeviceAccess.access`. With `suspendWatchdogs` the watchdogs that
+    /// `channel` it only brings the packages in line, at the version the device runs. With `suspendWatchdogs` the watchdogs that
     /// may fire while it is away (`DeviceAccess.watchdogs`) are suspended for the update and
     /// restored afterwards. A device without two partitions and without a neighbor to reach it
     /// through (`DeviceAccess.updateNeighbors`) is only updated with `withoutFallback`
@@ -554,7 +548,6 @@ impl MutationAdmin {
         ctx: &Context<'_>,
         id: u32,
         channel: Option<update::Channel>,
-        target: Option<DeviceTarget>,
         suspend_watchdogs: Option<bool>,
         without_fallback: Option<bool>,
     ) -> Result<Arc<Job>, ApiError> {
@@ -563,7 +556,6 @@ impl MutationAdmin {
             Started::By(user_label(ctx)),
             device,
             channel,
-            target,
             suspend_watchdogs == Some(true),
             without_fallback == Some(true),
         )?)
@@ -610,7 +602,7 @@ impl MutationAdmin {
                         .devices_by_id(DeviceId(id))
                         .await
                         .ok_or(Error::UnknownDevice(id))?;
-                    start_update(Started::By(user), device, Some(channel), None, true, false)
+                    start_update(Started::By(user), device, Some(channel), true, false)
                 }
             })
             .await
@@ -643,7 +635,6 @@ impl MutationAdmin {
         ctx: &Context<'_>,
         id: u32,
         version: String,
-        target: Option<DeviceTarget>,
         suspend_watchdogs: Option<bool>,
         without_fallback: Option<bool>,
     ) -> Result<Arc<Job>, ApiError> {
@@ -657,7 +648,6 @@ impl MutationAdmin {
             device,
             JobKind::Downgrade,
             Some(UpdateState::Reading.into()),
-            target,
             move |device, _, power, log| async move {
                 let suspended = watchers
                     .suspend(&log, UpdateState::SuspendingWatchdogs)
@@ -691,7 +681,7 @@ impl MutationAdmin {
             |log| async move {
                 log.enter(PowerCycleState::Reading);
                 let power = PowerChain::of(&device).await;
-                let link = connect_for_job(&supplier, DeviceTarget::default(), &log).await?;
+                let link = connect_for_job(&supplier, &log).await?;
                 let cut = crate::device::power_cycle::power_cycle(
                     &link.api().await?,
                     &supply,
@@ -731,7 +721,7 @@ impl MutationAdmin {
         )?)
     }
     /// Starts taking care of something a job left on device `id` (`AccessibleDevice.leftovers`;
-    /// `allow_apply` must be set). Target and credentials as for `DeviceAccess.access`.
+    /// `allow_apply` must be set).
     /// Watchdogs a running job of another device holds suspended aren't restored
     /// (`LEFTOVER_HELD`): that job does it at its end.
     #[graphql(guard = "Admin.and(WritesAllowed)")]
@@ -740,7 +730,6 @@ impl MutationAdmin {
         ctx: &Context<'_>,
         id: u32,
         action: crate::device::leftovers::LeftoverAction,
-        target: Option<DeviceTarget>,
     ) -> Result<Arc<Job>, ApiError> {
         let device = self.device(id).await?;
         let name: Box<str> = device.name().into();
@@ -758,88 +747,66 @@ impl MutationAdmin {
             device,
             JobKind::Cleanup,
             None,
-            target,
             move |link, _, power, log| async move {
                 crate::device::leftovers::clear(&link, &name, action, &power, &log).await
             },
         )
     }
     /// Starts a reboot of a device (`allow_apply` must be set) and waits until it is back.
-    /// Target and credentials as for `DeviceAccess.access`.
+    ///
     #[graphql(guard = "Admin.and(WritesAllowed)")]
-    async fn reboot_device(
-        &self,
-        ctx: &Context<'_>,
-        id: u32,
-        target: Option<DeviceTarget>,
-    ) -> Result<Arc<Job>, ApiError> {
+    async fn reboot_device(&self, ctx: &Context<'_>, id: u32) -> Result<Arc<Job>, ApiError> {
         start_device_job(
             ctx,
             self.device(id).await?,
             JobKind::Reboot,
             Some(RebootState::Reading.into()),
-            target,
             |link, _, power, log| async move { reboot::reboot(&link, &power, &log).await },
         )
     }
     /// Starts turning on the features of the device mode the provisioner needs
     /// (`DeviceAccess.access.deviceMode.changes`; `allow_apply` must be set). The device asks for
     /// a confirmation at the device (`DeviceModeConfirm`): its button, or cutting its power.
-    /// Target and credentials as for `DeviceAccess.access`.
+    ///
     #[graphql(guard = "Admin.and(WritesAllowed)")]
-    async fn change_device_mode(
-        &self,
-        ctx: &Context<'_>,
-        id: u32,
-        target: Option<DeviceTarget>,
-    ) -> Result<Arc<Job>, ApiError> {
+    async fn change_device_mode(&self, ctx: &Context<'_>, id: u32) -> Result<Arc<Job>, ApiError> {
         start_device_job(
             ctx,
             self.device(id).await?,
             JobKind::DeviceMode,
             Some(DeviceModeState::Reading.into()),
-            target,
             |link, device, power, log| async move {
                 device_mode::change(&link, &device, &power, &log).await
             },
         )
     }
     /// Starts splitting the flash in two partitions (`DeviceAccess.access.partitions.canSplit`;
-    /// `allow_apply` must be set): the device reformats its flash and reboots. Target and
-    /// credentials as for `DeviceAccess.access`.
+    /// `allow_apply` must be set): the device reformats its flash and reboots.
     #[graphql(guard = "Admin.and(WritesAllowed)")]
-    async fn repartition_device(
-        &self,
-        ctx: &Context<'_>,
-        id: u32,
-        target: Option<DeviceTarget>,
-    ) -> Result<Arc<Job>, ApiError> {
+    async fn repartition_device(&self, ctx: &Context<'_>, id: u32) -> Result<Arc<Job>, ApiError> {
         start_device_job(
             ctx,
             self.device(id).await?,
             JobKind::Repartition,
             Some(RebootState::Reading.into()),
-            target,
             |link, _, power, log| async move { partitions::repartition(&link, &power, &log).await },
         )
     }
     /// Starts booting the device from `partition` (one of `DeviceAccess.access.partitions` with
     /// a RouterOS on it; `allow_apply` must be set), e.g. back to the RouterOS from before an
-    /// update. Target and credentials as for `DeviceAccess.access`.
+    /// update.
     #[graphql(guard = "Admin.and(WritesAllowed)")]
     async fn boot_partition(
         &self,
         ctx: &Context<'_>,
         id: u32,
         partition: Box<str>,
-        target: Option<DeviceTarget>,
     ) -> Result<Arc<Job>, ApiError> {
         start_device_job(
             ctx,
             self.device(id).await?,
             JobKind::BootPartition,
             Some(RebootState::Reading.into()),
-            target,
             move |link, _, power, log| async move {
                 partitions::boot_from(&link, &power, &partition, &log).await
             },
@@ -991,21 +958,15 @@ impl MutationAdmin {
         let device = self.device(id).await?;
         Ok(crate::device::bench::release(device.id()))
     }
-    /// Starts applying the generated config to a device (`allow_apply` must be set). Target
-    /// and credentials as for `DeviceAccess.access`.
+    /// Starts applying the generated config to a device (`allow_apply` must be set), reaching
+    /// it the way the session chose (`session_access`).
     #[graphql(guard = "Admin.and(WritesAllowed)")]
-    async fn apply_cfg(
-        &self,
-        ctx: &Context<'_>,
-        id: u32,
-        target: Option<DeviceTarget>,
-    ) -> Result<Arc<Job>, ApiError> {
+    async fn apply_cfg(&self, ctx: &Context<'_>, id: u32) -> Result<Arc<Job>, ApiError> {
         start_device_job(
             ctx,
             self.device(id).await?,
             JobKind::Apply,
             None,
-            target,
             |link, _, _, log| async move { link.apply(&log).await },
         )
     }

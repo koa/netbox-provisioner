@@ -270,7 +270,7 @@ async fn connect_until(
     });
     loop {
         let reached = log
-            .unless_cancelled(device.connect(DeviceTarget::named(credentials.clone())))
+            .unless_cancelled(device.connect_as(DeviceTarget::named(credentials.clone())))
             .await?;
         match reached {
             Ok(Some(link)) => {
@@ -333,7 +333,7 @@ async fn resume_update(
             .list_devices()
             .find(|d| d.name() == &**name)
         {
-            Some(watcher) => connect_for_job(&watcher, DeviceTarget::default(), log).await,
+            Some(watcher) => connect_for_job(&watcher, log).await,
             None => Err(Error::UnknownDeviceName(name.clone())),
         };
         match reached {

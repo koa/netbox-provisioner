@@ -14,7 +14,7 @@ use crate::{
             ReadWireless,
         },
     },
-    topology::access::{DeviceTarget, device::DeviceAccess},
+    topology::access::device::DeviceAccess,
 };
 use i18n::changelog::Plan;
 use mikrotik_model::{
@@ -318,7 +318,7 @@ async fn read(device: &DeviceAccess) -> Result<Read, Error> {
     // the way the device's page reaches it: the primary IP, else the address it is kept at or
     // the one of its initial setup (`DeviceAccess::connect`)
     let accessible = device
-        .connect(DeviceTarget::default())
+        .connect()
         .await?
         .ok_or_else(|| Error::NoAddress(device.name().into()))?;
     let client = accessible.reader();

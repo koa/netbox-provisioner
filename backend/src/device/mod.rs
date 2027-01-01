@@ -6,7 +6,7 @@ use crate::{
     facts::{self, Came, Fact, FactKey, FactKind, Freshness},
     graphql::scalars::ScalarDuration,
     job::Log,
-    topology::access::{DeviceTarget, device::DeviceAccess},
+    topology::access::device::DeviceAccess,
 };
 use access::{Reader, Session};
 use async_graphql::{ComplexObject, SimpleObject};
@@ -883,9 +883,9 @@ pub async fn proxied_stream(
 }
 /// Connects to `device` for a job, which shows where it got to: a connection that takes long
 /// (the NetBox address first, then each neighbor's tunnel) is otherwise a job without events.
+/// The way is the one the session that started the job chose (`session_access`).
 pub(crate) async fn connect_for_job(
     device: &DeviceAccess,
-    target: DeviceTarget,
     log: &Log,
 ) -> Result<AccessibleDevice, Error> {
     log.emit(Connecting {
@@ -893,7 +893,7 @@ pub(crate) async fn connect_for_job(
     });
     // connecting changes nothing: a connection failing in passing is tried again
     let link = retrying(log, RetryStep::Connect, || async {
-        log.unless_cancelled(device.connect(target.clone())).await?
+        log.unless_cancelled(device.connect()).await?
     })
     .await?
     .ok_or(Error::MissingCredentials)?;

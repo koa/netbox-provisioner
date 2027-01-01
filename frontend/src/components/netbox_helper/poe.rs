@@ -3,7 +3,6 @@
 //! „PoE“: the direction and both ports (`poeOptions`), or what the device reports feeding
 //! (`access.poeObserved`).
 use super::{Choice, NetEntry, NetboxHelper, t};
-use crate::target::SelectedTarget;
 use crate::{
     components::widgets::popup::Select,
     error::FrontendError,
@@ -101,11 +100,7 @@ impl NetboxHelper {
             }
             PoeMsg::Observe => {
                 self.poe_observing = true;
-                fetch_poe_observed(
-                    ctx.link().clone(),
-                    ctx.props().id,
-                    ctx.props().target.clone(),
-                );
+                fetch_poe_observed(ctx.link().clone(), ctx.props().id);
             }
             PoeMsg::Observed(observed) => {
                 self.poe_observing = false;
@@ -320,12 +315,9 @@ pub(super) fn fetch_poe_options(scope: Scope<NetboxHelper>, id: u32) {
 }
 
 /// What the device reports feeding, reached as the page reaches it.
-pub(super) fn fetch_poe_observed(scope: Scope<NetboxHelper>, id: u32, target: SelectedTarget) {
+pub(super) fn fetch_poe_observed(scope: Scope<NetboxHelper>, id: u32) {
     spawn_local(async move {
-        let query = PoeObservedQuery::build(PoeObservedVariables {
-            id: id as i32,
-            target: target.input(),
-        });
+        let query = PoeObservedQuery::build(PoeObservedVariables { id: id as i32 });
         let observed = request(scope.clone(), query).await.map(|data| {
             data.topology
                 .device_by_id

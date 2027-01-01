@@ -17,7 +17,7 @@ use crate::{
     facts::{self, FactKind, Freshness},
     job::{self, Log},
     topology::{
-        access::{DeviceTarget, device::DeviceAccess, site::SiteAccess},
+        access::{device::DeviceAccess, site::SiteAccess},
         natural::naturalize,
     },
 };
@@ -74,11 +74,13 @@ pub async fn run(site: SiteAccess, log: Log) -> Result<(), Error> {
     let mut reads = JoinSet::new();
     for device in devices {
         let permits = permits.clone();
-        reads.spawn(async move {
+        // the session that started the job reaches the devices its way (`session_access`)
+        let access = crate::session_access::current();
+        reads.spawn(crate::session_access::within(access, async move {
             let _permit = permits.acquire_owned().await;
             let diff = job::run(changes_of(device.clone(), started)).await;
             (device, diff)
-        });
+        }));
     }
     // cancelled: the reads still going end with `reads`
     while let Some(read) = log.unless_cancelled(reads.join_next()).await? {
@@ -106,7 +108,7 @@ fn diffed_device(device: &DeviceAccess) -> DiffedDevice {
 /// Read anew for the job (the device page shares what it reads).
 async fn changes_of(device: DeviceAccess, started: tokio::time::Instant) -> Result<CfgDiff, Error> {
     let generated = device
-        .connect(DeviceTarget::default())
+        .connect()
         .await?
         .ok_or(Error::MissingCredentials)?
         .generated_cfg(Freshness::Since(started))
@@ -141,10 +143,7 @@ pub async fn read_after_apply(device: DeviceAccess) {
     }
     let since = Freshness::Since(tokio::time::Instant::now());
     let read = async {
-        let link = device
-            .connect(DeviceTarget::default())
-            .await?
-            .ok_or(Error::MissingCredentials)?;
+        let link = device.connect().await?.ok_or(Error::MissingCredentials)?;
         link.generated_cfg(since).await
     };
     match read.await {

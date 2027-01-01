@@ -17,7 +17,7 @@ use crate::{
     facts::Freshness,
     graphql::scalars::{ScalarDuration, ScalarU64},
     topology::{
-        access::{DeviceTarget, device::DeviceAccess},
+        access::device::DeviceAccess,
         findings::{DeviceRef, device_ref},
         natural::{naturalize, naturalize_interface},
     },
@@ -228,7 +228,7 @@ pub async fn read_all(devices: Vec<DeviceAccess>) -> VpnOverview {
 
 async fn read_device(device: &DeviceAccess) -> DeviceVpn {
     let read = async {
-        let Some(accessible) = device.connect(DeviceTarget::default()).await? else {
+        let Some(accessible) = device.connect().await? else {
             return Err(Error::MissingCredentials);
         };
         let tables = VpnTables::read(&accessible.reader().at(Freshness::MaxAge(VPN_AGE))).await?;

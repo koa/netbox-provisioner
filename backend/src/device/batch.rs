@@ -128,7 +128,7 @@ impl Bystander for DeviceAccess {
     }
     async fn answers(&self) -> bool {
         tokio::time::timeout(BYSTANDER_TIMEOUT, async {
-            let link = self.connect(DeviceTarget::default()).await.ok()??;
+            let link = self.connect().await.ok()??;
             link.connect_again().await.ok()
         })
         .await
@@ -322,7 +322,7 @@ pub(crate) struct LinkedRead {
 impl Planning for Linked {
     type Read = LinkedRead;
     async fn read(self, log: &Log) -> Result<LinkedRead, Error> {
-        let link = connect_for_job(&self.device, DeviceTarget::default(), log).await?;
+        let link = connect_for_job(&self.device, log).await?;
         link.prepare_certificate(log).await?;
         let others = self
             .batch
@@ -623,7 +623,7 @@ impl Rejoined {
         if link.is_none() {
             let reached = self
                 .device
-                .connect(DeviceTarget::named(self.saved.credentials.clone()))
+                .connect_as(DeviceTarget::named(self.saved.credentials.clone()))
                 .await
                 .ok()
                 .flatten()?;

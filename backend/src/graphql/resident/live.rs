@@ -44,7 +44,7 @@ use crate::{
     topology::{
         DeviceId, Topology, TopologyHolder, VlanId,
         access::{
-            AccessTopology, DeviceTarget, device::DeviceAccess, front_port::FrontPortAccess,
+            AccessTopology, device::DeviceAccess, front_port::FrontPortAccess,
             interface::InterfaceAccess, vlan::VlanAccess,
         },
         findings::InterfaceRef,
@@ -691,10 +691,7 @@ impl QueryLive {
 
 /// Who `router` sees at its NetBox ports (by id); an error where it doesn't answer.
 async fn seen_by(router: &DeviceAccess) -> Result<BTreeMap<u32, Vec<SeenNeighbor>>, Error> {
-    let accessible = router
-        .connect(DeviceTarget::default())
-        .await?
-        .ok_or(Error::MissingCredentials)?;
+    let accessible = router.connect().await?.ok_or(Error::MissingCredentials)?;
     let table = neighbors::read_table(&accessible.reader().at(Freshness::MaxAge(MAX_AGE))).await?;
     Ok(neighbors::evaluate(router, &table).seen)
 }
@@ -762,11 +759,7 @@ async fn uplink_pings<'r>(
         asked.entry(router.id()).or_insert_with(|| router.clone());
     }
     join_all(asked.into_values().map(|router| async move {
-        let accessible = router
-            .connect(DeviceTarget::default())
-            .await
-            .ok()
-            .flatten()?;
+        let accessible = router.connect().await.ok().flatten()?;
         let reader = accessible.reader().at(Freshness::MaxAge(UPLINK_AGE));
         Some((router.id(), uplink::ping(&reader).await.ok()?))
     }))
@@ -941,7 +934,7 @@ async fn port_links(cabled: &[Cabled]) -> Vec<CabledLink> {
     let read = join_all(switches.values().map(|switch| async move {
         let links = async {
             switch
-                .connect(DeviceTarget::default())
+                .connect()
                 .await?
                 .ok_or(Error::MissingCredentials)?
                 .port_links(Freshness::MaxAge(MAX_AGE))
@@ -1001,10 +994,7 @@ struct Tables {
 /// The leases, WLAN clients and bridge hosts of `device`, as asked; an error where it doesn't answer.
 async fn read(device: &DeviceAccess, wanted: &Wanted) -> Result<Tables, Error> {
     // none: no credentials or no way to it, as good as not answering
-    let accessible = device
-        .connect(DeviceTarget::default())
-        .await?
-        .ok_or(Error::MissingCredentials)?;
+    let accessible = device.connect().await?.ok_or(Error::MissingCredentials)?;
     let freshness = Freshness::MaxAge(MAX_AGE);
     // one after the other: a device's tables are never read at once
     let leases = match wanted.leases {

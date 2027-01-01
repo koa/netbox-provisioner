@@ -14,10 +14,7 @@ use crate::{
     device::ros::hw_facts::BoardProfile,
     facts::Freshness,
     last_state::{self, Reading},
-    topology::{
-        DeviceId,
-        access::{DeviceTarget, device::DeviceAccess},
-    },
+    topology::{DeviceId, access::device::DeviceAccess},
 };
 use async_graphql::futures_util::future::join_all;
 use mikrotik_model::{
@@ -77,7 +74,7 @@ pub async fn read_all(devices: &[DeviceAccess]) -> BTreeMap<DeviceId, DeviceMapD
 /// The reading of `device`, at most [`DEVICE_DATA_AGE`] old; `None` where it isn't reached
 /// or doesn't answer.
 pub(crate) async fn read_one(device: &DeviceAccess) -> Option<DeviceMapData> {
-    let accessible = match device.connect(DeviceTarget::default()).await {
+    let accessible = match device.connect().await {
         Ok(Some(accessible)) => accessible,
         _ => {
             last_state::note(device.id(), Reading::NotReached);

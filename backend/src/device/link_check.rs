@@ -20,7 +20,7 @@ use crate::{
     graphql::scalars::ScalarU64,
     topology::{
         InterfaceId,
-        access::{DeviceTarget, device::DeviceAccess, interface::InterfaceAccess},
+        access::{device::DeviceAccess, interface::InterfaceAccess},
         findings::{DeviceRef, InterfaceRef, device_ref, interface_ref},
         interfaces::InterfaceTask,
     },
@@ -179,10 +179,7 @@ impl AccessibleDevice {
             let reached = if device.id() == self.device_config.id() {
                 self
             } else {
-                own = device
-                    .connect(DeviceTarget::default())
-                    .await?
-                    .ok_or(Error::MissingCredentials)?;
+                own = device.connect().await?.ok_or(Error::MissingCredentials)?;
                 &own
             };
             reached.link_end_reading(end).await

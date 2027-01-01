@@ -34,7 +34,7 @@ use crate::{
     lock::LockAnyway,
     topology::{
         DeviceId, SiteId, Topology, TopologyHolder,
-        access::{AccessTopology, DeviceTarget, device::DeviceAccess},
+        access::{AccessTopology, device::DeviceAccess},
     },
 };
 use decide::{Diff, Fingerprint, Seen};
@@ -786,7 +786,7 @@ async fn read_diffs(devices: Vec<DeviceAccess>) -> BTreeMap<DeviceId, Read> {
 /// Read anew for the round; a device not reached, or whose config can't be generated, is
 /// [`Diff::Unreached`].
 async fn diff_of(device: DeviceAccess, started: Instant) -> Result<Read, Error> {
-    let Some(link) = device.connect(DeviceTarget::default()).await? else {
+    let Some(link) = device.connect().await? else {
         return Ok(Read {
             diff: Diff::Unreached,
             ospf: Box::new([]),

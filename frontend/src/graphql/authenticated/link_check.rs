@@ -3,13 +3,12 @@
 //! One link of a device checked live (`AccessibleDevice.linkCheck`, E10,
 //! `components::device::link_check`): its ends as their devices report them, and the pings
 //! from the device to the others.
-use super::types::{DeviceRef, DeviceTarget, InterfaceRef, WideInt};
+use super::types::{DeviceRef, InterfaceRef, WideInt};
 use crate::graphql::schema::schema;
 
 #[derive(cynic::QueryVariables, Debug)]
 pub struct LinkCheckVariables {
     pub id: i32,
-    pub target: DeviceTarget,
     pub interface: i32,
 }
 
@@ -29,7 +28,6 @@ pub struct LinkCheckTopology {
 #[derive(cynic::QueryFragment, Debug)]
 #[cynic(graphql_type = "DeviceAccess", variables = "LinkCheckVariables")]
 pub struct LinkCheckDevice {
-    #[arguments(target: $target)]
     pub access: Option<LinkCheckAccess>,
 }
 
