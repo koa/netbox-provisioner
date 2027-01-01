@@ -19,7 +19,7 @@ use crate::{
 use i18n::changelog::Plan;
 use mikrotik_model::{
     model::{
-        InterfaceEthernet, InterfaceEthernetListedSwitch, InterfaceW60G, InterfaceWifiRadio,
+        InterfaceEthernet, InterfaceEthernetListedSwitch, InterfaceW60G, InterfaceWifiRadioState,
         InterfaceWireless, PoeOut, SystemPackageState, SystemRouterboardState,
     },
     resource::{SingleResource, collect_resource},
@@ -389,7 +389,7 @@ async fn read(device: &DeviceAccess) -> Result<Read, Error> {
         radios.w60g = collect_if_present::<InterfaceW60G>(client).await?.len();
     }
     if has("wifi-qcom") || has("wifi-qcom-ac") {
-        radios.wifi = collect_if_present::<InterfaceWifiRadio>(client)
+        radios.wifi = collect_if_present::<InterfaceWifiRadioState>(client)
             .await?
             .len();
     }
