@@ -2273,7 +2273,10 @@ async fn a_client_with_a_mac_is_a_static_lease() {
         .values()
         .map(|lease| {
             (
-                lease.address.to_string(),
+                lease
+                    .address
+                    .expect("a lease from NetBox has its address")
+                    .to_string(),
                 lease.mac_address.map(|mac| mac.to_string()),
                 lease.server.as_ref().map(|s| s.to_string()),
                 lease.comment.as_ref().map(|c| c.to_string()),

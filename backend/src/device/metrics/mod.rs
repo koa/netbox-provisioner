@@ -827,7 +827,7 @@ fn bound_lease(lease: IpDhcpServerLease) -> Option<Lease> {
         address: status
             .active_address
             .and_then(|address| address.to_string().parse().ok())
-            .unwrap_or(lease.cfg.address),
+            .or(lease.cfg.address)?,
         mac_address: status.active_mac_address.or(lease.cfg.mac_address)?,
         hostname: status.host_name.map(|name| name.to_string().into()),
     })

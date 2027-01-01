@@ -304,9 +304,9 @@ impl BaseDeviceDataTarget {
                         }
                         for lease in static_leases(&prefix) {
                             self.dhcp_v_4_lease.insert(
-                                (IpAddr::V4(lease.address),),
+                                (Some(IpAddr::V4(lease.address)),),
                                 IpDhcpServerLeaseCfg {
-                                    address: IpAddr::V4(lease.address),
+                                    address: Some(IpAddr::V4(lease.address)),
                                     mac_address: Some(lease.mac),
                                     server: Some(server_name.clone()),
                                     comment: Some(lease.name.as_bytes().into()),

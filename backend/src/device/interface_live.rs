@@ -228,7 +228,7 @@ pub async fn read(client: &impl Reads, device: &DeviceAccess) -> Result<Interfac
         leases: collect_resource::<IpDhcpServerLease>(client)
             .await?
             .iter()
-            .map(DeviceLease::from)
+            .filter_map(DeviceLease::of)
             .collect(),
     };
     let rows = device.interface_rows();
@@ -390,8 +390,10 @@ pub struct DeviceLease {
     pub settings: Box<[Box<str>]>,
 }
 
-impl From<&IpDhcpServerLease> for DeviceLease {
-    fn from(lease: &IpDhcpServerLease) -> Self {
+impl DeviceLease {
+    /// `lease` as the live check takes it, none without an address: a static lease added with
+    /// only its client takes one of the pool and reports none (CHR 7.24.8), nothing to take over.
+    fn of(lease: &IpDhcpServerLease) -> Option<Self> {
         let cfg = &lease.cfg;
         let text = |value: Option<&mikrotik_model::ascii::AsciiString>| {
             value
@@ -419,8 +421,8 @@ impl From<&IpDhcpServerLease> for DeviceLease {
             ("routes", text(cfg.routes.as_ref()).is_some()),
             ("use-src-mac", cfg.use_src_mac),
         ];
-        DeviceLease {
-            address: cfg.address,
+        Some(DeviceLease {
+            address: cfg.address?,
             mac: cfg.mac_address.map(|mac| mac.to_string().into()),
             client_id: text(cfg.client_id.as_ref()),
             server: text(cfg.server.as_ref()),
@@ -437,7 +439,7 @@ impl From<&IpDhcpServerLease> for DeviceLease {
                 .filter(|(_, set)| *set)
                 .map(|(name, _)| Box::from(name))
                 .collect(),
-        }
+        })
     }
 }
 
