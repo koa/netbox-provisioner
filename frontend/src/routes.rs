@@ -266,6 +266,9 @@ pub enum ConnectionRoute {
         kind: Option<String>,
         #[target(query = "q")]
         q: Option<String>,
+        /// only those with problems (down in OSPF)
+        #[target(query = "problems")]
+        problems: Option<bool>,
     },
     /// `/connection/<kind>/<id>`
     #[target(index)]
@@ -484,6 +487,7 @@ impl AppRoute {
         Self::Connection(ConnectionRoute::List {
             kind: None,
             q: None,
+            problems: None,
         })
     }
     /// The connection `id` of `kind`.

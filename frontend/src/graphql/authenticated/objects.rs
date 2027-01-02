@@ -182,3 +182,37 @@ pub struct VlanClientsTopology {
     #[arguments(vlanId: $vlan)]
     pub vlan_clients: crate::graphql::resident::live::NetworkDevices,
 }
+
+/// The state of each link in the LSDB (the network map's edges), for the connections' list: a
+/// query of its own, so the list from NetBox doesn't wait for the router it is read from.
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "Query")]
+pub struct ConnectionStates {
+    pub topology: ConnectionStatesTopology,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "TopologyHolder")]
+pub struct ConnectionStatesTopology {
+    pub network_state: EdgeStates,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "NetworkState")]
+pub struct EdgeStates {
+    pub edges: Vec<EdgeState>,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "MapEdge")]
+pub struct EdgeState {
+    pub a: EdgeEnd,
+    pub b: EdgeEnd,
+    pub state: super::network_map::MapEdgeState,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "InterfaceRef")]
+pub struct EdgeEnd {
+    pub id: i32,
+}

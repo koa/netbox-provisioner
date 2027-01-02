@@ -16,9 +16,10 @@ use crate::{
     error::FrontendError,
     graphql::{
         authenticated::{
+            network_map::MapEdgeState,
             objects::{
-                ConnectionKind as Kind, ConnectionObject, Connections, VlanGroupObject, VlanGroups,
-                VlanObject, WlanGroupObject, WlanGroups, WlanObject,
+                ConnectionKind as Kind, ConnectionObject, ConnectionStates, Connections,
+                VlanGroupObject, VlanGroups, VlanObject, WlanGroupObject, WlanGroups, WlanObject,
             },
             types::{DeviceRef, InterfaceRef, VlanRef},
         },
@@ -33,11 +34,11 @@ use crate::{
 };
 use cynic::QueryBuilder;
 use patternfly_yew::prelude::{
-    Alert, AlertType, Button, ButtonVariant, Card, CardBody, CardHeader, CardTitle,
-    ComposableTable, DescriptionGroup, Label, Spinner, SpinnerSize, Stack, TabRouterItem,
+    Alert, AlertType, Button, ButtonVariant, Card, CardBody, CardHeader, CardTitle, Color,
+    ComposableTable, DescriptionGroup, Label, Spinner, SpinnerSize, Stack, Switch, TabRouterItem,
     TableBody, TableData, TableGridMode, TableMode, TableRow, TabsRouter, TextInput,
 };
-use std::fmt;
+use std::{collections::HashMap, fmt};
 use yew::{
     Callback, Component, Context, Html, Properties, html, html_nested, platform::spawn_local,
 };
@@ -74,6 +75,8 @@ pub enum ObjectPage {
     Connections {
         kind: Option<String>,
         q: Option<String>,
+        /// only those down in OSPF
+        problems: bool,
     },
     Connection {
         kind: ConnectionKind,
@@ -101,8 +104,12 @@ impl ObjectPage {
             AppRoute::Wlan(WlanRoute::List { q }) => Self::Wlans { q },
             AppRoute::Wlan(WlanRoute::Object { id, view }) => Self::Wlan { id: id.get(), view },
             AppRoute::WlanGroup { id, view } => Self::WlanGroup { id: id.get(), view },
-            AppRoute::Connection(ConnectionRoute::List { kind, q }) => {
-                Self::Connections { kind, q }
+            AppRoute::Connection(ConnectionRoute::List { kind, q, problems }) => {
+                Self::Connections {
+                    kind,
+                    q,
+                    problems: problems.unwrap_or_default(),
+                }
             }
             AppRoute::Connection(ConnectionRoute::Object { kind, id, .. }) => {
                 Self::Connection { kind, id }
@@ -127,6 +134,9 @@ pub struct ObjectsProps {
 
 pub struct Objects {
     data: Option<Result<Data, FrontendError>>,
+    /// each link's state in the LSDB by its ends' interface ids (the lower first), read on its
+    /// own for the connections' list; none while read, or where the LSDB couldn't be read
+    states: Option<Option<HashMap<(i32, i32), MapEdgeState>>>,
     /// „Strecke prüfen“ open for this end of a connection
     link_check: Option<InterfaceRef>,
 }
@@ -138,6 +148,8 @@ pub enum ObjectsMsg {
     LinkCheck(Option<InterfaceRef>),
     /// a list's filter changed: typing replaces the address, a choice pushes it
     Go(AppRoute, bool),
+    /// the links' states in the LSDB (`Objects.states`)
+    States(Option<HashMap<(i32, i32), MapEdgeState>>),
 }
 
 /// The query a page needs, by its kind.
@@ -183,6 +195,32 @@ impl Objects {
             scope.send_message(ObjectsMsg::Data(need, data));
         });
     }
+    /// The links' states for the connections' list, which shows without them first.
+    fn read_states(ctx: &Context<Self>) {
+        if !matches!(ctx.props().page, ObjectPage::Connections { .. }) {
+            return;
+        }
+        let scope = ctx.link().clone();
+        spawn_local(async move {
+            let states = request(scope.clone(), ConnectionStates::build(()))
+                .await
+                .ok()
+                .map(|data| {
+                    data.topology
+                        .network_state
+                        .edges
+                        .into_iter()
+                        .map(|edge| (link_key(edge.a.id, edge.b.id), edge.state))
+                        .collect()
+                });
+            scope.send_message(ObjectsMsg::States(states));
+        });
+    }
+}
+
+/// A link by its ends' interface ids, the lower first.
+fn link_key(a: i32, b: i32) -> (i32, i32) {
+    (a.min(b), a.max(b))
 }
 
 impl Component for Objects {
@@ -191,8 +229,10 @@ impl Component for Objects {
 
     fn create(ctx: &Context<Self>) -> Self {
         Self::read(ctx);
+        Self::read_states(ctx);
         Self {
             data: None,
+            states: None,
             link_check: None,
         }
     }
@@ -207,6 +247,11 @@ impl Component for Objects {
             self.data = None;
             Self::read(ctx);
         }
+        let list = |page: &ObjectPage| matches!(page, ObjectPage::Connections { .. });
+        if list(&ctx.props().page) && !list(&old.page) {
+            self.states = None;
+            Self::read_states(ctx);
+        }
         true
     }
 
@@ -220,6 +265,10 @@ impl Component for Objects {
             ObjectsMsg::Data(read_for, _) if read_for != need(&ctx.props().page) => false,
             ObjectsMsg::Data(_, data) => {
                 self.data = Some(data);
+                true
+            }
+            ObjectsMsg::States(states) => {
+                self.states = Some(states);
                 true
             }
             ObjectsMsg::Go(route, push) => {
@@ -288,24 +337,52 @@ impl Component for Objects {
                 .iter()
                 .find(|group| group.id as u32 == *id)
                 .map_or_else(not_found, |group| wlan_group_page(netbox, group, *view)),
-            (ObjectPage::Connections { kind, q }, Data::Connections(_, connections)) => {
+            (ObjectPage::Connections { kind, q, problems }, Data::Connections(_, connections)) => {
                 let filter = ConnectionFilter {
                     kind: kind.as_deref().and_then(|kind| kind.parse().ok()),
                     q: q.clone().unwrap_or_default(),
+                    problems: *problems,
                 };
                 let on_kind = {
-                    let q = filter.q.clone();
+                    let filter = filter.clone();
                     link.callback(move |kind: KindChoice| {
-                        ObjectsMsg::Go(connection_list_route(kind.0, &q), true)
+                        let filter = ConnectionFilter {
+                            kind: kind.0,
+                            ..filter.clone()
+                        };
+                        ObjectsMsg::Go(connection_list_route(&filter), true)
                     })
                 };
                 let on_search = {
-                    let kind = filter.kind;
+                    let filter = filter.clone();
                     link.callback(move |q: String| {
-                        ObjectsMsg::Go(connection_list_route(kind, &q), false)
+                        let filter = ConnectionFilter {
+                            q,
+                            ..filter.clone()
+                        };
+                        ObjectsMsg::Go(connection_list_route(&filter), false)
                     })
                 };
-                connection_list(connections, &filter, on_kind, on_search)
+                let on_problems = {
+                    let filter = filter.clone();
+                    link.callback(move |problems: bool| {
+                        let filter = ConnectionFilter {
+                            problems,
+                            ..filter.clone()
+                        };
+                        ObjectsMsg::Go(connection_list_route(&filter), true)
+                    })
+                };
+                connection_list(
+                    connections,
+                    self.states.as_ref(),
+                    &filter,
+                    ListCallbacks {
+                        on_kind,
+                        on_search,
+                        on_problems,
+                    },
+                )
             }
             (ObjectPage::Connection { kind, id }, Data::Connections(netbox, connections)) => {
                 connections
@@ -380,10 +457,11 @@ impl fmt::Display for KindChoice {
     }
 }
 
-fn connection_list_route(kind: Option<ConnectionKind>, q: &str) -> AppRoute {
+fn connection_list_route(filter: &ConnectionFilter) -> AppRoute {
     AppRoute::Connection(ConnectionRoute::List {
-        kind: kind.map(|kind| kind.to_string()),
-        q: Some(q.to_string()).filter(|q| !q.is_empty()),
+        kind: filter.kind.map(|kind| kind.to_string()),
+        q: Some(filter.q.clone()).filter(|q| !q.is_empty()),
+        problems: filter.problems.then_some(true),
     })
 }
 
@@ -847,6 +925,8 @@ fn wlan_group_page(netbox: &str, group: &WlanGroupObject, view: WlanGroupView) -
 pub struct ConnectionFilter {
     pub kind: Option<ConnectionKind>,
     pub q: String,
+    /// only those down in OSPF (`is_problem`)
+    pub problems: bool,
 }
 
 /// Whether `connection` passes `filter`: the kind, and the search in its name, its ends'
@@ -882,16 +962,60 @@ fn connection_title(connection: &ConnectionObject) -> String {
     }
 }
 
-fn connection_list(
-    connections: &[ConnectionObject],
-    filter: &ConnectionFilter,
+/// What the connections' list reports back.
+struct ListCallbacks {
     on_kind: Callback<KindChoice>,
     on_search: Callback<String>,
+    on_problems: Callback<bool>,
+}
+
+/// A connection's state in the LSDB: none without both ends, or where the map has no edge for
+/// it (a device without OSPF at an end).
+fn connection_state(
+    connection: &ConnectionObject,
+    states: &HashMap<(i32, i32), MapEdgeState>,
+) -> Option<MapEdgeState> {
+    let b = connection.b.as_ref()?;
+    states.get(&link_key(connection.a.id, b.id)).copied()
+}
+
+/// Down in OSPF, over both versions or v3 alone.
+fn is_problem(state: Option<MapEdgeState>) -> bool {
+    matches!(state, Some(MapEdgeState::Down | MapEdgeState::V3Down))
+}
+
+/// The state as a label in the fixed words; a spinner while read, nothing where unknown.
+fn state_cell(
+    states: Option<&Option<HashMap<(i32, i32), MapEdgeState>>>,
+    c: &ConnectionObject,
 ) -> Html {
+    let Some(states) = states else {
+        return html!(<Spinner size={SpinnerSize::Sm} aria_label={t::STATE_READING}/>);
+    };
+    let (word, color) = match states.as_ref().and_then(|s| connection_state(c, s)) {
+        Some(MapEdgeState::Up) => (t::STATE_UP, Color::Green),
+        Some(MapEdgeState::Down) => (t::STATE_DOWN, Color::Red),
+        Some(MapEdgeState::V3Down) => (t::STATE_V3_DOWN, Color::Orange),
+        Some(MapEdgeState::NotOspf) => (t::STATE_NOT_OSPF, Color::Grey),
+        _ => return html!({ t::NONE_SHORT }),
+    };
+    html!(<Label compact=true {color} label={word}/>)
+}
+
+fn connection_list(
+    connections: &[ConnectionObject],
+    states: Option<&Option<HashMap<(i32, i32), MapEdgeState>>>,
+    filter: &ConnectionFilter,
+    callbacks: ListCallbacks,
+) -> Html {
+    let known = states.and_then(Option::as_ref);
     let kept = connections
         .iter()
         .filter(|c| keep_connection(c, filter))
+        .filter(|c| !filter.problems || is_problem(known.and_then(|s| connection_state(c, s))))
         .collect::<Vec<_>>();
+    // a column without anything in it goes
+    let details = kept.iter().any(|c| connection_detail(c).is_some());
     let rows = kept
         .iter()
         .filter_map(|c| {
@@ -906,9 +1030,12 @@ fn connection_list(
                     <TableData data_label={t::COL_B}>
                         {c.b.as_ref().map(port_link).unwrap_or_else(|| html!({ t::OUTSIDE }))}
                     </TableData>
-                    <TableData data_label={t::COL_DETAIL}>
-                        {connection_detail(c).unwrap_or_default()}
-                    </TableData>
+                    <TableData data_label={t::COL_STATE}>{state_cell(states, c)}</TableData>
+                    if details {
+                        <TableData data_label={t::COL_DETAIL}>
+                            {connection_detail(c).unwrap_or_default()}
+                        </TableData>
+                    }
                 </TableRow>
             })
         })
@@ -917,17 +1044,24 @@ fn connection_list(
     choices.extend(ConnectionKind::ALL.map(|kind| KindChoice(Some(kind))));
     let toolbar = html! {
         <div class="row-buttons">
-            <TextInput value={filter.q.clone()} placeholder={t::SEARCH} onchange={on_search}/>
+            <TextInput value={filter.q.clone()} placeholder={t::SEARCH_CONNECTIONS}
+                onchange={callbacks.on_search}/>
             <Select<KindChoice> entries={choices} selected={Some(KindChoice(filter.kind))}
-                onselect={on_kind}/>
+                onselect={callbacks.on_kind}/>
+            <Switch label={t::ONLY_PROBLEMS} checked={filter.problems}
+                onchange={callbacks.on_problems}/>
         </div>
     };
+    let mut columns = vec![t::COL_KIND, t::COL_A, t::COL_B, t::COL_STATE];
+    if details {
+        columns.push(t::COL_DETAIL);
+    }
     list_card(
         t::CONNECTIONS,
         toolbar,
         kept.len(),
         connections.len(),
-        &[t::COL_KIND, t::COL_A, t::COL_B, t::COL_DETAIL],
+        &columns,
         rows,
     )
 }

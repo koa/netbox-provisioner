@@ -79,7 +79,7 @@ Jede Liste ist ein Baum ohne Auf- und Zuklappen in NetBox' Reihenfolge (`topolog
 Geräte nach Site und Standort (`pages::device_list`, `/device`; die Geräte einer Site und eines
 Standorts mit denselben Spalten, `device_list::device_row`: Name, Zustand, RouterOS und Board aus
 dem letzten Stand, Befunde; gepingt wird nicht), die VLANs und WLANs unter ihren
-Gruppen, die Verbindungen mit der Art als Filter. Darüber Suche und Filter; was sie stehen lassen,
+Gruppen, die Verbindungen mit der Art als Filter und ihrem Zustand im OSPF (`ConnectionStates`, die Kanten des Netzplans nach den Interfaces ihrer Enden, eine eigene Abfrage: die Liste steht vorher, der Zustand kommt mit einem Spinner nach; „nur mit Problemen“ lässt die unterbrochenen und die ohne OSPFv3 stehen). Darüber Suche und Filter; was sie stehen lassen,
 zählt „n von m“, und ein Zweig ohne Treffer fällt weg. Suche, Zustand und „nur mit Problemen“
 stehen in der Query (Fork von `yew-nested-router` mit Query-Parametern, im Workspace auch für
 patternfly-yew gepatcht): Tippen ersetzt die Adresse, eine Wahl legt einen Schritt an, den

@@ -16,6 +16,18 @@ pub const LOADING: &str = "Wird aus NetBox gelesen";
 pub const NOT_FOUND: &str = "Nicht in NetBox";
 pub const SEARCH: &str = "Name, VID, SSID, Gerät";
 pub const NONE: &str = "Nichts passt zum Filter.";
+/// the search of the connections' list
+pub const SEARCH_CONNECTIONS: &str = "Gerät, Port, Name, Kabeltyp";
+pub const ONLY_PROBLEMS: &str = "nur mit Problemen";
+/// a cell without a value
+pub const NONE_SHORT: &str = "–";
+/// a connection's state in the LSDB (the network map's words)
+pub const COL_STATE: &str = "Zustand";
+pub const STATE_READING: &str = "Zustand wird gelesen";
+pub const STATE_UP: &str = "Ok";
+pub const STATE_DOWN: &str = "unterbrochen";
+pub const STATE_V3_DOWN: &str = "nur IPv4";
+pub const STATE_NOT_OSPF: &str = "ohne OSPF";
 pub const TAB_OVERVIEW: &str = "Übersicht";
 pub const TAB_PORTS: &str = "Ports";
 pub const TAB_VLANS: &str = "VLANs";
