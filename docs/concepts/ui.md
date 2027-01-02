@@ -37,3 +37,13 @@ der VLAN- und WLAN-Gruppen; als Probleme fehlen noch Nachbarn, VPNs und die Abwe
 **Feinschliff (E58).** Eine View nur, wo sie etwas zeigt (WLAN bei APs und Controllern, Tunnel bei
 Routern); ob der Server den „Zustand“ regelmässig selbst liest, damit die Probleme nicht so alt
 sind wie das letzte Öffnen; die Köpfe des Netzes mit dem Namen „Netz“ statt dem der View.
+
+## Abweichungen vom Prototyp
+
+Ein Vergleich der Lab-Oberfläche mit dem Prototyp (2027-01-02) fand, was über E53–E58 hinaus
+anders ist, als Aufgaben E59–E68: Namen in Befunden und der Ports-View führen nach NetBox statt
+in den Provisioner (E59); die Software-View und die Geräte der Site warten auf Geräte (E60); die
+beiden Gerätelisten zeigen verschiedene Spalten (E61); die Netz-Startseite hat keinen Kopf (E62);
+Hinweise füllen die Probleme (E63); die Verbindungsliste (E64); Köpfe ohne „In NetBox“ oder
+Zustand (E65); Standorte ohne ihre übrigen Geräte und Anwohner (E66); Aufträge im Rahmen (E67);
+die Spalte „Bezüge“ fehlt überall (E68, Entscheidung).
