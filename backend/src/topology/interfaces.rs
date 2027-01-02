@@ -7,7 +7,7 @@
 //! ones of `findings.rs`, grouped, not computed again. Computed from NetBox alone; the
 //! frontend only shows it.
 use crate::topology::{
-    DeviceRole, InterfaceId, Topology,
+    DeviceRole, InterfaceId, PrefixPool, Topology,
     access::{
         AccessTopology, device::DeviceAccess, interface::InterfaceAccess,
         ip_addresses::IpAddressAccess, vlan::VlanAccess,
@@ -322,6 +322,18 @@ impl DeviceAccess {
                         | FindingKind::PrimaryIpv4NotOnLoopback(_)
                 )
             });
+        // an `lo` without IPv6 where the site has a loopback pool for it: the helper adds it and
+        // keeps what is there (chateau-11)
+        let ipv6_missing = !loopback_missing
+            && self.has_routeros()
+            && loopback.is_some_and(|of| !of.row.addresses.iter().any(|a| a.address.contains(':')))
+            && {
+                let sites: Vec<_> = self.site().map(|site| site.id()).into_iter().collect();
+                !self
+                    .topology()
+                    .pool_prefixes_for(PrefixPool::Loopback, true, &sites)
+                    .is_empty()
+            };
         // without a profile there are no ports to build on: the board comes first
         let profile_missing = device_findings.iter().any(|f| {
             matches!(
@@ -368,7 +380,9 @@ impl DeviceAccess {
             .then(|| device_action(ActionHelper::BoardProfile))
             .into_iter()
             .chain(misplaced_at_lo)
-            .chain(loopback_missing.then(|| device_action(ActionHelper::Loopback)))
+            .chain(
+                (loopback_missing || ipv6_missing).then(|| device_action(ActionHelper::Loopback)),
+            )
             .chain(endpoint_missing.then(|| edit(ActionHelper::TunnelEndpoint)))
             .chain(hub.then(|| edit(ActionHelper::GreTunnel)))
             .collect();

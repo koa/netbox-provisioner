@@ -927,3 +927,26 @@ fn a_tunnel_from_its_loopback_suggests_the_endpoint() {
     let (topology, r1) = build(true, true);
     assert_eq!(suggested(&topology, r1), (false, false, false));
 }
+
+/// An `lo` with IPv4 only: „Loopback“ once the site has an IPv6 loopback pool, which it adds
+/// from (chateau-11); without one, nothing.
+#[test]
+fn a_loopback_without_ipv6_offers_the_helper_where_a_pool_has_one() {
+    let net = Net::new();
+    let r1 = net.r1;
+    let topology = Arc::new(net.builder.clone().build());
+    let view = topology.get_device_by_id(&r1).unwrap().interface_view();
+    assert!(view.loopback_actions.is_empty());
+
+    let mut builder = net.builder;
+    pool(&mut builder, "2001:db8::/120", PrefixPool::Loopback);
+    let topology = Arc::new(builder.build());
+    let view = topology.get_device_by_id(&r1).unwrap().interface_view();
+    assert_eq!(
+        view.loopback_actions
+            .iter()
+            .map(|a| (a.kind, a.helper))
+            .collect::<Vec<_>>(),
+        [(ActionKind::Suggestion, ActionHelper::Loopback)]
+    );
+}
