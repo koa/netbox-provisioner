@@ -272,7 +272,7 @@ pub async fn plan(topology: &Arc<Topology>, input: &CustomerNetInput) -> Result<
         (input.parent_v6, parent_v6, LENGTH_V6),
     ] {
         if let (Some(id), Some(parent)) = (id, parent) {
-            let net = next_free(&rest, &routes, &mut plan, id, parent, length).await?;
+            let net = next_free(topology, &rest, &routes, &mut plan, id, parent, length).await?;
             nets.push((parent, net));
         }
     }
@@ -408,8 +408,10 @@ fn ipv6(interface: &InterfaceAccess) -> Option<IpNet> {
 const CANDIDATES: usize = 32;
 
 /// The first network of `length` in `parent` that NetBox has free (`available-prefixes`, no
-/// addresses in it) and the network doesn't route; the routed ones go into `plan.undocumented`.
+/// addresses in it), no plan before this one hands out (`Topology::planned_in`) and the network
+/// doesn't route; the routed ones go into `plan.undocumented`.
 async fn next_free(
+    topology: &Topology,
     rest: &NetboxRest,
     routes: &Routes,
     plan: &mut NetboxPlan,
@@ -429,6 +431,9 @@ async fn next_free(
         }
     }
     for net in candidates.into_iter().take(CANDIDATES) {
+        if topology.planned_in(net) {
+            continue;
+        }
         if let Some(taken) = routes.overlapping(net, parent) {
             if !plan.undocumented.iter().any(|u| u.route == taken.route) {
                 plan.undocumented.push(taken);

@@ -289,7 +289,7 @@ pub(crate) async fn next_free_in(
         for net in candidates {
             let planned = plan.steps.iter().any(|step| {
                 matches!(step, PlanStep::CreatePrefix(create) if *create.prefix == *net.to_string())
-            });
+            }) || topology.planned_in(net);
             if planned {
                 continue;
             }

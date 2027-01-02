@@ -760,6 +760,7 @@ pub(super) async fn next_free_network(
                 candidates.extend(
                     subnets
                         .filter(|net| !planned.iter().any(|p| p.contains(net) || net.contains(p)))
+                        .filter(|net| !topology.planned_in(*net))
                         .take(CANDIDATES),
                 );
             }

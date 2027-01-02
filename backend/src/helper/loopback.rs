@@ -182,7 +182,7 @@ pub(crate) async fn next_free(
             let planned = plan.steps.iter().any(|step| {
                 matches!(step, PlanStep::CreateAddress(create)
                     if create.address.split('/').next() == Some(&candidate.addr().to_string()))
-            });
+            }) || device.topology().planned_in(IpNet::from(candidate.addr()));
             if planned {
                 continue;
             }

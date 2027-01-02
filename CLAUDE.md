@@ -482,7 +482,11 @@ by the 60 GHz one, `interfaces::main_radio`) get
 for a new one), a `/31` of the transfer pool between the router ports for OSPFv2 and on each
 router port a `/29` with `dhcp` and `dhcp_lease_time` 120 s (`CreatePrefix.dhcp_lease_time`),
 `ospf` and `dhcp` there; the preview generates for the AP side's router (`NetboxPlan.device`).
-`next_free_network` skips the prefixes the plan creates already. Topology carries the link's id and peer (`Interface.wireless_link`,
+`next_free_network` skips the prefixes the plan creates already; every helper handing out
+from NetBox's free lists (`loopback::next_free`, `connection::next_free_in`, `customer_net`,
+`radio_bridge::next_free_network`) also skips what an earlier part of the same plan hands out
+(`Topology::planned_in` on the preview it computes on: two „Gerät anschliessen“ of one
+resident's change got the same `/31` and loopbacks). Topology carries the link's id and peer (`Interface.wireless_link`,
 `WirelessLinkEnd`); `example_topology` makes up both for an export lacking them. Deleting is undone by creating the object again from the
 JSON NetBox had (`NetboxWritten.recreate`, `helper::write::recreate`; it gets a new id): undoing an
 older write whose objects were deleted and created again since fails on their old ids. A

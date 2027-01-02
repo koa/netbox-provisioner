@@ -513,6 +513,20 @@ impl Topology {
         self.planned
     }
 
+    /// Whether a plan this topology is the preview of hands out `net` already: a prefix it
+    /// creates overlapping it, or an address it creates in it. NetBox's free lists
+    /// (`available-ips`, `available-prefixes`) don't know them, so a helper planned after
+    /// another one (`helper::sequence`) passes them over, or both would take the same.
+    pub(crate) fn planned_in(&self, net: IpNet) -> bool {
+        let is_planned = |id: u32| u32::MAX - id < self.planned as u32;
+        self.ip_prefixes.iter().any(|(id, prefix)| {
+            is_planned(id.0) && (prefix.prefix.contains(&net) || net.contains(&prefix.prefix))
+        }) || self
+            .ip_addresses
+            .iter()
+            .any(|(id, address)| is_planned(id.0) && net.contains(&address.ip.addr()))
+    }
+
     /// Whether `device` is an AP of a Wireless LAN Group whose radios NetBox has as `wlanN`
     /// (`/interface/wireless`): such a radio can only be a CAP of the legacy CAPsMAN
     /// (`/caps-man`), which forwards the clients' traffic to the controller, so the AP needs
