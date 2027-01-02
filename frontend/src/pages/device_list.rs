@@ -9,7 +9,10 @@ use crate::{
     components::{findings, widgets::popup::Select},
     error::FrontendError,
     graphql::{
-        authenticated::device_list::{DeviceList, ListDevice, ListSite},
+        authenticated::{
+            device_list::{DeviceList, ListDevice, ListSite},
+            last_state::LastState,
+        },
         request,
     },
     i18n::device_list as t,
@@ -237,9 +240,43 @@ impl Component for DeviceListPage {
     }
 }
 
+/// The columns of a device's row ([`device_row`]), here and in a site's or location's devices.
+pub const COLUMNS: [&str; 5] = [
+    t::COL_NAME,
+    t::COL_STATE,
+    t::COL_ROUTEROS,
+    t::COL_BOARD,
+    t::COL_FINDINGS,
+];
+
+/// A device as a row, from its last state alone (docs/ui.md: no view waits for devices): name,
+/// state, RouterOS, board, findings.
+pub fn device_row(
+    id: u32,
+    name: &str,
+    state: Option<&LastState>,
+    findings: Option<String>,
+) -> Html {
+    html! {
+        <TableRow key={id}>
+            <TableData data_label={t::COL_NAME}>
+                <Link<AppRoute> to={AppRoute::device(id)}>{name.to_string()}</Link<AppRoute>>
+            </TableData>
+            <TableData data_label={t::COL_STATE}>{state_label(state)}</TableData>
+            <TableData data_label={t::COL_ROUTEROS}>
+                {state.and_then(|s| s.routeros.clone()).unwrap_or_default()}
+            </TableData>
+            <TableData data_label={t::COL_BOARD}>
+                {state.and_then(|s| s.board.clone()).unwrap_or_default()}
+            </TableData>
+            <TableData data_label={t::COL_FINDINGS}>{findings.unwrap_or_default()}</TableData>
+        </TableRow>
+    }
+}
+
 /// The state of the last reading in the fixed words (docs/concepts/ui.md).
-fn state_label(device: &ListDevice) -> Html {
-    let (word, color) = match &device.last_state {
+fn state_label(state: Option<&LastState>) -> Html {
+    let (word, color) = match state {
         Some(state) if state.reached => (t::STATE_REACHED, Color::Green),
         Some(_) => (t::STATE_UNREACHED, Color::Red),
         None => (t::STATE_UNREAD, Color::Grey),
@@ -286,26 +323,12 @@ fn table(sites: &[ListSite], filter: &Filter) -> Html {
                 });
                 last = Some(&device.location_path[..]);
             }
-            let state = device.last_state.as_ref();
-            rows.push(html! {
-                <TableRow key={device.id}>
-                    <TableData data_label={t::COL_NAME}>
-                        <Link<AppRoute> to={AppRoute::device(device.id as u32)}>
-                            {device.name.clone()}
-                        </Link<AppRoute>>
-                    </TableData>
-                    <TableData data_label={t::COL_STATE}>{state_label(device)}</TableData>
-                    <TableData data_label={t::COL_ROUTEROS}>
-                        {state.and_then(|s| s.routeros.clone()).unwrap_or_default()}
-                    </TableData>
-                    <TableData data_label={t::COL_BOARD}>
-                        {state.and_then(|s| s.board.clone()).unwrap_or_default()}
-                    </TableData>
-                    <TableData data_label={t::COL_FINDINGS}>
-                        {findings::count(device.findings.iter().map(|f| f.severity)).unwrap_or_default()}
-                    </TableData>
-                </TableRow>
-            });
+            rows.push(device_row(
+                device.id as u32,
+                &device.name,
+                device.last_state.as_ref(),
+                findings::count(device.findings.iter().map(|f| f.severity)),
+            ));
         }
     }
     html! {<>
@@ -314,9 +337,7 @@ fn table(sites: &[ListSite], filter: &Filter) -> Html {
             <p>{t::NONE}</p>
         } else {
             <ComposableTable mode={TableMode::Compact} grid={TableGridMode::Medium}>
-                {crate::components::widgets::table::plain_head(&[
-                    t::COL_NAME, t::COL_STATE, t::COL_ROUTEROS, t::COL_BOARD, t::COL_FINDINGS,
-                ])}
+                {crate::components::widgets::table::plain_head(&COLUMNS)}
                 <TableBody>{ for rows }</TableBody>
             </ComposableTable>
         }

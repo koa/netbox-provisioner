@@ -1,18 +1,17 @@
 //! Scope: The views of a site that list its devices: the devices as a tree of their locations
 //! and the neighbors check; not the other views (`components::site`, `components::problems`).
 use crate::{
-    components::{
-        findings,
-        site::device_row::{DeviceEntryRow, DeviceRow},
-        site::neighbor_check::NeighborCheck,
-        widgets::table::plain_head,
-    },
+    components::{findings, site::neighbor_check::NeighborCheck, widgets::table::plain_head},
     error::FrontendError,
     graphql::{
-        authenticated::list_devices::{SiteDevices, SiteDevicesVariables},
+        authenticated::{
+            last_state::LastState,
+            list_devices::{SiteDevices, SiteDevicesVariables},
+        },
         live::{Subscription, watch_data},
     },
     i18n::site_devices as t,
+    pages::device_list::{COLUMNS, device_row},
     routes::{AppRoute, LocationView},
 };
 use cynic::SubscriptionBuilder;
@@ -20,11 +19,23 @@ use patternfly_yew::prelude::{
     Card, CardBody, CardHeader, CardTitle, ComposableTable, Spinner, TableBody, TableData,
     TableGridMode, TableMode, TableRow,
 };
-use std::{net::IpAddr, str::FromStr};
 use yew::{Component, Context, Html, Properties, function_component, html};
 use yew_nested_router::components::Link;
 pub mod device;
 pub mod map;
+/// A device of the site as its view lists it: from NetBox and its last state, no device asked.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DeviceRow {
+    /// its NetBox location and the ones it is in, the outermost first
+    pub location: Box<[String]>,
+    pub location_id: Option<u32>,
+    pub id: u32,
+    pub name: Box<str>,
+    pub last_state: Option<LastState>,
+    /// how many findings it has, `None` without
+    pub findings: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Properties)]
 pub struct DevicesProps {
     pub site: u32,
@@ -69,16 +80,11 @@ impl Component for Devices {
                         .unwrap_or_default()
                         .into_iter()
                         .map(|device| DeviceRow {
-                            site,
                             location: device.location_path.into(),
                             location_id: device.location_id.map(|id| id as u32),
                             id: device.id as u32,
                             name: device.name.into_boxed_str(),
-                            address: device
-                                .management_address
-                                .and_then(|ip| ip.address)
-                                .and_then(|a| IpAddr::from_str(a.ip.as_str()).ok()),
-                            serial: device.serial.map(|s| s.into_boxed_str()),
+                            last_state: device.last_state,
                             findings: findings::count(device.findings.iter().map(|f| f.severity)),
                         })
                         .collect(),
@@ -130,7 +136,7 @@ impl Component for Devices {
                     {error_msg}
                     if any {
                         <ComposableTable mode={TableMode::Compact} grid={TableGridMode::Medium}>
-                            {plain_head(&[t::NAME, t::ADDRESS, t::REACHED, t::BOARD, t::SERIAL, t::FINDINGS])}
+                            {plain_head(&COLUMNS)}
                             <TableBody>{tree(rows, under)}</TableBody>
                         </ComposableTable>
                     } else {
@@ -169,12 +175,17 @@ fn tree(rows: &[DeviceRow], under: Option<&[String]>) -> Html {
             };
             out.push(html! {
                 <TableRow {key}>
-                    <TableData colspan={6}>{place}</TableData>
+                    <TableData colspan={COLUMNS.len()}>{place}</TableData>
                 </TableRow>
             });
             last = Some(&row.location[..]);
         }
-        out.push(html!(<DeviceEntryRow key={row.id} device={row.clone()}/>));
+        out.push(device_row(
+            row.id,
+            &row.name,
+            row.last_state.as_ref(),
+            row.findings.clone(),
+        ));
     }
     html!({ for out })
 }

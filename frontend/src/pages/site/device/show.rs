@@ -453,7 +453,14 @@ impl Component for ShowDevice {
             },
             DeviceView::Nets => html!(<Objects page={ObjectPage::DeviceNets { device: id }}/>),
             DeviceView::Wifi => html!(<Objects page={ObjectPage::DeviceWifi { device: id }}/>),
-            DeviceView::Changes | DeviceView::Software => device_part,
+            // RouterOS and board from the last state at once, the rest as the device answers
+            DeviceView::Software => html! {
+                <Stack gutter=true>
+                    <LastStateCard key={id} {id}/>
+                    {device_part}
+                </Stack>
+            },
+            DeviceView::Changes => device_part,
         };
         html! {
             <Stack gutter=true>

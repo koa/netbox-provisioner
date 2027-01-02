@@ -76,7 +76,9 @@ aller Sites erreichbar.
 ## Listen
 
 Jede Liste ist ein Baum ohne Auf- und Zuklappen in NetBox' Reihenfolge (`topology::natural`): die
-Geräte nach Site und Standort (`pages::device_list`, `/device`), die VLANs und WLANs unter ihren
+Geräte nach Site und Standort (`pages::device_list`, `/device`; die Geräte einer Site und eines
+Standorts mit denselben Spalten, `device_list::device_row`: Name, Zustand, RouterOS und Board aus
+dem letzten Stand, Befunde; gepingt wird nicht), die VLANs und WLANs unter ihren
 Gruppen, die Verbindungen mit der Art als Filter. Darüber Suche und Filter; was sie stehen lassen,
 zählt „n von m“, und ein Zweig ohne Treffer fällt weg. Suche, Zustand und „nur mit Problemen“
 stehen in der Query (Fork von `yew-nested-router` mit Query-Parametern, im Workspace auch für
@@ -92,7 +94,9 @@ Zahl im Tab und als Hinweis oben auf der Übersicht eines Geräts, der vor der A
 steht. Die Übersicht zeigt dazu den **letzten Stand** (`components/device/last_state.rs`:
 erreicht und wann, RouterOS, Board, Laufzeit, CPU, RAM, Disk, wie alt); was das Gerät liefern
 muss (Liegengebliebenes, „Was fehlt noch“), kommt darunter, sobald es antwortet. Ein nicht
-erreichtes Gerät zeigt auf der Übersicht Grund, Ersteinrichtung und Zugang
+erreichtes Gerät zeigt auf der Übersicht Grund, Ersteinrichtung und Zugang. Die Software-View
+zeigt den letzten Stand ebenso zuerst, Update, Device-Mode und Partitionen darunter, sobald das Gerät
+antwortet
 ([Geräteseite](device-page.md)).
 
 ## Entwürfe
