@@ -848,14 +848,15 @@ fn actions(topology: &Arc<Topology>, row: &InterfaceRow, bridge_device: bool) ->
                 ..customer_net()
             });
             let no_router = link.is_none();
-            actions.push(action(
-                ActionKind::AssignRole,
-                ActionHelper::Connection,
-                link.as_ref().map(|(port, _)| *port).or(own),
-                link.map(|(_, far)| far),
-                None,
-            ));
             if ethernet_port {
+                // a cable between two routers' ports: not from a bridge, VLAN or radio
+                actions.push(action(
+                    ActionKind::AssignRole,
+                    ActionHelper::Connection,
+                    link.as_ref().map(|(port, _)| *port).or(own),
+                    link.map(|(_, far)| far),
+                    None,
+                ));
                 // a customer's VLAN on the port, its network elsewhere
                 actions.push(action(
                     ActionKind::AssignRole,

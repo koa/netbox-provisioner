@@ -59,6 +59,12 @@ pub async fn plan(topology: &Arc<Topology>, input: &ConnectionInput) -> Result<N
             return Err(Error::NoRouterOs(device.name().into()));
         }
     }
+    // a cable ends at a port, not at a bridge, VLAN interface or radio
+    for end in [&a, &b] {
+        if !end.is_ethernet_port() {
+            return Err(Error::NotEthernet(port_name(end)));
+        }
+    }
     let mut plan = NetboxPlan::new(
         &a_device,
         Plan::Connection {

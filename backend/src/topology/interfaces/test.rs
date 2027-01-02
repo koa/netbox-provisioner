@@ -665,6 +665,24 @@ fn rows_offer_the_helpers_that_fit() {
     );
 }
 
+/// A bridge without address or task (its ports to a switch without RouterOS) is offered no
+/// „Verbindung“: a cable ends at a port, and NetBox would refuse it only when written.
+#[test]
+fn a_virtual_interface_is_offered_no_connection() {
+    let mut net = Net::new();
+    let r1 = net.r1;
+    virtual_interface(&mut net.builder, r1, "bridge-x", PortType::Bridge);
+    let topology = Arc::new(net.builder.build());
+    let view = topology.get_device_by_id(&r1).unwrap().interface_view();
+    let bridge = row(&view, "bridge-x");
+    assert_eq!(bridge.task, InterfaceTask::Unknown);
+    assert!(
+        !helpers(bridge).contains(&(ActionKind::AssignRole, ActionHelper::Connection)),
+        "{:?}",
+        helpers(bridge)
+    );
+}
+
 /// With a finding on the router's end of a radio link, „Funkbrücke“ opens from the router port
 /// for the bridge device cabled to it.
 #[test]

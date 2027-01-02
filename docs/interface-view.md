@@ -158,7 +158,7 @@ Entscheidung, was ein Vorschlag tut, im Backend.
 
 | Port | Aktionen |
 |---|---|
-| frei oder unbekannt (Router) | Als Kunden-Anschluss, Als Direktverbindung; an einem Ethernet-Port Als VLAN am Port, ohne Kabel zu einem Router Als Richtfunk, ohne Kabel oder offen an einem Patchpanel Neues Gerät anschliessen; PoE, Flags |
+| frei oder unbekannt (Router) | Als Kunden-Anschluss; an einem Ethernet-Port Als Direktverbindung, Als VLAN am Port, ohne Kabel zu einem Router Als Richtfunk, ohne Kabel oder offen an einem Patchpanel Neues Gerät anschliessen; PoE, Flags |
 | frei oder unbekannt (Brückengerät) | Als Richtfunk; PoE, Flags |
 | Direktverbindung | Lösungsvorschlag (mit Befund), Verbindung entfernen; PoE, Flags |
 | Richtfunk | Lösungsvorschlag (unvollständig, mit Befund oder, bei Brückengeräten ohne RouterOS, Router-Ports nicht nach dem Plan der Funkbrücke), Verbindung entfernen (mit Funk-Port); PoE, Flags |

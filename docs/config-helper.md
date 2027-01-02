@@ -268,7 +268,9 @@ generierten `type=broadcast` auf beiden Hops `Full`, Anwenden über den Nachbarn
 `mac_telnet_setup_over_31` (Ersteinrichtung und Tunnel über den Nachbarn im `/31`). Der
 Generator vergleicht bei der Ersteinrichtung nur Netze, der DHCP-Pool betrifft nur `dhcp`-Netze.
 
-„Direkt“ (`helper/connection.rs`): vom eigenen Port aus die Gegenseite und deren Port wählen
+„Direkt“ (`helper/connection.rs`, nur zwischen Ethernet-Ports, `NOT_ETHERNET` sonst: eine Bridge,
+ein VLAN-Interface oder Radio bekommt kein Kabel; angeboten nur an einem solchen Port): vom
+eigenen Port aus die Gegenseite und deren Port wählen
 (`linkPorts`; ein Port mit Kabel zu einem Router bringt die Gegenseite mit) und optional die MTU (sonst die grössere der
 beiden Ports). Was schon da ist, bleibt: ein Kabel zwischen den beiden, Adressen in einem
 gemeinsamen Netz. Fehlt dessen Prefix (`AddressWithoutPrefix`, klr-sw-01 – chateau-11 mit einem
