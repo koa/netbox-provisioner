@@ -48,7 +48,8 @@ use rows::{Action, Row, Task, View};
 use std::{collections::BTreeMap, rc::Rc};
 use table::{Entry, TaskTable};
 use yew::{
-    Callback, Component, Context, Html, Properties, html, html_nested, platform::spawn_local,
+    Callback, Component, Context, Html, NodeRef, Properties, html, html_nested,
+    platform::spawn_local,
 };
 
 const FILTER_KEY: &str = "interfaces.task";
@@ -91,6 +92,10 @@ pub struct Interfaces {
     only_findings: bool,
     /// the helper open in the modal
     flow: Option<Flow>,
+    /// the helper's card, above this one: brought into sight once opened, as the row clicked
+    /// may be far below
+    flow_ref: NodeRef,
+    scroll_to_flow: bool,
     /// „Strecke prüfen“ open: the row's interface and its name
     link_check: Option<(u32, String)>,
     /// the ports a Netinstall can go through, by interface id
@@ -148,6 +153,8 @@ impl Component for Interfaces {
             filter,
             only_findings: stored(ONLY_FINDINGS_KEY).as_deref() == Some("true"),
             flow: None,
+            flow_ref: NodeRef::default(),
+            scroll_to_flow: false,
             link_check: None,
             netinstall_ports: Rc::default(),
             netinstall: None,
@@ -204,6 +211,7 @@ impl Component for Interfaces {
                 self.flow = Some(Flow {
                     row: port.map(|(id, _)| (id, action)),
                 });
+                self.scroll_to_flow = true;
                 routes::go(
                     ctx.link(),
                     AppRoute::device_draft(ctx.props().id, DeviceView::Ports, draft.to_query()),
@@ -250,7 +258,8 @@ impl Component for Interfaces {
             self.subscription = Some(subscribe_view(ctx));
             ctx.link().send_message(InterfacesMsg::SubscribeLive);
         }
-        props.applied != old.applied || props.target != old.target
+        // a draft opened or closed shows at once, not with the next live answer
+        props.applied != old.applied || props.target != old.target || props.draft != old.draft
     }
 
     fn view(&self, ctx: &Context<Self>) -> Html {
@@ -262,6 +271,7 @@ impl Component for Interfaces {
         let props = ctx.props();
         let flow = props.draft.as_ref().map(|draft| {
             html! {
+                <div ref={self.flow_ref.clone()} key={draft.to_query()}>
                 <HelperFlow
                     key={draft.to_query()}
                     inline=true
@@ -274,6 +284,7 @@ impl Component for Interfaces {
                     on_done={ctx.link().callback(InterfacesMsg::Done)}
                     on_apply={props.on_apply.clone()}
                 />
+                </div>
             }
         });
         let link_check = self.link_check.as_ref().map(|(interface, name)| {
@@ -327,6 +338,16 @@ impl Component for Interfaces {
     }
 
     fn rendered(&mut self, ctx: &Context<Self>, first_render: bool) {
+        // the draft comes with the route after the click, so the card may not be there yet
+        if self.scroll_to_flow
+            && ctx.props().draft.is_some()
+            && let Some(card) = self.flow_ref.cast::<web_sys::Element>()
+        {
+            self.scroll_to_flow = false;
+            let options = web_sys::ScrollIntoViewOptions::new();
+            options.set_block(web_sys::ScrollLogicalPosition::Start);
+            card.scroll_into_view_with_scroll_into_view_options(&options);
+        }
         if first_render {
             load_netinstall_ports(ctx);
             self.subscription = Some(subscribe_view(ctx));

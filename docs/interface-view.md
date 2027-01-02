@@ -209,7 +209,9 @@ Entscheidung, was ein Vorschlag tut, im Backend.
   (rot), in NetBox geändert, noch nicht angewendet (blau), ohne Gerät (grau, live nicht geprüft).
 - **Aufgeklappte Zeile:** die Prüfungen mit Icon und Satz „erwartet / gefunden“, live, wen das
   Gerät sieht, darunter die Knöpfe der Aktionen; „Verbindung entfernen“ als Danger-Button. Die
-  Aktionen-Spalte ist ein Kebab-Menü mit denselben Aktionen.
+  Aktionen-Spalte ist ein Kebab-Menü mit denselben Aktionen. Ein Helfer öffnet sich als Karte
+  über der Interfaces-Karte und wird dabei ins Bild gescrollt: Von einer Zeile weiter unten
+  blieb er sonst ausser Sicht, und der Knopf schien nichts zu tun.
 - **Strecke** (Richtfunk) als Folge kleiner Labels mit Kabel- und Funk-Zeichen dazwischen.
 - **Live:** Die Karte zeigt zuerst, was aus NetBox kommt; die Live-Prüfungen lädt sie danach in
   einer eigenen Abfrage, mit einem Spinner, bis sie da sind. „Live prüfen“ fragt neu. Ist das
