@@ -38,6 +38,8 @@ pub struct Problem {
     pub what: ProblemWhat,
     /// nanoseconds; none for NetBox's findings
     pub age: Option<u64>,
+    /// its first device's site, then its location's path
+    pub place: Vec<String>,
 }
 
 /// Where a problem is looked at (`ProblemView`).

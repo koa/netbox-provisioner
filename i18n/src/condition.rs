@@ -2,6 +2,10 @@
 use crate::network_map::uptime;
 
 pub const TITLE: &str = "Zustand";
+/// the head of the network's start page: the network, its problems and „Zustand“ below
+pub const NETWORK_TITLE: &str = "Netz";
+pub const NETWORK_FACTS: &str =
+    "Die Probleme aller Sites und Geräte; „Neu lesen“ liest alle Router.";
 pub const INTRO: &str = "Was im Netz zu kontrollieren oder zu warten ist, das Dringendste zuerst: Router, die der Provisioner nicht erreicht, Strecken unten, Uplinks mit Verlust, WLAN-Clients mit schwachem Signal, Neustarts der letzten 24 h, PoE-Ports im Widerspruch zu NetBox oder ohne Last. Liest beim Öffnen und mit „Neu lesen“ die OSPF-Datenbank, jeden Router mit seinen WLAN-Clients und den Ping zum Gateway des Uplinks; was der Netzplan vor höchstens 30 s gelesen hat, nimmt die Seite von dort. Health wird gezeigt, nicht beurteilt; Alarme gehören in Prometheus.";
 pub const RELOAD: &str = "Neu lesen";
 /// the head's label without findings, and with
@@ -12,8 +16,6 @@ pub fn findings(count: usize) -> String {
         n => format!("{n} Befunde"),
     }
 }
-/// the cards
-pub const TO_CHECK: &str = "Zu kontrollieren";
 /// the routers' columns
 pub const COL_ROUTER: &str = "Router";
 pub const COL_VERSION: &str = "RouterOS";

@@ -76,6 +76,9 @@ pub struct Problem {
     /// how old the reading is it comes from; none for NetBox's findings (they are as of the
     /// topology)
     pub age: Option<ScalarDuration>,
+    /// where its first device is: its site's name and its location's path, the outermost
+    /// first; empty for the network
+    pub place: Vec<String>,
 }
 
 /// How bad a finding of the condition is.
@@ -195,6 +198,20 @@ pub(crate) fn in_location(
     own.site == wanted.site && own.path.starts_with(&wanted.path)
 }
 
+/// Where `device` is: its site's name, then its location's path.
+fn place_of(topology: &Arc<Topology>, device: DeviceId) -> Vec<String> {
+    let Some(device) = topology.get_device_by_id(&device) else {
+        return Vec::new();
+    };
+    device
+        .site()
+        .map(|site| site.name().to_string())
+        .filter(|name| !name.is_empty())
+        .into_iter()
+        .chain(device.location().iter().map(ToString::to_string))
+        .collect()
+}
+
 /// The pure part of [`problems`]: testable with a hand-built topology and readings.
 pub(crate) fn collect(
     topology: &Arc<Topology>,
@@ -212,7 +229,12 @@ pub(crate) fn collect(
     let in_scope = |id: &DeviceId| devices.iter().any(|device| device.id() == *id);
     let reference = |id: &DeviceId| topology.get_device_by_id(id).map(|d| device_ref(&d));
     let mut problems = Vec::new();
-    for finding in topology.findings() {
+    // hints may be intended and stay in the site's view of NetBox's findings
+    for finding in topology
+        .findings()
+        .iter()
+        .filter(|finding| finding.severity != Severity::Hint)
+    {
         let concerns = match scope {
             Scope::Network => true,
             _ => finding.devices.iter().any(in_scope),
@@ -231,6 +253,7 @@ pub(crate) fn collect(
             view,
             what: ProblemWhat::Finding(finding.clone()),
             age: None,
+            place: Vec::new(),
         });
     }
     for device in devices {
@@ -244,6 +267,7 @@ pub(crate) fn collect(
                     reached_age: kept.reached_at.and_then(age),
                 }),
                 age: age(kept.read_at),
+                place: Vec::new(),
             });
         }
         let Some((read_at, findings)) = condition.devices.get(&id) else {
@@ -265,8 +289,16 @@ pub(crate) fn collect(
                 view: condition_view(finding.kind),
                 what: ProblemWhat::Condition(finding.clone()),
                 age: age(*read_at),
+                place: Vec::new(),
             });
         }
+    }
+    for problem in &mut problems {
+        problem.place = problem
+            .devices
+            .first()
+            .map(|device| place_of(topology, DeviceId(device.id)))
+            .unwrap_or_default();
     }
     problems.sort_by(|a, b| {
         let name = |p: &Problem| {

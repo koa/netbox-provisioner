@@ -139,8 +139,11 @@ impl ConditionPage {
         html! {
             <>
                 <Card>
-                    <CardHeader><CardTitle>{t::TO_CHECK}</CardTitle></CardHeader>
-                    <CardBody>{lsdb_error}{findings}</CardBody>
+                    <CardHeader><CardTitle>{t::TITLE}</CardTitle></CardHeader>
+                    <CardBody>
+                        <p class="pf-v6-u-text-color-subtle">{t::INTRO}</p>
+                        {lsdb_error}{findings}
+                    </CardBody>
                 </Card>
                 <Card>
                     <CardHeader><CardTitle>{t::DEVICES}</CardTitle></CardHeader>

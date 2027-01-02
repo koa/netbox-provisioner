@@ -192,6 +192,7 @@ impl ProblemsView {
                         <TableRow>
                             <TableData data_label={t::COL_STATE} text_modifier={TextModifier::NoWrap}>{severity_label(problem.severity)}</TableData>
                             <TableData data_label={t::COL_OBJECT} text_modifier={TextModifier::NoWrap}>{object(problem)}</TableData>
+                            <TableData data_label={t::COL_PLACE}>{place(problem)}</TableData>
                             <TableData data_label={t::COL_REASON}>{reason(netbox, problem)}</TableData>
                             <TableData data_label={t::COL_AS_OF} text_modifier={TextModifier::NoWrap}>{as_of_cell(problem)}</TableData>
                         </TableRow>
@@ -200,7 +201,7 @@ impl ProblemsView {
                 html! {
                     <ComposableTable mode={TableMode::Compact} grid={TableGridMode::Medium}>
                         {crate::components::widgets::table::plain_head(&[
-                            t::COL_STATE, t::COL_OBJECT, t::COL_REASON, t::COL_AS_OF,
+                            t::COL_STATE, t::COL_OBJECT, t::COL_PLACE, t::COL_REASON, t::COL_AS_OF,
                         ])}
                         <TableBody>{ for rows }</TableBody>
                     </ComposableTable>
@@ -267,6 +268,14 @@ fn object(problem: &Problem) -> Html {
             <Link<AppRoute> to={target(problem, device)}>{device.name.clone()}</Link<AppRoute>>
         },
         None => html!({ t::NETWORK }),
+    }
+}
+
+/// Where the problem's device is: site › location; a dash for the network.
+fn place(problem: &Problem) -> Html {
+    match problem.place.is_empty() {
+        true => html!({ t::NO_PLACE }),
+        false => html!({ problem.place.join(" › ") }),
     }
 }
 

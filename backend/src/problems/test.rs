@@ -274,3 +274,87 @@ fn a_location_holds_its_devices_and_those_in_the_ones_in_it() {
         LocationId(11)
     ));
 }
+
+/// A hint of NetBox's findings is no problem (it stays in the site's view of NetBox's findings),
+/// and a problem says where its device is: its site, then its location's path.
+#[test]
+fn hints_stay_out_and_a_problem_names_its_place() {
+    use crate::topology::{Cable, CablePort, Interface, PhysicalPortId, PortType, SiteId};
+    use std::str::FromStr;
+    let mut builder = TopologyBuilder::default();
+    builder.sites.insert(
+        SiteId(1),
+        crate::topology::SiteData {
+            name: "Lab".into(),
+            devices: Box::new([]),
+            auto_rollout: false,
+            asn: None,
+            regions: Box::new([]),
+            groups: Box::new([]),
+            position: None,
+        },
+    );
+    let router = |builder: &mut TopologyBuilder, name: &str| {
+        let id = builder.devices.next_id();
+        builder.devices.insert(
+            id,
+            Device {
+                name: name.into(),
+                has_routeros: true,
+                site: Some(SiteId(1)),
+                location: ["Keller".into(), "Rack".into()].into(),
+                ..Device::default()
+            },
+        );
+        let port = builder.interfaces.next_id();
+        builder.interfaces.insert(
+            port,
+            Interface {
+                name: "ether1".into(),
+                device: id,
+                external: PhysicalPortId::from_str("ether1").ok(),
+                port_type: Some(PortType::Ethernet),
+                ..Interface::default()
+            },
+        );
+        (id, port)
+    };
+    let (a, a_port) = router(&mut builder, "a");
+    let (b, b_port) = router(&mut builder, "b");
+    // no labels: each end is a hint (`LabelNotFarEnd`)
+    let cable = builder.cables.next_id();
+    builder.cables.insert(
+        cable,
+        Cable {
+            port_a: Box::new([CablePort::Interface(a_port)]),
+            port_b: Box::new([CablePort::Interface(b_port)]),
+            kind: None,
+        },
+    );
+    let topology = Arc::new(builder.build());
+    assert!(
+        topology
+            .findings()
+            .iter()
+            .any(|f| f.severity == Severity::Hint)
+    );
+    let list = collect(
+        &topology,
+        Scope::Network,
+        &devices(&topology, &[a, b]),
+        &ConditionSnapshot::default(),
+        &BTreeMap::new(),
+        100,
+    );
+    assert!(!list.is_empty());
+    assert!(
+        list.iter().all(|p| p.severity != Severity::Hint),
+        "{list:?}"
+    );
+    assert!(
+        list.iter()
+            .filter(|p| !p.devices.is_empty())
+            .all(|p| p.place == ["Lab", "Keller", "Rack"]),
+        "{list:?}"
+    );
+}

@@ -79,7 +79,8 @@ impl Component for ConditionHead {
             </Button>
         };
         html! {
-            <HeadCard title={t::TITLE} {label} {actions} facts={html!(<span>{t::INTRO}</span>)}>
+            <HeadCard title={t::NETWORK_TITLE} {label} {actions}
+                facts={html!(<span>{t::NETWORK_FACTS}</span>)}>
                 if let Some(error) = &self.error {
                     {error.to_html()}
                 }

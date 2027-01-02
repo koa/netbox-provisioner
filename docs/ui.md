@@ -30,7 +30,7 @@ patternfly-yew 0.8; was ein Anwohner sieht, steht in [self-service.md](self-serv
 
 | Objekt | Pfad | Views |
 |---|---|---|
-| Netz | `/network/<view>` | `problems` (die Probleme aus dem Schnappschuss, darunter „Zustand“, das die Router neu liest), `map` Plan, `geo` Landkarte, `software` (Updates über mehrere Sites), `vpn` Tunnel aller Router |
+| Netz | `/network/<view>` | `problems` (Kopf „Netz“ mit „Neu lesen“ aller Router; die Probleme aus dem Schnappschuss, darunter „Zustand“ mit seiner Erklärung), `map` Plan, `geo` Landkarte, `software` (Updates über mehrere Sites), `vpn` Tunnel aller Router |
 | Site | `/site`, `/site/<id>/<view>` | `devices` (Baum der Standorte mit den RouterOS-Geräten), `problems`, `map`, `geo`, `rollout` (Automatik, Abweichung von NetBox), `bench` (Werkbank-Ports der Site), `netbox` (Befunde in NetBox), `neighbors` |
 | Standort | `/location/<id>/<view>` | `devices` (der Baum ab hier, darunter „Weitere Geräte“ ohne RouterOS; die Anwohner mit einem Gerät hier im Kopf, `LocationObject.otherDevices`, `residents`), `problems` (`problems(locationId)`, mit den Standorten darin) |
 | Gerät | `/device`, `/device/<id>/<view>` | `overview`, `ports`, `connections`, `nets`, `wifi`, `vpn` Tunnel, `changes` Abweichung, `software`, `history`; `/device/<id>` ist auch der QR-Code der Etiketten |
@@ -90,7 +90,9 @@ sie weg, der Login kehrt ohne sie zurück und setzt sie aus dem `sessionStorage`
 ## Probleme und letzter Stand
 
 `components/problems.rs` zeigt `topology.problems` live: als Tabelle (Zustand mit festen Wörtern,
-Objekt als Link zur View mit dem Grund, Grund, Stand: wie alt die Messung ist oder „NetBox“), als
+Objekt als Link zur View mit dem Grund, Ort: Site › Standort seines Geräts, `Problem.place`, Grund,
+Stand: wie alt die Messung ist oder „NetBox“; die Hinweise von NetBox' Befunden nicht, die stehen in
+der View „NetBox“ der Site), als
 Zahl im Tab und als Hinweis oben auf der Übersicht eines Geräts, der vor der Antwort des Geräts
 steht. Die Übersicht zeigt dazu den **letzten Stand** (`components/device/last_state.rs`:
 erreicht und wann, RouterOS, Board, Laufzeit, CPU, RAM, Disk, wie alt); was das Gerät liefern

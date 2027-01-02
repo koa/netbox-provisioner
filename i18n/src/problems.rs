@@ -6,14 +6,16 @@ pub const TITLE: &str = "Probleme";
 /// what the site's view shows
 pub const SITE_INTRO: &str = "Alle offenen Probleme der Site und ihrer Geräte, das Dringendste \
     zuerst. Jedes führt zum Gerät und zur View, die den Grund zeigt. Was die Router melden (Signal, \
-    PoE, Neustarts), stammt aus dem letzten Lesen; „Neu lesen“ liest die Router der Site jetzt.";
+    PoE, Neustarts), stammt aus dem letzten Lesen; „Neu lesen“ liest die Router der Site jetzt. \
+    Hinweise aus NetBox stehen unter „NetBox“.";
 /// the button reading the site's routers anew (`networkCondition(siteId)`)
 pub const READ_AGAIN: &str = "Neu lesen";
 /// while the site's routers are read
 pub const READING: &str = "Liest die Router …";
 /// what the network's view shows
 pub const NETWORK_INTRO: &str = "Alle offenen Probleme aller Sites und Geräte, das Dringendste \
-    zuerst, aus dem letzten Lesen; darunter liest „Zustand“ die Router neu.";
+    zuerst, aus dem letzten Lesen; darunter „Zustand“, was die Router beim letzten Lesen meldeten. \
+    Hinweise aus NetBox stehen bei jeder Site unter „NetBox“.";
 /// what a location's view shows
 pub const LOCATION_INTRO: &str = "Die offenen Probleme der Geräte an diesem Standort und an denen \
     darin, das Dringendste zuerst.";
@@ -21,6 +23,10 @@ pub const NONE: &str = "Keine offenen Probleme.";
 pub const LOADING: &str = "Probleme werden gelesen";
 pub const COL_STATE: &str = "Zustand";
 pub const COL_OBJECT: &str = "Objekt";
+/// where its device is: site › location
+pub const COL_PLACE: &str = "Ort";
+/// the place of a problem of the network
+pub const NO_PLACE: &str = "–";
 pub const COL_REASON: &str = "Grund";
 pub const COL_AS_OF: &str = "Stand";
 /// a finding in NetBox, not a reading
