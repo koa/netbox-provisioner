@@ -183,8 +183,10 @@ mikrotik-model): `bridge=""` lässt RouterOS ohne Fehler stehen, `vlan-id=""` le
 Neue WLANs (Slave-Configurations) bekommt ein CAP erst, wenn seine Radios neu provisioniert
 werden. Ändert das Anwenden auf dem Controller Configurations, Provisioning, Datapaths oder
 Security eines CAPsMAN (`reprovisioned_tables`), provisioniert der Provisioner danach die Radios
-der CAPs dieses CAPsMAN neu (`/caps-man/radio provision`, `/interface/wifi/radio provision`;
-nicht die eigenen des Controllers). Ihre Clients verbinden sich dabei neu, ein Radio auf einem
+der CAPs dieses CAPsMAN neu (`/caps-man/radio provision`, `/interface/wifi/radio provision`), bei
+`/interface/wifi` auch die eigenen des Controllers, die sein CAPsMAN als lokale betreibt: Ohne das
+behielten ihre virtuellen Interfaces eine Configuration, die das Anwenden entfernt hatte, „SSID
+not set“ (chateau-11, 7.24.8). Ihre Clients verbinden sich dabei neu, ein Radio auf einem
 DFS-Kanal sendet erst nach der Radarprüfung wieder. Das UI zeigt, wie viele Radios es waren.
 Im Lab geprüft mit dem klassischen CAPsMAN; das Feld `cap`, an dem `/interface/wifi/radio` die
 Radios eines CAP erkennen lässt, ist mangels 802.11ax-Gerät ungeprüft.

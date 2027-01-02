@@ -302,15 +302,18 @@ pub(super) fn reprovisioned_tables(mutations: &[ResourceMutation]) -> Vec<Capsma
     .collect()
 }
 
-/// Provisions the CAPs' radios of `table` again (not the controller's own); how many there are.
+/// Provisions the radios of `table` again, the CAPs' and, of `/interface/wifi`, the controller's
+/// own it runs as local ones (`runs_own_radios`): left out, their virtual interfaces kept a
+/// configuration the apply had removed, „SSID not set“ (chateau-11, 7.24.8). How many there are.
 async fn provision_radios(raw: &impl Writes, table: CapsmanRadios) -> Result<usize, Error> {
     // `/caps-man/radio` names the CAP in `remote-cap-identity`, `/interface/wifi/radio` in `cap`
     let ids = match table {
         CapsmanRadios::Wifi => collect_resource::<InterfaceWifiRadioState>(raw)
             .await?
             .iter()
-            .filter(|radio| radio.local != Some(true))
-            .filter(|radio| radio.cap.as_ref().is_some_and(|cap| !cap.0.is_empty()))
+            .filter(|radio| {
+                radio.local == Some(true) || radio.cap.as_ref().is_some_and(|cap| !cap.0.is_empty())
+            })
             .map(|radio| String::from_utf8_lossy(&radio.id.encode_ros()).into_owned())
             .collect::<Vec<_>>(),
         CapsmanRadios::Legacy => collect_resource::<CapsManRadioState>(raw)

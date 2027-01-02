@@ -120,7 +120,7 @@ Die Übergänge sind mit ihrer Quelle bezeichnet: **(B)** Bedienung, **(G)** Beo
 - Jede Prüfung nach dem Skript hat 25 s, damit eine kurz wieder offene Funkstrecke nicht
   verpasst wird.
 - Sperrt der Device-Mode den Scheduler, geht es ohne Fallback (`FallbackUnavailable`).
-- Ändert das Anwenden die WLANs eines Controllers, provisioniert es danach die CAPs neu.
+- Ändert das Anwenden die WLANs eines Controllers, provisioniert es danach die Radios der CAPs und die eigenen des Controllers neu.
 
 **Bewusst nicht:**
 - Ein gestartetes Skript wird nie angehalten, auch nicht beim Abbrechen; das entscheidet der
