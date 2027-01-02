@@ -38,7 +38,7 @@ pub const TITLE: &str = "NetBox ergänzen";
 pub const LOOPBACK: &str = "Loopback";
 pub const TUNNEL_ENDPOINT: &str = "Tunnel-Endpunkt";
 pub const GRE_TUNNEL: &str = "GRE-Tunnel";
-pub const GRE_TUNNEL_REMOVE: &str = "GRE-Tunnel abräumen";
+pub const GRE_TUNNEL_REMOVE: &str = "Tunnel abräumen";
 pub const TUNNEL_ENDPOINT_HINT: &str = "Legt an lo die nächste freie Adresse aus dem Pool \
     tunnel-endpoint der Site an: die Adresse, von der die Tunnel des Geräts laufen. Sie liegt \
     in keiner BGP-Gruppe, so lernt die Gegenstelle den Weg dorthin nie über den Tunnel selbst.";
@@ -47,9 +47,10 @@ pub const GRE_TUNNEL_HINT: &str = "Legt einen GRE-Tunnel zum anderen Gerät an: 
     /31 aus dem Transfer-Pool (und einem /127, wo es einen IPv6-Transfer-Pool gibt), den Tunnel \
     im Status planned mit dem IPsec-Profil und den BGP-Gruppen und seine beiden Terminations. \
     Prüfe danach die Diffs beider Enden und stelle den Tunnel in NetBox auf active.";
-pub const GRE_TUNNEL_REMOVE_HINT: &str = "Löscht den GRE-Tunnel mit seinen Terminations, die \
-    Adressen auf seinen Interfaces, die Interfaces und ihre Prefixe. Den Tunnel-Endpunkt an lo \
-    löscht er nur an einem Gerät, an dem kein anderer Tunnel mehr endet.";
+pub const GRE_TUNNEL_REMOVE_HINT: &str = "Löscht den GRE- oder WireGuard-Tunnel mit seinen \
+    Terminations, seine eigenen Interfaces (gre-…, wg-…) mit ihren Adressen und deren Prefixe, \
+    wo sonst nichts darin ist. Den Tunnel-Endpunkt an lo löscht er nur an einem Gerät, an dem \
+    kein anderer Tunnel mehr endet und das kein Hub ist.";
 pub const TUNNEL_INTERFACE: &str = "Tunnel-Interface";
 pub const TUNNEL_INTERFACE_HINT: &str = "Hängt die Terminations, die am falschen Interface \
     hängen, an ein eigenes Interface des Tunnels: ein virtuelles gre-<Gegenseite> (wg- bei \

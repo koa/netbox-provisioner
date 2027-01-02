@@ -147,7 +147,7 @@ pub fn plan(plan: &Plan) -> String {
         Plan::Loopback { device } => format!("Loopback {device}"),
         Plan::TunnelEndpoint { device } => format!("Tunnel-Endpunkt {device}"),
         Plan::GreTunnel { a, b } => format!("GRE-Tunnel {a} – {b}"),
-        Plan::GreTunnelCleared { tunnel } => format!("GRE-Tunnel abräumen {tunnel}"),
+        Plan::GreTunnelCleared { tunnel } => format!("Tunnel abräumen {tunnel}"),
         Plan::WireguardTunnel { a, b } => format!("WireGuard-Tunnel {a} – {b}"),
         Plan::TunnelInterface { device, interface } => {
             format!("Tunnel-Interface {device} (statt {interface})")

@@ -221,7 +221,7 @@ fn hubs_with(extra: impl FnOnce(&mut TopologyBuilder)) -> (TopologyHolder, Devic
     (builder.into(), devices[0])
 }
 
-/// „GRE-Tunnel abräumen“ takes the tunnel, the addresses on its interfaces, the interfaces,
+/// „Tunnel abräumen“ takes the tunnel, the addresses on its interfaces, the interfaces,
 /// the endpoints at `lo` (no other tunnel ends at either device) and the prefix.
 #[tokio::test]
 async fn removing_takes_tunnel_addresses_interfaces_and_prefix() {
@@ -285,6 +285,118 @@ async fn removing_takes_tunnel_addresses_interfaces_and_prefix() {
             },
         )
         .is_err()
+    );
+}
+
+/// The steps of „Tunnel abräumen“ at `a`'s `gre-b`, worded.
+async fn removed(holder: TopologyHolder, a: DeviceId) -> Vec<String> {
+    let topology = holder.current().await.unwrap();
+    let device = topology.get_device_by_id(&a).unwrap();
+    let interface = device
+        .interfaces()
+        .iter()
+        .find(|interface| interface.name() == "gre-b")
+        .map(|interface| interface.id().0)
+        .unwrap();
+    plan_remove(
+        &topology,
+        &GreTunnelRemoveInput {
+            device: a.0,
+            interface,
+        },
+    )
+    .expect("a plan")
+    .steps
+    .iter()
+    .map(|step| match step {
+        PlanStep::DeleteTunnel(_) => "tunnel".to_string(),
+        PlanStep::DeleteAddress(delete) => format!("address {}", delete.address),
+        PlanStep::DeleteInterface(delete) => format!(
+            "interface {} {}",
+            delete.interface.device.name, delete.interface.name
+        ),
+        PlanStep::DeletePrefix(delete) => format!("prefix {}", delete.prefix),
+        other => panic!("{other:?}"),
+    })
+    .collect()
+}
+
+/// A hub keeps its endpoint: its tunnels towards the other hubs come and go, and
+/// „Tunnel-Endpunkt“ would offer it again at once. The other end, no hub, loses its.
+#[tokio::test]
+async fn a_hub_keeps_its_endpoint() {
+    let (holder, a) = hubs_with(|builder| {
+        let a = *builder.devices.keys().min().unwrap();
+        builder.devices.get_mut(&a).unwrap().vpn_hub = Some(1);
+    });
+    let steps = removed(holder, a).await;
+    assert!(
+        !steps.contains(&"address 2001:db8:a::1/128".to_string()),
+        "{steps:?}"
+    );
+    assert!(
+        steps.contains(&"address 2001:db8:b::1/128".to_string()),
+        "{steps:?}"
+    );
+}
+
+/// A WireGuard tunnel (`wireguard_tunnel`) is taken out the same way.
+#[tokio::test]
+async fn a_wireguard_tunnel_is_taken_out_too() {
+    let (holder, a) = hubs_with(|builder| {
+        for tunnel in builder.tunnels.values_mut() {
+            tunnel.encapsulation = "wireguard".into();
+        }
+    });
+    let steps = removed(holder, a).await;
+    assert_eq!(steps.first().map(String::as_str), Some("tunnel"));
+    assert!(
+        steps.contains(&"interface a gre-b".to_string()),
+        "{steps:?}"
+    );
+}
+
+/// A termination at a VLAN interface leaves that interface with its addresses, and a prefix
+/// with more in it than the tunnel's addresses stays.
+#[tokio::test]
+async fn an_interface_not_the_tunnels_own_stays() {
+    let (holder, a) = hubs_with(|builder| {
+        let vlan = builder.vlans.next_id();
+        builder.vlans.insert(
+            vlan,
+            crate::topology::VlanData {
+                name: "transfer".into(),
+                vlan_id: 97,
+                group: crate::topology::VlanGroupId(1),
+                terminations: Box::new([]),
+                vxlan: None,
+                wlans: Box::new([]),
+            },
+        );
+        let b = *builder.devices.keys().max().unwrap();
+        for interface in builder.interfaces.values_mut() {
+            if interface.device == b && &*interface.name == "gre-a" {
+                interface.vlan = Some(vlan);
+            }
+        }
+    });
+    let steps = removed(holder, a).await;
+    assert!(
+        steps.contains(&"interface a gre-b".to_string()),
+        "{steps:?}"
+    );
+    assert!(
+        !steps.contains(&"interface b gre-a".to_string()),
+        "{steps:?}"
+    );
+    assert!(
+        !steps.contains(&"address 10.255.97.1/31".to_string()),
+        "{steps:?}"
+    );
+    // the /31 holds b's address still
+    assert!(
+        !steps.iter().any(|step| step.starts_with("prefix")),
+        "{steps:?}"
     );
 }
 

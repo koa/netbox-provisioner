@@ -886,7 +886,7 @@ bleibt bei WireGuard.
 [Config-Helper](config-helper.md#gre-tunnel)): Einmal das IPsec-Profil wie in Schritt 1 unten
 und ein Prefix mit dem Tag `tunnel-endpoint` je Site (ein kleines IPv6-Prefix im delegierten,
 ohne BGP-Gruppe), dann legt der Helfer Endpunkte, Interfaces, Adressen, Tunnel und Terminations
-an, den Tunnel als `planned`. Danach Schritt 5. „GRE-Tunnel abräumen“ an der Zeile des
+an, den Tunnel als `planned`. Danach Schritt 5. „Tunnel abräumen“ an der Zeile des
 Tunnel-Interfaces nimmt ihn wieder heraus.
 
 **Von Hand:**

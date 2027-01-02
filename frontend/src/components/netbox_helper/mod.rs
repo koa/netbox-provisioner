@@ -147,7 +147,7 @@ pub struct NetboxHelper {
     gre_options: Option<
         Result<crate::graphql::authenticated::helper_options::GreTunnelOptions, FrontendError>,
     >,
-    /// „GRE-Tunnel abräumen“: the tunnel's interface
+    /// „Tunnel abräumen“: the tunnel's interface
     gre_remove: Option<u32>,
     /// „WireGuard-Tunnel“: what is chosen and what to choose from
     wireguard: WireguardChoice,

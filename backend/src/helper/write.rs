@@ -996,6 +996,7 @@ fn to_undo(written: &[NetboxWritten]) -> impl Iterator<Item = &NetboxWritten> {
 struct Recreated {
     interfaces: std::collections::HashMap<u64, u64>,
     tunnels: std::collections::HashMap<u64, u64>,
+    addresses: std::collections::HashMap<u64, u64>,
 }
 
 impl Recreated {
@@ -1013,11 +1014,18 @@ impl Recreated {
         if let (Some(old), Some(new)) = (tunnel, created["id"].as_u64()) {
             self.tunnels.insert(old, new);
         }
+        let address = path
+            .strip_prefix("ipam/ip-addresses/")
+            .and_then(|id| id.trim_end_matches('/').parse().ok());
+        if let (Some(old), Some(new)) = (address, created["id"].as_u64()) {
+            self.addresses.insert(old, new);
+        }
     }
 
     /// `body` with its references to an interface created again by its new id: an address's
     /// assigned object, a wireless link's ends, a cable's terminations, a port's bridge or
-    /// parent.
+    /// parent; a tunnel's termination also to its tunnel and its `outside_ip` (the endpoint
+    /// „Tunnel abräumen“ deletes after the terminations).
     fn refer(&self, body: &mut Value) {
         let new = |id: &mut Value| {
             if let Some(new) = id.as_u64().and_then(|old| self.interfaces.get(&old)) {
@@ -1032,6 +1040,11 @@ impl Recreated {
             new(&mut body["termination_id"]);
             if let Some(id) = body.get_mut("tunnel")
                 && let Some(new) = id.as_u64().and_then(|old| self.tunnels.get(&old))
+            {
+                *id = json!(new);
+            }
+            if let Some(id) = body.get_mut("outside_ip")
+                && let Some(new) = id.as_u64().and_then(|old| self.addresses.get(&old))
             {
                 *id = json!(new);
             }
@@ -1780,5 +1793,26 @@ mod test {
         let mut prefix = json!({ "prefix": "192.168.105.0/24", "vlan": 38 });
         recreated.refer(&mut prefix);
         assert_eq!(prefix["vlan"], 38, "not an interface");
+    }
+
+    /// „Tunnel abräumen“ deletes the terminations, then the endpoint they run from: taken back,
+    /// the endpoint comes first with a new id, and the termination runs from that one.
+    #[test]
+    fn a_termination_taken_back_runs_from_its_endpoint_created_again() {
+        let mut recreated = Recreated::default();
+        recreated.note("ipam/ip-addresses/90/", &json!({ "id": 120 }));
+        recreated.note("dcim/interfaces/38/", &json!({ "id": 66 }));
+        recreated.note("vpn/tunnels/4/", &json!({ "id": 9 }));
+        let mut termination = json!({
+            "tunnel": 4,
+            "role": "peer",
+            "termination_type": "dcim.interface",
+            "termination_id": 38,
+            "outside_ip": 90,
+        });
+        recreated.refer(&mut termination);
+        assert_eq!(termination["outside_ip"], 120);
+        assert_eq!(termination["termination_id"], 66);
+        assert_eq!(termination["tunnel"], 9);
     }
 }

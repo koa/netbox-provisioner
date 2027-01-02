@@ -1,4 +1,4 @@
-//! Scope: The helpers „GRE-Tunnel“ and „GRE-Tunnel abräumen“ between two hubs; not the tunnel
+//! Scope: The helpers „GRE-Tunnel“ between two hubs and „Tunnel abräumen“; not the tunnel
 //! on the devices (`device::ros::ipsec`) nor the endpoint alone (`tunnel_endpoint`).
 //!
 //! Helper „GRE-Tunnel“ (C22): a GRE tunnel between two RouterOS devices, the form offering
@@ -14,13 +14,14 @@
 //! - the tunnel, `gre`, `planned`, with the IPsec profile and the BGP groups asked, and a
 //!   termination `peer` at each interface with its endpoint as `outside_ip`.
 //!
-//! „GRE-Tunnel abräumen“ takes a GRE tunnel out again: the tunnel with its terminations, the
-//! addresses on its interfaces and their prefixes, the interfaces, and the endpoint of a device
-//! no other tunnel ends at (another may run from it).
+//! „Tunnel abräumen“ takes a GRE or WireGuard tunnel (`wireguard_tunnel`) out again: the tunnel
+//! with its terminations, its own interfaces (`gre-`/`wg-`, virtual, no VLAN's) with their
+//! addresses, their prefixes where nothing else is in them (`disconnect::delete_prefixes`), and
+//! the endpoint of a device no other tunnel ends at, but a hub's (another may run from it).
 use super::{
     CreateAddress, CreateInterface, CreatePrefix, CreateTunnel, CreateTunnelTermination,
-    DeleteAddress, DeleteInterface, DeletePrefix, DeleteTunnel, NetboxPlan, ObjectId, PlanId,
-    PlanInterface, PlanStep, UpdateInterface, plan_device, plan_interface, routes::Routes,
+    DeleteAddress, DeleteInterface, DeleteTunnel, NetboxPlan, ObjectId, PlanId, PlanInterface,
+    PlanStep, UpdateInterface, plan_device, plan_interface, routes::Routes,
 };
 use crate::{
     Error,
@@ -57,7 +58,8 @@ pub struct GreTunnelInput {
     pub mtu: Option<u16>,
 }
 
-/// The GRE tunnel ending at `interface` of `device` out of NetBox.
+/// The GRE or WireGuard tunnel ending at `interface` of `device` out of NetBox („Tunnel
+/// abräumen“; `wireguard_tunnel` plans the same tunnels towards any device).
 #[derive(Debug, Clone, PartialEq, Eq, InputObject)]
 pub struct GreTunnelRemoveInput {
     /// the device the plan is for
@@ -273,7 +275,7 @@ pub fn plan_remove(
         .tunnels()
         .iter()
         .find(|(_, tunnel)| {
-            &*tunnel.encapsulation == "gre"
+            REMOVABLE.contains(&&*tunnel.encapsulation)
                 && tunnel
                     .ends
                     .iter()
@@ -304,20 +306,19 @@ pub fn plan_remove(
         name: tunnel.name.clone(),
         ends: ends.iter().map(plan_interface).collect(),
     }));
-    let mut prefixes = Vec::new();
-    // the addresses of the tunnel's own interfaces only: a termination at `lo` or a port by
-    // mistake leaves that interface as it is
-    for end in ends.iter().filter(|end| is_tunnel_interface(end)) {
+    // the tunnel's own interfaces only (`gre-<other>`, `wg-<other>`, virtual, no VLAN's): a
+    // termination at `lo`, a port or a VLAN interface by mistake leaves that interface as it is
+    let own = ends
+        .iter()
+        .filter(|end| is_tunnel_interface(end))
+        .collect::<Vec<_>>();
+    let freed = own
+        .iter()
+        .flat_map(|end| end.ips().into_vec())
+        .collect::<Vec<_>>();
+    for end in &own {
         for address in end.ips().iter() {
             let Some(net) = address.net() else { continue };
-            if let Some(prefix) = address.prefix()
-                && prefix.prefix() == Some(net.trunc())
-                && !prefixes
-                    .iter()
-                    .any(|(id, _): &(ObjectId, IpNet)| *id == prefix.plan_id(prefix.id().0))
-            {
-                prefixes.push((prefix.plan_id(prefix.id().0), net.trunc()));
-            }
             plan.steps.push(PlanStep::DeleteAddress(DeleteAddress {
                 id: address.plan_id(address.id().0),
                 address: net.to_string().into(),
@@ -325,14 +326,18 @@ pub fn plan_remove(
             }));
         }
     }
-    for end in ends.iter().filter(|end| is_tunnel_interface(end)) {
+    for end in &own {
         plan.steps.push(PlanStep::DeleteInterface(DeleteInterface {
             interface: plan_interface(end),
         }));
     }
-    // an endpoint no other tunnel of its device runs from
+    // an endpoint no other tunnel of its device runs from, but a hub's: its tunnels towards the
+    // other hubs come and go, and „Tunnel-Endpunkt“ would offer it again at once
     for end in &ends {
         let Some(owner) = end.device() else { continue };
+        if owner.vpn_hub().is_some() {
+            continue;
+        }
         let others = topology.tunnels().iter().any(|(id, other)| {
             *id != tunnel_id
                 && other.ends.iter().any(|other_end| {
@@ -356,19 +361,22 @@ pub fn plan_remove(
             }));
         }
     }
-    for (id, net) in prefixes {
-        plan.steps.push(PlanStep::DeletePrefix(DeletePrefix {
-            id,
-            prefix: net.to_string().into(),
-        }));
-    }
+    // the networks of the freed addresses, as „Verbindung abräumen“ takes them: only where
+    // nothing else is in them
+    super::disconnect::delete_prefixes(&mut plan, freed.iter());
     Ok(plan)
 }
 
-/// Whether `interface` is one a tunnel may end at and nothing else (`device::ros::tunnel::fits`),
-/// so it goes with the tunnel.
+/// The encapsulations „Tunnel abräumen“ takes out: the ones the helpers make.
+const REMOVABLE: [&str; 2] = ["gre", "wireguard"];
+
+/// Whether `interface` is a tunnel's own, so it goes with the tunnel: one a tunnel may end at
+/// (`device::ros::tunnel::fits`), no VLAN's, named as the helpers name them.
 fn is_tunnel_interface(interface: &InterfaceAccess) -> bool {
     crate::device::ros::tunnel::fits(interface)
+        && interface.untagged_vlan().is_none()
+        && interface.tagged_vlans().next().is_none()
+        && (interface.name().starts_with("gre-") || interface.name().starts_with("wg-"))
 }
 
 /// The other ends the form offers at `device`: the other hubs with RouterOS, in NetBox' order.

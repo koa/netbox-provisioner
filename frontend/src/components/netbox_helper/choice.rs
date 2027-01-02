@@ -80,7 +80,7 @@ pub enum HelperPreset {
         mac: String,
         name: Option<String>,
     },
-    /// „GRE-Tunnel abräumen“: the GRE tunnel ending at this interface
+    /// „Tunnel abräumen“: the GRE or WireGuard tunnel ending at this interface
     GreTunnelRemove(u32),
     /// „Tunnel-Interface“: the terminations hanging at this interface by mistake
     TunnelInterface(u32),

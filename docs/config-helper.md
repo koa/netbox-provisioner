@@ -122,7 +122,7 @@ ist eine Prüfung:
   Bridge oder einem Port einer Bridge (`TunnelAtWrongInterface`, Fehler): Daraus würde er den
   Tunnel machen, darum erzeugt er für das Gerät keine Konfiguration
   (`TUNNEL_AT_WRONG_INTERFACE`). Sie gehört an ein eigenes Interface vom Typ virtual: Die Zeile
-  (bei `lo` die Zeile Loopback) schlägt „Tunnel-Interface“ vor. Sie bietet „GRE-Tunnel abräumen“
+  (bei `lo` die Zeile Loopback) schlägt „Tunnel-Interface“ vor. Sie bietet „Tunnel abräumen“
   nicht an, und das Abräumen vom anderen Ende lässt das
   Interface stehen, mit seinen Adressen (bis auf einen Tunnel-Endpunkt an `lo`).
 - Pool fehlt oder ist fast voll (`PoolMissing`, `PoolNearlyFull`, siehe [Pools](#pools)).
@@ -764,16 +764,22 @@ Formular. Der Plan:
 Hat NetBox zwischen den beiden schon einen WireGuard-Tunnel (`TUNNEL_EXISTS`), ein Interface des
 Namens (`INTERFACE_TAKEN`) oder braucht eines der Geräte den gewählten Port schon
 (`WIREGUARD_PORT_TAKEN`), plant er nichts. Die Schlüssel rechnet der Provisioner selbst aus
-(`wireguard_secret`), NetBox hält keine. Abräumen hat noch keinen Helfer.
+(`wireguard_secret`), NetBox hält keine. Abgeräumt wird er mit
+[„Tunnel abräumen“](#tunnel-abräumen).
 
-### GRE-Tunnel abräumen
+### Tunnel abräumen
 
-An der Zeile eines Tunnel-Interfaces, dessen Tunnel `gre` ist (eine solche Zeile bietet sonst nur
-„Flags“ und, mit `TunnelEndpointCarried`, „Tunnel-Endpunkt“): löscht den Tunnel mit seinen
-Terminations (`DeleteTunnel`, erst die Terminations, dann den Tunnel, jedes zum Wiederanlegen), die Adressen auf seinen Interfaces, die Interfaces, den
-Endpunkt an `lo` eines Geräts, an dem kein anderer Tunnel endet, und die Prefixe dieser Adressen.
-„Rückgängig“ legt Tunnel und Terminations wieder an, die Terminations am neuen Tunnel und an den
-neu angelegten Interfaces.
+An der Zeile eines Tunnel-Interfaces, dessen Tunnel `gre` oder `wireguard` ist (eine solche Zeile
+bietet sonst nur „Flags“ und, mit `TunnelEndpointCarried`, „Tunnel-Endpunkt“): löscht den Tunnel
+mit seinen Terminations (`DeleteTunnel`, erst die Terminations, dann den Tunnel, jedes zum
+Wiederanlegen), seine eigenen Interfaces (`virtual`, `gre-…`/`wg-…`, ohne VLAN) mit ihren
+Adressen, deren Prefixe, wo sonst nichts darin ist (wie „Verbindung abräumen“), und den Endpunkt
+an `lo` eines Geräts, an dem kein anderer Tunnel endet und das kein Hub (`vpn_hub`) ist: Ein Hub
+behält ihn für die Tunnel zu den anderen Hubs, „Tunnel-Endpunkt“ böte ihn sonst gleich wieder an.
+Eine Termination an einem anderen Interface (ein VLAN-Interface, `lo`, ein Port) lässt dieses mit
+seinen Adressen stehen. „Rückgängig“ legt Tunnel und Terminations wieder an, die Terminations am
+neuen Tunnel, an den neu angelegten Interfaces und mit dem neu angelegten Endpunkt als
+`outside_ip`.
 
 Lab-Test `gre_tunnel_and_remove` (`backend/tests/lab_helpers.rs`, 2026-12-23): „GRE-Tunnel“
 zwischen lab-hex und lab-crs226 mit dem Profil `lab-gre` und der Gruppe `intern`

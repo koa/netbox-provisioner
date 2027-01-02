@@ -105,7 +105,7 @@ pub enum ActionHelper {
     TunnelEndpoint,
     /// „GRE-Tunnel“: a GRE tunnel to another device
     GreTunnel,
-    /// „GRE-Tunnel abräumen“: the GRE tunnel ending at `interface`
+    /// „Tunnel abräumen“: the GRE or WireGuard tunnel ending at `interface`
     GreTunnelRemove,
     /// „Tunnel-Interface“: the terminations hanging at `interface` by mistake moved to their
     /// own interfaces
@@ -678,7 +678,8 @@ fn actions(topology: &Arc<Topology>, row: &InterfaceRow, bridge_device: bool) ->
                 None,
             ));
         }
-        if &*tunnel.encapsulation == "gre" {
+        // „Tunnel abräumen“, a tunnel the helpers make
+        if matches!(&*tunnel.encapsulation, "gre" | "wireguard") {
             actions.push(action(
                 ActionKind::Remove,
                 ActionHelper::GreTunnelRemove,

@@ -798,8 +798,8 @@ only between equals).
 A termination of a generated tunnel at `lo`, a port, a bridge or a bridge's port fails the
 device (`tunnel::misplaced`, `TUNNEL_AT_WRONG_INTERFACE`, first in `DeviceCfg::generate_from`)
 and is no tunnel end (`tunnel::fits`): it would turn that interface into the tunnel; the
-finding `TunnelAtWrongInterface` names it, and such an interface's row offers no „GRE-Tunnel
-abräumen“, whose plan keeps its addresses (but an endpoint at `lo`), but „Tunnel-Interface“
+finding `TunnelAtWrongInterface` names it, and such an interface's row offers no „Tunnel
+abräumen“, whose plan keeps such an interface and its addresses, but „Tunnel-Interface“
 (`helper::tunnel_interface`, also in `loopback_actions`): per tunnel a virtual `gre-<other>`
 (`wg-`; after the tunnel where its other end is outside NetBox) or a free interface of that name,
 the termination moved there (`UpdateTunnelTermination`, found over REST by tunnel and interface,
@@ -817,10 +817,11 @@ with `TunnelEndpointCarried` and no `outside_ip`, where its site's pool has one,
 `gre_tunnel` (at a hub, `vpn_hub`, towards another one, the only peers its form offers:
 endpoints, interfaces `gre-<other>`, a `/31` and, with an IPv6
 transfer pool, a `/127`, without one `NetboxPlan.without_ipv6_transfer`, `CreateTunnel` `planned` with profile and groups, `CreateTunnelTermination`;
-the profile read over REST for the preview, `read_ipsec_profile`; `plan_remove`: `DeleteTunnel`,
-its terminations first, each recreated by `undo` with `Recreated` mapping tunnels too, then the
-interfaces' addresses, the interfaces, an endpoint no other tunnel of its device uses, their
-prefixes) write them; the row of a tunnel's interface offers only that, „Flags“ and the
+the profile read over REST for the preview, `read_ipsec_profile`; `plan_remove`, „Tunnel abräumen“, GRE
+and WireGuard: `DeleteTunnel`, its terminations first, each recreated by `undo` with `Recreated`
+mapping tunnels and the endpoint (`outside_ip`) too, then the tunnel's own interfaces
+(`gre-`/`wg-`, no VLAN's) with their addresses, an endpoint no other tunnel of its device uses
+but a hub's, and the prefixes `disconnect::delete_prefixes` takes) write them; the row of a tunnel's interface offers only that, „Flags“ and the
 endpoint above. `wireguard_tunnel` („WireGuard-Tunnel“, a draft in the device's view `vpn`,
 `pages::vpn`) plans the same towards any RouterOS device: `wg-<other>`, `/31` and `/127`, the
 tunnel `active` with its port as `tunnel_id` (`CreateTunnel.tunnel_id`, the lowest from 51820
