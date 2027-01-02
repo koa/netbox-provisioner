@@ -81,6 +81,16 @@ impl From<&Error> for ErrorInfo {
                 "WIREGUARD_UNREACHABLE",
                 vec![("device", device.to_string())],
             ),
+            Error::WireguardNeedsName {
+                waiting,
+                connecting,
+            } => (
+                "WIREGUARD_NEEDS_NAME",
+                vec![
+                    ("waiting", waiting.to_string()),
+                    ("connecting", connecting.to_string()),
+                ],
+            ),
             Error::InterfaceTaken(interface) => (
                 "INTERFACE_TAKEN",
                 vec![("interface", interface.to_string())],

@@ -99,6 +99,14 @@ pub enum Error {
     /// given, no tunnel endpoint nor pool for one, no global IPv6 at its `lo`
     #[error("Nothing to reach {0} at for the WireGuard tunnel")]
     WireguardUnreachable(Box<str>),
+    /// the end of a WireGuard tunnel the other connects to (`waiting`, by name) is reached over
+    /// IPv6 only without a name, but the end connecting (`connecting`) has no IPv6 tunnel
+    /// endpoint: it may have no IPv6 outside (an LTE uplink behind CGNAT)
+    #[error("{connecting} has no IPv6 tunnel endpoint to reach {waiting} over IPv6")]
+    WireguardNeedsName {
+        waiting: Box<str>,
+        connecting: Box<str>,
+    },
     /// an interface a helper would create (`device interface`) that NetBox has already
     #[error("NetBox has {0} already")]
     InterfaceTaken(Box<str>),

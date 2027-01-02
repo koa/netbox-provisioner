@@ -286,3 +286,18 @@ async fn a_second_wireguard_tunnel_between_the_same_two_is_refused() {
         Err(Error::TunnelExists(name)) if &*name == "WireGuard a – c"
     ));
 }
+
+/// The waiting end reached only over IPv6 without a name, the connecting end without an IPv6
+/// tunnel endpoint (chateau-11, IPv4 over LTE): a name is asked.
+#[tokio::test]
+async fn an_ipv6_end_needs_a_name_for_an_end_without_ipv6() {
+    let (holder, [a, b, _]) = devices([None, None], |builder, [_, b, _]| {
+        global_ipv6_at_lo(builder, b)
+    });
+    let topology = holder.current().await.unwrap();
+    assert!(matches!(
+        plan(&topology, &input(a, b)).await,
+        Err(Error::WireguardNeedsName { waiting, connecting })
+            if &*waiting == "b" && &*connecting == "a"
+    ));
+}

@@ -748,7 +748,10 @@ Formular. Der Plan:
 1. am wartenden Ende ohne Namen dessen Tunnel-Endpunkt als `outside_ip`, aus dem Pool
    `tunnel-endpoint` seiner Site, wo er fehlt (wie „Tunnel-Endpunkt“); ohne Pool die globale
    IPv6 an `lo`, ohne die auch nichts (`WIREGUARD_UNREACHABLE`). Das aufbauende Ende braucht
-   nichts davon, es darf hinter NAT sitzen;
+   nichts davon, es darf hinter NAT sitzen; ist das wartende Ende ohne Namen aber nur über IPv6
+   erreichbar, braucht das aufbauende einen IPv6-Tunnel-Endpunkt als Zeichen, dass es IPv6 nach
+   aussen hat, sonst verlangt der Helfer einen Namen (`WIREGUARD_NEEDS_NAME`; chateau-11, nur IPv4
+   über LTE, bekam die IPv6 der Gegenseite);
 2. an beiden ein Interface `wg-<Gegenseite>` vom Typ `virtual` mit der MTU;
 3. das nächste freie `/31` aus dem Transfer-Pool mit einer Adresse an jedem Ende, dazu ein
    `/127`, wo ein IPv6-Transfer-Pool ist (sonst die Warnung „Keine IPv6-Adressen im Tunnel“);

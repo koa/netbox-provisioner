@@ -16,7 +16,9 @@
 //!   `endpoint`, a DDNS name), else at its tunnel endpoint (`tunnel_endpoint::add_to`, from the
 //!   pool `tunnel-endpoint` where it has none yet) as `outside_ip`, else at the global IPv6 at its
 //!   `lo`; without any of them nothing is planned (`WIREGUARD_UNREACHABLE`). The end connecting
-//!   out needs none of them: it may sit behind NAT.
+//!   out needs none of them: it may sit behind NAT. But an IPv6 address of the waiting end needs
+//!   an IPv6 tunnel endpoint at the connecting one, the sign it has IPv6 outside; without, a name
+//!   is asked (`WIREGUARD_NEEDS_NAME`): chateau-11, IPv4 only over LTE, got the other's IPv6.
 use super::{
     CreateAddress, CreateInterface, CreatePrefix, CreateTunnel, CreateTunnelTermination,
     NetboxPlan, PlanInterface, PlanStep, UpdateInterface, gre_tunnel, plan_device, routes::Routes,
@@ -195,6 +197,22 @@ pub async fn plan(
         .map(Box::<str>::from);
     if endpoint.is_none() && !reachable(waiting) {
         return Err(Error::WireguardUnreachable(waiting.name().into()));
+    }
+    let v6_endpoint = |device: &DeviceAccess| {
+        matches!(
+            tunnel::endpoint(device).and_then(|address| address.addr()),
+            Some(std::net::IpAddr::V6(_))
+        )
+    };
+    let waiting_at_v4 = matches!(
+        tunnel::endpoint(waiting).and_then(|address| address.addr()),
+        Some(std::net::IpAddr::V4(_))
+    );
+    if endpoint.is_none() && !waiting_at_v4 && !v6_endpoint(connecting) {
+        return Err(Error::WireguardNeedsName {
+            waiting: waiting.name().into(),
+            connecting: connecting.name().into(),
+        });
     }
     let mut plan = NetboxPlan::new(
         &a,

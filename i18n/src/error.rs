@@ -83,6 +83,13 @@ pub fn server(problem: &impl Problem) -> String {
             "Die Gegenstelle weiss nicht, wohin: {} hat keinen Tunnel-Endpunkt (und seine Site keinen Pool dafür) und keine globale IPv6 an lo. Einen Namen (DDNS) angeben oder zuerst „Tunnel-Endpunkt“",
             p("device")
         ),
+        "WIREGUARD_NEEDS_NAME" => format!(
+            "{} ist ohne Namen nur über IPv6 erreichbar, {} hat aber keinen IPv6-Tunnel-Endpunkt, also vielleicht kein IPv6 nach aussen (LTE hinter CGNAT). Einen Namen (DDNS) für {} angeben, oder {} zuerst „Tunnel-Endpunkt“ geben, wo es IPv6 hat",
+            p("waiting"),
+            p("connecting"),
+            p("waiting"),
+            p("connecting")
+        ),
         "NO_MISPLACED_TUNNEL" => format!(
             "An Interface {} dieses Geräts hängt keine Termination, die dort falsch ist",
             p("id")
