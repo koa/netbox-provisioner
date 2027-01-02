@@ -353,10 +353,14 @@ pub fn compare(
         });
         match matching {
             Some((far_end, seen)) => {
-                if seen
-                    .interface
-                    .as_ref()
-                    .is_none_or(|i| i.id != far_end.id().0)
+                // a device without RouterOS may name another of its interfaces than the one
+                // the cable is at: a Ubiquiti bridge its `br0`, its port being `lan0`
+                let names_its_port = far_end.device().is_some_and(|d| d.has_routeros());
+                if names_its_port
+                    && seen
+                        .interface
+                        .as_ref()
+                        .is_none_or(|i| i.id != far_end.id().0)
                 {
                     findings.push(NeighborFinding {
                         severity: Severity::Error,

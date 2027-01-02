@@ -144,6 +144,24 @@ fn another_device_or_port_than_the_cable_is_an_error() {
 }
 
 #[test]
+fn a_device_without_routeros_may_name_another_interface() {
+    // a Ubiquiti bridge announces its bridge `br0`, the cable is at `lan0`
+    let mut net = net();
+    let bridge = net.builder.devices.next_id();
+    net.builder.devices.insert(
+        bridge,
+        Device {
+            name: "link-ap".into(),
+            ..Device::default()
+        },
+    );
+    let lan0 = port(&mut net.builder, bridge, "lan0");
+    port(&mut net.builder, bridge, "br0");
+    cable(&mut net.builder, net.r1e1, lan0);
+    assert_eq!(net.compare(&[seen("e01", "link-ap", "br0")]), vec![]);
+}
+
+#[test]
 fn a_cabled_router_not_seen_is_a_hint() {
     let mut net = net();
     cable(&mut net.builder, net.r1e1, net.r2e1);

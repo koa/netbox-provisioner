@@ -297,7 +297,8 @@ danach gelöscht.
 
 **Kabel übernehmen** (`helper/cable_takeover.rs`): Sieht das Gerät an einem Port genau einen
 Router (kein Brückengerät), aber NetBox hat dort ein Kabel woandershin (`CableElsewhere`) oder an
-einen anderen Port desselben Geräts (`OtherFarPort`), bietet die Live-Prüfung der Zeile „Kabel
+einen anderen Port desselben Geräts (`OtherFarPort`; nicht bei einem Gerät ohne RouterOS: eine
+Ubiquiti-Brücke meldet ihre Bridge `br0`, das Kabel steckt an `lan0`), bietet die Live-Prüfung der Zeile „Kabel
 übernehmen“ mit beiden Enden an; ohne Kabel in NetBox „Verbindung“ mit beiden Enden. Der Plan ist
 „Verbindung abräumen“ an jedem der beiden Ports, der in NetBox eine andere Verbindung hat (Kabel
 oder Adressen), nacheinander auf der Vorschau des vorigen, dann „Verbindung“ auf dem Ergebnis,
