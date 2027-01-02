@@ -8,25 +8,27 @@
 //! from the server's snapshot (`topology.problems`), so it is there at once, and stays live.
 use crate::{
     components::findings::{describe, severity_label},
-    error::FrontendError,
+    error::{FrontendError, ServerProblem},
     graphql::{
         authenticated::{
+            condition::{ReadCondition, ReadConditionVariables},
             problems::{Problem, ProblemView, ProblemWhat, Problems, ProblemsVariables},
             types::{DeviceRef, Severity},
         },
         live::{Subscription, watch_data},
+        request,
     },
     i18n::problems as t,
     pages::condition::condition_text,
     routes::{AppRoute, DeviceView, NetworkView},
 };
-use cynic::SubscriptionBuilder;
+use cynic::{QueryBuilder, SubscriptionBuilder};
 use patternfly_yew::prelude::{
-    Alert, AlertType, Badge, Card, CardBody, CardHeader, CardTitle, ComposableTable, List,
-    ListItem, Spinner, SpinnerSize, TableBody, TableData, TableGridMode, TableMode, TableRow,
-    TextModifier,
+    Alert, AlertType, Badge, Button, ButtonVariant, Card, CardBody, CardHeader,
+    CardHeaderActionsObject, CardTitle, ComposableTable, Icon, List, ListItem, Spinner,
+    SpinnerSize, TableBody, TableData, TableGridMode, TableMode, TableRow, TextModifier,
 };
-use yew::{Component, Context, Html, Properties, html, html_nested};
+use yew::{Component, Context, Html, Properties, html, html_nested, platform::spawn_local};
 use yew_nested_router::components::Link;
 
 /// How the problems are shown.
@@ -57,10 +59,21 @@ pub struct ProblemsProps {
 pub struct ProblemsView {
     data: Option<Result<(String, Vec<Problem>), FrontendError>>,
     _subscription: Subscription,
+    /// „Neu lesen“ of a site's routers runs
+    reading: bool,
+    /// what that read couldn't do (the routers' findings then stay as they were)
+    read_error: Option<FrontendError>,
+    /// the LSDB that read couldn't get: its links are unknown, not down
+    lsdb_error: Option<String>,
 }
 
 pub enum ProblemsMsg {
     Data(Result<(String, Vec<Problem>), FrontendError>),
+    /// read the site's routers anew (`networkCondition(siteId)`)
+    ReadAgain,
+    /// that read is done (the LSDB's error, if any); the new findings come over the
+    /// subscription
+    ReadDone(Result<Option<String>, FrontendError>),
 }
 
 impl Component for ProblemsView {
@@ -82,12 +95,43 @@ impl Component for ProblemsView {
         Self {
             data: None,
             _subscription: subscription,
+            reading: false,
+            read_error: None,
+            lsdb_error: None,
         }
     }
 
-    fn update(&mut self, _ctx: &Context<Self>, msg: Self::Message) -> bool {
+    fn update(&mut self, ctx: &Context<Self>, msg: Self::Message) -> bool {
         match msg {
             ProblemsMsg::Data(data) => self.data = Some(data),
+            ProblemsMsg::ReadAgain => {
+                let Some(site) = ctx.props().site else {
+                    return false;
+                };
+                self.reading = true;
+                self.read_error = None;
+                self.lsdb_error = None;
+                let scope = ctx.link().clone();
+                let query = ReadCondition::build(ReadConditionVariables {
+                    site: Some(site as i32),
+                });
+                spawn_local(async move {
+                    let done = request(scope.clone(), query).await.map(|data| {
+                        data.topology
+                            .network_condition
+                            .lsdb_error
+                            .map(|error| ServerProblem::from(&error).text())
+                    });
+                    scope.send_message(ProblemsMsg::ReadDone(done));
+                });
+            }
+            ProblemsMsg::ReadDone(done) => {
+                self.reading = false;
+                match done {
+                    Ok(lsdb_error) => self.lsdb_error = lsdb_error,
+                    Err(error) => self.read_error = Some(error),
+                }
+            }
         }
         true
     }
@@ -169,11 +213,37 @@ impl ProblemsView {
             (None, Some(_)) => t::SITE_INTRO,
             (None, None) => t::NETWORK_INTRO,
         };
+        // a site's routers read anew, as „Zustand“ reads them all
+        let read_again =
+            (props.site.is_some() && props.location.is_none()).then(|| CardHeaderActionsObject {
+                actions: html! {
+                    <div class="row-buttons">
+                        if self.reading {
+                            <Spinner size={SpinnerSize::Md} aria_label={t::READING}/>
+                        }
+                        <Button
+                            variant={ButtonVariant::Secondary}
+                            icon={Icon::SyncAlt}
+                            label={t::READ_AGAIN}
+                            disabled={self.reading}
+                            onclick={ctx.link().callback(|_| ProblemsMsg::ReadAgain)}
+                        />
+                    </div>
+                },
+                has_no_offset: false,
+                class: Default::default(),
+            });
         html! {
             <Card>
-                <CardHeader><CardTitle>{t::TITLE}</CardTitle></CardHeader>
+                <CardHeader actions={read_again}><CardTitle>{t::TITLE}</CardTitle></CardHeader>
                 <CardBody>
                     <p class="pf-v6-u-text-color-subtle">{intro}</p>
+                    if let Some(error) = &self.read_error {
+                        {error.to_html()}
+                    }
+                    if let Some(error) = &self.lsdb_error {
+                        <Alert inline=true r#type={AlertType::Warning} title={crate::i18n::condition::lsdb_error(error)}/>
+                    }
                     {body}
                 </CardBody>
             </Card>

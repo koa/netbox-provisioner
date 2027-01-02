@@ -144,10 +144,13 @@ fn now() -> u64 {
 /// Notes what a condition read of `candidates` found (`network_state::condition`).
 pub fn note_condition(candidates: &[DeviceId], findings: &[ConditionFinding]) {
     CONDITION.lock_anyway().read(candidates, findings, now());
+    // the problems shown live take the new findings
+    crate::facts::announce(crate::facts::Change::Condition);
 }
 
 /// The open problems of `scope`, the worst first, then by device name.
 pub fn problems(topology: &Arc<Topology>, scope: Scope) -> Vec<Problem> {
+    crate::facts::note_condition_read();
     let condition = CONDITION.lock_anyway().clone();
     let devices = scoped_devices(topology, scope);
     let last = devices

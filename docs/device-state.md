@@ -210,7 +210,10 @@ Dafür hält der Server drei Dinge, die keine Abfrage an ein Gerät brauchen:
   (`topology::findings`, ohne Alter), „nicht erreicht“ aus dem letzten Stand (`NotReached`)
   und das letzte Lesen des „Zustands“ (`network_state::condition` legt seine Befunde pro Gerät
   im Speicher ab). Dessen „nicht erreicht“ fällt weg, weil es dieselbe Tatsache ist, seltener
-  gelesen. Noch nicht dabei: Nachbarn, VPNs, Abweichung.
+  gelesen. Noch nicht dabei: Nachbarn, VPNs, Abweichung. Neu gelesen wird der Zustand auf der
+  Seite „Zustand“ (alle Router) oder mit „Neu lesen“ im Tab „Probleme“ einer Site
+  (`networkCondition(siteId)`, nur ihre Router); jedes Lesen meldet sich (`facts::Change::Condition`),
+  und die Probleme, die eine Seite live zeigt, kommen gleich mit dem neuen Stand.
 - **Verzeichnis der Sprungsuche** (`topology::directory`, `topology.directory`): jedes Objekt
   mit einer Seite, mit den Wörtern, über die es gefunden wird (Seriennummer und primäre
   Adressen eines Geräts, jede Adresse und MAC eines Ports, die VID eines VLANs, die SSID eines

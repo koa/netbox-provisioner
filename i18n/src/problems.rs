@@ -5,7 +5,12 @@ pub const TAB: &str = "Probleme";
 pub const TITLE: &str = "Probleme";
 /// what the site's view shows
 pub const SITE_INTRO: &str = "Alle offenen Probleme der Site und ihrer Geräte, das Dringendste \
-    zuerst. Jedes führt zum Gerät und zur View, die den Grund zeigt.";
+    zuerst. Jedes führt zum Gerät und zur View, die den Grund zeigt. Was die Router melden (Signal, \
+    PoE, Neustarts), stammt aus dem letzten Lesen; „Neu lesen“ liest die Router der Site jetzt.";
+/// the button reading the site's routers anew (`networkCondition(siteId)`)
+pub const READ_AGAIN: &str = "Neu lesen";
+/// while the site's routers are read
+pub const READING: &str = "Liest die Router …";
 /// what the network's view shows
 pub const NETWORK_INTRO: &str = "Alle offenen Probleme aller Sites und Geräte, das Dringendste \
     zuerst, aus dem letzten Lesen; darunter liest „Zustand“ die Router neu.";

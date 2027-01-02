@@ -916,7 +916,9 @@ not, with RouterOS, board and figures as of the last reach, in `state_dir/last_s
 (wall-clock seconds; written at most every minute and on a flip), `DeviceAccess.lastState`;
 `problems` (`topology.problems(siteId, deviceId)`) joins NetBox's findings, `NotReached` from
 the last state and the last condition read (`problems::note_condition`, in memory, its
-`Unreachable` left out), the worst first, each with its `ProblemView`; `topology::directory`
+`Unreachable` left out; each read announces `facts::Change::Condition`, so the live problems
+follow; a site's tab „Probleme“ reads its routers anew with „Neu lesen“,
+`networkCondition(siteId)`), the worst first, each with its `ProblemView`; `topology::directory`
 is the jump search's directory from NetBox alone (ports only with an address or MAC).
 
 `operation` counts what each GraphQL operation (a query, a mutation, each answer of a

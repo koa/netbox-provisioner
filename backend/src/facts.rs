@@ -251,6 +251,8 @@ pub enum Change {
     Topology,
     /// the automatic rollout's state changed (`auto_rollout`)
     AutoRollout,
+    /// a condition read replaced its devices' findings (`problems::note_condition`)
+    Condition,
 }
 
 type Stored = Arc<dyn Any + Send + Sync>;
@@ -377,6 +379,8 @@ pub struct Reading {
     pub all_jobs: bool,
     /// it saw the automatic rollout's state ([`note_auto_rollout`])
     pub auto_rollout: bool,
+    /// it saw the last condition read's findings ([`note_condition_read`])
+    pub condition: bool,
     /// when the first fact read gets older than its user took it
     pub outdated: Option<Instant>,
     /// how many events of each job (by id) the subscription delivered; unlike the rest kept
@@ -402,6 +406,7 @@ impl Reading {
             Change::Job(device) => self.all_jobs || self.devices.contains(device),
             Change::Topology => true,
             Change::AutoRollout => self.auto_rollout,
+            Change::Condition => self.condition,
         }
     }
 }
@@ -827,8 +832,6 @@ pub fn peek_newest<T: Send + Sync + 'static>(
     })
 }
 
-/// Notes that the subscription answering (if any) looked at facts of `kind` about `device`
-/// without asking ([`peek`]): it answers again when one is stored or dropped.
 /// The subscription answering saw the automatic rollout's state: it answers again when that
 /// changes.
 pub fn note_auto_rollout() {
@@ -837,6 +840,16 @@ pub fn note_auto_rollout() {
     });
 }
 
+/// The subscription answering saw the last condition read's findings (`problems`): it answers
+/// again when a read replaces them.
+pub fn note_condition_read() {
+    let _ = READING.try_with(|reading| {
+        reading.lock_anyway().condition = true;
+    });
+}
+
+/// Notes that the subscription answering (if any) looked at facts of `kind` about `device`
+/// without asking ([`peek`]): it answers again when one is stored or dropped.
 pub fn note_peeked(device: DeviceId, kind: FactKind) {
     let _ = READING.try_with(|reading| {
         reading.lock_anyway().peeked.insert((device, kind));

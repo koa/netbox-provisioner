@@ -80,3 +80,30 @@ pub enum ConditionKind {
     #[cynic(fallback)]
     Other,
 }
+
+/// „Neu lesen“ of a site's problems: reads the site's routers as the page „Zustand“ does, which
+/// replaces their findings in the problems shown live (`problems::note_condition`); only whether
+/// the LSDB could be read comes back.
+#[derive(cynic::QueryVariables, Debug)]
+pub struct ReadConditionVariables {
+    pub site: Option<i32>,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "Query", variables = "ReadConditionVariables")]
+pub struct ReadCondition {
+    pub topology: ReadConditionTopology,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "TopologyHolder", variables = "ReadConditionVariables")]
+pub struct ReadConditionTopology {
+    #[arguments(siteId: $site)]
+    pub network_condition: ReadConditionResult,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "NetworkCondition")]
+pub struct ReadConditionResult {
+    pub lsdb_error: Option<ErrorInfo>,
+}
