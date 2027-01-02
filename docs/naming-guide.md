@@ -9,7 +9,10 @@ beim Wählen. Wie ein Name geändert wird, beschreibt [Umbenennen](config-helper
 Diese Regeln folgen aus dem Code und gelten unabhängig vom Leitfaden:
 
 - **Eindeutig:** Meldet sich ein Gerät mit dem Namen eines anderen NetBox-Geräts, gilt es als
-  falsches Gerät (`WrongDevice`).
+  falsches Gerät (`WrongDevice`). Meldet es sich mit dem eigenen Namen, ist es das richtige,
+  auch wenn NetBox ein zweites Gerät dieses Namens hat (an einem anderen Standort erlaubt
+  NetBox das); welches der beiden an der Adresse antwortet, kann die Software dann nicht
+  unterscheiden.
 - **DNS-tauglich:** Nur Kleinbuchstaben `a`–`z`, Ziffern und `-`, nicht am Anfang oder Ende,
   höchstens 63 Zeichen pro Teil. Sonst steht der Name nicht im WebFig-Zertifikat
   (`www_certificate::wanted`). Umlaute umschreiben (`ue`, `ae`, `oe`). Wie das jq-Skript für

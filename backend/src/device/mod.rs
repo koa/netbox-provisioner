@@ -485,7 +485,12 @@ pub(crate) async fn wrong_device(
     Some(other)
 }
 
+/// Its own name is never another device's, even where NetBox has a second device of that name
+/// (at another site: NetBox allows it): the identity then fits this one as well as the other.
 pub(crate) fn other_device_named(device: &DeviceAccess, identity: &str) -> Option<Box<str>> {
+    if identity == device.name() {
+        return None;
+    }
     device
         .topology()
         .list_devices()
@@ -1134,7 +1139,7 @@ mod tests {
     async fn an_identity_naming_another_device_is_that_device() {
         let mut builder = TopologyBuilder::default();
         let mut ids = Vec::new();
-        for name in ["berghof-haus-stall", "link-5-ap"] {
+        for name in ["berghof-haus-stall", "link-5-ap", "berghof-haus-stall"] {
             let id = builder.devices.next_id();
             builder.devices.insert(
                 id,
@@ -1147,6 +1152,7 @@ mod tests {
         }
         let holder = Into::<TopologyHolder>::into(builder);
         let device = holder.devices_by_id(ids[0]).await.unwrap();
+        // a second device of the same name (another site) doesn't make its own name another's
         assert_eq!(other_device_named(&device, "berghof-haus-stall"), None);
         assert_eq!(other_device_named(&device, "MikroTik"), None);
         assert_eq!(
