@@ -5,7 +5,7 @@
 //! those at it and at the locations in it.
 use crate::{
     components::{
-        findings::external_link,
+        findings::{device_ref, external_link},
         frame::page_head::HeadCard,
         problems::{ProblemsView, Shown},
     },
@@ -20,7 +20,8 @@ use crate::{
 };
 use cynic::QueryBuilder;
 use patternfly_yew::prelude::{
-    Alert, AlertType, Spinner, SpinnerSize, Stack, TabRouterItem, TabsRouter,
+    Alert, AlertType, Card, CardBody, CardHeader, CardTitle, List, ListItem, ListType, Spinner,
+    SpinnerSize, Stack, TabRouterItem, TabsRouter,
 };
 use yew::{Component, Context, Html, Properties, html, html_nested, platform::spawn_local};
 use yew_nested_router::components::Link;
@@ -91,6 +92,16 @@ impl Component for LocationPage {
             if location.path.len() > 1 {
                 <span>{t::PATH}{" "}{location.path.join(" › ")}</span>
             }
+            if !location.residents.is_empty() {
+                <span>{t::RESIDENTS}{" "}
+                    { for location.residents.iter().enumerate().map(|(n, resident)| html! {<>
+                        if n > 0 { {", "} }
+                        <Link<AppRoute> to={AppRoute::tenant(resident.id as u32)}>
+                            {resident.name.clone()}
+                        </Link<AppRoute>>
+                    </>}) }
+                </span>
+            }
         </>};
         let actions = external_link(
             format!("{netbox}dcim/locations/{id}/"),
@@ -107,10 +118,27 @@ impl Component for LocationPage {
         .map(|(view, title)| {
             html_nested!(<TabRouterItem<AppRoute> to={AppRoute::location(id, view)} {title}/>)
         });
+        // the devices without RouterOS beside the tree of the RouterOS ones
+        let others = (!location.other_devices.is_empty()).then(|| {
+            html! {
+                <Card>
+                    <CardHeader><CardTitle>{t::OTHER_DEVICES}</CardTitle></CardHeader>
+                    <CardBody>
+                        <p class="pf-v6-u-text-color-subtle">{t::OTHER_DEVICES_INTRO}</p>
+                        <List r#type={ListType::Plain}>
+                            { for location.other_devices.iter().map(|device| html_nested! {
+                                <ListItem>{device_ref(device)}</ListItem>
+                            }) }
+                        </List>
+                    </CardBody>
+                </Card>
+            }
+        });
         let body = match (ctx.props().view, &location.site) {
-            (LocationView::Devices, Some(site)) => html! {
+            (LocationView::Devices, Some(site)) => html! {<>
                 <Devices key={id} site={site.id as u32} under={Some(location.path.clone().into_boxed_slice())}/>
-            },
+                {others}
+            </>},
             (LocationView::Devices, None) => html!(),
             (LocationView::Problems, _) => {
                 html!(<ProblemsView key={id} location={id} shown={Shown::Table}/>)

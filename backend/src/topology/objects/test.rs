@@ -177,3 +177,65 @@ fn a_cable_is_one_connection_from_either_end() {
     let far = port.connection.expect("its cable");
     assert_eq!(far.id, cable.0);
 }
+
+/// A location lists the devices without RouterOS at it and in the locations below it, and the
+/// residents with a device there; a device at another site under the same path is none of it.
+#[test]
+fn a_location_knows_its_other_devices_and_residents() {
+    use crate::topology::{LocationData, LocationId, OwnerData, OwnerId, SiteId};
+    let mut builder = TopologyBuilder::default();
+    let flat: Box<[Box<str>]> = ["1. OG".into(), "Wohnung Meier".into()].into();
+    builder.locations.insert(
+        LocationId(1),
+        LocationData {
+            path: ["1. OG".into()].into(),
+            site: Some(SiteId(1)),
+        },
+    );
+    let at = |builder: &mut TopologyBuilder, name: &str, site: u32, routeros: bool| {
+        let id = builder.devices.next_id();
+        builder.devices.insert(
+            id,
+            Device {
+                name: name.into(),
+                has_routeros: routeros,
+                site: Some(SiteId(site)),
+                location: flat.clone(),
+                ..Device::default()
+            },
+        );
+        id
+    };
+    let pc = at(&mut builder, "meier-pc", 1, false);
+    at(&mut builder, "ap-meier", 1, true);
+    at(&mut builder, "elsewhere-pc", 2, false);
+    builder.owners.insert(
+        OwnerId(7),
+        OwnerData {
+            name: "meier".into(),
+            devices: [pc].into(),
+            interfaces: Box::new([]),
+            front_ports: Box::new([]),
+            vlans: Box::new([]),
+        },
+    );
+    let topology = Arc::new(builder.build());
+    let locations = topology.location_objects();
+    let floor = locations.iter().find(|l| l.id == 1).unwrap();
+    assert_eq!(
+        floor
+            .other_devices
+            .iter()
+            .map(|d| d.name.as_ref())
+            .collect::<Vec<_>>(),
+        ["meier-pc"]
+    );
+    assert_eq!(
+        floor
+            .residents
+            .iter()
+            .map(|r| (r.id, r.name.as_str()))
+            .collect::<Vec<_>>(),
+        [(7, "meier")]
+    );
+}

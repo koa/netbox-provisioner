@@ -32,7 +32,7 @@ patternfly-yew 0.8; was ein Anwohner sieht, steht in [self-service.md](self-serv
 |---|---|---|
 | Netz | `/network/<view>` | `problems` (die Probleme aus dem Schnappschuss, darunter „Zustand“, das die Router neu liest), `map` Plan, `geo` Landkarte, `software` (Updates über mehrere Sites), `vpn` Tunnel aller Router |
 | Site | `/site`, `/site/<id>/<view>` | `devices` (Baum der Standorte mit den RouterOS-Geräten), `problems`, `map`, `geo`, `rollout` (Automatik, Abweichung von NetBox), `bench` (Werkbank-Ports der Site), `netbox` (Befunde in NetBox), `neighbors` |
-| Standort | `/location/<id>/<view>` | `devices` (der Baum ab hier), `problems` (`problems(locationId)`, mit den Standorten darin) |
+| Standort | `/location/<id>/<view>` | `devices` (der Baum ab hier, darunter „Weitere Geräte“ ohne RouterOS; die Anwohner mit einem Gerät hier im Kopf, `LocationObject.otherDevices`, `residents`), `problems` (`problems(locationId)`, mit den Standorten darin) |
 | Gerät | `/device`, `/device/<id>/<view>` | `overview`, `ports`, `connections`, `nets`, `wifi`, `vpn` Tunnel, `changes` Abweichung, `software`, `history`; `/device/<id>` ist auch der QR-Code der Etiketten |
 | Port | `/device/<id>/port/<interface-id>/<view>` | `overview` (aus NetBox: Art, VLANs, Adressen, MTU, PoE, Bridge, Tags), `connection` (das andere Ende, „Strecke prüfen“) |
 | Verbindung | `/connection`, `/connection/<cable\|link\|tunnel>/<id>` | Übersicht mit beiden Enden; an Kabel und Funkstrecke „Strecke prüfen“ |

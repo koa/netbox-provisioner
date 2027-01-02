@@ -98,6 +98,11 @@ pub struct LocationObject {
     /// its name and those of the ones it is in, the outermost first
     pub path: Vec<String>,
     pub site: Option<ObjectRef>,
+    /// the devices without RouterOS at it and at the locations in it (a resident's PC, a
+    /// printer), by name; the RouterOS ones are the devices' tree
+    pub other_devices: Vec<DeviceRef>,
+    /// the residents (NetBox owners) with a device at it or in it, by name
+    pub residents: Vec<ObjectRef>,
 }
 
 /// A port of a device (an interface in NetBox) as its page shows it.
@@ -238,15 +243,42 @@ impl Topology {
         let mut locations = self
             .locations
             .iter()
-            .map(|(id, location)| LocationObject {
-                id: id.0,
-                path: location.path.iter().map(ToString::to_string).collect(),
-                site: location.site.and_then(|site| {
-                    Some(ObjectRef {
-                        id: site.0,
-                        name: self.sites.get(&site)?.name.to_string(),
+            .map(|(id, location)| {
+                // at it or in it: same site, its path a beginning of the device's
+                let inside = |device: &DeviceId| {
+                    self.devices.get(device).is_some_and(|data| {
+                        data.site == location.site && data.location.starts_with(&location.path)
                     })
-                }),
+                };
+                let mut other_devices = self
+                    .devices
+                    .iter()
+                    .filter(|(device, data)| !data.has_routeros && inside(device))
+                    .filter_map(|(device, _)| self.device_ref_of(*device))
+                    .collect::<Vec<_>>();
+                other_devices.sort_by_cached_key(|device| naturalize(&device.name));
+                let mut residents = self
+                    .owners
+                    .iter()
+                    .filter(|(_, owner)| owner.devices.iter().any(inside))
+                    .map(|(owner, data)| ObjectRef {
+                        id: owner.0,
+                        name: data.name.to_string(),
+                    })
+                    .collect::<Vec<_>>();
+                residents.sort_by_cached_key(|resident| naturalize(&resident.name));
+                LocationObject {
+                    id: id.0,
+                    path: location.path.iter().map(ToString::to_string).collect(),
+                    site: location.site.and_then(|site| {
+                        Some(ObjectRef {
+                            id: site.0,
+                            name: self.sites.get(&site)?.name.to_string(),
+                        })
+                    }),
+                    other_devices,
+                    residents,
+                }
             })
             .collect::<Vec<_>>();
         locations.sort_by(|a, b| {
