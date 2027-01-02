@@ -34,7 +34,15 @@ pub struct HeadDevice {
     pub primary_ipv6: Option<HeadAddress>,
     pub jobs: Vec<HeadJob>,
     pub internal_firewall: Vec<GatewayFirewall>,
+    /// the board's name as the last state has it (`board-name`, „hEX“), the one every list shows
+    pub last_state: Option<HeadLastState>,
     pub access: Option<HeadAccess>,
+}
+
+#[derive(cynic::QueryFragment, Debug)]
+#[cynic(graphql_type = "LastState")]
+pub struct HeadLastState {
+    pub board: Option<String>,
 }
 
 /// What a device's label can say besides its name: where it is and how it is reached.

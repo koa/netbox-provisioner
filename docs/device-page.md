@@ -32,7 +32,9 @@ Verlauf und 8 in **Verlauf**):
    „Umbenennen“, „Board erfassen“ (nur solange das Gerät erreichbar ist), „Etikett drucken“ (nur wo der Browser Web Bluetooth kann, siehe
    [Etikettendruck](#etikett-drucken)), „Zugang ändern“ und „Update, Neustart“ (zum Tab
    RouterOS). Darunter die Site,
-   das Board (eine Warnung, wenn es nicht das `model` des Device Types in NetBox ist,
+   das Board mit seinem `board-name` aus dem letzten Stand wie in den Listen („hEX“; ohne ihn
+   das Modell von `/system/routerboard`; eine Warnung, wenn das Modell nicht das `model` des
+   Device Types in NetBox ist,
    `DeviceStats.boardMatches`, `hw_facts::same_board`), „Verbunden mit“ (Adresse, Nachbar,
    Identity; eine Warnung, wenn die Identity nicht der Name in NetBox ist), „Zugang“ (siehe
    unten) und, wo das Gerät Gateway eines Netzes mit [interner Firewall](firewall.md#interne-firewall)

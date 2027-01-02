@@ -78,6 +78,7 @@ impl HeadState {
 
 /// The board a device reports, the NetBox device type's `model`, and whether they match.
 struct Board {
+    /// the model `/system/routerboard` reports, compared with NetBox's device type
     reported: String,
     netbox: String,
     matches: bool,
@@ -99,6 +100,8 @@ struct Seen {
     ipv6: Option<String>,
     /// NetBox' web UI, ending in `/`
     netbox: String,
+    /// the board's name (`board-name`) as the lists show it, from the last state
+    board_name: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Properties)]
@@ -327,8 +330,11 @@ impl Component for DeviceHead {
         </>};
         let facts = html! {<>
             <span>{t::SITE}{" "}<DeviceSite device={props.id} sites={props.sites.clone()}/></span>
-            if let Some(board) = seen.and_then(|seen| seen.board.as_ref()) {
-                <span>{t::BOARD}{" "}<b>{ board.reported.clone() }</b></span>
+            // the board's name as every list has it; the model until the device was read once
+            if let Some(board) = seen.and_then(|seen| {
+                seen.board_name.clone().or_else(|| seen.board.as_ref().map(|b| b.reported.clone()))
+            }) {
+                <span>{t::BOARD}{" "}<b>{ board }</b></span>
             }
             if let Some(connected) = seen.and_then(|seen| seen.connected.as_ref()) {
                 <span>
@@ -535,6 +541,7 @@ fn seen(response: Response<DeviceHeadWatch>) -> Option<Seen> {
         ipv4: address(device.primary_ipv4),
         ipv6: address(device.primary_ipv6),
         netbox,
+        board_name: device.last_state.and_then(|state| state.board),
     })
 }
 
