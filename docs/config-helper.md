@@ -49,6 +49,9 @@ ist eine Prüfung:
 
 - Gerät mit Platform `routeros` ohne `lo` (`NoLoopback`), ohne Primary IPv4 (`NoPrimaryIpv4`), beides
   Fehler, oder mit Primary IPv4 nicht auf `lo`.
+- Ein RouterOS-Gerät, dessen Namen ein anderes NetBox-Gerät auch hat (`DeviceNameTaken`, Warnung;
+  NetBox erlaubt das an einem anderen Standort): Die Identity unterscheidet sie nicht, ein Gerät,
+  das sich an seiner Adresse mit dem Namen meldet, gilt als dieses.
 - Eine Primary IPv4 auf `lo` ohne `ospf` an irgendeinem Interface (`LoopbackWithoutOspf`, Fehler):
   Niemand kündigt sie an, der Provisioner erreicht das Gerät dort nicht.
 - Ein Gerät, das über seine OSPF-Nachbarn keine Wurzel erreicht und selbst keine ist

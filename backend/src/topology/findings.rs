@@ -100,6 +100,7 @@ pub enum FindingKind {
     HubRoleContradicts(HubRoleContradicts),
     TunnelEndpointCarried(TunnelEndpointCarried),
     TunnelAtWrongInterface(TunnelAtWrongInterface),
+    DeviceNameTaken(DeviceNameTaken),
 }
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Enum)]
@@ -203,6 +204,14 @@ pub struct NoCountry {
     pub device: DeviceRef,
     pub site: Option<SiteRef>,
     pub region: Option<Box<str>>,
+}
+/// Other NetBox devices (at other sites: NetBox allows it) have the device's name: its identity
+/// doesn't tell them apart, so a device answering at its address with that name counts as this
+/// one, whichever of them it is (`device::other_device_named`).
+#[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+pub struct DeviceNameTaken {
+    pub device: DeviceRef,
+    pub others: Vec<DeviceRef>,
 }
 /// The device has no interface `lo` (type virtual) for its loopback.
 #[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
@@ -1235,6 +1244,22 @@ fn device_findings(device: &DeviceAccess, findings: &mut Vec<Finding>) {
         })
     };
     let this = [device.id()];
+    let mut namesakes = topo
+        .list_devices()
+        .filter(|other| other.id() != device.id() && other.name() == device.name())
+        .map(|other| device_ref(&other))
+        .collect::<Vec<_>>();
+    if !namesakes.is_empty() {
+        namesakes.sort_by_key(|other| other.id);
+        push(
+            Severity::Warning,
+            &this,
+            FindingKind::DeviceNameTaken(DeviceNameTaken {
+                device: device_ref(device),
+                others: namesakes,
+            }),
+        );
+    }
     let interfaces = device.interfaces();
     if !interfaces
         .iter()

@@ -1024,6 +1024,7 @@ impl FindingKind {
                 | FindingKind::NoCountry(_)
                 | FindingKind::NoWayToRoot(_)
                 | FindingKind::WatchdogTargetInvalid(_)
+                | FindingKind::DeviceNameTaken(_)
         )
     }
     /// The NetBox ids of the interfaces it names.
@@ -1045,6 +1046,7 @@ impl FindingKind {
             | FindingKind::ForwardIncomplete(_)
             | FindingKind::NoWayToRoot(_)
             | FindingKind::WatchdogTargetInvalid(_)
+            | FindingKind::DeviceNameTaken(_)
             | FindingKind::InternalFirewallWithoutGateway(_) => Vec::new(),
             FindingKind::PrimaryIpv4NotOnLoopback(f) => f.interface.iter().map(|i| i.id).collect(),
             FindingKind::AddressWithoutPrefix(f) => vec![f.interface.id],

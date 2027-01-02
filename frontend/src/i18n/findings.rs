@@ -208,6 +208,13 @@ pub fn loopback_without_ospf(device: Html, address: Html) -> Html {
 pub fn no_way_to_root(device: Html) -> Html {
     html!(<>{device}{" hat ospf, erreicht über seine OSPF-Nachbarn aber kein Gerät mit propagate_default_route und nicht das des Management-Proxys: Sein Ping-Watchdog überwacht nichts. Fehlt eine Verbindung, oder soll er etwas Bestimmtes überwachen, dann das Custom Field watchdog_target setzen (none oder eine IPv4)."}</>)
 }
+pub fn device_name_taken(device: Html, others: Vec<Html>) -> Html {
+    let others = others
+        .into_iter()
+        .enumerate()
+        .map(|(n, other)| html!(<>{if n > 0 { ", " } else { "" }}{other}</>));
+    html!(<>{device.clone()}{" heisst wie "}{for others}{": Die Identity unterscheidet sie nicht, ein Gerät, das sich an der Adresse von "}{device}{" mit diesem Namen meldet, gilt als dieses. Eines umbenennen („Umbenennen“ im Kopf der Geräteseite)."}</>)
+}
 pub fn watchdog_target_invalid(device: Html, value: &str) -> Html {
     html!(<>{device}{format!(" hat watchdog_target „{value}“, das ist weder leer, none noch eine IPv4: Der Ping-Watchdog überwacht wie ohne das Feld den Parent.")}</>)
 }

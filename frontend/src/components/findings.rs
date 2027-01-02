@@ -332,6 +332,10 @@ impl Links<'_> {
                 f.other_hub,
             ),
             Kind::NoWayToRoot(f) => t::no_way_to_root(self.device(&f.device)),
+            Kind::DeviceNameTaken(f) => t::device_name_taken(
+                self.device(&f.device),
+                f.others.iter().map(|other| self.device(other)).collect(),
+            ),
             Kind::WatchdogTargetInvalid(f) => {
                 t::watchdog_target_invalid(self.device(&f.device), &f.value)
             }

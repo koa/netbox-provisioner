@@ -651,6 +651,7 @@ pub fn finding_kind(kind: String) -> String {
         "NatWithoutInternet" => "nat ohne internet".into(),
         "NoWayToRoot" => "kein Weg zur Wurzel".into(),
         "WatchdogTargetInvalid" => "watchdog_target ungültig".into(),
+        "DeviceNameTaken" => "Name doppelt".into(),
         "InternalFirewallOnOspf" => "interne Firewall an ospf".into(),
         "InternalFirewallTagsDiffer" => "Tags des Netzes verschieden".into(),
         "InternalFirewallWithoutGateway" => "interne Firewall ohne Gateway".into(),

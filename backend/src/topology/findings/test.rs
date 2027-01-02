@@ -1405,3 +1405,32 @@ fn a_device_type_without_a_board_profile_is_an_error() {
     assert_eq!(kinds("RB750GL", Some(newer)), ["invalid"]);
     assert_eq!(kinds("RB750Gr2", Some(serde_json::json!({}))), ["invalid"]);
 }
+
+/// A name NetBox has twice (another site) is a warning at each RouterOS device of it, naming
+/// the other; a device without RouterOS gets none of its own.
+#[test]
+fn a_name_netbox_has_twice_is_a_warning() {
+    let mut net = Net::new();
+    let r2 = net.r2;
+    let twin = net.builder.devices.next_id();
+    net.builder.devices.insert(
+        twin,
+        Device {
+            name: "r2".into(),
+            ..Device::default()
+        },
+    );
+    let taken: Vec<_> = net
+        .findings()
+        .into_iter()
+        .filter(|f| matches!(f.kind, FindingKind::DeviceNameTaken(_)))
+        .collect();
+    assert_eq!(taken.len(), 1, "{taken:?}");
+    assert_eq!(taken[0].severity, Severity::Warning);
+    assert_eq!(&*taken[0].devices, [r2]);
+    let FindingKind::DeviceNameTaken(f) = &taken[0].kind else {
+        unreachable!()
+    };
+    assert_eq!(f.device.id, r2.0);
+    assert_eq!(f.others.iter().map(|o| o.id).collect::<Vec<_>>(), [twin.0]);
+}

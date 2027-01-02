@@ -84,6 +84,7 @@ pub enum FindingKind {
     HubRoleContradicts(HubRoleContradicts),
     TunnelEndpointCarried(TunnelEndpointCarried),
     TunnelAtWrongInterface(TunnelAtWrongInterface),
+    DeviceNameTaken(DeviceNameTaken),
     #[cynic(fallback)]
     Unknown,
 }
@@ -136,6 +137,7 @@ impl FindingKind {
             FindingKind::HubRoleContradicts(_) => "HubRoleContradicts",
             FindingKind::TunnelEndpointCarried(_) => "TunnelEndpointCarried",
             FindingKind::TunnelAtWrongInterface(_) => "TunnelAtWrongInterface",
+            FindingKind::DeviceNameTaken(_) => "DeviceNameTaken",
             FindingKind::Unknown => "Unknown",
         }
     }
@@ -300,6 +302,12 @@ pub struct LoopbackWithoutOspf {
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
 pub struct NoWayToRoot {
     pub device: DeviceRef,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct DeviceNameTaken {
+    pub device: DeviceRef,
+    pub others: Vec<DeviceRef>,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
