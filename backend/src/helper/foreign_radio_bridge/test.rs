@@ -403,3 +403,57 @@ fn bridges_without_routeros_are_candidates() {
     );
     assert_eq!(found.len(), 2, "{found:?}");
 }
+
+/// The router ports as the plan leaves them are done; a link without networks in NetBox (an
+/// old one, its address on the routers only) or with one shared network is not, and its router
+/// port's row offers „Funkbrücke“.
+#[test]
+fn an_old_link_is_offered_the_helper() {
+    use crate::topology::interfaces::{ActionHelper, ActionKind};
+    let done = |lab: Lab| {
+        let (a, b) = (lab.np1_port, lab.np2_port);
+        let topology = Arc::new(lab.builder.build());
+        let port = |id| topology.get_interface_by_id(id).unwrap();
+        networks_done(&port(a), &port(b))
+    };
+    let mut lab = Lab::new();
+    let np2 = lab.builder.interfaces.get_mut(&lab.np2_port).unwrap();
+    np2.use_ospf = true;
+    np2.enable_dhcp_server = true;
+    assert!(done(lab), "as the plan leaves it");
+    assert!(!done(Lab::new()), "np2 without its tags");
+
+    let mut old = Lab::new();
+    for port in [old.np1_port, old.np2_port] {
+        old.builder.interfaces.get_mut(&port).unwrap().ips = Box::new([]);
+    }
+    let mut shared = Lab::new();
+    for (port, ip) in [
+        (shared.np1_port, "10.11.0.1/24"),
+        (shared.np2_port, "10.11.0.2/24"),
+    ] {
+        shared.builder.interfaces.get_mut(&port).unwrap().ips = Box::new([]);
+        address(&mut shared.builder, port, ip);
+    }
+    for lab in [old, shared] {
+        let topology = Arc::new(lab.builder.build());
+        let np1 = topology
+            .list_devices()
+            .find(|d| d.name() == "np1")
+            .expect("np1");
+        let view = np1.interface_view();
+        let row = view
+            .rows
+            .iter()
+            .find(|row| &*row.interface.name == "ether8")
+            .expect("ether8");
+        assert!(
+            row.actions
+                .iter()
+                .any(|action| action.helper == ActionHelper::RadioBridge
+                    && action.kind == ActionKind::Suggestion),
+            "{:#?}",
+            row.actions
+        );
+    }
+}

@@ -328,6 +328,26 @@ async fn networks(
     Ok(())
 }
 
+/// Whether two router ports of a link over bridge devices without RouterOS are set up as the
+/// plan sets them: a network both have (the transfer network), each one more of its own with
+/// room for a lease, and `ospf` and `dhcp` on both. An old link has them without (one shared
+/// `/24`, or nothing in NetBox), so the interface view offers „Funkbrücke“ there.
+pub fn networks_done(a: &InterfaceAccess, b: &InterfaceAccess) -> bool {
+    let nets = [ipv4s(a), ipv4s(b)];
+    let shared = nets[0]
+        .iter()
+        .map(IpNet::trunc)
+        .find(|net| nets[1].iter().any(|other| other.trunc() == *net));
+    shared.is_some()
+        && nets.iter().all(|nets| {
+            nets.iter()
+                .any(|net| Some(net.trunc()) != shared && net.prefix_len() < 31)
+        })
+        && [a, b]
+            .iter()
+            .all(|end| end.use_ospf() && end.is_enable_dhcp_server())
+}
+
 fn ipv4s(interface: &InterfaceAccess) -> Vec<IpNet> {
     interface
         .ips()

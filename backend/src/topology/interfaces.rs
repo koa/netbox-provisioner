@@ -727,9 +727,26 @@ fn actions(topology: &Arc<Topology>, row: &InterfaceRow, bridge_device: bool) ->
                     || path.peer_bridge_port.is_none()
                     || path.peer_router_port.is_none()
             });
+            // bridge devices without RouterOS whose router ports lack the networks of the plan
+            // (an old link: one shared network, or none in NetBox)
+            let unaddressed = row.radio_path.as_ref().is_some_and(|path| {
+                let port = |r: &Option<InterfaceRef>| {
+                    r.as_ref()
+                        .and_then(|r| topology.get_interface_by_id(InterfaceId(r.id)))
+                };
+                let foreign = port(&path.bridge_port)
+                    .and_then(|p| p.device())
+                    .is_some_and(|d| !d.has_routeros());
+                match (port(&path.router_port), port(&path.peer_router_port)) {
+                    (Some(a), Some(b)) => {
+                        foreign && !crate::helper::foreign_radio_bridge::networks_done(&a, &b)
+                    }
+                    _ => false,
+                }
+            });
             // „Funkbrücke“ on the bridge device, or from the router port for the bridge device
             // cabled to it (`peer`)
-            if incomplete || !row.findings.is_empty() {
+            if incomplete || unaddressed || !row.findings.is_empty() {
                 let bridge_port = row
                     .radio_path
                     .as_ref()

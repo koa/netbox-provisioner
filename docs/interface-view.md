@@ -161,7 +161,7 @@ Entscheidung, was ein Vorschlag tut, im Backend.
 | frei oder unbekannt (Router) | Als Kunden-Anschluss, Als Direktverbindung; an einem Ethernet-Port Als VLAN am Port, ohne Kabel zu einem Router Als Richtfunk, ohne Kabel oder offen an einem Patchpanel Neues Gerät anschliessen; PoE, Flags |
 | frei oder unbekannt (Brückengerät) | Als Richtfunk; PoE, Flags |
 | Direktverbindung | Lösungsvorschlag (mit Befund), Verbindung entfernen; PoE, Flags |
-| Richtfunk | Lösungsvorschlag (unvollständig oder mit Befund), Verbindung entfernen (mit Funk-Port); PoE, Flags |
+| Richtfunk | Lösungsvorschlag (unvollständig, mit Befund oder, bei Brückengeräten ohne RouterOS, Router-Ports nicht nach dem Plan der Funkbrücke), Verbindung entfernen (mit Funk-Port); PoE, Flags |
 | Kunden-Anschluss | VLAN am Port (`VlanWithoutPort`), Kunden-Netz (ohne L3 anderswo, solange eine Familie fehlt), Verbindung entfernen; PoE, Flags |
 | Port einer Bridge | PoE; in einem Kunden-Anschluss auch Aus Bridge lösen |
 | aus der Live-Prüfung | Kabel übernehmen (sieht das Gerät genau einen Router: bei `CableElsewhere` und `OtherFarPort`), Verbindung mit dem gesehenen Router (`CableMissing`), Neues Gerät anschliessen für ein unbekanntes MikroTik an einem freien Port, Adresse übernehmen für eine, die nur auf dem Gerät steht, Lease übernehmen für einen statischen DHCP-Lease, den nur der Router hat |
@@ -183,7 +183,11 @@ Entscheidung, was ein Vorschlag tut, im Backend.
   kein Kabel zu einem Router oder eines zu diesem Port, auch ohne RouterOS;
   `HelperPreset::RadioChoose`). Eine Wave Nano, die schon am Port hängt, deren Link aber noch
   fehlt, ist noch kein Brückengerät: Die Zeile bleibt unbekannt, „Als Richtfunk“ bietet sie an. Die andere Brücke und ihr Router
-  werden im Helfer gewählt, sie liegen auf anderen Geräten.
+  werden im Helfer gewählt, sie liegen auf anderen Geräten. Eine vollständige Strecke über zwei
+  Brückengeräte ohne RouterOS bekommt den Helfer auch, solange ihre Router-Ports nicht haben, was
+  er einträgt (`foreign_radio_bridge::networks_done`: ein gemeinsames Netz, je ein eigenes mit
+  Platz für eine Lease, `ospf` und `dhcp`): eine alte Strecke ohne Netze in NetBox, die Adresse
+  nur auf den Routern (chateau-11 – router-40), oder mit einem gemeinsamen `/24`.
 - **Die Helfer** fragen den Port, von dem sie starten, nicht: Er steht im Titel. Von der Seite
   eines Brückengeräts und für VLAN am Port von einem VLAN-Interface her bleibt die Auswahl, dort
   ist kein Port gegeben (`HelperPreset::fixes_port`).
