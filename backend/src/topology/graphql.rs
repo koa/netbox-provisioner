@@ -113,10 +113,12 @@ impl TopologyHolder {
         vlan_id: u32,
     ) -> Result<crate::graphql::resident::live::NetworkDevices, ApiError> {
         let topology = self.current().await.ok_or(crate::Error::NoTopology)?;
-        Ok(
-            crate::graphql::resident::live::devices_in(&topology, crate::topology::VlanId(vlan_id))
-                .await?,
+        Ok(crate::graphql::resident::live::devices_in(
+            &topology,
+            crate::topology::VlanId(vlan_id),
+            true,
         )
+        .await?)
     }
     /// The port (NetBox interface) `id` with its connection (`topology::objects`), from NetBox
     /// alone.

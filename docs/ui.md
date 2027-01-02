@@ -45,7 +45,10 @@ patternfly-yew 0.8; was ein Anwohner sieht, steht in [self-service.md](self-serv
 Verbindungen, VLANs, WLANs, ihre Gruppen und Ports kommen allein aus NetBox
 (`topology::objects`: `connections`, `vlanGroups`, `wlanGroups`, `locations`, `portById`), eine
 Abfrage pro View; „Clients“ liest live (`topology.vlanClients`, dieselbe Lesung wie die Netze der
-Anwohner, `resident::live::devices_in`), „Strecke prüfen“ ist `device::link_check`. Die Seiten
+Anwohner, `resident::live::devices_in`; dazu die Spalte „Anschluss“: für ein Gerät ohne WLAN
+der Port, an dem ein RouterOS-Switch mit dem VLAN seine MAC gelernt hat und dessen Kabel zu
+keinem RouterOS-Gerät führt, `/interface/bridge/host` jedes solchen Switches, `learned_at`; die
+Anwohner sehen die Spalte nicht), „Strecke prüfen“ ist `device::link_check`. Die Seiten
 dieser Objekte zeigen ihren Kopf selbst (`pages::objects`, `pages::location`, `pages::port`).
 
 **Weiterleitungen.** Die Pfade von vorher (`/sites`, `/site/<id>/device/<id>/show` und die

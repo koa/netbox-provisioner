@@ -78,6 +78,10 @@ pub struct NetworkDevice {
     hostname: Option<Box<str>>,
     /// connected over one of the network's WLANs
     wlan: Option<WlanConnection>,
+    /// the port it is plugged in at: where a RouterOS switch carrying the network learned its
+    /// MAC, at a port whose cable leads to no RouterOS device ([`learned_at`]); only for an
+    /// admin (`vlanClients`), a resident isn't shown the switches
+    port: Option<InterfaceRef>,
 }
 
 #[derive(SimpleObject, Debug, Clone)]
@@ -331,7 +335,7 @@ impl QueryLive {
             }
             .into());
         }
-        Ok(devices_in(&topology, VlanId(vlan)).await?)
+        Ok(devices_in(&topology, VlanId(vlan), false).await?)
     }
     /// The devices behind `resident`'s ports in one of its networks: each switch and router read
     /// once, all at once.
@@ -1028,6 +1032,7 @@ fn joined(leases: &[Lease], clients: &[WlanClient]) -> Box<[NetworkDevice]> {
                 address: Some(lease.address.to_string().into()),
                 hostname: lease.hostname.as_deref().and_then(client_name),
                 wlan: None,
+                port: None,
             },
         );
     }
@@ -1046,6 +1051,7 @@ fn joined(leases: &[Lease], clients: &[WlanClient]) -> Box<[NetworkDevice]> {
                 address: None,
                 hostname: None,
                 wlan: None,
+                port: None,
             })
             .wlan = Some(connection);
     }
@@ -1068,9 +1074,12 @@ mod test;
 /// The devices in the network (VLAN) `vlan`: the leases of its DHCP routers and the WLAN clients
 /// of its WLANs at their controllers, each router read once, all at once; also the admins' VLAN
 /// view („Clients“, `TopologyHolder.vlanClients`).
+/// The devices in `vlan`: leases of its DHCP routers, clients of its WLANs; `with_ports`, also
+/// where each is plugged in (the bridge hosts of every RouterOS device carrying the VLAN).
 pub(crate) async fn devices_in(
     topology: &std::sync::Arc<crate::topology::Topology>,
     vlan: VlanId,
+    with_ports: bool,
 ) -> Result<NetworkDevices, Error> {
     let vlan = topology
         .list_vlans()
@@ -1086,11 +1095,16 @@ pub(crate) async fn devices_in(
             })
         })
         .collect::<Vec<_>>();
+    let switches = match with_ports {
+        true => carrying(topology, vlan.id),
+        false => Vec::new(),
+    };
     let mut asked = BTreeMap::<DeviceId, DeviceAccess>::new();
     for device in servers
         .values()
         .map(|server| server.device.clone())
         .chain(wlans.iter().map(|wlan| wlan.controller.clone()))
+        .chain(switches.iter().cloned())
     {
         asked.entry(device.id()).or_insert(device);
     }
@@ -1098,7 +1112,7 @@ pub(crate) async fn devices_in(
         let wanted = Wanted {
             leases: servers.contains_key(&device.id()),
             clients: wlans.iter().any(|wlan| wlan.controller.id() == device.id()),
-            hosts: false,
+            hosts: switches.iter().any(|switch| switch.id() == device.id()),
         };
         async move { (device.clone(), read(device, &wanted).await) }
     }))
@@ -1106,13 +1120,20 @@ pub(crate) async fn devices_in(
     let mut unreachable = Vec::new();
     let mut leases = Vec::<Lease>::new();
     let mut clients = Vec::<WlanClient>::new();
+    let mut hosts = Vec::<(DeviceAccess, BridgeHost)>::new();
     for (device, answer) in read {
         match answer {
             Ok(Tables {
                 leases: device_leases,
                 clients: device_clients,
-                ..
+                hosts: device_hosts,
             }) => {
+                hosts.extend(
+                    device_hosts
+                        .iter()
+                        .cloned()
+                        .map(|host| (device.clone(), host)),
+                );
                 let networks = servers
                     .get(&device.id())
                     .map(|server| server.networks.as_slice())
@@ -1134,8 +1155,63 @@ pub(crate) async fn devices_in(
             }),
         }
     }
+    let mut devices = joined(&leases, &clients);
+    for device in devices.iter_mut().filter(|device| device.wlan.is_none()) {
+        device.port = learned_at(&device.mac_address, &hosts);
+    }
     Ok(NetworkDevices {
-        devices: joined(&leases, &clients),
+        devices,
         unreachable: unreachable.into(),
     })
+}
+
+/// The RouterOS devices with `vlan` on one of their interfaces (untagged, tagged or in a
+/// bridge's VLANs): the switches that may learn its devices' MACs.
+fn carrying(topology: &Arc<Topology>, vlan: VlanId) -> Vec<DeviceAccess> {
+    topology
+        .list_devices()
+        .filter(|device| device.has_routeros())
+        .filter(|device| {
+            device.interfaces().iter().any(|interface| {
+                interface.untagged_vlan().is_some_and(|own| own.id == vlan)
+                    || interface.tagged_vlans().any(|tagged| tagged.id == vlan)
+                    || interface
+                        .carried_vlans()
+                        .iter()
+                        .any(|carried| carried.id == vlan)
+            })
+        })
+        .collect()
+}
+
+/// Where the device with `mac` is plugged in: a port of a switch that learned it (`hosts`), in
+/// NetBox an Ethernet port whose cable leads to no RouterOS device (another switch learns it
+/// too, on its way there). The first such by the switches' names; none where every switch
+/// learned it on a link to another one, or none did (a device not sending, a switch not read).
+fn learned_at(mac: &str, hosts: &[(DeviceAccess, BridgeHost)]) -> Option<InterfaceRef> {
+    let mut edges = hosts
+        .iter()
+        .filter(|(_, host)| host.mac_address.to_string() == mac)
+        .filter_map(|(switch, host)| {
+            switch
+                .interfaces()
+                .into_vec()
+                .into_iter()
+                .find(|interface| {
+                    let named = interface.name() == &*host.port
+                        || host.default_name.as_deref() == Some(interface.name());
+                    named
+                        && interface.is_ethernet_port()
+                        && !interface
+                            .connected_interfaces()
+                            .iter()
+                            .any(|far| far.device().is_some_and(|far| far.has_routeros()))
+                })
+        })
+        .collect::<Vec<_>>();
+    edges.sort_by(|a, b| {
+        let device = |i: &InterfaceAccess| i.device().map(|d| d.name().to_string());
+        device(a).cmp(&device(b))
+    });
+    edges.first().map(crate::topology::findings::interface_ref)
 }

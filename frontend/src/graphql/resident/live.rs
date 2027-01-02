@@ -30,6 +30,8 @@ pub struct NetworkDevice {
     pub address: Option<String>,
     pub hostname: Option<String>,
     pub wlan: Option<WlanConnection>,
+    /// where a switch learned its MAC at a port to no router: an admin's view only
+    pub port: Option<crate::graphql::authenticated::types::InterfaceRef>,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]

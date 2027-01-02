@@ -2,7 +2,7 @@
 //! network's, a list item of one behind a port; not reading them (`network_devices`,
 //! `components::resident`).
 use crate::{
-    components::widgets::table::plain_head,
+    components::{findings::interface_ref, widgets::table::plain_head},
     graphql::resident::live::NetworkDevice,
     i18n::{resident as t, wlan_band},
 };
@@ -39,9 +39,11 @@ pub struct NetworkDeviceTableProps {
 
 /// The devices of a network as a table of two columns, narrow enough for the card on a phone:
 /// the name with the address below it, and the access point with band and signal below it
-/// where it is in the WLAN.
+/// where it is in the WLAN; where a device has the switch port it is plugged in at (an admin's
+/// view), a third column with it.
 #[function_component(NetworkDeviceTable)]
 pub fn network_device_table(props: &NetworkDeviceTableProps) -> Html {
+    let with_ports = props.devices.iter().any(|device| device.port.is_some());
     let rows = props.devices.iter().map(|device| {
         let wlan = match &device.wlan {
             Some(wlan) => {
@@ -65,12 +67,24 @@ pub fn network_device_table(props: &NetworkDeviceTableProps) -> Html {
                     {name(device)}<br/><small>{address(device)}</small>
                 </TableData>
                 <TableData data_label={t::COL_WLAN}>{wlan}</TableData>
+                if with_ports {
+                    <TableData data_label={t::COL_PORT}>
+                        { match &device.port {
+                            Some(port) => interface_ref(port),
+                            None => html!({ t::NONE }),
+                        } }
+                    </TableData>
+                }
             </TableRow>
         }
     });
+    let head: &[&str] = match with_ports {
+        true => &[t::COL_DEVICE, t::COL_WLAN, t::COL_PORT],
+        false => &[t::COL_DEVICE, t::COL_WLAN],
+    };
     html! {
         <ComposableTable mode={TableMode::Compact}>
-            {plain_head(&[t::COL_DEVICE, t::COL_WLAN])}
+            {plain_head(head)}
             <TableBody>{ for rows }</TableBody>
         </ComposableTable>
     }

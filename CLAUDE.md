@@ -193,7 +193,10 @@ cable; the plan's devices are the RouterOS ones whose config changes, VXLAN peer
 (`vtep_peers`; an approximation, E33). What hangs in a
 network is read live (`graphql::resident::live`, `networkDevices`: leases of the VLAN's DHCP
 routers, WLAN clients at the group's controller, `AccessibleDevice::leases`/`wlan_clients` of
-`device::metrics`, the devices not answering named), shown by `network_devices`. What is
+`device::metrics`, the devices not answering named), shown by `network_devices`; an admin's
+VLAN „Clients“ (`topology.vlanClients`) also names where a device without WLAN is plugged in
+(`NetworkDevice.port`, `live::learned_at`: the port of a RouterOS switch carrying the VLAN whose
+bridge learned its MAC and whose cable leads to no RouterOS device). What is
 behind a port (`portDevices`): the leases of the port's own network whose MAC the switch's
 bridge learned at the switch port (`/interface/bridge/host`, `AccessibleDevice::bridge_hosts`,
 matched by the port's name or default name; a socket by the port its rear port leads to), one

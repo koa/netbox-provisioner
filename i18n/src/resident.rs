@@ -49,7 +49,8 @@ pub const NO_HOSTNAME: &str = "Ohne Namen";
 pub const COL_DEVICE: &str = "Gerät";
 pub const COL_WLAN: &str = "WLAN";
 /// the columns of the sockets and ports with the network: the socket or port, what is plugged
-/// in at its other end
+/// in at its other end; of the devices in a network the switch port a device without WLAN is
+/// plugged in at
 pub const COL_PORT: &str = "Anschluss";
 pub const COL_PLUGGED: &str = "Daran";
 /// a cell without a value

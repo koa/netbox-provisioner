@@ -1,5 +1,5 @@
 //! Scope: Tests of `graphql::resident::live`; nothing else.
-use super::{behind, joined, plugged_in, way_out};
+use super::{behind, joined, learned_at, plugged_in, way_out};
 use crate::device::metrics::{BridgeHost, Capsman, Lease, WlanClient};
 use crate::{
     device::neighbors::SeenNeighbor,
@@ -160,4 +160,24 @@ fn every_network_s_way_ends_at_an_uplink() {
             way.routers.last().map(DeviceAccess::id)
         );
     }
+}
+
+/// A client plugs in where a switch learned its MAC at a port whose cable leads to no RouterOS
+/// device: r1's free ether5, not r2's ether1, the link to r1 the MAC came over; learned only on
+/// links it has no port.
+#[test]
+fn a_client_is_plugged_in_where_no_router_is_behind() {
+    let net = crate::topology::interfaces::test::Net::new();
+    let (r1, r2) = (net.r1, net.r2);
+    let topology = std::sync::Arc::new(net.builder.build());
+    let device = |id| topology.get_device_by_id(&id).expect("a router");
+    let client = "02:00:00:00:00:07";
+    let hosts = [
+        (device(r2), host(client, "e01-r1", Some("ether1"))),
+        (device(r1), host(client, "e05", Some("ether5"))),
+    ];
+    let port = learned_at(&mac(client).to_string(), &hosts).expect("a port");
+    assert_eq!((&*port.device.name, &*port.name), ("r1", "ether5"));
+    assert!(learned_at(&mac(client).to_string(), &hosts[..1]).is_none());
+    assert!(learned_at("02:00:00:00:00:08", &hosts).is_none());
 }
