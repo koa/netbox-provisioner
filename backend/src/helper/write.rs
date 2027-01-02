@@ -431,16 +431,7 @@ async fn create_interface(
             &[("device_id", &device.to_string()), ("name", &create.name)],
         )
         .await?;
-    // from the device type: taken as it is, it goes with the device
-    if on_new_device && let Some(id) = existing["results"][0]["id"].as_u64() {
-        return Ok(id as u32);
-    }
-    if existing["count"].as_u64() != Some(0) {
-        return Err(Error::NetboxChanged(
-            format!("{} has {} already", create.device.name, create.name).into(),
-        ));
-    }
-    let mut body = json!({ "device": device, "name": create.name, "type": create.kind });
+    let mut body = json!({});
     if let Some(vlan) = create.vlan {
         body["mode"] = json!("access");
         body["untagged_vlan"] = json!(vlan);
@@ -448,8 +439,28 @@ async fn create_interface(
     if !create.tags.is_empty() {
         body["tags"] = Value::Array(tag_ids(rest, &create.tags).await?);
     }
-    let object = rest.create("dcim/interfaces/", body).await?;
-    let interface = logged_create(log, "dcim/interfaces", &object)?;
+    let interface = match existing["results"][0]["id"].as_u64() {
+        // from the device type: it goes with the device, and gets what the plan gives it (the
+        // MAC of „Lease übernehmen“'s `eth0`, or the lease is removed at the next apply)
+        Some(id) if on_new_device => {
+            if body.as_object().is_some_and(|fields| !fields.is_empty()) {
+                rest.update(&format!("dcim/interfaces/{id}/"), body).await?;
+            }
+            id as u32
+        }
+        Some(_) => {
+            return Err(Error::NetboxChanged(
+                format!("{} has {} already", create.device.name, create.name).into(),
+            ));
+        }
+        None => {
+            body["device"] = json!(device);
+            body["name"] = json!(create.name);
+            body["type"] = json!(create.kind);
+            let object = rest.create("dcim/interfaces/", body).await?;
+            logged_create(log, "dcim/interfaces", &object)?
+        }
+    };
     // its own object, assigned to the interface, then its primary one; an undo
     // deletes it before the interface, which then has none again
     if let Some(mac) = &create.mac {

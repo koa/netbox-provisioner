@@ -332,7 +332,8 @@ patch panel, `new_device::landing`: the new cable starts at that front or rear p
 `CreateCable.a_end`; a suggestion with the board and port when the live
 check sees an unknown MikroTik there: `CreateDevice` with the router's site and tenant, platform
 `routeros`, the device type and role chosen from `Query.newDeviceOptions`, the WLAN group of an
-AP; the cabled port, which the write takes from the device type when NetBox made it; then
+AP; the cabled port, which the write takes from the device type when NetBox made it, with
+the plan's MAC, tags and VLAN (`write::create_interface`); then
 „Loopback“ and, but for a `wireless-bridge`, „Verbindung“ planned on the preview, whose steps refer
 to the new objects as `ObjectId::Planned`, which the write resolves to NetBox's ids,
 `Ids::netbox`); an address the live check finds only on the device „<address> übernehmen“
