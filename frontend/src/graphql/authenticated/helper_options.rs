@@ -55,6 +55,7 @@ pub struct LinkPort {
     pub mtu: Option<i32>,
     pub ospf: bool,
     pub ipv4: Option<String>,
+    pub ipv4_in_transfer: bool,
     pub bridge: Option<String>,
     pub cabled: bool,
     pub connected: Vec<InterfaceRef>,

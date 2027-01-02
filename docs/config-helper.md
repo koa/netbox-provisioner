@@ -298,7 +298,9 @@ der Adressen die Primary IP eines Geräts, lehnt der Helfer ab. Die Adressen ver
 nächsten Anwenden von den Geräten; ein Gerät, das sonst keine Verbindung zu einem Router hat,
 nennt der Plan als abgeschnitten, bis die neue Verbindung an beiden Enden angewendet ist. In
 „Verbindung“ bekommt ein gewählter Port, dessen Verbindung im Weg ist (Kabel woandershin, IPv4
-nicht im Netz der Gegenseite), einen Knopf „Verbindung an … abräumen“. Der Port kann auch der
+aus dem Transfer-Pool nicht im Netz der Gegenseite), einen Knopf „Verbindung an … abräumen“. Eine
+andere IPv4 (ein Kunden-Netz) nimmt „Verbindung abräumen“ nicht, darum kein Knopf: Der Plan lehnt
+den Port ab (`PORT_ADDRESSED`), das Netz geht mit „Kunden-Anschluss abräumen“. Der Port kann auch der
 Gegenseite gehören; geschrieben wird im Job des Geräts, dessen Seite fragt. „Rückgängig“ legt
 Gelöschtes aus dem JSON wieder an, das NetBox vorher hatte (mit neuer ID). Im Lab geprüft mit
 vorübergehenden Ports `sfp-sfpplus2` an lab-np1 und lab-np2 und `ether9` an lab-np2: Knopf,

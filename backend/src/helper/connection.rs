@@ -203,6 +203,9 @@ pub struct LinkPort {
     pub ospf: bool,
     /// its IPv4 address, with the length
     pub ipv4: Option<Box<str>>,
+    /// whether that address is in the transfer pool: „Verbindung abräumen“ takes only such
+    /// (a customer network stays, and „Verbindung“ refuses the port, `PORT_ADDRESSED`)
+    pub ipv4_in_transfer: bool,
     /// the bridge it is a port of
     pub bridge: Option<Box<str>>,
     /// whether it has a cable, and the interfaces it reaches
@@ -213,6 +216,7 @@ pub struct LinkPort {
 /// The device's Ethernet ports (SFP included, no `lo` or radio: a direct link is a cable) in
 /// NetBox' order.
 pub fn link_ports(device: &DeviceAccess) -> Vec<LinkPort> {
+    let pools = device.topology().pool_prefixes(PrefixPool::Transfer, false);
     let mut ports: Vec<LinkPort> = device
         .interfaces()
         .iter()
@@ -224,6 +228,8 @@ pub fn link_ports(device: &DeviceAccess) -> Vec<LinkPort> {
             mtu: interface.mtu(),
             ospf: interface.use_ospf(),
             ipv4: ipv4(interface).map(|net| net.to_string().into()),
+            ipv4_in_transfer: ipv4(interface)
+                .is_some_and(|net| pools.iter().any(|pool| pool.net.contains(&net.addr()))),
             bridge: interface.bridge().map(|bridge| bridge.name().into()),
             cabled: interface.cable().is_some(),
             connected: interface

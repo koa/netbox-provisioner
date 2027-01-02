@@ -109,7 +109,8 @@ impl NetboxHelper {
             })
     }
     /// The chosen ends of „Verbindung“ whose link is in the way: a cable elsewhere, or an IPv4
-    /// not in a network with the other end.
+    /// of the transfer pool not in a network with the other end. Another address (a customer
+    /// network) „Verbindung abräumen“ doesn't take: the plan refuses the port with it.
     /// As buttons: the port's id, and what disconnecting it reads as.
     pub(super) fn in_the_way(&self) -> Vec<Choice> {
         let (Some(own), Some(peer)) = (self.link.port, self.link.peer) else {
@@ -132,11 +133,12 @@ impl NetboxHelper {
                     .or_else(|| self.port(other));
                 let cabled_elsewhere =
                     port.cabled && !port.connected.iter().any(|far| far.id as u32 == other);
-                let addressed_elsewhere = port.ipv4.as_deref().is_some_and(|own| {
-                    !other_port
-                        .and_then(|other| other.ipv4.as_deref())
-                        .is_some_and(|other| same_network(own, other))
-                });
+                let addressed_elsewhere = port.ipv4_in_transfer
+                    && port.ipv4.as_deref().is_some_and(|own| {
+                        !other_port
+                            .and_then(|other| other.ipv4.as_deref())
+                            .is_some_and(|other| same_network(own, other))
+                    });
                 (cabled_elsewhere || addressed_elsewhere).then(|| Choice {
                     id: end,
                     text: t::disconnect_port(device, &port.name),
@@ -159,7 +161,7 @@ impl NetboxHelper {
             .device_by_id
             .iter()
             .flat_map(|device| &device.link_ports)
-            .filter(|port| port.cabled || port.ipv4.is_some())
+            .filter(|port| port.cabled || port.ipv4_in_transfer)
             .map(port_choice)
             .collect();
         // a port at the far end, from „Verbindung“
