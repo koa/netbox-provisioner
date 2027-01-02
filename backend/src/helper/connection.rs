@@ -172,7 +172,12 @@ pub async fn plan(topology: &Arc<Topology>, input: &ConnectionInput) -> Result<N
     // None is less than Some: the larger one an end has
     let mtu = input.mtu.or(a.mtu().max(b.mtu()));
     for (end, far) in [(&a, &b_device), (&b, &a_device)] {
-        let label = (end.label() != Some(far.name())).then(|| far.name().into());
+        // a label naming the far device already stays (`findings::names`, as `LabelNotFarEnd`
+        // and the helpers taking it off judge it)
+        let label = !end
+            .label()
+            .is_some_and(|label| crate::topology::findings::names(label, far.name()));
+        let label = label.then(|| far.name().into());
         let new_mtu = mtu.filter(|mtu| end.mtu() != Some(*mtu));
         let ospf = !end.use_ospf();
         if label.is_some() || new_mtu.is_some() || ospf {

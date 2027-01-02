@@ -103,10 +103,19 @@ pub fn plan(topology: &Arc<Topology>, input: &DisconnectInput) -> Result<NetboxP
     if let (Some(_), Some(far)) = (port.cable(), &far) {
         for (end, other) in [(&port, far), (far, &port)] {
             let other_name = other.device().map(|device| device.name().to_string());
-            let label = end
-                .label()
-                .filter(|label| Some(*label) == other_name.as_deref());
-            if label.is_some() || end.use_ospf() {
+            // as „Verbindung“ sets it and `LabelNotFarEnd` judges it (`findings::names`)
+            let label = end.label().filter(|label| {
+                other_name
+                    .as_deref()
+                    .is_some_and(|name| crate::topology::findings::names(label, name))
+            });
+            // `ospf` stays where another IPv4 stays (a customer network beside the link)
+            let ipv4_stays = end.ips().iter().any(|ip| {
+                ip.net().is_some_and(|net| matches!(net, IpNet::V4(_)))
+                    && !freed.iter().any(|(gone, _)| gone.id() == ip.id())
+            });
+            let ospf = end.use_ospf() && !ipv4_stays;
+            if label.is_some() || ospf {
                 plan.steps.push(PlanStep::UpdateInterface(UpdateInterface {
                     interface: plan_interface(end),
                     label: label.map(|_| "".into()),
@@ -114,11 +123,7 @@ pub fn plan(topology: &Arc<Topology>, input: &DisconnectInput) -> Result<NetboxP
                     mtu: None,
                     mtu_before: end.mtu(),
                     tags_added: Box::default(),
-                    tags_removed: end
-                        .use_ospf()
-                        .then_some(InterfaceTag::Ospf)
-                        .into_iter()
-                        .collect(),
+                    tags_removed: ospf.then_some(InterfaceTag::Ospf).into_iter().collect(),
                     poe: None,
                     poe_before: None,
                     poe_removed: false,
@@ -307,5 +312,47 @@ mod test {
             plan(&topology, &input),
             Err(Error::NothingToDisconnect(_))
         ));
+    }
+
+    /// A label naming the far device loosely („R2 Keller“ for r2) goes, as „Verbindung“ keeps
+    /// it and `LabelNotFarEnd` accepts it; `ospf` stays at an end that keeps another IPv4 (a
+    /// customer network beside the link) and goes at the other.
+    #[test]
+    fn a_loose_label_goes_and_ospf_stays_beside_another_network() {
+        use crate::topology::interfaces::test::{Net, address};
+        let mut net = Net::new();
+        let (r1, link) = (net.r1, net.link);
+        let customer = address(&mut net.builder, "10.30.0.1/24");
+        let port = net.builder.interfaces.get_mut(&link).unwrap();
+        port.label = "R2 Keller".into();
+        port.ips = port.ips.iter().copied().chain([customer]).collect();
+        let topology = Arc::new(net.builder.build());
+        let plan = plan(
+            &topology,
+            &DisconnectInput {
+                device: r1.0,
+                interface: link.0,
+            },
+        )
+        .expect("a plan");
+        let updates = plan
+            .steps
+            .iter()
+            .filter_map(|step| match step {
+                PlanStep::UpdateInterface(update) => Some((
+                    update.interface.device.name.to_string(),
+                    update.label.clone(),
+                    update.tags_removed.clone(),
+                )),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            updates,
+            [
+                ("r1".to_string(), Some("".into()), vec![]),
+                ("r2".to_string(), Some("".into()), vec![InterfaceTag::Ospf]),
+            ]
+        );
     }
 }

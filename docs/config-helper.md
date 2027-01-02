@@ -253,7 +253,8 @@ prüft damit noch einmal.
 
 Zwei Varianten, beide mit dem nächsten freien Netz aus dem Transfer-Pool (`POST
 …/available-prefixes/`), `ospf` an beiden Enden, gleicher MTU an beiden Enden (Vorgabe übernehmen
-oder eingeben) und als Label je dem Namen der Gegenseite:
+oder eingeben) und als Label je dem Namen der Gegenseite, wo es ihn nicht schon nennt (dieselbe
+Regel wie `LabelNotFarEnd`: ohne Gross-/Kleinschreibung und Satzzeichen, das eine im anderen):
 
 - **Direkt:** Zwei Ports wählen (oder ein Kabel aus dem Befund übernehmen). Plan: Kabel, falls es
   fehlt; ein `/31`, je eine Adresse an beide Enden. Ein `/31` hat genau zwei Adressen, ohne
@@ -293,7 +294,8 @@ dafür den Transfer-Pool `192.168.101.0/24`.
 „Verbindung“ die richtige anlegen kann. Für einen Port: sein Kabel, seine Adressen aus dem
 Transfer-Pool und die der Gegenseite im selben Netz, das Prefix dieses Netzes, wenn danach nichts
 mehr darin ist (nie ein Prefix des Pools selbst), und mit dem Kabel an beiden Enden das Label,
-wenn es die Gegenseite nennt, und `ospf`. Andere Adressen (ein Kunden-Netz) bleiben. Ist eine
+wenn es die Gegenseite nennt (dieselbe Regel wie oben), und `ospf`, wo keine andere IPv4 bleibt.
+Andere Adressen (ein Kunden-Netz) bleiben. Ist eine
 der Adressen die Primary IP eines Geräts, lehnt der Helfer ab. Die Adressen verschwinden beim
 nächsten Anwenden von den Geräten; ein Gerät, das sonst keine Verbindung zu einem Router hat,
 nennt der Plan als abgeschnitten, bis die neue Verbindung an beiden Enden angewendet ist. In
