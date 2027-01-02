@@ -544,8 +544,8 @@ pub fn replaced_address_text(on_device: &str, in_netbox: &str) -> String {
         eingetragen ist, braucht es dann die neue."
     )
 }
-pub const EMPTIED_BRIDGE_TEXT: &str = "Ihr Netz erreicht dann niemanden. „Verbindung entfernen“ \
-    auf ihrer Zeile nimmt es aus NetBox.";
+pub const EMPTIED_BRIDGE_TEXT: &str = "Ihr Netz erreicht dann niemanden. „Kunden-Anschluss \
+    abräumen“ auf ihrer Zeile nimmt es aus NetBox.";
 pub const CUSTOMER_DISCONNECT: &str = "Kunden-Anschluss abräumen";
 pub const CUSTOMER_DISCONNECT_HINT: &str = "Nimmt das Netz eines Kunden-Anschlusses aus NetBox: \
     die Adressen am Interface, ihr Prefix, wenn danach nichts mehr darin ist, dhcp und die VLANs \

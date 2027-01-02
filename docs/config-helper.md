@@ -515,8 +515,8 @@ Vorschau von lab-core hatte den DHCP-Server mit `lease-time=120s`.
 ### Richtfunk abräumen
 
 Nimmt das Netz einer Richtfunk-Strecke aus NetBox, damit „Funkbrücke“ oder eine andere
-Verbindung an ihre Stelle kann. Aufgerufen von der Richtfunk-Zeile der Interface-Ansicht („Verbindung
-entfernen“, auf dem Router wie auf dem Brückengerät), mit einem Funk-Port der Strecke.
+Verbindung an ihre Stelle kann. Aufgerufen von der Richtfunk-Zeile der Interface-Ansicht („Richtfunk
+abräumen“, auf dem Router wie auf dem Brückengerät), mit einem Funk-Port der Strecke.
 
 Plan (`helper::radio_disconnect`): L3-Enden sind die Bridges beider Brückengeräte und die
 Router-Ports (bzw. deren Bridge), die mit ihnen verkabelt sind. Von diesen gehen die IPv4-Adressen
@@ -538,7 +538,7 @@ ein Router auch, wenn er nur über diese Strecke erreichbar war (`cut_off`).
 ### Kunden-Anschluss abräumen
 
 Das Gegenstück zu „Kunden-Netz“, aufgerufen von der Kunden-Zeile der Interface-Ansicht
-(„Verbindung entfernen“) mit dem Interface der Zeile: einem Port, einer Bridge oder einem
+(„Kunden-Anschluss abräumen“) mit dem Interface der Zeile: einem Port, einer Bridge oder einem
 VLAN-Interface.
 
 Plan (`helper::customer_disconnect`): alle Adressen des Interfaces (eine Primary IP bricht ab),

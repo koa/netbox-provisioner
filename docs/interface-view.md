@@ -153,16 +153,18 @@ einer aufklappbaren Zeile („5 freie Ports“); aufgeklappt hat jeder seine eig
 Jede Zeile hat genau die Aktionen, die auf diesem Port möglich sind, und der Helfer startet mit
 ihm. Das Backend gibt sie mit (`InterfaceRow.actions`, die der Loopback in
 `InterfaceView.loopbackActions`, die aus der Live-Prüfung in `LiveRow.actions`): Art
-(Lösungsvorschlag, Verbindung entfernen, Rolle zuweisen), Helfer und Vorbelegung. So bleibt die
+(Lösungsvorschlag, Entfernen, Rolle zuweisen), Helfer und Vorbelegung. Eine Aktion zum Entfernen
+heisst wie ihr Helfer: „Verbindung abräumen“, „Richtfunk abräumen“, „Kunden-Anschluss abräumen“,
+„Tunnel abräumen“, „Aus Bridge lösen“, „PoE-Eintrag entfernen“. So bleibt die
 Entscheidung, was ein Vorschlag tut, im Backend.
 
 | Port | Aktionen |
 |---|---|
 | frei oder unbekannt (Router) | Als Kunden-Anschluss; an einem Ethernet-Port Als Direktverbindung, Als VLAN am Port, ohne Kabel zu einem Router Als Richtfunk, ohne Kabel oder offen an einem Patchpanel Neues Gerät anschliessen; PoE, Flags |
 | frei oder unbekannt (Brückengerät) | Als Richtfunk; PoE, Flags |
-| Direktverbindung | Lösungsvorschlag (mit Befund), Verbindung entfernen; PoE, Flags |
-| Richtfunk | Lösungsvorschlag (unvollständig, mit Befund oder, bei Brückengeräten ohne RouterOS, Router-Ports nicht nach dem Plan der Funkbrücke), Verbindung entfernen (mit Funk-Port); PoE, Flags |
-| Kunden-Anschluss | VLAN am Port (`VlanWithoutPort`), Kunden-Netz (ohne L3 anderswo, solange eine Familie fehlt), Verbindung entfernen; PoE, Flags |
+| Direktverbindung | Lösungsvorschlag (mit Befund), Verbindung abräumen; PoE, Flags |
+| Richtfunk | Lösungsvorschlag (unvollständig, mit Befund oder, bei Brückengeräten ohne RouterOS, Router-Ports nicht nach dem Plan der Funkbrücke), Richtfunk abräumen (mit Funk-Port); PoE, Flags |
+| Kunden-Anschluss | VLAN am Port (`VlanWithoutPort`), Kunden-Netz (ohne L3 anderswo, solange eine Familie fehlt), Kunden-Anschluss abräumen; PoE, Flags |
 | Port einer Bridge | PoE; in einem Kunden-Anschluss auch Aus Bridge lösen |
 | aus der Live-Prüfung | Kabel übernehmen (sieht das Gerät genau einen Router: bei `CableElsewhere` und `OtherFarPort`), Verbindung mit dem gesehenen Router (`CableMissing`), Neues Gerät anschliessen für ein unbekanntes MikroTik an einem freien Port, Adresse übernehmen für eine, die nur auf dem Gerät steht, Lease übernehmen für einen statischen DHCP-Lease, den nur der Router hat |
 | Uplink | keine |
@@ -212,7 +214,7 @@ Entscheidung, was ein Vorschlag tut, im Backend.
 - **Zustand:** ein `Label` mit Farbe und Icon: in Ordnung (grün), Warnungen (orange), Fehler
   (rot), in NetBox geändert, noch nicht angewendet (blau), ohne Gerät (grau, live nicht geprüft).
 - **Aufgeklappte Zeile:** die Prüfungen mit Icon und Satz „erwartet / gefunden“, live, wen das
-  Gerät sieht, darunter die Knöpfe der Aktionen; „Verbindung entfernen“ als Danger-Button. Die
+  Gerät sieht, darunter die Knöpfe der Aktionen; die zum Entfernen („… abräumen“) als Danger-Button. Die
   Aktionen-Spalte ist ein Kebab-Menü mit denselben Aktionen. Ein Helfer öffnet sich als Karte
   über der Interfaces-Karte und wird dabei ins Bild gescrollt: Von einer Zeile weiter unten
   blieb er sonst ausser Sicht, und der Knopf schien nichts zu tun.
