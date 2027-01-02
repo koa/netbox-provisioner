@@ -13,6 +13,7 @@ fn steps(plan: &NetboxPlan) -> Vec<String> {
                 )
             }
             PlanStep::DeletePrefix(d) => format!("delete prefix {}", d.prefix),
+            PlanStep::DeleteIpRange(d) => format!("delete range {}-{}", d.start, d.end),
             PlanStep::UpdateInterface(u) => {
                 format!(
                     "update {} {} -{:?}",
@@ -67,6 +68,40 @@ fn a_customer_bridge_loses_its_network_and_vlans() {
             "delete prefix 10.10.0.0/24",
             "update r1 bridge-clients -[Dhcp]",
             "vlan r1 bridge-clients Some(10) -> None",
+        ]
+    );
+}
+
+/// „Kunden-Netz“ with „DHCP-Range anlegen“ gave the network an IP range: it goes before the
+/// prefix, which would stay otherwise (and be offered as a parent for the next network).
+#[test]
+fn a_customer_networks_dhcp_range_goes_with_its_prefix() {
+    let mut net = Net::new();
+    let r1 = net.r1;
+    let range = net.builder.ip_ranges.next_id();
+    net.builder.ip_ranges.insert(
+        range,
+        crate::topology::IpRangeData {
+            is_dhcp: true,
+            net: "10.10.0.0/24".parse().unwrap(),
+            start: "10.10.0.128".parse().unwrap(),
+            end: "10.10.0.254".parse().unwrap(),
+            prefix: None,
+        },
+    );
+    let topology = Arc::new(net.builder.build());
+    let bridge = interface(&topology, r1, "bridge-clients");
+    let input = CustomerDisconnectInput {
+        device: r1.0,
+        interface: bridge.id().0,
+    };
+    let steps = steps(&plan(&topology, &input).expect("plan"));
+    assert_eq!(
+        steps[..3],
+        [
+            "delete r1 bridge-clients 10.10.0.1/24",
+            "delete range 10.10.0.128/24-10.10.0.254/24",
+            "delete prefix 10.10.0.0/24",
         ]
     );
 }

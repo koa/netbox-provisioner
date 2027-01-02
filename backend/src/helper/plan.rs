@@ -23,6 +23,7 @@ pub enum PlanStep {
     UpdateInterface(UpdateInterface),
     DeleteCable(DeleteCable),
     DeleteAddress(DeleteAddress),
+    DeleteIpRange(DeleteIpRange),
     DeletePrefix(DeletePrefix),
     UpdatePort(UpdatePort),
     CreateWirelessLink(CreateWirelessLink),
@@ -545,6 +546,16 @@ pub struct DeleteAddress {
     pub id: ObjectId,
     pub address: Box<str>,
     pub interface: PlanInterface,
+}
+
+/// The IP range `start`–`end` (with the length, `192.0.2.128/24`) of a prefix the plan deletes
+/// after it: a DHCP server's pool, as „Kunden-Netz“ makes it (`CreateIpRange`).
+#[derive(Debug, Clone, PartialEq, Eq, SimpleObject)]
+pub struct DeleteIpRange {
+    #[graphql(skip)]
+    pub id: ObjectId,
+    pub start: Box<str>,
+    pub end: Box<str>,
 }
 
 /// The prefix `prefix`, empty once the plan's addresses are gone.

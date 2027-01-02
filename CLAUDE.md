@@ -507,7 +507,8 @@ ends (`components::site::neighbor_check`, `LinkPreset`). Lists of devices and in
 NetBox' order (`topology::natural`, its `naturalize`/`naturalize_interface`).
 A helper computes a `NetboxPlan` of steps (`PlanStep`: create interface, address, cable,
 prefix, set primary IP, update interface or port, create or update wireless link, delete
-cable, address, prefix) from the topology plus REST reads
+cable, address, IP range, prefix; the abräumen helpers take a prefix's IP ranges with it,
+`disconnect::delete_prefixes`) from the topology plus REST reads
 (`netbox::rest::NetboxRest`; GraphQL can't list free addresses or write). A new address must also be unrouted:
 `helper::routes::Routes` reads `/ip/route` and `/ipv6/route` of one OSPF router (the management
 proxy's device, else the RouterOS devices with the most OSPF interfaces, first of three to

@@ -81,6 +81,7 @@ pub fn describe(step: &Step) -> String {
             &delete.interface.device.name,
             &delete.interface.name,
         ),
+        Step::DeleteIpRange(delete) => t::delete_ip_range(&delete.start, &delete.end),
         Step::DeletePrefix(delete) => t::delete_prefix(&delete.prefix),
         Step::UpdatePort(update) => t::update_port(
             port(&update.interface),

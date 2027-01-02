@@ -8,8 +8,8 @@
 //! and their `ospf`. Applying then takes the addresses off the devices: a device reached only over this link is cut off until the new
 //! link is applied at both ends (`NetboxPlan.cut_off`).
 use super::{
-    DeleteAddress, DeleteCable, DeletePrefix, NetboxPlan, PlanId, PlanStep, UpdateInterface,
-    flags::InterfaceTag, plan_interface,
+    DeleteAddress, DeleteCable, DeleteIpRange, DeletePrefix, NetboxPlan, PlanId, PlanStep,
+    UpdateInterface, flags::InterfaceTag, plan_interface,
 };
 use crate::{
     Error,
@@ -165,11 +165,24 @@ pub(super) fn delete_prefixes<'a>(
         if data.pool.is_none()
             && Some(net) == ip.net().map(|net| net.trunc())
             && data.children.is_empty()
-            && data.ranges.is_empty()
             && only_freed
             && !prefixes.contains(&prefix.id().0)
         {
             prefixes.push(prefix.id().0);
+            // its IP ranges first („Kunden-Netz“'s DHCP range): nothing but this network uses them
+            for range in prefix.ranges().iter() {
+                let (Some(start), Some(end), Some(range_net)) =
+                    (range.start(), range.end(), range.net())
+                else {
+                    continue;
+                };
+                let length = range_net.prefix_len();
+                plan.steps.push(PlanStep::DeleteIpRange(DeleteIpRange {
+                    id: range.plan_id(range.id().0),
+                    start: format!("{start}/{length}").into(),
+                    end: format!("{end}/{length}").into(),
+                }));
+            }
             plan.steps.push(PlanStep::DeletePrefix(DeletePrefix {
                 id: prefix.plan_id(prefix.id().0),
                 prefix: net.to_string().into(),

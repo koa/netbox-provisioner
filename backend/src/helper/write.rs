@@ -6,8 +6,8 @@
 use super::{
     CableEnd, CreateAddress, CreateCable, CreateDevice, CreateInterface, CreateIpRange,
     CreatePrefix, CreateTunnel, CreateTunnelTermination, CreateWirelessLink, DeleteAddress,
-    DeleteCable, DeleteInterface, DeletePrefix, DeleteTunnel, DeleteWirelessLink, Helper,
-    NetboxPlan, ObjectId, PlanInterface, PlanStep, SetPrimaryIp, UpdateBoardProfile,
+    DeleteCable, DeleteInterface, DeleteIpRange, DeletePrefix, DeleteTunnel, DeleteWirelessLink,
+    Helper, NetboxPlan, ObjectId, PlanInterface, PlanStep, SetPrimaryIp, UpdateBoardProfile,
     UpdateDeviceLocation, UpdateDeviceName, UpdateInterface, UpdatePort, UpdatePortVlan,
     UpdateTunnelTermination, UpdateWirelessLan, UpdateWirelessLink, flags,
 };
@@ -184,6 +184,10 @@ async fn write_step(
         }
         PlanStep::DeleteAddress(delete) => {
             delete_address(rest, delete, ids, log).await?;
+            None
+        }
+        PlanStep::DeleteIpRange(delete) => {
+            delete_ip_range(rest, delete, ids, log).await?;
             None
         }
         PlanStep::DeletePrefix(delete) => {
@@ -866,6 +870,43 @@ async fn delete_address(
             "assigned_object_type",
             "assigned_object_id",
             "dns_name",
+            "description",
+            "comments",
+            "tags",
+            "custom_fields",
+        ],
+    );
+    deleted(rest, log, &path, &current, body, delete.id).await?;
+    Ok(())
+}
+
+/// Deletes the IP range, still from and to where the plan found it.
+async fn delete_ip_range(
+    rest: &NetboxRest,
+    delete: &DeleteIpRange,
+    ids: &Ids,
+    log: &Log,
+) -> Result<(), Error> {
+    let path = format!("ipam/ip-ranges/{}/", ids.netbox(delete.id)?);
+    let current = rest.get(&path).await?;
+    if current["start_address"].as_str() != Some(&*delete.start)
+        || current["end_address"].as_str() != Some(&*delete.end)
+    {
+        return Err(Error::NetboxChanged(
+            format!("{}-{}", delete.start, delete.end).into(),
+        ));
+    }
+    let body = recreate(
+        &current,
+        &[
+            "start_address",
+            "end_address",
+            "vrf",
+            "tenant",
+            "status",
+            "role",
+            "mark_populated",
+            "mark_utilized",
             "description",
             "comments",
             "tags",

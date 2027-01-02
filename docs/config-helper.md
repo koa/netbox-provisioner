@@ -538,7 +538,9 @@ Das Gegenstück zu „Kunden-Netz“, aufgerufen von der Kunden-Zeile der Interf
 VLAN-Interface.
 
 Plan (`helper::customer_disconnect`): alle Adressen des Interfaces (eine Primary IP bricht ab),
-ihr Prefix, wenn danach nichts mehr darin ist, `dhcp` und die VLANs am Port (`UpdatePortVlan`:
+ihr Prefix, wenn danach nichts mehr darin ist, vorher seine IP-Ranges (`DeleteIpRange`, die
+DHCP-Range von „Kunden-Netz“; sonst bliebe das Prefix stehen und würde beim nächsten
+„Kunden-Netz“ als Eltern-Prefix angeboten), `dhcp` und die VLANs am Port (`UpdatePortVlan`:
 untagged und tagged weg, ohne Mode). Bei einer Bridge sind das die Bridge und ihre Ports, bei
 einem VLAN-Interface die Kunden-Ports des Geräts mit seinem VLAN (Ethernet, in keiner Bridge,
 kein Kabel zu einem RouterOS-Gerät). Ein VLAN-Interface, das sonst nichts hat (kein `ospf`,

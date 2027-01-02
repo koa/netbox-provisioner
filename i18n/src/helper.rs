@@ -599,6 +599,9 @@ pub const RADIO_DISCONNECT_HINT: &str = "Nimmt das Netz einer Richtfunk-Strecke 
     Nach dem Anwenden sind die Brückengeräte nicht mehr erreichbar.";
 pub const CHOOSE_RADIO_DISCONNECT: &str = "Über die Richtfunk-Zeile der Interfaces starten.";
 pub const RADIO_DISCONNECT_LINK: &str = "Wireless Link auch löschen";
+pub fn delete_ip_range(start: &str, end: &str) -> String {
+    format!("IP-Range {start} bis {end} löschen")
+}
 pub fn delete_prefix(prefix: &str) -> String {
     format!("Prefix {prefix} löschen")
 }

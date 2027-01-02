@@ -43,8 +43,8 @@ mod write;
 pub use plan::{
     CableEnd, CreateAddress, CreateCable, CreateDevice, CreateInterface, CreateIpRange,
     CreatePrefix, CreateTunnel, CreateTunnelTermination, CreateWirelessLink, DeleteAddress,
-    DeleteCable, DeleteInterface, DeletePrefix, DeleteTunnel, DeleteWirelessLink, LocationRef,
-    ObjectId, PlanDevice, PlanInterface, PlanStep, SetPrimaryIp, UpdateBoardProfile,
+    DeleteCable, DeleteInterface, DeleteIpRange, DeletePrefix, DeleteTunnel, DeleteWirelessLink,
+    LocationRef, ObjectId, PlanDevice, PlanInterface, PlanStep, SetPrimaryIp, UpdateBoardProfile,
     UpdateDeviceLocation, UpdateDeviceName, UpdateInterface, UpdatePort, UpdatePortVlan,
     UpdateTunnelTermination, UpdateWirelessLan, UpdateWirelessLink,
 };
@@ -446,6 +446,7 @@ impl NetboxPlan {
                 | PlanStep::CreatePrefix(_)
                 | PlanStep::CreateIpRange(_)
                 | PlanStep::CreateTunnel(_)
+                | PlanStep::DeleteIpRange(_)
                 | PlanStep::DeletePrefix(_) => {}
             }
         }
@@ -733,6 +734,12 @@ impl NetboxPlan {
                     }
                     if let Some(addresses) = json["ip_address_list"].as_array_mut() {
                         addresses.retain(|address| address["id"] != id.as_str());
+                    }
+                }
+                PlanStep::DeleteIpRange(delete) => {
+                    let id = delete.id.preview_id().to_string();
+                    if let Some(ranges) = json["ip_range_list"].as_array_mut() {
+                        ranges.retain(|range| range["id"] != id.as_str());
                     }
                 }
                 PlanStep::DeletePrefix(delete) => {

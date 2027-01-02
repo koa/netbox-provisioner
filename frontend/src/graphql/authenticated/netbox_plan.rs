@@ -60,6 +60,7 @@ pub enum PlanStep {
     UpdateInterface(UpdateInterface),
     DeleteCable(DeleteCable),
     DeleteAddress(DeleteAddress),
+    DeleteIpRange(DeleteIpRange),
     DeletePrefix(DeletePrefix),
     UpdatePort(UpdatePort),
     CreateWirelessLink(CreateWirelessLink),
@@ -190,6 +191,12 @@ pub struct DeleteCable {
 pub struct DeleteAddress {
     pub address: String,
     pub interface: PlanInterface,
+}
+
+#[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
+pub struct DeleteIpRange {
+    pub start: String,
+    pub end: String,
 }
 
 #[derive(cynic::QueryFragment, Debug, Clone, PartialEq)]
