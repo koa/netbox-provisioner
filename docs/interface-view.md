@@ -166,9 +166,11 @@ Entscheidung, was ein Vorschlag tut, im Backend.
 | Richtfunk | Lösungsvorschlag (unvollständig, mit Befund oder, bei Brückengeräten ohne RouterOS, Router-Ports nicht nach dem Plan der Funkbrücke), Richtfunk abräumen (mit Funk-Port); PoE, Flags |
 | Kunden-Anschluss | VLAN am Port (`VlanWithoutPort`), Kunden-Netz (ohne L3 anderswo, solange eine Familie fehlt), Kunden-Anschluss abräumen; PoE, Flags |
 | Port einer Bridge | PoE; in einem Kunden-Anschluss auch Aus Bridge lösen |
-| aus der Live-Prüfung | Kabel übernehmen (sieht das Gerät genau einen Router: bei `CableElsewhere` und `OtherFarPort`), Verbindung mit dem gesehenen Router (`CableMissing`), Neues Gerät anschliessen für ein unbekanntes MikroTik an einem freien Port, Adresse übernehmen für eine, die nur auf dem Gerät steht, Lease übernehmen für einen statischen DHCP-Lease, den nur der Router hat |
+| aus der Live-Prüfung | PoE-Eintrag entfernen (Modus widerspricht dem Gerät), PoE vervollständigen (`PdMissing`), Kabel übernehmen (sieht das Gerät genau einen Router: bei `CableElsewhere` und `OtherFarPort`), Verbindung mit dem gesehenen Router (`CableMissing`), Neues Gerät anschliessen für ein unbekanntes MikroTik an einem freien Port, Adresse übernehmen für eine, die nur auf dem Gerät steht, Lease übernehmen für einen statischen DHCP-Lease, den nur der Router hat |
 | Uplink | Flags (`NatWithoutInternet`, eine Nachbarschaft ohne `ospf`) |
-| Loopback | Loopback, wo sie fehlt oder ihr die IPv6 fehlt und der Standort einen IPv6-Loopback-Pool hat (der Helfer ergänzt nur, was fehlt) |
+| Loopback | Board erfassen (Device Type ohne Board-Profil, zuerst); Tunnel-Interface (eine Termination an `lo`, `TunnelAtWrongInterface`); Loopback, wo sie fehlt oder ihr die IPv6 fehlt und der Standort einen IPv6-Loopback-Pool hat (der Helfer ergänzt nur, was fehlt); Tunnel-Endpunkt (an einem Hub oder einem Gerät mit erzeugtem Tunnel, wo er fehlt und die Site einen Pool hat); GRE-Tunnel (an einem Hub) |
+| Tunnel-Interface | Tunnel-Endpunkt (mit `TunnelEndpointCarried` und ohne `outside_ip`), Tunnel abräumen (GRE, WireGuard); Flags; kein PoE, keine Rolle |
+| mit `TunnelAtWrongInterface` | Tunnel-Interface als Lösungsvorschlag, vor den Aktionen der Zeile |
 
 - Die Aktionen der Live-Prüfung stehen vor denen der Zeile und ersetzen dort eine mit demselben
   Helfer.
@@ -264,7 +266,7 @@ ihn heraus. Was im Formular getippt ist, steht noch nicht darin. Die Karte bette
 Rückgängig an einer Stelle; seine Phase meldet der Helfer dem Stepper. Die Vorschau zeigt die
 Befunde vorher und nachher und das Skript der betroffenen Geräte. „Jetzt anwenden“ springt zum
 Tab „Abweichung“ (bei einer Strecke zu „Gemeinsam anwenden“), „Später“ schliesst die Karte.
-„Umbenennen“ und „Board erfassen“ im Kopf und die Vorschläge von „Was fehlt noch“ öffnen ihren
+„Umbenennen“ und „Board erfassen“ im Menü ⋮ des Kopfs und die Vorschläge von „Was fehlt noch“ öffnen ihren
 Helfer ebenso als Karte, ohne Eintrag in der Query.
 
 Nach dem Schreiben lädt die Seite die Topologie neu. Die geänderte Zeile zeigt das blaue Label mit

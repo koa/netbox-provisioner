@@ -29,7 +29,7 @@ Verlauf und 8 in **Verlauf**):
    Site und zu ihrer Karte; daneben der Zustand als Label (Entspricht NetBox, Änderungen offen,
    Keine Konfiguration erzeugt, Gerät nicht erreichbar, Auftrag läuft); rechts „Neu laden“,
    „Anwenden“ (nur mit etwas zu tun, ohne laufenden Job und mit `allow_apply`) und ⋮ mit
-   „Umbenennen“, „Etikett drucken“ (nur wo der Browser Web Bluetooth kann, siehe
+   „Umbenennen“, „Board erfassen“ (nur solange das Gerät erreichbar ist), „Etikett drucken“ (nur wo der Browser Web Bluetooth kann, siehe
    [Etikettendruck](#etikett-drucken)), „Zugang ändern“ und „Update, Neustart“ (zum Tab
    RouterOS). Darunter die Site,
    das Board (eine Warnung, wenn es nicht das `model` des Device Types in NetBox ist,

@@ -44,7 +44,8 @@ an den Gerätekarten, und auf der Geräteseite gruppiert an den Zeilen der Inter
 
 Prüfungen, die nur NetBox brauchen (`topology/findings.rs`), einmal pro geladener Topologie
 gerechnet. Jeder Befund hat eine Schwere (Fehler: Generator scheitert oder macht etwas Falsches;
-Warnung; Hinweis) und die Objekte mit Link nach NetBox. Fast jede Regel aus `netbox-modeling.md`
+Warnung; Hinweis) und die Objekte mit Link: Geräte, Ports, VLANs und Tunnel auf ihre Seite im
+Provisioner, Adressen, Prefixe, Services und Pools nach NetBox. Fast jede Regel aus `netbox-modeling.md`
 ist eine Prüfung:
 
 - Gerät mit Platform `routeros` ohne `lo` (`NoLoopback`), ohne Primary IPv4 (`NoPrimaryIpv4`), beides
@@ -116,15 +117,17 @@ ist eine Prüfung:
 - Ein Tunnel mit BGP-Gruppen, der von einer Adresse läuft, die in einem Prefix seiner Gruppen
   liegt (`TunnelEndpointCarried`, Fehler, [VPNs](vpn.md#termination-und-aussenadresse)): Die
   Gegenseite lernt den Weg dorthin über den Tunnel selbst, und er flattert. Die Adresse gehört in
-  ein Prefix ohne Gruppe mit dem Tag `tunnel-endpoint` (Helfer „Tunnel-Endpunkt“, in der Zeile
-  des Tunnels vorgeschlagen).
+  ein Prefix ohne Gruppe mit dem Tag `tunnel-endpoint`: Ohne `outside_ip` an der Termination gibt
+  der Helfer „Tunnel-Endpunkt“ dem Gerät eine solche an `lo` (in der Zeile des Tunnels
+  vorgeschlagen, wo der Pool der Site eine hat); mit `outside_ip` gewinnt diese, dann ist sie in
+  NetBox von Hand zu ändern oder zu entfernen.
 - Die Termination eines Tunnels, den der Provisioner erzeugt, hängt an `lo`, einem Port, einer
   Bridge oder einem Port einer Bridge (`TunnelAtWrongInterface`, Fehler): Daraus würde er den
   Tunnel machen, darum erzeugt er für das Gerät keine Konfiguration
   (`TUNNEL_AT_WRONG_INTERFACE`). Sie gehört an ein eigenes Interface vom Typ virtual: Die Zeile
   (bei `lo` die Zeile Loopback) schlägt „Tunnel-Interface“ vor. Sie bietet „Tunnel abräumen“
   nicht an, und das Abräumen vom anderen Ende lässt das
-  Interface stehen, mit seinen Adressen (bis auf einen Tunnel-Endpunkt an `lo`).
+  Interface stehen, mit seinen Adressen.
 - Pool fehlt oder ist fast voll (`PoolMissing`, `PoolNearlyFull`, siehe [Pools](#pools)).
 - Die Befunde der Interface-Ansicht (ein L3-Übergang pro VLAN, tagged VLAN am Port, Strecke
   unvollständig, Label, VLAN ohne Port), siehe [dort](interface-view.md#was-geprüft-wird).
@@ -676,7 +679,7 @@ in einem Job (`helper::write` nimmt die Teile).
 ### Umbenennen
 
 Ein Gerät bekommt in NetBox einen neuen Namen (`helper::rename`, E23), geöffnet mit
-„Umbenennen“ neben dem Namen im Kopf der Geräteseite. Weitere Geräte lassen sich im selben Plan
+„Umbenennen“ im Menü ⋮ im Kopf der Geräteseite. Weitere Geräte lassen sich im selben Plan
 umbenennen, so dass zwei Namen getauscht oder in einer Kette weitergegeben werden können: Erst am
 Ende muss jeder Name einmal vorkommen, sonst lehnt der Plan ab (`DEVICE_NAME_TAKEN`, ein leerer
 Name `NAME_MISSING`). Die Schritte:
