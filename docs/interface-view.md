@@ -167,7 +167,7 @@ Entscheidung, was ein Vorschlag tut, im Backend.
 | Kunden-Anschluss | VLAN am Port (`VlanWithoutPort`), Kunden-Netz (ohne L3 anderswo, solange eine Familie fehlt), Kunden-Anschluss abräumen; PoE, Flags |
 | Port einer Bridge | PoE; in einem Kunden-Anschluss auch Aus Bridge lösen |
 | aus der Live-Prüfung | Kabel übernehmen (sieht das Gerät genau einen Router: bei `CableElsewhere` und `OtherFarPort`), Verbindung mit dem gesehenen Router (`CableMissing`), Neues Gerät anschliessen für ein unbekanntes MikroTik an einem freien Port, Adresse übernehmen für eine, die nur auf dem Gerät steht, Lease übernehmen für einen statischen DHCP-Lease, den nur der Router hat |
-| Uplink | keine |
+| Uplink | Flags (`NatWithoutInternet`, eine Nachbarschaft ohne `ospf`) |
 | Loopback | Loopback, wo sie fehlt oder ihr die IPv6 fehlt und der Standort einen IPv6-Loopback-Pool hat (der Helfer ergänzt nur, was fehlt) |
 
 - Die Aktionen der Live-Prüfung stehen vor denen der Zeile und ersetzen dort eine mit demselben

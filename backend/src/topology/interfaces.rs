@@ -890,6 +890,10 @@ fn actions(topology: &Arc<Topology>, row: &InterfaceRow, bridge_device: bool) ->
     }
     if !matches!(row.task, InterfaceTask::Loopback | InterfaceTask::Uplink) {
         actions.extend(port_actions(topology, &row.interface));
+    }
+    // an uplink's tags too (`NatWithoutInternet`, an adjacency without `ospf` name „Flags“);
+    // the loopback's are the device's own
+    if !matches!(row.task, InterfaceTask::Loopback) {
         actions.push(action(
             ActionKind::Edit,
             ActionHelper::Flags,

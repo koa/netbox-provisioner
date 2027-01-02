@@ -580,7 +580,11 @@ fn rows_offer_the_helpers_that_fit() {
             (ActionKind::Edit, ActionHelper::Flags),
         ]
     );
-    assert!(row(&view, "ether2").actions.is_empty());
+    // the uplink: its tags only (`NatWithoutInternet` names „Flags“)
+    assert_eq!(
+        helpers(row(&view, "ether2")),
+        [(ActionKind::Edit, ActionHelper::Flags)]
+    );
     // a customer bridge's port on its own: its PoE, out of the bridge
     let clients = row(&view, "bridge-clients");
     let ether4 = clients.ports.first().map(|p| p.id);

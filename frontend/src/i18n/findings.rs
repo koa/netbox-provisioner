@@ -83,12 +83,12 @@ pub fn scope(kind: ScopeKind, name: Html) -> Html {
 }
 pub fn device_type_without_profile(device: Html, device_type: &str) -> Html {
     html!(<>
-        {device}{format!(": Der Device Type „{device_type}“ hat kein Board-Profil, und der Provisioner kennt das Board nicht, darum wird nichts erzeugt. Auf der Geräteseite unter „Weitere Aktionen“ → „Board erfassen“ aus dem laufenden Gerät erfassen.")}
+        {device}{format!(": Der Device Type „{device_type}“ hat kein Board-Profil, und der Provisioner kennt das Board nicht, darum wird nichts erzeugt. Auf der Geräteseite im Menü ⋮ mit „Board erfassen“ aus dem laufenden Gerät erfassen (nur solange es erreichbar ist).")}
     </>)
 }
 pub fn board_profile_invalid(device: Html, device_type: &str, error: &str) -> Html {
     html!(<>
-        {device}{format!(": Das Board-Profil des Device Types „{device_type}“ ist ungültig ({error}), darum wird nichts erzeugt. Es wird vom Provisioner geschrieben, nicht von Hand: neu erfassen („Weitere Aktionen“ → „Board erfassen“).")}
+        {device}{format!(": Das Board-Profil des Device Types „{device_type}“ ist ungültig ({error}), darum wird nichts erzeugt. Es wird vom Provisioner geschrieben, nicht von Hand: neu erfassen (Menü ⋮ der Geräteseite, „Board erfassen“, solange das Gerät erreichbar ist).")}
     </>)
 }
 pub fn no_loopback(device: Html) -> Html {
@@ -187,7 +187,7 @@ pub fn label_not_far_end(interface: Html, label: Option<&str>, far_device: Html)
             Some(label) => html!(<>{interface}{format!(" heisst „{label}“, am anderen Ende ist aber ")}</>),
             None => html!(<>{interface}{" hat kein Label, am anderen Ende ist "}</>),
         } }
-        {far_device}{". Das Label geht in den Portnamen auf dem Gerät ein („e02-ap1“), „Verbindung“ setzt es so."}
+        {far_device}{". Das Label geht in den Portnamen auf dem Gerät ein („e02-ap1“). „Verbindung“ und „Funkbrücke“ setzen es so, wo sie passen, sonst von Hand in NetBox."}
     </>}
 }
 pub fn vlan_without_port(interface: Html, vlan: Html) -> Html {
@@ -213,7 +213,7 @@ pub fn device_name_taken(device: Html, others: Vec<Html>) -> Html {
         .into_iter()
         .enumerate()
         .map(|(n, other)| html!(<>{if n > 0 { ", " } else { "" }}{other}</>));
-    html!(<>{device.clone()}{" heisst wie "}{for others}{": Die Identity unterscheidet sie nicht, ein Gerät, das sich an der Adresse von "}{device}{" mit diesem Namen meldet, gilt als dieses. Eines umbenennen („Umbenennen“ im Kopf der Geräteseite)."}</>)
+    html!(<>{device.clone()}{" heisst wie "}{for others}{": Die Identity unterscheidet sie nicht, ein Gerät, das sich an der Adresse von "}{device}{" mit diesem Namen meldet, gilt als dieses. Eines umbenennen (Menü ⋮ der Geräteseite, „Umbenennen“)."}</>)
 }
 pub fn watchdog_target_invalid(device: Html, value: &str) -> Html {
     html!(<>{device}{format!(" hat watchdog_target „{value}“, das ist weder leer, none noch eine IPv4: Der Ping-Watchdog überwacht wie ohne das Feld den Parent.")}</>)
@@ -248,7 +248,7 @@ pub fn tunnel_end_unreachable(interface: Html, tunnel: Html) -> Html {
 /// `address` where the tunnel at `interface` runs from, `prefix` the one of its BGP groups
 /// holding it
 pub fn tunnel_endpoint_carried(interface: Html, tunnel: Html, address: &str, prefix: &str) -> Html {
-    html!(<>{"Der Tunnel "}{tunnel}{" läuft an "}{interface}{" von "}<code>{address}</code>{" aus, doch die Adresse liegt in "}<code>{prefix}</code>{", das BGP durch denselben Tunnel trägt: Die Gegenstelle lernt den Weg dorthin über den Tunnel selbst, und er flattert. Die Adresse gehört in ein Prefix ohne BGP-Gruppe, getaggt tunnel-endpoint (Helfer „Tunnel-Endpunkt“)."}</>)
+    html!(<>{"Der Tunnel "}{tunnel}{" läuft an "}{interface}{" von "}<code>{address}</code>{" aus, doch die Adresse liegt in "}<code>{prefix}</code>{", das BGP durch denselben Tunnel trägt: Die Gegenstelle lernt den Weg dorthin über den Tunnel selbst, und er flattert. Die Adresse gehört in ein Prefix ohne BGP-Gruppe, getaggt tunnel-endpoint: Ohne outside_ip an der Termination gibt der Helfer „Tunnel-Endpunkt“ dem Gerät eine solche an lo; mit outside_ip gehört diese in NetBox auf eine solche Adresse geändert (oder entfernt)."}</>)
 }
 pub fn tunnel_at_wrong_interface(interface: Html, tunnel: Html) -> Html {
     html!(<>{"Die Termination des Tunnels "}{tunnel}{" hängt an "}{interface}{": Daraus würde der Provisioner den Tunnel machen, darum erzeugt er für das Gerät keine Konfiguration. Sie gehört an ein eigenes Interface vom Typ virtual (etwa gre-<Gegenseite>) mit den Adressen im Tunnel; die Adresse, von der der Tunnel läuft, nimmt der Provisioner von selbst an lo."}</>)
