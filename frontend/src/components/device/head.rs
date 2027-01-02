@@ -9,6 +9,7 @@
 use crate::{
     components::{
         device::{adjust_target::AdjustTarget, changes::nothing_to_do},
+        findings::external_link,
         frame::{
             page_head::{HeadCard, HeadLabel},
             switch::{DeviceSite, DeviceSwitch, Sites, site_of},
@@ -35,7 +36,7 @@ use crate::{
         live::{Subscription, watch},
         request,
     },
-    i18n::{device as t, helper, label_printer, target},
+    i18n::{device as t, helper, label_printer, objects, target},
     page_change::{self, Change, Watching},
     routes::{self, AppRoute, DeviceView},
     target::{SelectedTarget, choose, chosen},
@@ -96,6 +97,8 @@ struct Seen {
     /// its primary addresses in NetBox
     ipv4: Option<String>,
     ipv6: Option<String>,
+    /// NetBox' web UI, ending in `/`
+    netbox: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Properties)]
@@ -290,7 +293,14 @@ impl Component for DeviceHead {
                 .map(|device| device.name.clone().into())
                 .unwrap_or_default()
         });
+        let in_netbox = seen.map(|seen| {
+            external_link(
+                format!("{}dcim/devices/{}/", seen.netbox, props.id),
+                html!({ objects::IN_NETBOX }),
+            )
+        });
         let actions = html! {<>
+            {in_netbox}
             <Button variant={ButtonVariant::Link} label={t::RELOAD}
                 class="page-action-wide" onclick={link.callback(|_| DeviceHeadMsg::Reload)}/>
             <Button variant={ButtonVariant::Primary} label={t::APPLY}
@@ -482,7 +492,9 @@ fn tab_title(view: DeviceView) -> &'static str {
 /// The device as an answer of the head's watch shows it: unreachable without its access, not
 /// generated without a configuration.
 fn seen(response: Response<DeviceHeadWatch>) -> Option<Seen> {
-    let device: HeadDevice = response.data?.topology.device_by_id?;
+    let topology = response.data?.topology;
+    let netbox = topology.netbox_url;
+    let device: HeadDevice = topology.device_by_id?;
     let running = device.jobs.iter().any(|job| job.state == JobState::Running);
     let (state, board, connected) = match device.access {
         None => (HeadState::Unreachable, None, None),
@@ -522,6 +534,7 @@ fn seen(response: Response<DeviceHeadWatch>) -> Option<Seen> {
         location: device.location_path.into(),
         ipv4: address(device.primary_ipv4),
         ipv6: address(device.primary_ipv6),
+        netbox,
     })
 }
 

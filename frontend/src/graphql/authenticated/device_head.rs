@@ -19,6 +19,8 @@ pub struct DeviceHeadWatch {
 #[derive(cynic::QueryFragment, Debug)]
 #[cynic(graphql_type = "TopologyHolder", variables = "TargetVariables")]
 pub struct HeadTopology {
+    /// NetBox's web UI, ending in `/`, for „In NetBox“
+    pub netbox_url: String,
     #[arguments(id: $id)]
     pub device_by_id: Option<HeadDevice>,
 }

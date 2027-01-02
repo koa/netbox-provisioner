@@ -65,7 +65,8 @@ aller Sites erreichbar.
   Rechts das Benutzermenü (Name aus dem ID-Token, Root-CA von WebFig mit `www_ca`, „Abmelden“).
 - **Kopf** (`PageHead`, `components/frame/page_head.rs`, nur aus der Route): Name mit ▾ zu den
   Geschwistern (`components/frame/switch.rs`), Zustand, Aktionen, Eckdaten; darunter die Views als
-  Tabs (`TabsRouter`, jede eine Route). Der Gerätekopf (`components/device/head.rs`) liest das
+  Tabs (`TabsRouter`, jede eine Route). Der Gerätekopf (`components/device/head.rs`, mit „In NetBox“,
+  sobald seine Abfrage antwortet) liest das
   Gerät selbst (`DeviceHeadWatch`), den Namen nimmt er sofort aus den Sites, die `PageHead` einmal
   beobachtet. Den gewählten Zugang eines Geräts halten Kopf und Seite in `target`; dass er wechselt
   oder „Neu lesen“ gedrückt wurde, sagen sie einander über `page_change`. Ob Schreiben erlaubt
