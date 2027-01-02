@@ -163,3 +163,67 @@ fn a_refused_script_names_its_line_of_the_generated_script() {
     // nothing after the script started: no refusal
     assert_eq!(rejection(&log, 10, &source), None);
 }
+
+/// A script too long for one `source`: every part fits, each begins at the root with the table
+/// it goes on in, the lines keep their order, and the first script runs the parts with the
+/// marks as globals and takes those away at its end.
+#[test]
+fn a_long_script_goes_into_parts() {
+    use super::{SOURCE_LIMIT, instrument_parts};
+    let mut script = String::from("/ip/firewall/filter\n");
+    for n in 0..1500 {
+        script.push_str(&format!(
+            "move [find comment=\"netbox-provisioner: rule {n}\" dynamic!=yes] destination=*13\n"
+        ));
+    }
+    script.push_str("/ip/address\nadd address=10.0.0.1/24 interface=a\n");
+    let how = how(true, true);
+    assert_eq!(
+        instrument_parts(SCRIPT, &how, "apply"),
+        [instrument(SCRIPT, &how)],
+        "a short one stays one"
+    );
+    let scripts = instrument_parts(&script, &how, "apply");
+    assert!(scripts.len() > 2, "{}", scripts.len());
+    assert!(scripts.iter().all(|source| source.len() <= SOURCE_LIMIT));
+    let (main, parts) = scripts.split_first().unwrap();
+    for number in 1..=parts.len() {
+        assert!(main.contains(&format!("/system script run \"apply-{number}\"\n")));
+    }
+    assert!(main.starts_with(":global npMark do={"), "{main}");
+    assert!(main.contains("$npMark \"start 1503 r1\""), "{main}");
+    assert!(main.contains("interval=90s"), "{main}");
+    assert!(main.contains("/system script environment remove"), "{main}");
+    for part in parts {
+        assert!(
+            part.starts_with(":global npMark; :global npProbe;"),
+            "{part}"
+        );
+        let first_command = part
+            .lines()
+            .position(|line| line.starts_with("move ") || line.starts_with("add "));
+        let first_table = part.lines().position(|line| line.starts_with('/'));
+        assert!(
+            first_table < first_command,
+            "a part starts in its table: {part}"
+        );
+    }
+    let kept: Vec<&str> = parts
+        .iter()
+        .flat_map(|part| part.lines())
+        .filter(|line| script.lines().any(|original| original == *line))
+        .collect();
+    // the table line repeated at the start of a part counts once
+    let mut without_repeats = Vec::new();
+    let mut table = "";
+    for line in kept {
+        if line.starts_with('/') {
+            if line == table {
+                continue;
+            }
+            table = line;
+        }
+        without_repeats.push(line);
+    }
+    assert_eq!(without_repeats, script.lines().collect::<Vec<_>>());
+}

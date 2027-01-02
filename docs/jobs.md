@@ -103,6 +103,17 @@ Die Übergänge sind mit ihrer Quelle bezeichnet: **(B)** Bedienung, **(G)** Beo
   Anwenden liess einen Fallback sofort fällig aussehen (1og-sw1).
 - Das Skript schreibt **Marken** unter `flash/` (Tabelle begonnen, Ende oder Fehlerzeile, Ping zum
   Provisioner weg/zurück). Sie überdauern den Neustart des Fallbacks und sagen, wo es abriss.
+- Ein langes Skript kommt **in Teilen** aufs Gerät: RouterOS schliesst die API-Verbindung bei
+  einem Satz von 64 KiB, ohne Antwort („Connection unexpected closed“ beim Start), und baut auch
+  auf dem Gerät kein längeres `source` zusammen („maximum message size exceeded“); eine Datei
+  nimmt über die API noch weniger (CHR 7.24.8). Über `progress::SOURCE_LIMIT` (60 000 Zeichen)
+  teilt `progress::instrument_parts` die Zeilen samt ihren Marken in Skripte
+  `netbox-provisioner-apply-<n>`, jedes beginnt mit der Tabelle, in der es weitergeht;
+  `netbox-provisioner-apply` führt sie mit `/system script run` nacheinander aus, die Marken
+  als globale Variablen (`npMark`, …), die es am Ende wegnimmt. Ein Fehler in einem Teil, auch
+  ein Syntaxfehler, hält alles an und landet mit der Meldung im `:onerror` des ersten (beim
+  Syntaxfehler mit der ersten Zeile des Teils). Auf dem CHR mit 900 Einträgen in drei Teilen
+  geprüft. Vor dem Schreiben gehen auch die Teile eines früheren Anwendens weg.
 - Innerhalb von 10 s vor dem Auslösen wird der Fallback nicht mehr weggenommen (`DUE`).
 - Eine Funkänderung verlängert die Frist um 24 min (DFS-Kanäle hören vorher auf Radar) und setzt
   die Watchdogs der abhängigen Geräte aus.

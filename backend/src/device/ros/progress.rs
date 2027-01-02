@@ -67,28 +67,135 @@ pub struct Instrument<'a> {
     pub fallback: &'a str,
 }
 
+/// The most a script's `source` may have: RouterOS closes the API connection at a sentence of
+/// 64 KiB (CHR 7.24.8: a `source` of 65 490 bytes went in, one more closed it without a reply)
+/// and refuses a longer one built on the device ("maximum message size exceeded").
+pub const SOURCE_LIMIT: usize = 60_000;
+
+/// The names of what the marks need: local to one script, or global where the script is in parts
+/// ([`instrument_parts`]), whose scripts don't see each other's locals.
+struct Names {
+    mark: &'static str,
+    probe: &'static str,
+    again: &'static str,
+    ln: &'static str,
+    reach: &'static str,
+    /// `:local` or `:global`
+    scope: &'static str,
+}
+
+const LOCAL: Names = Names {
+    mark: "mark",
+    probe: "probe",
+    again: "again",
+    ln: "ln",
+    reach: "reach",
+    scope: ":local",
+};
+
+/// prefixed, so no hand-made script's globals are taken
+const GLOBAL: Names = Names {
+    mark: "npMark",
+    probe: "npProbe",
+    again: "npAgain",
+    ln: "npLn",
+    reach: "npReach",
+    scope: ":global",
+};
+
 /// `script` (a generated one: a table line, then a command per line) with the marks of `how`.
 /// Lines are counted from 1 as `script` has them, table lines included.
 pub fn instrument(script: &str, how: &Instrument) -> String {
+    let n = &LOCAL;
+    let mut out = head(script, how, n);
+    let _ = writeln!(out, ":onerror e in={{");
+    for (_, unit) in units(script, how, n) {
+        out.push_str(&unit);
+    }
+    out.push_str(&end(how, n));
+    out.push_str(&tail(how, n));
+    out
+}
+
+/// [`instrument`] as scripts of at most [`SOURCE_LIMIT`]: the one script where it fits, else a
+/// script running parts named `<name>-<n>` one after the other (`/system script run`), each
+/// with the tables it carries on and the marks as globals. An error in a part, a syntax error
+/// too, stops it and lands in the first script's `:onerror` with RouterOS' message, the line
+/// then being the first of that part (CHR 7.24.8).
+pub fn instrument_parts(script: &str, how: &Instrument, name: &str) -> Vec<String> {
+    let whole = instrument(script, how);
+    if whole.len() <= SOURCE_LIMIT {
+        return vec![whole];
+    }
+    let n = &GLOBAL;
+    let declare = [n.mark, n.probe, n.again, n.ln, n.reach]
+        .map(|global| format!(":global {global}"))
+        .join("; ")
+        + "\n";
+    // each part with the script line it starts at
+    let mut parts: Vec<(usize, String)> = Vec::new();
+    let mut table: Option<&str> = None;
+    for (index, (line, unit)) in units(script, how, n).into_iter().enumerate() {
+        let opens_table = line.starts_with('/');
+        let full = parts
+            .last()
+            .is_none_or(|(_, part)| part.len() + unit.len() > SOURCE_LIMIT);
+        if full {
+            let mut part = declare.clone();
+            // the table the commands go on in carries over: each script starts at the root
+            if let Some(table) = table.filter(|_| !opens_table) {
+                let _ = writeln!(part, "{table}");
+            }
+            parts.push((index + 1, part));
+        }
+        if opens_table {
+            table = Some(line);
+        }
+        parts.last_mut().expect("one at least").1.push_str(&unit);
+    }
+    let mut main = head(script, how, n);
+    let _ = writeln!(main, ":onerror e in={{");
+    for (number, (first, _)) in parts.iter().enumerate() {
+        let _ = writeln!(main, ":set {} {first}", n.ln);
+        let _ = writeln!(main, "/system script run \"{name}-{}\"", number + 1);
+    }
+    main.push_str(&end(how, n));
+    main.push_str(&tail(how, n));
+    let globals = [n.mark, n.probe, n.again, n.ln, n.reach]
+        .map(|global| format!("name=\"{global}\""))
+        .join(" or ");
+    let _ = writeln!(
+        main,
+        ":do {{ /system script environment remove [find where {globals}] }} on-error={{}}"
+    );
+    std::iter::once(main)
+        .chain(parts.into_iter().map(|(_, part)| part))
+        .collect()
+}
+
+/// The marks' functions and the start: the file emptied, the start marked, a first ping, the
+/// lead.
+fn head(script: &str, how: &Instrument, n: &Names) -> String {
     let mut out = String::new();
     let file = how.file;
     let append = format!(
         ":do {{ /file set \"{file}\" contents=([/file get \"{file}\" contents] . [/system clock get time] . \" \" . $1 . \"\\n\") }} on-error={{}}"
     );
     let lines = script.lines().count();
-    let _ = writeln!(out, ":local mark do={{ {append} }}");
+    let (scope, mark, probe, again, ln, reach) = (n.scope, n.mark, n.probe, n.again, n.ln, n.reach);
+    let _ = writeln!(out, "{scope} {mark} do={{ {append} }}");
     if let Some(address) = how.probe {
         let _ = writeln!(
             out,
-            ":local probe do={{ :if ([/ping {address} count=1] > 0) do={{ :return \"ok\" }}; {append}; :return \"lost\" }}"
+            "{scope} {probe} do={{ :if ([/ping {address} count=1] > 0) do={{ :return \"ok\" }}; {append}; :return \"lost\" }}"
         );
         let _ = writeln!(
             out,
-            ":local again do={{ :if ([/ping {address} count=1] = 0) do={{ :return \"lost\" }}; {append}; :return \"ok\" }}"
+            "{scope} {again} do={{ :if ([/ping {address} count=1] = 0) do={{ :return \"lost\" }}; {append}; :return \"ok\" }}"
         );
     }
-    let _ = writeln!(out, ":local ln 0");
-    let _ = writeln!(out, ":local reach \"off\"");
+    let _ = writeln!(out, "{scope} {ln} 0");
+    let _ = writeln!(out, "{scope} {reach} \"off\"");
     let _ = writeln!(
         out,
         ":do {{ /file remove [find name=\"{file}\"] }} on-error={{}}"
@@ -97,52 +204,74 @@ pub fn instrument(script: &str, how: &Instrument) -> String {
         out,
         ":do {{ /file add name=\"{file}\" contents=\"\" }} on-error={{}}"
     );
-    let _ = writeln!(out, "$mark \"start {lines} {}\"", how.run);
+    let _ = writeln!(out, "${mark} \"start {lines} {}\"", how.run);
     if let Some(address) = how.probe {
         let _ = writeln!(
             out,
-            ":if ([/ping {address} count=1] > 0) do={{ :set reach \"ok\"; $mark \"ping {address}\" }} else={{ $mark \"noping {address}\" }}"
+            ":if ([/ping {address} count=1] > 0) do={{ :set {reach} \"ok\"; ${mark} \"ping {address}\" }} else={{ ${mark} \"noping {address}\" }}"
         );
     }
     let _ = writeln!(out, ":delay {}s", how.lead.as_secs().max(1));
-    let back = |out: &mut String| {
-        if how.probe.is_some() {
-            let _ = writeln!(
-                out,
-                ":if ($reach = \"lost\") do={{ :set reach [$again (\"back \" . $ln)] }}"
-            );
-        }
-    };
-    let _ = writeln!(out, ":onerror e in={{");
-    for (index, line) in script.lines().enumerate() {
-        let number = index + 1;
-        if line.starts_with('/') {
-            back(&mut out);
-            let _ = writeln!(out, "$mark \"section {number}\"");
-            let _ = writeln!(out, "{line}");
-        } else {
-            let _ = writeln!(out, ":set ln {number}");
-            let _ = writeln!(out, "{line}");
-            if how.probe.is_some() {
-                let _ = writeln!(
-                    out,
-                    ":if ($reach = \"ok\") do={{ :set reach [$probe \"lost {number}\"] }}"
-                );
+    out
+}
+
+/// Each line of `script` with its marks, after the line itself.
+fn units<'s>(script: &'s str, how: &Instrument, n: &Names) -> Vec<(&'s str, String)> {
+    let (mark, probe, again, ln, reach) = (n.mark, n.probe, n.again, n.ln, n.reach);
+    script
+        .lines()
+        .enumerate()
+        .map(|(index, line)| {
+            let number = index + 1;
+            let mut out = String::new();
+            if line.starts_with('/') {
+                if how.probe.is_some() {
+                    let _ = writeln!(
+                        out,
+                        ":if (${reach} = \"lost\") do={{ :set {reach} [${again} (\"back \" . ${ln})] }}"
+                    );
+                }
+                let _ = writeln!(out, "${mark} \"section {number}\"");
+                let _ = writeln!(out, "{line}");
+            } else {
+                let _ = writeln!(out, ":set {ln} {number}");
+                let _ = writeln!(out, "{line}");
+                if how.probe.is_some() {
+                    let _ = writeln!(
+                        out,
+                        ":if (${reach} = \"ok\") do={{ :set {reach} [${probe} \"lost {number}\"] }}"
+                    );
+                }
             }
-        }
-    }
+            (line, out)
+        })
+        .collect()
+}
+
+/// After the last line: the last looks for the provisioner, `done`, and the error of the
+/// `:onerror` begun after [`head`].
+fn end(how: &Instrument, n: &Names) -> String {
+    let (mark, again, ln, reach) = (n.mark, n.again, n.ln, n.reach);
+    let mut out = String::new();
     // a ping lags behind a change (a drop rule removed answers the ping a second later), so
     // the end looks a few times
     if how.probe.is_some() {
         let _ = writeln!(
             out,
-            ":for i from=1 to=3 do={{ :if ($reach = \"lost\") do={{ :delay 1s; :set reach [$again (\"back \" . $ln)] }} }}"
+            ":for i from=1 to=3 do={{ :if (${reach} = \"lost\") do={{ :delay 1s; :set {reach} [${again} (\"back \" . ${ln})] }} }}"
         );
     }
-    let _ = writeln!(out, "$mark \"done\"");
-    let _ = writeln!(out, "}} do={{ $mark (\"error \" . $ln . \" \" . $e) }}");
+    let _ = writeln!(out, "${mark} \"done\"");
+    let _ = writeln!(out, "}} do={{ ${mark} (\"error \" . ${ln} . \" \" . $e) }}");
+    out
+}
+
+/// The fallback brought forward to its window.
+fn tail(how: &Instrument, n: &Names) -> String {
+    let mut out = String::new();
     if let Some(window) = how.rearm {
         let name = how.fallback;
+        let mark = n.mark;
         let seconds = window.as_secs().max(1);
         let _ = writeln!(
             out,
@@ -150,7 +279,7 @@ pub fn instrument(script: &str, how: &Instrument) -> String {
              :local ev [/system scheduler get $s on-event]; :local c [/system scheduler get $s comment]; \
              /system scheduler remove $s; \
              /system scheduler add name=\"{name}\" interval={seconds}s on-event=$ev comment=$c; \
-             $mark (\"rearmed {seconds} \" . [/system resource get uptime]) }} }} on-error={{ $mark \"rearm-failed\" }}"
+             ${mark} (\"rearmed {seconds} \" . [/system resource get uptime]) }} }} on-error={{ ${mark} \"rearm-failed\" }}"
         );
     }
     out

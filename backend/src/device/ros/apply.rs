@@ -45,7 +45,10 @@ use mikrotik_model::{
         CapsManManagerCfg, CapsManRadioState, InterfaceWifiRadioState, SystemRouterboardState,
         SystemScriptByName, SystemScriptCfg, SystemScriptJobState,
     },
-    resource::{Creatable, ResourceMutation, SingleResource, apply_mutation, collect_resource},
+    resource::{
+        Creatable, KeyedResource, ResourceMutation, SingleResource, apply_mutation,
+        collect_resource,
+    },
     value::RosValue,
 };
 use rand::{RngExt, distr::Alphanumeric};
@@ -387,7 +390,7 @@ pub(crate) async fn write_script(
     // without the address, the marks go without pings
     let probe = progress::provisioner_address(raw).await.ok().flatten();
     let file = progress::file_path(raw).await?;
-    let source = progress::instrument(
+    let sources = progress::instrument_parts(
         &planned.script,
         &Instrument {
             file: &file,
@@ -397,10 +400,18 @@ pub(crate) async fn write_script(
             rearm,
             fallback: fallback::NAME,
         },
+        APPLY_SCRIPT,
     );
-    let mut script = SystemScriptCfg::new(APPLY_SCRIPT.into());
-    script.source = Some(source.as_str().into());
-    apply_mutation(raw, &script.calculate_create()).await?;
+    // the parts before the script running them, which goes last
+    for (index, source) in sources.iter().enumerate().rev() {
+        let name = match index {
+            0 => APPLY_SCRIPT.to_string(),
+            part => format!("{APPLY_SCRIPT}-{part}"),
+        };
+        let mut script = SystemScriptCfg::new(name.as_str().into());
+        script.source = Some(source.as_str().into());
+        apply_mutation(raw, &script.calculate_create()).await?;
+    }
     if let Some(log) = log {
         log.emit(ApplyWritten { lead: lead.into() });
     }
@@ -480,9 +491,18 @@ pub(crate) async fn script_running(raw: &impl Reads) -> Result<bool, Error> {
         }))
 }
 
-/// Takes the apply script away, before it is started; nothing to do for one never written.
+/// Takes the apply script away, before it is started, with its parts (`<name>-<n>`, numbered
+/// from 1 without a gap) a long one had; nothing to do for one never written.
 pub(crate) async fn remove_script(raw: &impl Writes) -> Result<(), Error> {
-    remove_if_present::<SystemScriptByName>(raw, &AsciiString::from(APPLY_SCRIPT)).await
+    remove_if_present::<SystemScriptByName>(raw, &AsciiString::from(APPLY_SCRIPT)).await?;
+    for part in 1.. {
+        let name = AsciiString::from(format!("{APPLY_SCRIPT}-{part}").as_str());
+        if SystemScriptByName::fetch(raw, &name).await?.is_none() {
+            break;
+        }
+        apply_mutation(raw, &ResourceMutation::remove::<SystemScriptByName>(&name)).await?;
+    }
+    Ok(())
 }
 
 /// When to stop trying to reach a device whose fallback `fires` then.
