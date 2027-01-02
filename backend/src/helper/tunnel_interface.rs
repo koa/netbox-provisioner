@@ -6,7 +6,8 @@
 //! to an interface of their own, as „GRE-Tunnel“ makes one:
 //! - a virtual interface per tunnel, `gre-<other device>` (`wg-` for WireGuard), else named
 //!   after the tunnel where its other end is outside NetBox, `gre-` in front unless the name has
-//!   it already; a GRE one with the MTU of „GRE-Tunnel“ ([`super::gre_tunnel::DEFAULT_MTU`]);
+//!   it already; with the MTU „GRE-Tunnel“ or „WireGuard-Tunnel“ gives one
+//!   ([`super::gre_tunnel::DEFAULT_MTU`], [`super::wireguard_tunnel::DEFAULT_MTU`]);
 //! - the termination moved there, its role and `outside_ip` as they are: without, the tunnel
 //!   runs from the device's endpoint or loopback at `lo`, as it would have (`tunnel::outside`);
 //! - the addresses inside the tunnel, which BGP runs over: where the other end has its own
@@ -137,12 +138,17 @@ pub async fn plan(
                     name,
                     device: plan_device(&device),
                 };
-                if &*tunnel.encapsulation == "gre" {
+                let mtu = match &*tunnel.encapsulation {
+                    "gre" => Some(DEFAULT_MTU),
+                    "wireguard" => Some(super::wireguard_tunnel::DEFAULT_MTU),
+                    _ => None,
+                };
+                if let Some(mtu) = mtu {
                     plan.steps.push(PlanStep::UpdateInterface(UpdateInterface {
                         interface: interface.clone(),
                         label: None,
                         label_before: None,
-                        mtu: Some(DEFAULT_MTU),
+                        mtu: Some(mtu),
                         mtu_before: None,
                         tags_added: Box::default(),
                         tags_removed: Vec::new(),
@@ -301,8 +307,8 @@ fn inner(topology: &Arc<Topology>, at: &InterfaceAccess, tunnel: &TunnelData) ->
     }
 }
 
-/// The next free `/31` of the transfer pool (and `/127` where there is an IPv6 one), its first
-/// address at `interface`.
+/// The next free `/31` of the transfer pool of both ends' sites (and `/127` where there is an
+/// IPv6 one), its first address at `interface`.
 async fn new_transfer(
     topology: &Arc<Topology>,
     plan: &mut NetboxPlan,
@@ -318,7 +324,15 @@ async fn new_transfer(
         *routes = Some(read);
     }
     let routes = routes.as_ref().expect("read above");
-    let sites = super::sites_of([device]);
+    // the pools of both ends' sites, as „GRE-Tunnel“ and „WireGuard-Tunnel“ take them
+    let ends = tunnel
+        .ends
+        .iter()
+        .filter_map(|end| end.interface)
+        .filter_map(|interface| topology.get_interface_by_id(interface))
+        .filter_map(|interface| interface.device())
+        .collect::<Vec<_>>();
+    let sites = super::sites_of(std::iter::once(device).chain(ends.iter()));
     for v6 in [false, true] {
         if v6
             && topology

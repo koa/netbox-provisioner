@@ -807,14 +807,15 @@ Zeile Loopback (`helper::tunnel_interface`): hängt jede Termination eines erzeu
 
 1. ein Interface vom Typ `virtual`, `gre-<Gegenseite>` (`wg-` bei WireGuard), wo die Gegenseite
    nicht in NetBox ist nach dem Tunnel (klein, `gre-` davor, wenn der Name es nicht schon hat:
-   „gre-faesigrund-colab“ bleibt so); bei GRE mit der MTU von „GRE-Tunnel“ (1380). Hat das Gerät
+   „gre-faesigrund-colab“ bleibt so); mit der MTU von „GRE-Tunnel“ (1380) bzw.
+   „WireGuard-Tunnel“ (1420). Hat das Gerät
    schon ein Interface des Namens, an dem ein Tunnel enden darf und keiner endet, nimmt er das,
    mit seinen Adressen;
 2. die Termination dorthin (`UpdateTunnelTermination`): Rolle und `outside_ip` bleiben; ohne
    `outside_ip` läuft der Tunnel wie bisher vom Endpunkt oder der Loopback an `lo`;
 3. die Adressen im Tunnel: hat die Gegenseite ein eigenes Interface mit einer Adresse aus einem
    `/31` (`/127`), die andere davon; hängt auch sie falsch, das nächste freie `/31` (und `/127`)
-   aus dem Transfer-Pool, die erste Adresse hier, die zweite bekommt sie, wenn man sie umhängt;
+   aus dem Transfer-Pool der Sites beider Enden (wie „GRE-Tunnel“), die erste Adresse hier, die zweite bekommt sie, wenn man sie umhängt;
    ist sie nicht in NetBox, keine (ihre Adressen kennt er nicht, die trägt man von Hand nach).
 
 Das alte Interface behält seine Adressen, `lo` also Loopback und Tunnel-Endpunkt. Beim Schreiben

@@ -152,8 +152,9 @@ pub fn plan_remove(topology: &Arc<Topology>, input: &PoeRemoveInput) -> Result<N
             port: super::changelog_port(&device, &port),
         },
     );
+    // a port without a mode has nothing to take off, as any helper without a change says
     let Some(mode) = port.poe() else {
-        return Ok(plan);
+        return Err(Error::NothingToChange);
     };
     let counterpart = match mode {
         PoeMode::Pse => PoeMode::Pd,

@@ -154,12 +154,11 @@ fn no_poe_takes_both_ends() {
     for port in [&pse, &pd] {
         assert_eq!(after.get_interface_by_id(port.id()).unwrap().poe(), None);
     }
-    assert!(
-        plan_remove(&after, &input(&pse))
-            .expect("plan")
-            .steps
-            .is_empty()
-    );
+    // nothing left to take off, as any helper without a change says
+    assert!(matches!(
+        plan_remove(&after, &input(&pse)),
+        Err(Error::NothingToChange)
+    ));
 }
 
 /// Without the port fed, the feeding one alone gets `pse`, no cable.

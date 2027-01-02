@@ -81,7 +81,7 @@ pub enum Helper {
     Connection(connection::ConnectionInput),
     /// the link of a port out of NetBox: cable, transfer addresses, their prefix
     Disconnect(disconnect::DisconnectInput),
-    /// the tags `ospf`, `dhcp`, `dhcp-client`, `nat` of a device's interfaces
+    /// the tags `ospf`, `dhcp`, `dhcp-client`, `nat`, `internet` of a device's interfaces
     Flags(flags::FlagsInput),
     /// a network of the device's site on a port or VLAN of it
     CustomerNet(customer_net::CustomerNetInput),
