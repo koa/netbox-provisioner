@@ -4,7 +4,8 @@
 //! between them if NetBox lacks it, the next free `/31` of the transfer pool with one address
 //! at each end (RFC 3021: no network or broadcast address), `ospf` at both ends, the same MTU at
 //! both and as label the name of the device at the other end (`docs/netbox-modeling.md`).
-//! What is there already stays: a cable between the two, addresses in a common network.
+//! What is there already stays: a cable between the two, addresses in a common network (which
+//! gets its prefix where NetBox lacks it).
 //!
 //! As with the loopbacks, a `/31` NetBox has free may be in use by devices it doesn't know of:
 //! one the network routes (`routes::Routes`) or with addresses in NetBox is passed over.
@@ -91,7 +92,33 @@ pub async fn plan(topology: &Arc<Topology>, input: &ConnectionInput) -> Result<N
     }
 
     match (ipv4(&a), ipv4(&b)) {
-        (Some(x), Some(y)) if x.trunc() == y.trunc() => {}
+        // an older link may have its addresses without their prefix (`AddressWithoutPrefix`):
+        // it gets it, within the smallest one holding it, as „Adresse übernehmen“ does
+        (Some(x), Some(y)) if x.trunc() == y.trunc() => {
+            let network = x.trunc();
+            let holder = topology.smallest_prefix_holding(network);
+            if holder.is_none_or(|holder| holder.prefix != network) {
+                plan.steps.push(PlanStep::CreatePrefix(CreatePrefix {
+                    prefix: network.to_string().into(),
+                    pool: holder
+                        .map(|holder| holder.prefix.to_string())
+                        .unwrap_or_default()
+                        .into(),
+                    description: format!("{} – {}", a_device.name(), b_device.name()).into(),
+                    // a pool's prefixes are no site's
+                    site: holder
+                        .is_none_or(|holder| holder.pool.is_none())
+                        .then(|| crate::topology::findings::device_ref(&a_device).site)
+                        .flatten(),
+                    vlan: None,
+                    dhcp_lease_time: None,
+                    holding: [x, y]
+                        .iter()
+                        .map(|address| address.addr().to_string().into())
+                        .collect(),
+                }));
+            }
+        }
         (None, None) => {
             let rest = NetboxRest::reader()?;
             let routes = Routes::read(topology).await?;
@@ -106,6 +133,7 @@ pub async fn plan(topology: &Arc<Topology>, input: &ConnectionInput) -> Result<N
                 site: None,
                 vlan: None,
                 dhcp_lease_time: None,
+                holding: Box::default(),
             }));
             for (end, address) in [(&a, net.network()), (&b, net.broadcast())] {
                 plan.steps.push(PlanStep::CreateAddress(CreateAddress {
@@ -309,7 +337,11 @@ mod test {
                 let routers = [&a, &b]
                     .iter()
                     .all(|end| end.device().is_some_and(|d| d.has_routeros()));
-                let common = ipv4(&a)?.trunc() == ipv4(&b)?.trunc();
+                let net = ipv4(&a)?.trunc();
+                let common = net == ipv4(&b)?.trunc()
+                    && topology
+                        .smallest_prefix_holding(net)
+                        .is_some_and(|holder| holder.prefix == net);
                 (routers && common && a.bridge().is_none() && b.bridge().is_none())
                     .then_some((a, b))
             })
@@ -351,6 +383,60 @@ mod test {
         };
         let reversed = super::plan(&topology, &reverse).await.expect("plan");
         assert_eq!(reversed.steps.len(), plan.steps.len());
+    }
+
+    /// A link whose addresses NetBox has without their prefix (klr-sw-01 – chateau-11, a
+    /// `/30`) gets the prefix, within the smallest one holding it, and nothing else of it.
+    #[tokio::test]
+    async fn a_link_without_its_prefix_gets_it() {
+        let topology = example_topology();
+        let found = topology
+            .list_devices()
+            .filter(|d| d.has_routeros())
+            .flat_map(|d| d.interfaces().into_vec())
+            .find_map(|a| {
+                let b = a.connected_interfaces().first()?.clone();
+                let routers = [&a, &b]
+                    .iter()
+                    .all(|end| end.device().is_some_and(|d| d.has_routeros()));
+                let net = ipv4(&a)?.trunc();
+                let lacking = net == ipv4(&b)?.trunc()
+                    && topology
+                        .smallest_prefix_holding(net)
+                        .is_none_or(|holder| holder.prefix != net);
+                (routers && lacking && a.bridge().is_none() && b.bridge().is_none())
+                    .then_some((a, b, net))
+            });
+        let Some((a, b, net)) = found else {
+            panic!("the export has a link without its prefix")
+        };
+        let input = ConnectionInput {
+            interface: a.id().0,
+            peer: b.id().0,
+            mtu: None,
+        };
+        let plan = plan(&topology, &input).await.expect("plan");
+        let created = plan
+            .steps
+            .iter()
+            .filter_map(|step| match step {
+                PlanStep::CreatePrefix(create) => {
+                    let mut holding = create.holding.to_vec();
+                    holding.sort();
+                    let mut ends = [&a, &b]
+                        .map(|end| Box::from(ipv4(end).unwrap().addr().to_string()))
+                        .to_vec();
+                    ends.sort();
+                    assert_eq!(holding, ends, "the write expects the two addresses there");
+                    Some(create.prefix.to_string())
+                }
+                PlanStep::CreateAddress(_) | PlanStep::CreateCable(_) => {
+                    panic!("{step:?}")
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(created, [net.to_string()]);
     }
 
     /// A port cabled to something else is refused, naming where its cable goes.

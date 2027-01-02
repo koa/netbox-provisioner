@@ -54,6 +54,7 @@ fn the_preview_has_the_tunnel_with_port_and_name() {
         site: None,
         vlan: None,
         dhcp_lease_time: None,
+        holding: Box::default(),
     }));
     plan.steps.push(PlanStep::CreateTunnel(CreateTunnel {
         name: "WireGuard a – b".into(),

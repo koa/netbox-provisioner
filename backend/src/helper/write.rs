@@ -573,18 +573,32 @@ async fn create_cable(
     logged_create(log, "dcim/cables", &object)
 }
 
-/// Creates the prefix once neither it nor an address in it exists.
+/// Creates the prefix once neither it nor an address in it exists, but those the plan found
+/// there (`CreatePrefix.holding`).
 async fn create_prefix(rest: &NetboxRest, create: &CreatePrefix, log: &Log) -> Result<u32, Error> {
     let prefixes = rest
         .find("ipam/prefixes/", &[("prefix", &create.prefix)])
         .await?;
+    let limit = (create.holding.len() + 1).to_string();
     let addresses = rest
         .find(
             "ipam/ip-addresses/",
-            &[("parent", &create.prefix), ("limit", "1")],
+            &[("parent", &create.prefix), ("limit", &limit)],
         )
         .await?;
-    if prefixes["count"].as_u64() != Some(0) || addresses["count"].as_u64() != Some(0) {
+    let expected = addresses["results"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|address| address["address"].as_str())
+        .all(|address| {
+            let host = address.split('/').next().unwrap_or(address);
+            create.holding.iter().any(|held| **held == *host)
+        });
+    let count_fits = addresses["count"]
+        .as_u64()
+        .is_some_and(|count| count <= create.holding.len() as u64);
+    if prefixes["count"].as_u64() != Some(0) || !count_fits || !expected {
         return Err(Error::NetboxChanged(
             format!("{} is taken", create.prefix).into(),
         ));

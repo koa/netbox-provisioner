@@ -305,6 +305,7 @@ pub async fn plan(topology: &Arc<Topology>, input: &CustomerNetInput) -> Result<
             site: Some(site.id().0),
             vlan: vlan.as_ref().map(|vlan| vlan.id.0),
             dhcp_lease_time: None,
+            holding: Box::default(),
         }));
         plan.steps.push(PlanStep::CreateAddress(CreateAddress {
             address: gateway(net).to_string().into(),

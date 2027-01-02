@@ -38,6 +38,7 @@ fn a_vlan_gets_its_interface_with_the_gateway() {
             site: Some(site.0),
             vlan: Some(vlan.id.0),
             dhcp_lease_time: None,
+            holding: Box::default(),
         }),
         PlanStep::CreateAddress(CreateAddress {
             address: "198.51.100.1/24".into(),

@@ -280,6 +280,7 @@ pub async fn plan(
             site: None,
             vlan: None,
             dhcp_lease_time: None,
+            holding: Box::default(),
         }));
         for (interface, address) in interfaces.iter().zip([net.network(), net.broadcast()]) {
             plan.steps.push(PlanStep::CreateAddress(CreateAddress {

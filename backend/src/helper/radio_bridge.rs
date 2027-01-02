@@ -575,6 +575,7 @@ async fn segment(
                 site: None,
                 vlan: None,
                 dhcp_lease_time: None,
+                holding: Box::default(),
             }));
             (net, net.to_string())
         }

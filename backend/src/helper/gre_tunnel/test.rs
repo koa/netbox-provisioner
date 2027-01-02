@@ -55,6 +55,7 @@ fn the_preview_has_the_tunnel_between_the_new_interfaces() {
         site: None,
         vlan: None,
         dhcp_lease_time: None,
+        holding: Box::default(),
     }));
     plan.steps.push(PlanStep::CreateTunnel(CreateTunnel {
         name: "a – b".into(),

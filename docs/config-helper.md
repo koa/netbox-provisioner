@@ -268,7 +268,12 @@ Generator vergleicht bei der Ersteinrichtung nur Netze, der DHCP-Pool betrifft n
 „Direkt“ (`helper/connection.rs`): vom eigenen Port aus die Gegenseite und deren Port wählen
 (`linkPorts`; ein Port mit Kabel zu einem Router bringt die Gegenseite mit) und optional die MTU (sonst die grössere der
 beiden Ports). Was schon da ist, bleibt: ein Kabel zwischen den beiden, Adressen in einem
-gemeinsamen Netz. Abgelehnt wird ein Port mit Kabel woandershin, in einer Bridge oder mit einer
+gemeinsamen Netz. Fehlt dessen Prefix (`AddressWithoutPrefix`, klr-sw-01 – chateau-11 mit einem
+`/30`), legt der Plan es an, im kleinsten Prefix, das es enthält, mit der Site des Geräts, ausser
+jenes gehört einem Pool (wie „Adresse übernehmen“); beim Schreiben dürfen genau die beiden
+Adressen darin liegen (`CreatePrefix.holding`), jede andere heisst, das Netz ist vergeben. Im Lab
+geprüft mit einem vorübergehenden Kabel lab-crs125 `ether4` – lab-np2 `ether10` und
+`10.99.99.1/30`, `.2/30`: Prefix geschrieben, Befund weg, Rückgängig nahm es wieder weg. Abgelehnt wird ein Port mit Kabel woandershin, in einer Bridge oder mit einer
 IPv4 ausserhalb des Netzes der Gegenseite. Das `/31` ist das erste aus `available-prefixes` des
 Pools, in dem NetBox auch keine Adresse hat (ältere Verbindungen haben oft Adressen ohne Prefix)
 und das kein Router routet (wie bei Loopback). Das neue Prefix bekommt kein Tag, als

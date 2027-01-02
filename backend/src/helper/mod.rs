@@ -1275,6 +1275,7 @@ mod test {
                 site: None,
                 vlan: None,
                 dhcp_lease_time: None,
+                holding: Box::default(),
             }),
             address(&a, "192.0.2.0/31"),
             address(&b, "192.0.2.1/31"),

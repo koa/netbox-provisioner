@@ -249,6 +249,7 @@ async fn networks(
             site: None,
             vlan: None,
             dhcp_lease_time: None,
+            holding: Box::default(),
         }));
         for (end, address) in [(&ends[0], net.network()), (&ends[1], net.broadcast())] {
             plan.steps.push(PlanStep::CreateAddress(CreateAddress {
@@ -280,6 +281,7 @@ async fn networks(
                     site: None,
                     vlan: None,
                     dhcp_lease_time: Some(LEASE_SECONDS),
+                    holding: Box::default(),
                 }));
                 let IpNet::V4(v4) = net else {
                     unreachable!("the transfer pool is IPv4")

@@ -105,6 +105,7 @@ pub fn plan(topology: &Arc<Topology>, input: &AddressTakeoverInput) -> Result<Ne
                 .flatten(),
             vlan: None,
             dhcp_lease_time: None,
+            holding: Box::default(),
         }));
         network
     } else {

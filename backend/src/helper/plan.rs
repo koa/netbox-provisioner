@@ -267,6 +267,10 @@ pub struct CreatePrefix {
     /// the custom field `dhcp_lease_time` (seconds), for a network whose DHCP server has to
     /// hand out short leases
     pub dhcp_lease_time: Option<u32>,
+    /// the addresses NetBox has in it already (an older link's, without its prefix), which
+    /// the write expects there; any other address in it means the network is taken
+    #[graphql(skip)]
+    pub holding: Box<[Box<str>]>,
 }
 
 /// A new IP range with the role `dhcp` (E6): the pool of the network's DHCP server instead of

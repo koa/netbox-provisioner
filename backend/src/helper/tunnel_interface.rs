@@ -336,6 +336,7 @@ async fn new_transfer(
             site: None,
             vlan: None,
             dhcp_lease_time: None,
+            holding: Box::default(),
         }));
         plan.steps.push(PlanStep::CreateAddress(CreateAddress {
             device: interface.device.clone(),
