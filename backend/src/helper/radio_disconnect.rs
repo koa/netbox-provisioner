@@ -6,8 +6,9 @@
 //! bridge) cabled to them. Of these it takes the IPv4 addresses in the segment's networks (any
 //! on a bridge device's bridge, in the transfer pool, or at two ends at least), each network's
 //! prefix once
-//! nothing else is in it, `ospf` where no other IPv4 stays, and at both cables the label where
-//! it names the device at the other end. Cables, bridge devices, their bridges and the radios
+//! nothing else is in it, `ospf` and `dhcp` where no other IPv4 stays, and at both cables the
+//! label where it names the device at the other end. A bridge device without RouterOS (a Wave
+//! Nano, `foreign_radio_bridge`) is cabled at its `eth0`, found by its NetBox type. Cables, bridge devices, their bridges and the radios
 //! stay; the wireless link goes only when asked (`wireless_link`).
 //!
 //! Applying then cuts the bridge devices off (nothing announces their loopback any more), and a
@@ -143,7 +144,8 @@ pub fn plan(topology: &Arc<Topology>, input: &RadioDisconnectInput) -> Result<Ne
     }
     delete_prefixes(&mut plan, freed.iter());
 
-    // `ospf` where no IPv4 stays, the labels naming the other end of each cable
+    // `ospf` and `dhcp` (a link over bridges without RouterOS serves them) where no IPv4
+    // stays, the labels naming the other end of each cable
     let mut updates = Vec::<UpdateInterface>::new();
     let mut without_ospf = Vec::new();
     for end in &ends {
@@ -155,6 +157,10 @@ pub fn plan(topology: &Arc<Topology>, input: &RadioDisconnectInput) -> Result<Ne
             let index = update(&mut updates, end);
             updates[index].tags_removed.push(InterfaceTag::Ospf);
             without_ospf.push(end.id());
+        }
+        if end.is_enable_dhcp_server() && !stays {
+            let index = update(&mut updates, end);
+            updates[index].tags_removed.push(InterfaceTag::Dhcp);
         }
     }
     for side in &sides {
@@ -255,7 +261,8 @@ fn side(radio: &InterfaceAccess) -> Result<Side, Error> {
         .interfaces()
         .into_vec()
         .into_iter()
-        .filter(|i| i.is_ethernet_port())
+        // a Wave Nano's `eth0` by its NetBox type (`foreign_radio_bridge`)
+        .filter(|i| i.is_any_ethernet_port())
         .filter_map(|port| to_router(&port).map(|far| (port, far)))
         .collect::<Vec<_>>();
     // the bridge's port first

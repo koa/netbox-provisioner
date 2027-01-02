@@ -191,6 +191,87 @@ async fn the_lab_link_gets_only_what_it_lacks() {
     assert_eq!(plan.device().name(), "np1", "the preview's device");
 }
 
+/// „Richtfunk abräumen“ takes such a link's networks out again: the `/31` and both DHCP
+/// networks (of the transfer pool) with `ospf` and `dhcp` of both router ports, found from a
+/// Wave Nano's radio over its `eth0`.
+#[test]
+fn radio_disconnect_takes_the_networks_out() {
+    let mut lab = Lab::new();
+    let port = lab.builder.interfaces.get_mut(&lab.np2_port).unwrap();
+    port.use_ospf = true;
+    port.enable_dhcp_server = true;
+    let pool = lab.builder.ip_prefixes.next_id();
+    lab.builder.ip_prefixes.insert(
+        pool,
+        crate::topology::IpPrefixData {
+            prefix: "192.168.101.0/24".parse().unwrap(),
+            addresses: Box::new([]),
+            children: Box::new([]),
+            parent: None,
+            ranges: Box::new([]),
+            pool: Some(crate::topology::PrefixPool::Transfer),
+            scope: None,
+            dhcp_lease_time: None,
+            firewall: Default::default(),
+            bgp_groups: Box::new([]),
+        },
+    );
+    let wave_a = lab.wave_a;
+    let topology = Arc::new(lab.builder.build());
+    let radio = topology
+        .get_device_by_id(&wave_a)
+        .unwrap()
+        .interfaces()
+        .into_vec()
+        .into_iter()
+        .find(|interface| interface.name() == "wlan0")
+        .unwrap();
+    let plan = crate::helper::radio_disconnect::plan(
+        &topology,
+        &crate::helper::radio_disconnect::RadioDisconnectInput {
+            device: wave_a.0,
+            radio: radio.id().0,
+            wireless_link: false,
+        },
+    )
+    .expect("plan");
+    let deleted = plan
+        .steps
+        .iter()
+        .filter_map(|step| match step {
+            PlanStep::DeleteAddress(delete) => Some(delete.address.to_string()),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        deleted,
+        [
+            "192.168.101.40/31",
+            "192.168.101.49/29",
+            "192.168.101.41/31",
+            "192.168.101.57/29"
+        ]
+    );
+    let tags = plan
+        .steps
+        .iter()
+        .filter_map(|step| match step {
+            PlanStep::UpdateInterface(update) => Some((
+                update.interface.device.name.to_string(),
+                update.tags_removed.clone(),
+            )),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        tags,
+        [
+            ("np1".into(), vec![InterfaceTag::Ospf, InterfaceTag::Dhcp]),
+            ("np2".into(), vec![InterfaceTag::Ospf, InterfaceTag::Dhcp]),
+        ]
+    );
+}
+
 /// A second network only one router port has can't be told from its DHCP network.
 #[tokio::test]
 async fn another_network_at_a_router_port_stops_it() {

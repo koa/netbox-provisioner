@@ -518,8 +518,12 @@ Plan (`helper::radio_disconnect`): L3-Enden sind die Bridges beider Brückenger�
 Router-Ports (bzw. deren Bridge), die mit ihnen verkabelt sind. Von diesen gehen die IPv4-Adressen
 im Netz des Segments: jedes Netz auf einer Bridge eines Brückengeräts, im Transfer-Pool oder an
 mindestens zwei Enden. Eine Primary IP bricht den Plan ab (`PrimaryAddress`). Das Prefix des
-Netzes geht, wenn danach nichts mehr darin ist (wie bei „Verbindung abräumen“), `ospf` an jedem
-Ende, an dem keine andere IPv4 bleibt, und an beiden Kabeln das Label, das das andere Ende nennt.
+Netzes geht, wenn danach nichts mehr darin ist (wie bei „Verbindung abräumen“), `ospf` und
+`dhcp` an jedem Ende, an dem keine andere IPv4 bleibt, und an beiden Kabeln das Label, das das
+andere Ende nennt. Eine Strecke über Brücken ohne RouterOS (Wave Nano, „Funkbrücke“ mit
+[fremden Brückengeräten](#brückengeräte-mit-fester-adresse)) geht genauso: Ihr `eth0` zählt nach
+dem NetBox-Typ als Ethernet-Port, und mit dem `/31` und den beiden DHCP-Netzen der Router-Ports
+gehen dort `ospf` und `dhcp`.
 Kabel, Brückengeräte, ihre Bridges und die Funk-Ports bleiben. Der Wireless Link geht nur mit dem
 Schalter im Plan (`DeleteWirelessLink`, das Rückgängig legt ihn samt PSK wieder an). IPv6 bleibt:
 „Funkbrücke“ legt im Segment keine an.
