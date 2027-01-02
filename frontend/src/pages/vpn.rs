@@ -140,10 +140,16 @@ impl Component for VpnPage {
             Some(Err(error)) => error.to_html(),
             Some(Ok((overview, netbox))) => view_overview(overview, netbox),
         };
-        // a device's view: its helpers for new tunnels, one open as a card above
+        // a device's view: its helpers for new tunnels, one open as a card above; only at a
+        // RouterOS device, the only ones the answer lists (the helper plans between those)
+        let routeros = |device: u32| {
+            matches!(&self.overview, Some(Ok((overview, _)))
+                if overview.devices.iter().any(|d| d.device.id as u32 == device))
+        };
         let helpers = props
             .device
             .zip(props.target.clone())
+            .filter(|(device, _)| props.draft.is_some() || routeros(*device))
             .map(|(device, target)| {
                 let flow = props.draft.as_ref().map(|draft| {
                     html! {
