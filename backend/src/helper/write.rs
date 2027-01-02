@@ -751,6 +751,7 @@ async fn delete_interface(
             "tagged_vlans",
             "vrf",
             "description",
+            "owner",
             "tags",
             "custom_fields",
         ],

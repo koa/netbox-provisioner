@@ -617,6 +617,11 @@ impl NetboxPlan {
                         new["rearports"] = json!([]);
                         new["serial"] = json!("");
                         new["location"] = Value::Null;
+                        // the write sets none: a router's `provisioner` tag would make the new
+                        // device the provisioner's host in the preview
+                        if new.get("tags").is_some() {
+                            new["tags"] = json!([]);
+                        }
                         new["custom_field_data"] = match create.wlan_group_id {
                             Some(group) => json!({ "wlan_group": group }),
                             None => json!({}),
