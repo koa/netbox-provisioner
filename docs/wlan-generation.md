@@ -27,7 +27,12 @@ RouterOS hat zwei unabhängige, sich gegenseitig ausschließende WLAN-Stacks, da
 Welches Paket die Radios eines Boards brauchen, steht in `hw_facts.rs::radio_package` (dort gehört
 alles Modellspezifische hin). `needed_radio_package` (`device/ros/radio/mod.rs`) gibt es nur zurück,
 wenn NetBox die Radios nutzt: ein Radio mit RF-Rolle, in einer Bridge, mit VLAN oder Adresse, oder
-das Gerät ist AP einer Wireless LAN Group. Nur dann liest `DeviceCfg::fetch_with_board_model` das
+das Gerät ist AP einer Wireless LAN Group, oder es ist ein Controller mit `wifi<N>`-Ports in NetBox:
+Sein CAPsMAN (`interfaces=all`) bindet sie als lokale Radios, dynamisch und unter eigenen Namen,
+auch wenn NetBox ihn nicht als AP führt (chateau-11, 7.24.8). Ohne Paket hätte ein Update
+`wifi-qcom` deinstalliert und das Anwenden die Radios auf ihre Werksnamen umbenannt, was RouterOS
+verweigert („can not change dynamic interface“); ein gebundenes Radio behält seinen Namen auch
+sonst. Nur dann liest `DeviceCfg::fetch_with_board_model` das
 passende Modell (`WirelessDeviceData` und `W60GDeviceData` für `wireless`, `WifiDeviceData` für
 `wifi-qcom*`), und das Paket muss installiert sein, sonst schlägt die Generierung mit dem Hinweis
 auf das Update fehl. Das RouterOS-Update installiert genau `routeros` und dieses Paket und

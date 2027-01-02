@@ -76,11 +76,15 @@ impl WifiDeviceDataTarget {
         bound_radios: &[AsciiString],
     ) -> Result<(), SetupError> {
         // without a package of `/interface/wifi`, its radios are what one left (a wAP ac on
-        // `wireless` now): inactive, but keeping their names, which the `wlan<N>` need
+        // `wireless` now): inactive, but keeping their names, which the `wlan<N>` need; but a
+        // radio CAPsMAN has bound, which RouterOS refuses any change to ("can not change
+        // dynamic interface", ap-stall): it keeps its name until it isn't bound
         let drivers = radio_package.is_some_and(RadioPackage::is_wifi);
         for port in current.iter().flat_map(|current| current.wifi.iter()) {
             let mut data = port.data.clone();
-            if let (false, Some(default_name)) = (drivers, &port.default_name) {
+            if let (false, Some(default_name)) = (drivers, &port.default_name)
+                && !bound_radios.contains(default_name)
+            {
                 data.name = default_name.clone();
             }
             self.wifi.insert(port.default_name.clone(), data);

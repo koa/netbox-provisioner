@@ -493,6 +493,26 @@ async fn ac_cap_moving_to_wireless_frees_the_names() {
             AsciiString::from(name)
         );
     }
+    // a radio CAPsMAN has bound can't be changed: it keeps its name
+    let mut bound = WifiDeviceDataTarget::new(b"RBwAPG-5HacD2HnD");
+    bound
+        .generate_from(
+            &ap_legacy,
+            &setup,
+            Some(&current),
+            &[],
+            Some(RadioPackage::Wireless),
+            &[AsciiString::from("wifi1")],
+        )
+        .unwrap();
+    assert_eq!(
+        bound.wifi[&Some(AsciiString::from("wifi1"))].name,
+        AsciiString::from("w01")
+    );
+    assert_eq!(
+        bound.wifi[&Some(AsciiString::from("wifi2"))].name,
+        AsciiString::from("wifi2")
+    );
 
     let mut radios = build_wireless_ports(b"RB912UAG-2HPnD");
     radios[0].data.disabled = true;
@@ -820,4 +840,50 @@ fn a_radio_flagged_bound_with_a_dangling_configuration_is_not_bound() {
     without.wifi = build_wifi_ports(b"C52iG-5HaxD2HaxD");
     let bound = crate::device::ros::cfg::bound(&[radio("wifi1", false, true)], &without);
     assert!(bound.is_empty(), "no configuration, no binding");
+}
+
+/// A controller's CAPsMAN binds its own radios as local ones (`interfaces=all`), dynamic, under
+/// names it gives them (chateau-11, 7.24.8), whether NetBox has it as an AP of its group or
+/// not: their package stays, and nothing is set on them. Not an AP, it needed none before, so
+/// an update would have uninstalled `wifi-qcom`, and the apply gave the radios their default
+/// names back, which RouterOS refused ("can not change dynamic interface").
+#[tokio::test]
+async fn own_radios_bound_locally_stay_as_they_are() {
+    for is_ap in [true, false] {
+        let [controller, ..] = wlan_group_with(
+            &[104, 105],
+            is_ap,
+            &[PhysicalPortId::Wifi(1), PhysicalPortId::Wifi(2)],
+            &[],
+        )
+        .await;
+        let package = needed_radio_package(&controller, b"C52iG-5HaxD2HaxD");
+        assert_eq!(package, Some(RadioPackage::WifiQcom), "AP {is_ap}");
+        let setup = L2Setup::new(&controller, KeepNameGenerator).unwrap();
+        let mut radios = build_wifi_ports(b"C52iG-5HaxD2HaxD");
+        for (idx, radio) in radios.iter_mut().enumerate() {
+            radio.data.name = format!("chateau-11-f41e5750987{}", idx + 3).into();
+            radio.data.configuration = Some("cfg-koenig".into());
+        }
+        let current = WifiDeviceDataCurrent {
+            provisioning: Box::new([]),
+            datapath: Box::new([]),
+            cap: Default::default(),
+            capsman: Default::default(),
+            wifi: radios,
+            configuration: Box::new([]),
+            certificate: Box::new([]),
+        };
+        let bound = [AsciiString::from("wifi1"), AsciiString::from("wifi2")];
+        let mut target = WifiDeviceDataTarget::new(b"C52iG-5HaxD2HaxD");
+        target
+            .generate_from(&controller, &setup, Some(&current), &[], package, &bound)
+            .unwrap();
+        let mutations = target.generate_mutations(&current).unwrap();
+        let on_radios: Vec<_> = mutations
+            .iter()
+            .filter(|m| m.resource == b"interface/wifi" && !m.fields.is_empty())
+            .collect();
+        assert!(on_radios.is_empty(), "AP {is_ap}: {on_radios:?}");
+    }
 }

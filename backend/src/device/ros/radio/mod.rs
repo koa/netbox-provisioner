@@ -118,7 +118,9 @@ fn wlan_configuration_name(ssid: &str) -> AsciiString {
 
 /// The package for the board's radios (`hw_facts::radio_package`) if NetBox uses them: a
 /// radio with an RF role, in a bridge, with a VLAN or an address, or the device is an AP of a
-/// Wireless LAN Group. A controller without radios of a group with CAPs of the legacy
+/// Wireless LAN Group, or it is a controller with `wifi<N>` ports in NetBox: its CAPsMAN
+/// (`interfaces=all`) binds them as local radios even where NetBox hasn't it as an AP
+/// (chateau-11, 7.24.8), so their package stays and they aren't renamed. A controller without radios of a group with CAPs of the legacy
 /// CAPsMAN needs `wireless` for running it (`CapsManDeviceDataTarget`), and so does a board
 /// whose radios also run with it (`hw_facts::runs_wireless`) where NetBox has `wlan<N>` ports.
 /// A RouterOS update installs just that besides `routeros`.
@@ -148,7 +150,13 @@ pub fn needed_radio_package(device: &DeviceAccess, model: &[u8]) -> Option<Radio
             || interface.untagged_vlan().is_some()
             || interface.tagged_vlans().next().is_some())
     });
-    (uses_radio || device.wlan_ap_of().is_some()).then_some(package)
+    let runs_own = device.wlan_controller_of().is_some()
+        && package.is_wifi()
+        && device
+            .interfaces()
+            .iter()
+            .any(|interface| matches!(interface.external_port(), Some(PhysicalPortId::Wifi(_))));
+    (uses_radio || runs_own || device.wlan_ap_of().is_some()).then_some(package)
 }
 
 /// The RouterOS name of the device's country for `/interface/wifi` (capitalized, unlike the
