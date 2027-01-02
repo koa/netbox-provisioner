@@ -239,8 +239,10 @@ helper's preview creates.
 Befund „NetBox in sich“) once per built topology (`Topology::with_findings`, called by
 `build_topology_from` and `TopologyBuilder::build`; a test changing the topology after `build`
 calls it again). Only RouterOS devices are checked; each finding is a typed variant of the union
-`FindingKind` with refs (id + name) the frontend links into NetBox (`netboxUrl`, the web UI
-derived from `netbox_url`) and words in `i18n::findings`. Of a cable, the MTU is compared at the
+`FindingKind` with refs (id + name) the frontend links to their views here (devices, ports,
+VLANs, tunnels: `components::findings::device_ref`, `interface_ref`, `port_link`) or, what has
+no page here (addresses, prefixes, services, pools), into NetBox (`netboxUrl`, the web UI
+derived from `netbox_url`), and words in `i18n::findings`. Of a cable, the MTU is compared at the
 ports; `ospf` on one end and a common subnet at the port's bridge where it has one, and only when
 both ends have IPv4: a radio bridge device's end is L2 only. `findings_of_netbox_example` writes
 what the stored export has to `target/netbox-example/findings.txt`. RouterOS takes one DHCP server per interface

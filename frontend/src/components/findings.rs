@@ -2,8 +2,10 @@
 //! (`i18n::findings`).
 //!
 //! What NetBox lacks or what doesn't fit together, for a site or the whole network
-//! (`TopologyHolder.findings`), every object a link to it in NetBox.
+//! (`TopologyHolder.findings`): devices, ports, VLANs and tunnels link to their views in the
+//! provisioner, what it has no page for (addresses, prefixes, services, pools) into NetBox.
 use crate::{
+    components::device_link::DeviceLink,
     error::FrontendError,
     graphql::{
         authenticated::{
@@ -19,6 +21,7 @@ use crate::{
         live::{Subscription, watch_data},
     },
     i18n::findings as t,
+    routes::{AppRoute, ConnectionKind, PortView, VlanView},
 };
 use cynic::SubscriptionBuilder;
 use patternfly_yew::prelude::{
@@ -26,6 +29,7 @@ use patternfly_yew::prelude::{
     ListType, Spinner,
 };
 use yew::{Component, Context, Html, Properties, html, html_nested};
+use yew_nested_router::components::Link;
 
 #[derive(Debug, Clone, PartialEq, Properties)]
 pub struct FindingsProps {
@@ -182,7 +186,32 @@ pub fn external_link(href: String, content: Html) -> Html {
     }
 }
 
-/// Links to the objects of a finding in NetBox' web UI.
+/// A device of a finding, linking to its page; one without a site isn't the provisioner's and
+/// stands alone (`DeviceLink`).
+pub fn device_ref(device: &DeviceRef) -> Html {
+    html!(<DeviceLink site={device.site.map(|s| s as u32)} id={device.id as u32} name={device.name.clone()}/>)
+}
+
+/// A port's name as a link to its page in the provisioner; a port of a device without a site
+/// (not the provisioner's) stands alone.
+pub fn port_link(interface: &InterfaceRef) -> Html {
+    let device = &interface.device;
+    match device.site {
+        Some(_) => {
+            let to = AppRoute::port(device.id as u32, interface.id as u32, PortView::Overview);
+            html!(<Link<AppRoute> {to}>{interface.name.clone()}</Link<AppRoute>>)
+        }
+        None => html!({ interface.name.clone() }),
+    }
+}
+
+/// A port of a finding: its device and its name, each linking to its page in the provisioner.
+pub fn interface_ref(interface: &InterfaceRef) -> Html {
+    html!(<>{device_ref(&interface.device)}{" "}{port_link(interface)}</>)
+}
+
+/// Links to the objects of a finding: in the provisioner where it has a page, else in NetBox'
+/// web UI.
 struct Links<'a> {
     /// ends in `/`
     netbox: &'a str,
@@ -193,13 +222,10 @@ impl Links<'_> {
         netbox_link(self.netbox, path, text)
     }
     fn device(&self, device: &DeviceRef) -> Html {
-        self.link(&format!("dcim/devices/{}/", device.id), &device.name)
+        device_ref(device)
     }
     fn interface(&self, interface: &InterfaceRef) -> Html {
-        self.link(
-            &format!("dcim/interfaces/{}/", interface.id),
-            &format!("{} {}", interface.device.name, interface.name),
-        )
+        interface_ref(interface)
     }
     fn address(&self, address: &AddressRef) -> Html {
         self.link(
@@ -214,13 +240,12 @@ impl Links<'_> {
         self.link(&format!("ipam/services/{}/", service.id), &service.name)
     }
     fn tunnel(&self, tunnel: &TunnelRef) -> Html {
-        self.link(&format!("vpn/tunnels/{}/", tunnel.id), &tunnel.name)
+        let to = AppRoute::connection(ConnectionKind::Tunnel, tunnel.id as u32);
+        html!(<Link<AppRoute> {to}>{tunnel.name.clone()}</Link<AppRoute>>)
     }
     fn vlan(&self, vlan: &VlanRef) -> Html {
-        self.link(
-            &format!("ipam/vlans/{}/", vlan.id),
-            &t::vlan_name(vlan.vid, &vlan.name),
-        )
+        let to = AppRoute::vlan(vlan.id as u32, VlanView::Overview);
+        html!(<Link<AppRoute> {to}>{t::vlan_name(vlan.vid, &vlan.name)}</Link<AppRoute>>)
     }
     fn interfaces(&self, interfaces: &[InterfaceRef]) -> Html {
         t::list(interfaces.iter().map(|i| self.interface(i)).collect())

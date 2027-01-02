@@ -7,7 +7,7 @@ use super::{
 };
 use crate::components::widgets::facts::Facts;
 use crate::{
-    components::findings::external_link,
+    components::findings::{external_link, interface_ref, port_link},
     components::{
         device_link::DeviceLink,
         findings::finding_list,
@@ -184,7 +184,7 @@ impl Entry {
         match column {
             Column::Port => html! {
                 <span class="interface-port">
-                    {"↳ "}<span class="interface-name">{&port.interface.name}</span>
+                    {"↳ "}<span class="interface-name">{port_link(&port.interface)}</span>
                     if let Some(label) = &port.label {
                         <div class="interface-ports">{label}</div>
                     }
@@ -474,7 +474,7 @@ pub fn changed_label() -> Html {
 
 /// The name; a bridge's ports follow as rows of their own.
 fn port(row: &Row) -> Html {
-    html!(<span class="interface-name">{&row.interface.name}</span>)
+    html!(<span class="interface-name">{port_link(&row.interface)}</span>)
 }
 
 fn yes(set: bool) -> Html {
@@ -526,7 +526,7 @@ pub fn device(device: &DeviceRef) -> Html {
 }
 
 fn interface(interface: &InterfaceRef) -> Html {
-    html!(<>{device(&interface.device)}{" "}{&interface.name}</>)
+    interface_ref(interface)
 }
 
 fn far_ends(far_ends: &[InterfaceRef]) -> Html {

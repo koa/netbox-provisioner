@@ -7,7 +7,7 @@ use super::{
 };
 use crate::components::widgets::facts::Facts;
 use crate::{
-    components::findings::external_link, components::findings::finding_list,
+    components::findings::finding_list, components::findings::port_link,
     graphql::authenticated::findings::Finding, i18n::interfaces as t,
 };
 use patternfly_yew::prelude::{DescriptionGroup, EmptyState, Size};
@@ -58,10 +58,7 @@ pub fn view(
     html! {<>
         <Facts>
             <DescriptionGroup term={t::PORT}>
-                {external_link(
-                    format!("{netbox}dcim/interfaces/{}/", row.interface.id),
-                    html!({ &row.interface.name }),
-                )}
+                {port_link(&row.interface)}
             </DescriptionGroup>
             <DescriptionGroup term={t::IPV4}>{family(false)}</DescriptionGroup>
             <DescriptionGroup term={t::IPV6}>{family(true)}</DescriptionGroup>

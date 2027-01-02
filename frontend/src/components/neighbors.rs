@@ -1,11 +1,12 @@
 //! Scope: What the devices see at their ports against NetBox's cables, for a site or a device; not
 //! asking for it (`site::neighbor_check`).
 //!
-//! What the devices see at their ports against NetBox's cables, worded with links into NetBox:
+//! What the devices see at their ports against NetBox's cables, worded with links to the devices
+//! and ports in the provisioner:
 //! for the site's neighbor check (`site::neighbor_check`) and the live checks of a device's
 //! interfaces (`device::interfaces`).
 use crate::{
-    components::findings::{netbox_link, severity_label},
+    components::findings::{device_ref, interface_ref, severity_label},
     graphql::authenticated::{
         neighbor_findings::{
             NeighborFinding as Finding, NeighborFindingKind as Kind, SeenNeighbor as Seen,
@@ -13,19 +14,21 @@ use crate::{
         types::{InterfaceRef as Interface, PortRef as Port},
     },
     i18n::neighbors as t,
+    routes::{AppRoute, PortView},
 };
 use patternfly_yew::prelude::{List, ListItem, ListType};
 use yew::{Html, html, html_nested};
+use yew_nested_router::components::Link;
 
 /// A neighbor finding in words.
-pub fn describe(netbox: &str, kind: &Kind) -> Html {
-    Links { netbox }.describe(kind)
+pub fn describe(_netbox: &str, kind: &Kind) -> Html {
+    Links.describe(kind)
 }
 
 /// Neighbor findings as a list, the worst first (the interface view's live checks); without
 /// taking a cable over, the row's actions do that.
-pub fn neighbor_finding_list(netbox: &str, findings: &[Finding]) -> Html {
-    let links = Links { netbox };
+pub fn neighbor_finding_list(_netbox: &str, findings: &[Finding]) -> Html {
+    let links = Links;
     html! {
         <List r#type={ListType::Bordered}>
             { for findings.iter().map(|finding| html_nested! {
@@ -41,45 +44,50 @@ pub fn neighbor_finding_list(netbox: &str, findings: &[Finding]) -> Html {
 }
 
 /// Who the device sees, linked into NetBox.
-pub fn seen_list(netbox: &str, seen: &[Seen]) -> Html {
-    Links { netbox }.seen(seen)
+pub fn seen_list(_netbox: &str, seen: &[Seen]) -> Html {
+    Links.seen(seen)
 }
 
-struct Links<'a> {
-    netbox: &'a str,
-}
+/// Links to the devices and ports the findings name, in the provisioner.
+struct Links;
 
-impl Links<'_> {
+impl Links {
     fn interface(&self, interface: &Interface) -> Html {
-        netbox_link(
-            self.netbox,
-            &format!("dcim/interfaces/{}/", interface.id),
-            &format!("{} {}", interface.device.name, interface.name),
-        )
+        interface_ref(interface)
     }
-    /// the port as the device names it, linked to its NetBox interface where there is one
+    /// the port as the device names it, linked to its page where NetBox has it
     fn port(&self, port: &Port) -> Html {
         match &port.interface {
-            Some(interface) => netbox_link(
-                self.netbox,
-                &format!("dcim/interfaces/{}/", interface.id),
-                &port.name,
-            ),
-            None => html!({ port.name.clone() }),
+            Some(interface) if interface.device.site.is_some() => {
+                let to = AppRoute::port(
+                    interface.device.id as u32,
+                    interface.id as u32,
+                    PortView::Overview,
+                );
+                html!(<Link<AppRoute> {to}>{port.name.clone()}</Link<AppRoute>>)
+            }
+            _ => html!({ port.name.clone() }),
         }
     }
+    /// as the device reports it (its identity and port), linked to what NetBox has of it
     fn seen_one(&self, seen: &Seen) -> Html {
+        let named = |device: &crate::graphql::authenticated::types::DeviceRef| {
+            device_ref(&crate::graphql::authenticated::types::DeviceRef {
+                name: seen.identity.clone(),
+                ..device.clone()
+            })
+        };
         match (&seen.interface, &seen.device) {
-            (Some(interface), _) => netbox_link(
-                self.netbox,
-                &format!("dcim/interfaces/{}/", interface.id),
-                &format!("{} {}", seen.identity, seen.interface_name),
-            ),
-            (None, Some(device)) => netbox_link(
-                self.netbox,
-                &format!("dcim/devices/{}/", device.id),
-                &format!("{} {}", seen.identity, seen.interface_name),
-            ),
+            (Some(interface), _) => {
+                let port = self.port(&Port {
+                    name: seen.interface_name.clone(),
+                    interface: Some(interface.clone()),
+                });
+                html!(<>{named(&interface.device)}{" "}{port}</>)
+            }
+            (None, Some(device)) => {
+                html!(<>{named(device)}{format!(" {}", seen.interface_name)}</>)
+            }
             (None, None) => {
                 html!({ t::unknown(&seen.identity, &seen.interface_name, &seen.board) })
             }
