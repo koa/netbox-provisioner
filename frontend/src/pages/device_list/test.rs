@@ -9,6 +9,7 @@ fn device(name: &str, reached: Option<bool>) -> ListDevice {
         id: 1,
         name: name.into(),
         location_path: vec!["Keller".into()],
+        location_id: Some(3),
         serial: Some("HFK0A1B2C3".into()),
         has_routeros: true,
         last_state: reached.map(|reached| LastState {

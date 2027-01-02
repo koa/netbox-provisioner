@@ -33,11 +33,12 @@ pub struct LocationPageProps {
 }
 
 pub struct LocationPage {
-    data: Option<Result<(String, Option<LocationObject>), FrontendError>>,
+    /// NetBox' web UI and every location, for this one and those it is in
+    data: Option<Result<(String, Vec<LocationObject>), FrontendError>>,
 }
 
 pub enum LocationMsg {
-    Data(Result<(String, Option<LocationObject>), FrontendError>),
+    Data(Result<(String, Vec<LocationObject>), FrontendError>),
 }
 
 impl Component for LocationPage {
@@ -46,14 +47,10 @@ impl Component for LocationPage {
 
     fn create(ctx: &Context<Self>) -> Self {
         let scope = ctx.link().clone();
-        let id = ctx.props().id as i32;
         spawn_local(async move {
             let data = request(scope.clone(), Locations::build(()))
                 .await
-                .map(|data| {
-                    let location = data.topology.locations.into_iter().find(|l| l.id == id);
-                    (data.topology.netbox_url, location)
-                });
+                .map(|data| (data.topology.netbox_url, data.topology.locations));
             scope.send_message(LocationMsg::Data(data));
         });
         Self { data: None }
@@ -67,15 +64,34 @@ impl Component for LocationPage {
     }
 
     fn view(&self, ctx: &Context<Self>) -> Html {
-        let (netbox, location) = match &self.data {
+        let id = ctx.props().id;
+        let (netbox, locations) = match &self.data {
             None => return html!(<Spinner size={SpinnerSize::Lg} aria_label={t::LOADING}/>),
             Some(Err(error)) => return error.to_html(),
-            Some(Ok((_, None))) => {
-                return html!(<Alert inline=true r#type={AlertType::Warning} title={t::NOT_FOUND}/>);
-            }
-            Some(Ok((netbox, Some(location)))) => (netbox, location),
+            Some(Ok(data)) => data,
         };
-        let id = ctx.props().id;
+        let Some(location) = locations.iter().find(|l| l.id as u32 == id) else {
+            return html!(<Alert inline=true r#type={AlertType::Warning} title={t::NOT_FOUND}/>);
+        };
+        // each location on the path as a link to its page: the one of the same site whose path
+        // is the beginning of this one's
+        let path = location.path.iter().enumerate().map(|(n, name)| {
+            let upto = &location.path[..=n];
+            let at = locations.iter().find(|l| {
+                l.path == upto && l.site.as_ref().map(|s| s.id) == location.site.as_ref().map(|s| s.id)
+            });
+            html! {<>
+                if n > 0 { {" › "} }
+                { match at {
+                    Some(at) if at.id != location.id => html! {
+                        <Link<AppRoute> to={AppRoute::location(at.id as u32, LocationView::Devices)}>
+                            {name.clone()}
+                        </Link<AppRoute>>
+                    },
+                    _ => html!({ name.clone() }),
+                } }
+            </>}
+        });
         let title = location.path.last().cloned().unwrap_or_default();
         let site = location.site.as_ref().map(|site| {
             html! {
@@ -90,7 +106,7 @@ impl Component for LocationPage {
             <span class="pf-v6-u-text-color-subtle">{t::KIND}</span>
             {site}
             if location.path.len() > 1 {
-                <span>{t::PATH}{" "}{location.path.join(" › ")}</span>
+                <span>{t::PATH}{" "}{ for path }</span>
             }
             if !location.residents.is_empty() {
                 <span>{t::RESIDENTS}{" "}

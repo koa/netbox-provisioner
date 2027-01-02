@@ -1122,7 +1122,9 @@ fn device_connections(connections: &[ConnectionObject], device: u32) -> Html {
             let to = AppRoute::connection(kind, c.id as u32);
             Some(html! {
                 <TableRow key={format!("{kind} {}", c.id)}>
-                    <TableData data_label={t::COL_PORT}>{here.name.clone()}</TableData>
+                    <TableData data_label={t::COL_PORT}>
+                        {crate::components::findings::port_link(here)}
+                    </TableData>
                     <TableData data_label={t::COL_KIND}>
                         <Link<AppRoute> {to}>{kind_word(Some(kind))}</Link<AppRoute>>
                     </TableData>

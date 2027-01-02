@@ -46,4 +46,4 @@ in den Provisioner (E59); die Software-View und die Geräte der Site warten auf 
 beiden Gerätelisten zeigen verschiedene Spalten (E61); die Netz-Startseite hat keinen Kopf (E62);
 Hinweise füllen die Probleme (E63); die Verbindungsliste (E64); Köpfe ohne „In NetBox“ oder
 Zustand (E65); Standorte ohne ihre übrigen Geräte und Anwohner (E66); Aufträge im Rahmen (E67);
-die Spalte „Bezüge“ fehlt überall (E68, Entscheidung).
+die Spalte „Bezüge“ fehlt überall (E68: entschieden, sie kommt nicht, Z77; dafür ist jedes genannte Objekt ein Link).

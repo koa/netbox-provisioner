@@ -31,6 +31,7 @@ pub struct ListDevice {
     pub id: i32,
     pub name: String,
     pub location_path: Vec<String>,
+    pub location_id: Option<i32>,
     pub serial: Option<String>,
     pub has_routeros: bool,
     pub last_state: Option<LastState>,

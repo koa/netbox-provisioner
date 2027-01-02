@@ -49,6 +49,7 @@ use patternfly_yew::prelude::{
 use yew::{
     AttrValue, Component, Context, Html, Properties, html, html_nested, platform::spawn_local,
 };
+use yew_nested_router::components::Link;
 
 /// Where the device stands, as the label beside its name says it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -339,7 +340,17 @@ impl Component for DeviceHead {
             if let Some(connected) = seen.and_then(|seen| seen.connected.as_ref()) {
                 <span>
                     {t::CONNECTED}{" "}
-                    <b>{ t::connected(&connected.address, connected.neighbor.as_deref(), &connected.identity) }</b>
+                    <b>{ t::connected(&connected.address, None, &connected.identity) }</b>
+                    // the neighbor the tunnel goes through, a link to it where NetBox has it
+                    if let Some(neighbor) = &connected.neighbor {
+                        {t::VIA}
+                        <b>{ match neighbor_id(&props.sites, neighbor) {
+                            Some(id) => html! {
+                                <Link<AppRoute> to={AppRoute::device(id)}>{neighbor.clone()}</Link<AppRoute>>
+                            },
+                            None => html!({ neighbor.clone() }),
+                        } }</b>
+                    }
                     {" "}{ t::access_way(way_name(connected.way), connected.kept) }
                     if connected.kept {
                         {" "}
@@ -446,6 +457,15 @@ impl DeviceHead {
         let props = ctx.props();
         routes::go(ctx.link(), AppRoute::device_tab(props.id, view));
     }
+}
+
+/// The id of the device named `name` among the sites' devices.
+fn neighbor_id(sites: &Sites, name: &str) -> Option<u32> {
+    sites
+        .iter()
+        .flat_map(|site| &site.devices)
+        .find(|device| device.name == name)
+        .map(|device| device.id as u32)
 }
 
 fn way_name(way: AccessWay) -> &'static str {

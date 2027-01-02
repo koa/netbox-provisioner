@@ -18,7 +18,9 @@ patternfly-yew 0.8; was ein Anwohner sieht, steht in [self-service.md](self-serv
   (letzter Stand, Probleme, Verzeichnis: [Gerätezustand](device-state.md#letzter-stand-und-befunde-ohne-gerät)),
   jede View hat ihre eigene Abfrage; was ein Gerät liefern muss, zeigt an seiner Stelle einen
   Spinner, der Rest steht sofort.
-- **Ein Name ist ein Link im Provisioner;** nach NetBox führt nur ein ausdrücklicher Link, der
+- **Ein Name ist ein Link im Provisioner,** überall, wo eine View ein Objekt mit eigener Seite nennt
+  (Gerät, Port, Standort, Site, Verbindung, VLAN, WLAN, Anwohner); eine eigene Spalte „Bezüge“
+  wie im Prototyp gibt es nicht (Z77); nach NetBox führt nur ein ausdrücklicher Link, der
   einen neuen Tab öffnet und das Symbol für extern trägt (`findings::external_link`, „In
   NetBox“ im Kopf).
 - **Probleme oben:** ein Behälter hat einen Tab „Probleme“ mit ihrer Zahl, ein Gerät zeigt seine

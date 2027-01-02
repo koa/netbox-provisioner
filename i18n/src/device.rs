@@ -12,6 +12,8 @@ pub fn connected(address: &str, neighbor: Option<&str>, identity: &str) -> Strin
         None => format!("„{identity}“ an {address}"),
     }
 }
+/// before the neighbor a connection goes through, which follows as a link
+pub const VIA: &str = ", über ";
 /// which kind of way the connection went; `kept`: the address kept for the device
 pub fn access_way(way: &str, kept: bool) -> String {
     match kept {

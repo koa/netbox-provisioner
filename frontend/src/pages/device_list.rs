@@ -16,7 +16,7 @@ use crate::{
         request,
     },
     i18n::device_list as t,
-    routes::{AppRoute, DeviceRoute},
+    routes::{AppRoute, DeviceRoute, LocationView},
 };
 use cynic::QueryBuilder;
 use patternfly_yew::prelude::{
@@ -311,11 +311,17 @@ fn table(sites: &[ListSite], filter: &Filter) -> Html {
         let mut last: Option<&[String]> = None;
         for device in kept {
             if last != Some(&device.location_path[..]) {
-                let place = match device.location_path.is_empty() {
-                    true => t::NO_LOCATION.to_string(),
-                    false => device.location_path.join(" › "),
+                let key = format!("location {} {}", site.id, device.location_path.join(" › "));
+                // a location as a link to its page, as everywhere it is named
+                let place = match (device.location_path.is_empty(), device.location_id) {
+                    (true, _) => html!({ t::NO_LOCATION }),
+                    (false, Some(id)) => html! {
+                        <Link<AppRoute> to={AppRoute::location(id as u32, LocationView::Devices)}>
+                            {device.location_path.join(" › ")}
+                        </Link<AppRoute>>
+                    },
+                    (false, None) => html!({ device.location_path.join(" › ") }),
                 };
-                let key = format!("location {} {place}", site.id);
                 rows.push(html! {
                     <TableRow {key}>
                         <TableData colspan={5}>{place}</TableData>
